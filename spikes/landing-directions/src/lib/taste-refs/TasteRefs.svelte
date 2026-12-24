@@ -19,6 +19,7 @@
 	import SwatchBook from '@lucide/svelte/icons/swatch-book';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import { headersOfChange } from '#lib/board/sending.js';
 	import { BoardStore, LIMIT_MS, SLOW_MS } from '#lib/board/store.svelte.js';
 	import { onePress } from '#lib/board/view/held.js';
 	import { requestKo, type BoardRequest } from '#lib/board/types.js';
@@ -490,7 +491,7 @@
 			if (writing) keepAsk(canvas, { ...writing, left });
 			there = await fetch(boardApi(left.to), {
 				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				headers: headersOfChange(),
 				body: JSON.stringify({ op: 'request.add', targets: [tasteTarget({ canvas, piece })], text: left.text.trim() }),
 				signal: AbortSignal.timeout(LIMIT_MS)
 			}).then(

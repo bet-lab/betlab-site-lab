@@ -6,9 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { whoOf } from '../who.mjs';
-import { ask, folder, put, serve } from './helpers.mjs';
+import { ask, folder, put, serve, serveFrom } from './helpers.mjs';
 
 const API = '/sites/demo/api/board';
+/** The board of the style canvases, which the projects share. */
+const COMMON = '/shared/common/api/board';
 const build = (t) => folder(t, { 'index.html': 'home', 'sites/demo/board/index.html': 'board' });
 
 /** What the proxy adds to a request of somebody on the tailnet. */
@@ -87,6 +89,49 @@ test('화면이 아닌 곳에서 적은 것은 대화에서 정한 것으로 알
 	// Pressed on a page nobody is named on (this machine's own browser): the time alone.
 	const unnamed = await saved(base, choose('unnamed', { bucket: 'landing' }), page);
 	assert.deepEqual(unnamed.who.unnamed.bucket, { t: unnamed.items.unnamed.bt });
+});
+
+test('실제 보드에는 이 기기에서 바로 보낸 것과 자동으로 움직이는 브라우저가 바꾼 것을 저장하지 않는다', async (t) => {
+	const home = folder(t);
+	// where the installer puts the boards people decide on (serve/install.sh), and a link that leads there
+	const state = path.join(home, 'Library/Application Support/betlab-site');
+	fs.mkdirSync(state, { recursive: true });
+	const link = path.join(folder(t), 'link');
+	fs.symlinkSync(state, link);
+	const session = { 'x-board-by': 'session' };
+	const automation = { 'x-board-by': 'automation' };
+	const drop = choose('one', { bucket: 'drop' });
+
+	const root = build(t);
+	const [base, linked] = await Promise.all([state, link].map((dir) => serveFrom(t, home, '--root', root, '--state', dir)));
+	const common = (headers) =>
+		ask(base, COMMON, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(choose('taste:one', { bucket: 'drop' })) });
+	for (const [what, sent, why] of [
+		['a command', () => post(base, drop), /x-board-by: session/],
+		['a command, by a link', () => post(linked, drop), /x-board-by: session/],
+		['a command, on the shared board', () => common(), /x-board-by: session/],
+		['a page on this machine’s own address', () => post(base, drop, page), /사설망 주소로/],
+		['a program’s browser there', () => post(base, drop, { ...page, ...automation }), /자동으로 움직이는 브라우저/],
+		['a program’s browser on the tailnet', () => post(base, drop, { ...one, ...page, ...automation }), /자동으로 움직이는 브라우저/]
+	]) {
+		const r = await sent();
+		assert.equal(r.status, 403, what);
+		assert.match(JSON.parse(r.body).error, why, what);
+		assert.match(JSON.parse(r.body).error, /--state/, what);
+	}
+	const revs = async () => Promise.all([API, COMMON].map(async (api) => JSON.parse((await ask(base, api)).body).rev));
+	assert.deepEqual(await revs(), [0, 0], 'nothing is kept of them, and the boards are read as before');
+
+	// What somebody presses, and what a session writes down.
+	assert.equal((await saved(base, drop, { ...one, ...page })).who.one.bucket.name, 'One Person');
+	const said = await saved(base, choose('said', { bucket: 'drop' }), session);
+	assert.deepEqual(said.who.said.bucket, { said: true, t: said.items.said.bt });
+	assert.equal((await common(session)).status, 200);
+	assert.deepEqual(await revs(), [2, 1]);
+
+	// A server with a state folder of its own (a test, a candidate) takes them all.
+	const own = await serveFrom(t, home, '--root', root, '--state', folder(t));
+	for (const headers of [{}, page, automation]) await saved(own, drop, headers);
 });
 
 test('이름을 적기 전의 이력은 온 주소로 읽는다', async (t) => {

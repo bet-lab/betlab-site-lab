@@ -414,6 +414,21 @@ export function savingTests(engine) {
 			await until('it is saved once said', async () => (await server.read()).requests[0].text === '이쪽 글');
 		});
 
+		// --- Whose change it is ---
+		it('a browser that a program drives says so with each change it sends, and a person’s does not', async ({ context, go }) => {
+			const mine = await context.newPage();
+			await mine.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+			for (const [page, by] of [[await context.newPage(), 'automation'], [mine, undefined]]) {
+				/** Who the change that `press` sends says it is by. */
+				const saidBy = async (press) => (await Promise.all([page.waitForRequest(isSave), press()]))[0].headers()['x-board-by'];
+				await go(`?v=library&sel=${ONE}`, page);
+				assert.equal(await saidBy(() => like(page).click()), by, 'a rating');
+				await goTaste({ context, go }, '?ref=two', undefined, page);
+				await asking(page, 'two').fill('더 크게');
+				assert.equal(await saidBy(() => leaveIt(page)), by, 'a request');
+			}
+		});
+
 		// --- What was not saved ---
 		it('a press the server refuses is named with its answer, and goes again from there', async ({ go, server }) => {
 			const page = await go(`?v=library&sel=${ONE}`);

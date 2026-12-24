@@ -99,10 +99,11 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 - **적기** — 대화에서 소유자가 정한 것만 보드에 적는다. 화면에는 「대화에서」와 그날로 보여, 사람이 보드에서 누른 것과 갈린다(사설망 주소로 보내면 그 기기를 쓰는 사람의 이름이 앞에 붙는다). 에이전트가 고른 분류나 평가는 적지 않는다.
 
   ```sh
-  curl -fsS -H 'content-type: application/json' <주소>/<kind>/<p>/api/board \
+  curl --fail-with-body -sS -H 'content-type: application/json' -H 'x-board-by: session' <주소>/<kind>/<p>/api/board \
     -d '{"op":"item","id":"<slug 또는 요소의 id>","patch":{"bucket":"landing"}}'
   ```
 
+  `x-board-by: session`은 세션이 알고 적는다는 표시다. 이것 없이 이 기기에서 바로 보낸 것은 실제 보드의 서버가 받지 않고 까닭을 답한다. 시험이나 스크립트가 잘못 보낸 것을 막으려는 것이니([serve/README.md](serve/README.md)의 「누가 언제 정했는지」), 시험하는 코드에는 붙이지 않는다.
   `bucket`은 `landing`(랜딩) · `element`(부품) · `drop`(버림) · `undecided`(보류) 가운데 하나이고 `null`이면 분류를 지운다. 평가는 `"like": 1`이나 `-1`, 메모는 `"note"`다. 있던 메모를 고칠 때는 `"was": "<고치기 전 메모>"`를 함께 보낸다.
 
 ## 요청을 처리하기
@@ -115,9 +116,9 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 4. **답한다.** 끝나면 상태를 `done`으로 바꾸고 답을 남긴다. 무엇을 했고 어디서 보는지 한두 문장이면 된다. 하지 않기로 했으면 그 까닭을 적는다.
 
 ```sh
-curl -fsS -H 'content-type: application/json' <주소>/<kind>/<p>/api/board \
+curl --fail-with-body -sS -H 'content-type: application/json' -H 'x-board-by: session' <주소>/<kind>/<p>/api/board \
   -d '{"op":"request.set","id":"r<번호>","patch":{"status":"doing"}}'
-curl -fsS -H 'content-type: application/json' <주소>/<kind>/<p>/api/board \
+curl --fail-with-body -sS -H 'content-type: application/json' -H 'x-board-by: session' <주소>/<kind>/<p>/api/board \
   -d '{"op":"request.set","id":"r<번호>","patch":{"status":"done","reply":"<무엇을 했고 어디서 보는지>"}}'
 ```
 
