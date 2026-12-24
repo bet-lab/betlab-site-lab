@@ -10,10 +10,10 @@
 	let left: number | undefined;
 	/** where a page that is loaded anew stands, before any of its pictures has taken its room */
 	let put: number | undefined;
-	/** The part of the page that a reader is at, the one whose beginning they are held by (it or what follows it) and where
-	 *  that stood before the pictures changed the page, for all that do so at once: what stands between the change of one and
-	 *  its making good is no place of theirs */
-	let spot: readonly [at: Element, by: Element, was: number] | undefined;
+	/** The part of the page that a reader is at, which edge of it they are held by and where that stood before the pictures
+	 *  changed the page, for all that do so at once: what stands between the change of one and its making good is no place
+	 *  of theirs */
+	let spot: readonly [at: Element, by: 'top' | 'bottom', was: number] | undefined;
 	let changing = 0;
 	if (typeof window !== 'undefined') {
 		const [how] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
@@ -125,17 +125,17 @@
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
 		// The page grows or shrinks over the head of a reader who is past the picture. The part of the page that they are at,
 		// the one that stands two fifths of the way down the window, stays where it was through the change that is made right
-		// after this is called: its beginning or, where that is over the window already and its end is nearer to them, its end,
-		// which is where what follows begins. A browser sees to some of this by itself, but not every one, not always, and by
-		// another part of the page: what it has done is in the places measured after the change already, and only the rest is
-		// made good. Where the part they were at is a picture that does not come, what follows takes its place. A page that is
-		// held at a place, since a link has led there, is taken to it again
+		// after this is called: its beginning or, where that is over the window already and its end is nearer to them, its end.
+		// A browser sees to some of this by itself, but not every one, not always, and by another part of the page: what it
+		// has done is in the places measured after the change already, and only the rest is made good. Where the part they
+		// were at is a picture that does not come, what follows takes its place. A page that is held at a place, since a link
+		// has led there, is taken to it again
 		const steady = async () => {
-			const parts = () => [...section.parentElement!.children].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect().top] as const);
+			const parts = () => [...section.parentElement!.children].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect()] as const);
 			if (!spot) {
 				// (in a frame that is not shown no part has a place)
-				const all = parts(), line = 0.4 * innerHeight, i = Math.max(0, all.findLastIndex(([, top]) => top < line)), [at, top] = all[i] ?? [section, 0], next = all[i + 1];
-				spot = top < 0 && next && next[1] - line < line - top ? [at, ...next] : [at, at, top];
+				const all = parts(), line = 0.4 * innerHeight, [at, { top, bottom }] = all[Math.max(0, all.findLastIndex(([, r]) => r.top < line))] ?? [section, section.getBoundingClientRect()];
+				spot = top < 0 && bottom - line < line - top ? [at, 'bottom', bottom] : [at, 'top', top];
 			}
 			const [at, by, was] = spot, place = heldPlace();
 			changing++;
@@ -143,9 +143,8 @@
 				await tick();
 				if (gone) return;
 				if (place) return place();
-				// where one stands now or, if it is gone, what follows it
-				const now = parts(), top = (e: Element) => (now.find(([x]) => x === e) ?? now.find(([x]) => e.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING))?.[1];
-				const off = now.some(([e]) => e === at) ? (top(by) ?? was) - was : Math.min(0, (top(at) ?? TOP) - TOP);
+				const now = parts(), it = now.find(([e]) => e === at), next = now.find(([e]) => at.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
+				const off = it ? it[1][by] - was : Math.min(0, (next?.[1].top ?? TOP) - TOP);
 				if (Math.abs(off) >= 1) scrollBy({ top: off, behavior: 'instant' });
 			} finally {
 				if (!--changing) spot = undefined;
@@ -348,25 +347,31 @@
 			});
 		void fetched(2).then(async (f) => {
 			if (gone) return;
-			if (missing === !!f) {
-				const stay = steady();
-				missing = !f;
-				await stay;
-				if (gone) return;
+			// the room for it and the picture in that room are one change of the page
+			changing++;
+			try {
+				if (missing === !!f) {
+					const stay = steady();
+					missing = !f;
+					await stay;
+					if (gone) return;
+				}
+				if (!f) {
+					stood.set(here(), 0);
+					return;
+				}
+				fig = f;
+				r = f.range;
+				plan();
+				untrack(() => {
+					range = r;
+					calm = less.matches;
+					value = calm ? r.rest : r.start;
+				});
+				lay();
+			} finally {
+				if (!--changing) spot = undefined;
 			}
-			if (!f) {
-				stood.set(here(), 0);
-				return;
-			}
-			fig = f;
-			r = f.range;
-			plan();
-			untrack(() => {
-				range = r;
-				calm = less.matches;
-				value = calm ? r.rest : r.start;
-			});
-			lay();
 			set = take;
 			toggle = turn;
 			fit = lay;
