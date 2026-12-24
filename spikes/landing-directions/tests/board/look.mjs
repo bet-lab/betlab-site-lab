@@ -746,6 +746,25 @@ export function lookTests(engine) {
 			assert.equal(await page.locator('[data-slot="tooltip-content"]').count(), 0);
 		});
 
+		it('요소: 찾기 pressed while a filter’s list is open takes the keyboard, and what is typed; any other press gives it back to its button', async ({ go }) => {
+			const page = await go('?v=library');
+			const topic = page.getByRole('button', { name: '주제', exact: true });
+			const list = page.locator('[data-slot="popover-content"]');
+			const open = async () => {
+				await topic.click();
+				await list.waitFor();
+			};
+			await open();
+			await find(page, '요소').click();
+			await list.waitFor({ state: 'detached' });
+			await page.keyboard.type('안개');
+			assert.equal(await find(page, '요소').inputValue(), '안개');
+			await open();
+			await page.locator('[data-result]').click();
+			await list.waitFor({ state: 'detached' });
+			await until('the keyboard is on its button', () => topic.evaluate((x) => x === document.activeElement));
+		});
+
 		it('요소: what the keyboard comes to is not under the bar over the tiles', async ({ go }) => {
 			const page = await go('?v=library');
 			const row = page.locator('[data-study-row]').nth(3);
