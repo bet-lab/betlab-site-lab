@@ -1,16 +1,19 @@
-// Exergy analysis: a kitchen by what its energy is good for (`?ex=room`, scenes.ts `Trial`). It stands in the light of an
-// overcast day with everything on: a lamp, a toaster, a gas flame under a kettle, a gas boiler that warms the floor. Evening
-// falls, and then the light goes out of the picture and only use is left: each thing glows as strongely as the energy in it is
-// useful. Electricity comes in by its wire, full, and becomes light and a red-hot wire. Gas comes in by its pipe, becomes a
-// flame, and the flame steam and boiling water; in the boiler, warm water, which runs down and through the floor. Each step
-// is dimmer than the one before. Then all of it is used, goes out into the room and thins out, until the room is one dim red:
-// all of the energy, and next to none of its use. At the end a heat pump outside starts to turn and warms the floor again.
+// Exergy analysis: a kitchen by what its energy is good for (`?ex=room`, `?ex=eve`, scenes.ts `Trial`). It stands in the light of
+// an overcast day with everything on: a lamp, a toaster, a gas flame under a kettle, a gas boiler that warms the floor. The room
+// keeps its own colours. Its wires, pipes, flames and water take one hue as the energy comes to them, by as much of it as that
+// energy is useful. Electricity comes in by its wire, full, and becomes light and a red-hot wire. Gas comes in by its yellow pipe,
+// becomes a blue flame, and the flame steam and boiling water; in the boiler, warm water, which runs down and through the floor.
+// Whatever their own colours were, they are on one scale now, and each step has less of it than the one before. Then all of it is
+// used: it goes out into the room and thins out, until nothing has any, and everything is off. At the end a heat pump outside
+// starts to turn and warms the floor again.
+//
+// It is told in two lights. `room`: the day stays, and things have the hue as a paint has it, pale to deep. `eve`: evening falls
+// first, and they shine with it, dim to bright.
 //
 // Useful is what could still be turned into work, seen from the 0 °C outside: all of electricity; 93% of gas; of heat
 // 1 − T₀ ln(T / T₁) / (T − T₁) where it is given off by something that cools, and 1 − T₀ / T where it is not; of light 88%, as
 // much as of what a body shines with at the 3,000 K it is the colour of (Petela). A boiler (95%) leaves 7% of its gas's in a
-// room at 20 °C, a heat pump that brings in 3.5 times its electricity 24% of that. The red is one hue, and its strength goes
-// by that share.
+// room at 20 °C, a heat pump that brings in 3.5 times its electricity 24% of that.
 //
 // The room is mixed for every moment from pictures of it (exergy-room-light.ts). The stage's own photograph is its first
 // moment: it stands until those are in, and where they cannot be had a picture of the use comes and goes over it.
@@ -18,19 +21,19 @@ import { fit, px, trialPhoto, viewOf, type FrameId, type MakePainter, type Pt, t
 import type { Lang } from '#lib/site/topics.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, picture, scaleOf, stagePhoto } from './ai-plate.js';
-import { makeRoom, type Moment, type Room } from './exergy-room-light.js';
+import { makeRoom, type Look, type Moment, type Room } from './exergy-room-light.js';
 import { watch } from './sight.js';
 
-export const STEM = 'exergy-kitchen';
+export const STEM = 'exergy-kitchen-2';
 
 // ---- the story ---------------------------------------------------------------------------------------------------------------
-/** It is written in window heights of scrolling, and is so long (scenes.ts `tells`). */
-export const LONG = 4;
+/** It is written in window heights of scrolling; it begins at `from`, and is so long (scenes.ts `tells`). By day it leaves out the
+ *  evening's coming. */
+export const STORY: Record<Look, { from: number; long: number }> = { day: { from: 0.3, long: 3.7 }, eve: { from: 0, long: 4 } };
 /** Told by itself, where it does not go by the scroll: s for each of them, how long its end stands, how long the day takes to
  *  come back. It waits near its beginning for its pictures. */
 const [PACE, STANDS, DAWN] = [3.6, 3, 2];
 const WAITS = 0.08;
-const ROUND = LONG * PACE + STANDS + DAWN;
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -50,13 +53,9 @@ const WAYS: Record<FrameId, Record<'lamp' | 'wire' | 'outside' | 'hob' | 'burner
 	L: { lamp: 3.68, wire: 3.88, outside: 2.19, hob: 1.91, burner: 2.87, floor: 3.04, back: 2.27 },
 	V: { lamp: 2.89, wire: 3, outside: 1.73, hob: 1.88, burner: 2.7, floor: 2.85, back: 2.26 }
 };
-/** how strongly the whole room glows, of 1 for electricity: it is at 20 °C from beginning to end (a little more than its 7%,
- *  so that one makes out what stands in it when that is all there is) */
-const AT_20 = 0.09;
-/** what is used goes out into the room, wider and thinner as it goes: how much of it is seen in each of the four glows
- *  (exergy-room-light.ts), the near one first, and how long it takes from one to the next. (So much that the picture as a
- *  whole only ever gets darker.) */
-const GONE = { from: 2.94, each: 0.055, seen: [0.36, 0.44, 0.46, 0.38] } as const;
+/** what is used goes out into the room, wider and thinner as it goes: how much of it is seen at each of the four widths
+ *  (exergy-room-light.ts), the near one first, and how long it takes from one to the next */
+const GONE = { from: 2.94, each: 0.055, seen: [0.55, 0.7, 0.9, 1] } as const;
 /** the heat pump's part begins here */
 const PUMP = 3.46;
 
@@ -65,61 +64,70 @@ const PUMP = 3.46;
 type Live = { awake: number; air: number; fan: number; turns: number };
 
 /** the room `w` window heights into the story */
-const momentAt = (w: number, frame: FrameId, { awake, air, fan, turns }: Live): Moment => {
+const momentAt = (w: number, frame: FrameId, look: Look, { awake, air, fan, turns }: Live): Moment => {
 	const way = WAYS[frame];
 	const pump = w > PUMP;
-	const evening = ease(w, 0.1, 0.46);
-	const red = ease(w, 0.46, 0.72);
-	const natural = 1 - red;
+	/** (by day none comes) */
+	const evening = look === 'eve' ? ease(w, 0.1, 0.46) : 0;
 	const flicker = 1 + 0.05 * Math.sin(air * 23) * Math.sin(air * 7.3) + 0.03 * Math.sin(air * 41);
 	const power = (way.wire + 0.5) * runs(w, 0.6, 1.04);
-	const gas = pump ? 0 : (way.burner + 0.5) * runs(w, 1.32, 1.68);
+	const gas = (way.burner + 0.5) * runs(w, 1.32, 1.68);
+	/** how far each has gone over from its own colour to that of its use */
+	const boiler = ease(gas, way.burner, way.burner + 0.2);
+	const hob = ease(gas, way.hob, way.hob + 0.25);
+	const wire = ease(power, way.wire, way.wire + 0.45);
 	const globe = ease(power, way.lamp, way.lamp + 0.35);
+	/** They burn and shine until all is used: then the light goes, and the colour from what gave it. */
+	const on = 1 - ease(w, 2.9, 3);
+	const has = 1 - ease(w, 2.95, 3.07);
+	const own = (over: number) => mix(1, 0.6, evening) * (1 - over);
 	const gone = Math.max(0, w - GONE.from) / GONE.each;
 	const much = 1 - ease(w, 3.07, 3.21);
 	return {
-		day: 1 - evening,
+		day: mix(1, 0.055, evening),
 		noon: 1 - evening,
-		dusk: mix(mix(1, 0.34, evening), mix(0.075, 0.1, ease(w, PUMP, PUMP + 0.1)), red),
-		lamp: natural,
-		flame: natural * flicker,
-		boiler: natural * flicker,
-		toaster: natural,
-		red,
+		dusk: mix(1, 0.39, evening),
+		// (it lights the room only so much in the evening that what shines in it does so)
+		lamp: mix(1, 0.36, evening) * on,
+		flame: own(hob) * flicker,
+		boiler: own(boiler) * flicker,
+		toaster: own(wire),
 		lead: [
 			// (the heat pump has a wire of its own, outside)
 			pump ? 0 : power,
 			(way.outside + 0.2) * runs(w, PUMP, PUMP + 0.1),
-			gas,
+			pump ? 0 : gas,
 			(way.floor + 0.5) * runs(w, 1.74, 2.14),
 			(way.back + 0.5) * runs(w, 2.4, 2.62)
 		],
-		hot: [
-			ease(gas, way.burner, way.burner + 0.2) * flicker,
-			ease(gas, way.hob, way.hob + 0.25) * flicker,
-			ease(power, way.wire, way.wire + 0.45),
-			globe
-		],
-		shine: globe,
+		hot: [boiler * flicker, hob * flicker, wire, globe],
 		things: ease(w, 1.7, 1.92),
 		run: pump ? mix(-1.5, 36, runs(w, PUMP + 0.12, PUMP + 0.44)) : mix(-1.5, 34, runs(w, 2.08, 2.56)),
 		pump: pump ? 1 : 0,
-		left: [
-			pump ? 1 : 1 - ease(w, 2.92, 3.01),
-			1 - ease(w, 2.92, 3.03),
-			1 - ease(w, 2.95, 3.13),
-			pump ? 1 : 1 - ease(w, 2.98, 3.16)
-		],
+		left: [pump ? 1 : 1 - ease(w, 2.92, 3.01), has, 1 - ease(w, 2.95, 3.13), pump ? 1 : 1 - ease(w, 2.98, 3.16)],
 		out: GONE.seen.map((k, i) => (gone ? k * much * clamp(1 - Math.abs(gone - 1 - i)) : 0)) as Moment['out'],
-		even: AT_20,
 		fan,
 		blow: turns,
-		steam: natural * awake,
-		vapour: ease(w, 1.84, 1.98) * (1 - ease(w, 2.93, 3.03)) * awake,
+		steam: on * awake,
+		vapour: ease(w, 1.84, 1.98),
 		snow: awake,
 		t: air
 	};
 };
+/** the day coming back, 0–1, over all that a moment has come to: everything is on again, in its own colours */
+const dawning = (m: Moment, k: number, awake: number): Moment => ({
+	...m,
+	day: mix(m.day, 1, k),
+	noon: mix(m.noon, 1, k),
+	dusk: mix(m.dusk, 1, k),
+	lamp: k,
+	flame: k,
+	boiler: k,
+	toaster: k,
+	left: m.left.map((v) => v * (1 - k)) as Moment['left'],
+	steam: k * awake,
+	vapour: 0
+});
 
 /** the fan's full turn, steps of 6° in a s; how fast it gets there, and how fast it is slowed, turns a s; the turn it does not
  *  creep below on its way to where it stops; and the steps after which it stands as it stood */
@@ -195,6 +203,10 @@ type Label = {
 	round?: Record<FrameId, number>;
 	/** what it names has a picture of its own, for which the room does not wait: it does, the kettle's steam */
 	awaits?: true;
+	/** its words are on the sky, which is light in the evening, too */
+	sky?: true;
+	/** the place it has where the frame cuts the one above, in this frame */
+	or?: Partial<Record<FrameId, Pick<Label, 'at' | 'goes' | 'far'>>>;
 };
 /** the ladder's go here */
 const OFF = 2.86;
@@ -254,7 +266,7 @@ const LABELS: Label[] = [
 	{
 		says: { en: 'Boiling water', ko: '끓는 물' },
 		figure: '15%',
-		at: { L: [0.2985, 0.482], V: [0.344, 0.427] },
+		at: { L: [0.2985, 0.4695], V: [0.344, 0.416] },
 		goes: 'right',
 		far: { L: 66, V: 68 },
 		until: { L: 0.48, V: 0.525 },
@@ -273,13 +285,15 @@ const LABELS: Label[] = [
 	{
 		says: { en: 'Warm floor', ko: '따뜻한 바닥' },
 		figure: '10%',
-		at: { L: [0.3198, 0.834], V: [0.2988, 0.784] },
-		goes: 'up',
-		far: { L: 34, V: 44 },
+		at: { L: [0.2167, 0.856], V: [0.137, 0.785] },
+		goes: 'right',
+		far: { L: 22, V: 24 },
+		// (over the dark foot of the kitchen, on its wood)
+		or: { L: { at: { L: [0.2223, 0.836], V: [0, 0] }, goes: 'up', far: { L: 70, V: 0 } } },
 		when: [2.46, OFF]
 	},
 	{ says: { en: 'Room', ko: '방' }, figure: '7%', at: { L: [0.42, 0.17], V: [0.46, 0.14] }, goes: 'on', when: [3.1, PUMP] },
-	{ says: { en: 'Outside', ko: '바깥' }, figure: '0%', at: { L: [0.7025, 0.168], V: [0.862, 0.155] }, goes: 'on', when: [3.15, PUMP] },
+	{ says: { en: 'Outside', ko: '바깥' }, figure: '0%', at: { L: [0.7025, 0.168], V: [0.862, 0.155] }, goes: 'on', sky: true, when: [3.15, PUMP] },
 	{
 		says: { en: 'Kept by a heat pump', ko: '히트펌프가 남기는 쓸모' },
 		short: { en: ['Kept by a', 'heat pump'], ko: ['히트펌프가', '남기는 쓸모'], always: true },
@@ -306,7 +320,14 @@ export const STILL_AT = 2.8;
 const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
 const NAME = (px: number) => `500 ${px}px ${FACE}`;
 const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
-const PALE = '246, 241, 234';
+/** The ink, and what lies softly round it to part it from the picture: dark in the light room; pale in the evening, and by day
+ *  on the lamp. */
+const INKS = {
+	dark: { ink: '23, 24, 27', round: '226, 232, 235', much: 0.6 },
+	sky: { ink: '23, 24, 27', round: '226, 232, 235', much: 0.95 },
+	pale: { ink: '246, 241, 234', round: '8, 2, 2', much: 0.85 },
+	lamp: { ink: '250, 246, 241', round: '110, 14, 6', much: 0.5 }
+};
 /** the height of a capital or a figure, in sizes of its letter */
 const CAP = 0.72;
 const EDGE = 12;
@@ -321,7 +342,10 @@ type Set = { it: Label; lines: string[]; wide: number; figure: number; down: num
 const LAST = new WeakMap<HTMLCanvasElement, { frame: FrameId; im: HTMLImageElement }>();
 const [FAIR, FADES] = [0.15, 0.35];
 
-export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) => {
+export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame, lang: first }) => {
+	const { from: begins, long } = STORY[look];
+	/** told by itself, one round of it, s */
+	const round = long * PACE + STANDS + DAWN;
 	const canvas = ctx.canvas;
 	const me = claimAI(canvas);
 	const active = () => ownsAI(canvas, me);
@@ -329,7 +353,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 	let lang = first;
 	let view: View | undefined;
 	/** where the story is, in window heights; its own clock, s, where it is told by itself, and how much of the day is back */
-	let at = 0;
+	let at = begins;
 	let clock = 0;
 	let dawn = 0;
 	let calm = false;
@@ -366,7 +390,9 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		};
 		const all: Set[] = LABELS.map((it) => {
 			const lines = it.short && (v.W < 700 || it.short.always) ? it.short[lang] : [it.says[lang]];
-			return { it, lines, wide: Math.max(...lines.map((s) => long(NAME(small), s))), figure: long(FIGURE(big), it.figure), down: 0 };
+			const s = { it, lines, wide: Math.max(...lines.map((s) => long(NAME(small), s))), figure: long(FIGURE(big), it.figure), down: 0 };
+			const or = it.or?.[frame];
+			return or && !fits(place(s, v), v, sides(v, v)) ? { ...s, it: { ...it, ...or } } : s;
 		});
 		// Where another has its place, or the frame would cut it, one on a pipe stands lower on it. This is settled once for a
 		// box, for the whole room in it and for the part seen from near, so that none goes along its pipe while the story is
@@ -460,8 +486,9 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			const a = much(it, i) * out(p, v);
 			if (a < 0.004) continue;
 			const [dot, reach, say] = [clamp(a * 4), ease(a, 0.1, 0.6), ease(a, 0.4, 1)];
-			const ink = (much: number) => `rgba(${PALE}, ${(0.98 * much).toFixed(3)})`;
-			ctx.shadowColor = `rgba(8, 2, 2, ${(0.85 * say).toFixed(3)})`;
+			const has = INKS[it.sky ? 'sky' : look === 'eve' ? 'pale' : it.round ? 'lamp' : 'dark'];
+			const ink = (much: number) => `rgba(${has.ink}, ${(0.98 * much).toFixed(3)})`;
+			ctx.shadowColor = `rgba(${has.round}, ${(has.much * say).toFixed(3)})`;
 			ctx.shadowBlur = 9 * k;
 			if (it.goes !== 'on') {
 				ctx.fillStyle = ink(dot);
@@ -573,10 +600,8 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			write(v, (it, i) => (it.when[0] > 3 ? 0 : saying(it, i)));
 		} else if (all) {
 			const from = nearer(v, nearAt(at));
-			const m = momentAt(at, frame, live);
-			// (told by itself, it ends with the day coming back, over all that it has come to)
-			if (dawn) Object.assign(m, { red: 1 - dawn, day: dawn, noon: dawn, dusk: mix(m.dusk, 1, dawn), lamp: dawn, flame: dawn, boiler: dawn, toaster: dawn, steam: dawn * live.awake });
-			light?.draw(ctx, from, m);
+			const m = momentAt(at, frame, look, live);
+			light?.draw(ctx, from, dawn ? dawning(m, dawn, live.awake) : m);
 			write(from, saying);
 		}
 		stand(v, was, left());
@@ -592,7 +617,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		if (here || whole()) since ||= performance.now();
 		return here;
 	};
-	const use = makePlate(frame, STEM, 'still', active, () => calm && draw());
+	const use = makePlate(frame, STEM, look === 'eve' ? 'still-eve' : 'still', active, () => calm && draw());
 	const begin = (v: View) => {
 		const taken = !!light?.gone();
 		if (!asked || (taken && again > 0)) {
@@ -604,7 +629,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			live.awake = 0;
 			light?.drop();
 			const rest: Live = { awake: 0, air: 0, fan: 0, turns: 0 };
-			light = makeRoom(frame, STEM, [momentAt(0, frame, rest), momentAt(STILL_AT, frame, rest)], modest);
+			light = makeRoom(frame, STEM, look, [begins, STILL_AT, GONE.from + 0.1].map((w) => momentAt(w, frame, look, rest)), modest);
 		}
 		light?.want(v, scaleOf(canvas, v));
 	};
@@ -666,13 +691,13 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			};
 			if (tell !== undefined) {
 				idle = false;
-				[at, dawn] = [tell * LONG, 0];
+				[at, dawn] = [begins + tell * long, 0];
 				goes();
 				say(now, dt);
 				return draw();
 			}
 			if (eye.step(dt) !== 'on') {
-				[at, dawn, clock] = [0, 0, 0];
+				[at, dawn, clock] = [begins, 0, 0];
 				said = undefined;
 				if (!idle) draw();
 				idle = all && (here || !bad) && !left();
@@ -680,9 +705,8 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			}
 			idle = false;
 			if (since) {
-				clock = all ? (clock + dt) % ROUND : Math.min(WAITS * PACE, clock + dt);
-				const done = clock - LONG * PACE - STANDS;
-				[at, dawn] = [Math.min(LONG, clock / PACE), ease(done, 0, DAWN)];
+				clock = all ? (clock + dt) % round : Math.min(WAITS * PACE, clock + dt);
+				[at, dawn] = [begins + Math.min(long, clock / PACE), ease(clock - long * PACE - STANDS, 0, DAWN)];
 			}
 			goes();
 			say(now, dt);
@@ -707,4 +731,4 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 };
 
 /** for the picture of the still moment, which is made of the room as it is drawn here (notes); or of another */
-export const stillMoment = (frame: FrameId, w = STILL_AT) => momentAt(w, frame, { awake: 1, air: w, fan: 0, turns: 0 });
+export const stillMoment = (frame: FrameId, look: Look, w = STILL_AT) => momentAt(w, frame, look, { awake: 1, air: w, fan: 0, turns: 0 });
