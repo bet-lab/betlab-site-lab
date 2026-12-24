@@ -2,7 +2,7 @@
 // there, what was not saved, whose text would be written over, and nothing counted before the board has been read.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, keptTab, sleep, until } from './lib.mjs';
+import { BOARD, harness, keptTab, sleep, TOGETHER, until } from './lib.mjs';
 
 const API = '**/sites/betlab/api/board';
 const REFS = '/sites/betlab/refs/';
@@ -83,7 +83,7 @@ export function savingTests(engine) {
 	const h = harness(engine);
 	const it = (name, run, options) => test(name, { timeout: 40_000 }, h.with(run, options));
 
-	describe(`${engine}: 저장과 알림`, { concurrency: 3 }, () => {
+	describe(`${engine}: 저장과 알림`, { concurrency: TOGETHER }, () => {
 		before(h.open);
 		after(h.close);
 
@@ -412,6 +412,21 @@ export function savingTests(engine) {
 			assert.equal((await server.read()).requests[0].text, '저쪽 글');
 			await keep(clash(page), 'mine');
 			await until('it is saved once said', async () => (await server.read()).requests[0].text === '이쪽 글');
+		});
+
+		// --- Whose change it is ---
+		it('a browser that a program drives says so with each change it sends, and a person’s does not', async ({ context, go }) => {
+			const mine = await context.newPage();
+			await mine.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+			for (const [page, by] of [[await context.newPage(), 'automation'], [mine, undefined]]) {
+				/** Who the change that `press` sends says it is by. */
+				const saidBy = async (press) => (await Promise.all([page.waitForRequest(isSave), press()]))[0].headers()['x-board-by'];
+				await go(`?v=library&sel=${ONE}`, page);
+				assert.equal(await saidBy(() => like(page).click()), by, 'a rating');
+				await goTaste({ context, go }, '?ref=two', undefined, page);
+				await asking(page, 'two').fill('더 크게');
+				assert.equal(await saidBy(() => leaveIt(page)), by, 'a request');
+			}
 		});
 
 		// --- What was not saved ---
@@ -1110,6 +1125,29 @@ export function savingTests(engine) {
 			assert.deepEqual(await leftThere(server), [['이렇게', 'taste:two']]);
 		});
 
+		it('스타일 참고: a request the server refuses is said with its answer, and its text stays', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two');
+			await refuse(page);
+			await asking(page, 'two').fill('이렇게');
+			await leaveIt(page);
+			await page.getByRole('status').getByText('betlab 보드에 남기지 못했습니다(서버의 답: no room).', { exact: true }).waitFor();
+			await has(page, 'two', '이렇게');
+			assert.deepEqual(await leftThere(server), []);
+		});
+
+		it('스타일 참고: an answer that is not the board\'s is not said to be, and the request can be left again', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two');
+			// (its server is being started again: what stands in front of it answers)
+			await saves(page, (r) => r.fulfill({ status: 502, contentType: 'text/html', body: '' }));
+			await asking(page, 'two').fill('이렇게');
+			await leaveIt(page);
+			await page.getByRole('status').getByText('betlab 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.', { exact: true }).waitFor();
+			await page.unroute(API);
+			await leaveIt(page);
+			await has(page, 'two', '');
+			assert.deepEqual(await leftThere(server), [['이렇게', 'taste:two']]);
+		});
+
 		it('스타일 참고: a lost answer is found out before every board has been read, and before its own has', async ({ server, ...at }) => {
 			const page = await at.context.newPage();
 			await page.route('**/sites/dartwork/api/board', () => {});
@@ -1145,7 +1183,7 @@ export function savingTests(engine) {
 			await ref(page, 'one').click();
 			await has(page, 'one', '');
 			refuse();
-			await page.getByText('two/hero에 대한 요청을 betlab 보드에 남기지 못했습니다. 쓰던 글은 그 캔버스에 남아 있습니다.').waitFor();
+			await page.getByText('two/hero에 대한 요청을 betlab 보드에 남기지 못했습니다(서버의 답: no room). 쓰던 글은 그 캔버스에 남아 있습니다.').waitFor();
 			await ref(page, 'two').click();
 			await has(page, 'two/hero', '이렇게');
 			assert.deepEqual(await leftThere(server), []);

@@ -175,8 +175,9 @@
 	let room = $state(0);
 	const narrow = $derived(room > 0 && room < 1000);
 	let sheet = $state(false);
-	/** When it came and where the press was that brought it (the second press of a double one is neither beside it nor on
-	 * what has come under the hand), and whether for its note. */
+	/** When and where the press was that brought it (the second press of a double one is neither beside it nor on what has
+	 * come under the hand), and whether it came for its note. A press is timed by itself, not by when the page gets to it:
+	 * on a slow device the page is still drawing the panel as the second one comes in. */
 	let came = { when: 0, x: 0, y: 0 };
 	let forNote = false;
 	$effect(() => {
@@ -190,13 +191,13 @@
 	function pick(slug: string, e?: MouseEvent) {
 		picked = slug;
 		if (!narrow) return;
-		if (!sheet) came = { when: performance.now(), x: e?.clientX ?? 0, y: e?.clientY ?? 0 };
+		if (!sheet) came = { when: e?.timeStamp ?? performance.now(), x: e?.clientX ?? 0, y: e?.clientY ?? 0 };
 		sheet = true;
 	}
-	const justCame = () => performance.now() - came.when < 600;
+	const justCame = (e: Event) => e.timeStamp - came.when < 600;
 	function onAgain(e: MouseEvent) {
 		// (a press from the keyboard has no place: its detail is 0)
-		if (!e.detail || !justCame() || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
+		if (!e.detail || !justCame(e) || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
 		e.preventDefault();
 		e.stopPropagation();
 	}
@@ -484,7 +485,7 @@
 			onmousedowncapture={onAgain}
 			onclickcapture={onAgain}
 			onInteractOutside={(e) => {
-				if (justCame()) e.preventDefault();
+				if (justCame(e)) e.preventDefault();
 			}}
 			onOpenAutoFocus={(e) => {
 				if (!forNote) return;

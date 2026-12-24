@@ -19,6 +19,7 @@
 	import SwatchBook from '@lucide/svelte/icons/swatch-book';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import { headersOfChange } from '#lib/board/sending.js';
 	import { BoardStore, LIMIT_MS, SLOW_MS } from '#lib/board/store.svelte.js';
 	import { onePress } from '#lib/board/view/held.js';
 	import { requestKo, type BoardRequest } from '#lib/board/types.js';
@@ -483,6 +484,8 @@
 		sendNote = '';
 		write(now);
 		let there = false;
+		/** What its board said against it. (An answer without that is not the board's: what stands in front of its server gave it.) */
+		let why = '';
 		// (what its board has of the very same is known before it goes: one more there is this one)
 		if (boards[now.to] || (await readBoard(now.to))) {
 			const left: Left = { ...now, known: saying(canvas, now).map((r) => r.id) };
@@ -490,11 +493,16 @@
 			if (writing) keepAsk(canvas, { ...writing, left });
 			there = await fetch(boardApi(left.to), {
 				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				headers: headersOfChange(),
 				body: JSON.stringify({ op: 'request.add', targets: [tasteTarget({ canvas, piece })], text: left.text.trim() }),
 				signal: AbortSignal.timeout(LIMIT_MS)
 			}).then(
-				(res) => res.ok,
+				async (res) => {
+					if (res.ok) return true;
+					const said = (await res.json().catch(() => undefined))?.error;
+					if (typeof said === 'string') why = said;
+					return false;
+				},
 				() => false
 			);
 			if (there) askArrived(canvas, left);
@@ -505,11 +513,15 @@
 			}
 			if (there && ref?.canvas === canvas) sendNote = saidOf(left);
 		}
-		if (!there)
+		if (!there) {
+			const failed = `${sending} 보드에 남기지 못했습니다${why && `(서버의 답: ${why})`}.`;
 			sendNote =
-				ref?.canvas === canvas
-					? `${sending} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`
-					: `${name}에 대한 요청을 ${sending} 보드에 남기지 못했습니다. 쓰던 글은 그 캔버스에 남아 있습니다.`;
+				ref?.canvas !== canvas
+					? `${name}에 대한 요청을 ${failed} 쓰던 글은 그 캔버스에 남아 있습니다.`
+					: why
+						? failed
+						: `${failed} 잠시 뒤에 다시 눌러 주세요.`;
+		}
 		sending = '';
 	}
 

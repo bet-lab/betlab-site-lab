@@ -646,7 +646,9 @@
 				</ul>
 			</nav>
 
-			<div class="min-h-0 flex-1 overflow-y-auto">
+			<!-- (`relative`: what is placed by the box around it stays in what scrolls, and does not make the document as long as
+			     the list) -->
+			<div class="relative min-h-0 flex-1 overflow-y-auto">
 				<!-- Built only while open: its demos and clips stay out of the page on the other tab. -->
 				{#if tab === 'terms'}
 				<div class="mx-auto grid max-w-[1400px] gap-14 px-6 pt-7 pb-24 max-[600px]:px-4">

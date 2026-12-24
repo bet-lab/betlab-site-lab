@@ -51,6 +51,10 @@
 // read and write).
 // The shape is BoardState in src/lib/board/types.ts; the op rules mirror src/lib/board/ops.ts.
 //
+// On the state folder the installer gives the preview's servers (isReal), a change that no person made on a
+// page and no session says it writes down is refused (strayOf in who.mjs): a test's or a script's, sent there
+// by mistake.
+//
 // Before projects there was one board, betlab's, in <stateDir>/board.json. The first start of this
 // version copies it (and its history) to <stateDir>/backup/before-projects-<time>-<pid>-<n>/, puts it in
 // <stateDir>/sites/betlab/, and leaves in the old place a file an older server cannot read as a
@@ -65,8 +69,9 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
-import { historyIn, namesIn, senderOf, whoOf } from './who.mjs';
+import { historyIn, namesIn, senderOf, strayOf, whoOf } from './who.mjs';
 
 const MAX_BODY = 64 * 1024;
 const MAX_TEXT = 4000;
@@ -1858,6 +1863,19 @@ function apply(s, op, now) {
 	return {};
 }
 
+/** Whether a state folder is the one the installer gives the preview's servers (serve/install.sh): the boards people
+ * decide on. Asked at each change, by the folder itself, so a link to it is it too. */
+function isReal(dir) {
+	const [here, real] = [dir, path.join(os.homedir(), 'Library/Application Support/betlab-site')].map((p) => {
+		try {
+			return fs.statSync(p);
+		} catch {
+			return undefined;
+		}
+	});
+	return !!here && !!real && here.dev === real.dev && here.ino === real.ino;
+}
+
 export function createBoardApi(stateDir) {
 	const base = path.resolve(stateDir);
 	fs.mkdirSync(base, { recursive: true });
@@ -2063,6 +2081,8 @@ export function createBoardApi(stateDir) {
 			if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) {
 				throw new BadRequest('content-type must be application/json');
 			}
+			const stray = isReal(base) && strayOf(req.headers, from);
+			if (stray) throw new BadRequest(stray, 403);
 			const buf = await readBody(req);
 			let body;
 			try {

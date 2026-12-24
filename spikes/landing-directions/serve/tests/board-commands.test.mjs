@@ -27,7 +27,7 @@ before(async () => {
 test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누가 언제 정했는지 함께 적는다', async (t) => {
 	const { seed, data } = betlab;
 	// The names of the 시안 tab, and among them one that the project's list does not have.
-	const [shown, { saidOf }, { dayOf }, { compareGroups }, { betlab: project }] = await loadTogether(
+	const [shown, { dayKo, saidOf }, { dayOf }, { compareGroups }, { betlab: project }] = await loadTogether(
 		'src/lib/board/studies.ts',
 		'src/lib/board/families.ts',
 		'src/lib/board/when.ts',
@@ -50,6 +50,7 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	await post(base, { op: 'item', id: 'ref-somewhere', patch: { bucket: 'drop' } });
 	const piece = data.boardElements.find((e) => e.study === kept);
 	await post(base, { op: 'request.add', targets: [plain.slug, piece.id, `${kept}@5.65`, `${kept}@m6`, 'taste:site/hero'], text: '시험 요청' });
+	await post(base, { op: 'request.add', targets: ['zz-none', `${kept}:999`, kept], text: '잘못 적은 이름' });
 
 	const [json, text] = await Promise.all([
 		script('scripts/board/read.mjs', ['betlab', '--json', '--server', `${base}/`]),
@@ -57,7 +58,8 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	]);
 	assert.equal(json.code, 0, json.stderr);
 	const state = JSON.parse(json.stdout);
-	assert.equal(state.rev, 7);
+	assert.equal(state.rev, 8);
+	assert.deepEqual(state.settled, project.settled);
 	assert.equal(state.items[kept].bucket, 'landing', 'the verdict shows though only a like was saved');
 	assert.equal(state.items[kept].like, 1);
 	assert.equal(state.items[moved].bucket, 'drop', 'what was pressed on the board later stands');
@@ -74,7 +76,10 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	assert.equal(text.code, 0, text.stderr);
 	const label = (slug) => data.studyBySlug.get(slug).label.replace(/\s+/g, '');
 	const landing = data.studies.filter((s) => seed[s.slug]?.bucket === 'landing' && s.slug !== moved).length;
-	assert.match(text.stdout, /^# betlab 보드 \(.*rev 7\)$/m);
+	assert.match(text.stdout, /^# betlab 보드 \(.*rev 8\)$/m);
+	const { settled } = project;
+	const line = settled && `정한 시안: **${label(settled.slug)}** ${saidOf(project, settled.slug)} [${dayKo(settled.on)}]`;
+	assert.equal(/^정한 시안: .*$/m.exec(text.stdout)?.[0], line);
 	assert.ok(text.stdout.includes(`### 랜딩 (${landing})\n`));
 	const day = (slug, part) => dayOf(state.who[slug][part].t);
 	// What has no name of its own goes on from whoever is named before it: so a rating's comes before its reasons. (On the
@@ -85,6 +90,8 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	assert.ok(text.stdout.includes(`- **${label(plain.slug)}** ${saidOf(project, plain.slug)} [Hana · ${day(plain.slug, 'bucket')}] — 싫어요 [Duri · ${day(plain.slug, 'like')}] (과함, 산만함)\n`));
 	// What a request holds is called what the board calls it: a study, an element, a place of a page, one of its phone page, a style canvas.
 	assert.ok(text.stdout.includes(`- [대기] r7 (${label(plain.slug)}, ${piece.handle}, ${label(kept)}@5.65, ${label(kept)}@m6.00, 스타일 site/hero): 시험 요청\n`));
+	// One the board does not have is said to be that.
+	assert.ok(text.stdout.includes(`- [대기] r8 (zz-none(보드에 없는 이름), ${kept}:999(보드에 없는 이름), ${label(kept)}): 잘못 적은 이름\n`), text.stdout.split('\n').find((l) => l.includes('r8')));
 });
 
 test('board:read는 읽지 못하면 까닭을 말하고 실패로 끝난다', async (t) => {
@@ -111,7 +118,8 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	const home = folder(t);
 	// a second early: a file's time can be a few milliseconds behind the clock
 	const began = new Date(Date.now() - 1000).toISOString();
-	for (const page of [study, 'board', 'refs', 'taste', 'refs-audience', 'site', 'zz-new', 'zz-new/poc-a', 'zz-new/poc-b/more', 'zz-old'])
+	const candidates = ['poc-b/more', 'poc-a', 'ko/poc-a', 'area/people-b', 'area/people-b/one'].map((page) => `${study}/${page}`);
+	for (const page of [study, `${study}/ko`, `${study}/area`, ...candidates, 'board', 'refs', 'taste', 'refs-audience', 'site', 'zz-new', 'zz-new/poc-a', 'zz-new/poc-b/more', 'zz-old'])
 		put(home, `build/${at}/${page}/index.html`, page);
 	put(home, `build/${at}/zz-media/media/a.jpg`, 'not a page');
 	const by = (branch) => ({ checkout: 'x', branch });
@@ -130,6 +138,9 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	await post(base, { op: 'item', id: 'zz-gone:3', patch: { bucket: 'drop' } });
 	await post(base, { op: 'item', id: 'ref-zz-gone', patch: { bucket: 'drop' } });
 	await post(base, { op: 'item', id: 'zz-cleared', patch: { bucket: null } });
+	await post(base, { op: 'request.add', targets: ['zz-mistyped', study, `${study}@1.00`, 'taste:one', 'zz-gone:3'], text: '요청' });
+	await post(base, { op: 'request.add', targets: ['zz-of-old'], text: '끝난 요청' });
+	await post(base, { op: 'request.set', id: 'r7', patch: { status: 'done' } });
 
 	// a server whose answer is no board
 	const other = http.createServer((_, res) => res.setHeader('content-type', 'application/json').end('{"error":"unknown board"}'));
@@ -152,6 +163,9 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	assert.match(listed[0], /^ {2}zz-new — .* t3\/this-one · 속 쪽 2개$/);
 	assert.match(listed[1], /^ {2}zz-old — .* t3\/this-one$/);
 	assert.match(all.stdout, /저장된 상태에만 남은 이름 2개\n {4}버림: ref-zz-gone zz-gone:3\n/);
+	assert.ok(all.stdout.includes(`\n  ${study} 아래의 후보 쪽 3개: area/people-b poc-a poc-b\n`), all.stdout);
+	assert.match(all.stdout, /\n {2}끝나지 않은 요청이 담은, 보드에 없는 이름 2개: r6 zz-mistyped · r6 zz-gone:3\n/);
+	assert.match(all.stdout, /\n결과: 보드에 없는 쪽 2개 · 남은 이름 4개 — .*\n후보 쪽 3개는 .*알리기만 한다\n$/);
 	assert.equal(line.stdout, '보드에 없는 쪽 2개 — `pnpm board:check --deployed`\n');
 	assert.match(off.stdout, /남은 이름은 확인 못 함 — 서버에 닿지 않는다/);
 	assert.match(off.stdout, /결과: 보드에 없는 쪽 2개 · 남은 이름 0개\(읽지 못한 보드 1곳은 빼고\)/);

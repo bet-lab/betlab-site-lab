@@ -2,7 +2,7 @@
 // panel beside it, the keys that judge it, and versions played side by side.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { harness, sleep, until } from './lib.mjs';
+import { harness, sleep, timedPresses, TOGETHER, until } from './lib.mjs';
 
 const at = (page, name) => page.evaluate((name) => new URLSearchParams(location.search).get(name), name);
 /** The study in the panel. */
@@ -78,7 +78,7 @@ export function studiesTests(engine) {
 	const h = harness(engine);
 	const it = (name, run, options) => test(name, { timeout: 40_000 }, h.with(run, options));
 
-	describe(`${engine}: 시안 · 비교`, { concurrency: 3 }, () => {
+	describe(`${engine}: 시안 · 비교`, { concurrency: TOGETHER }, () => {
 		before(h.open);
 		after(h.close);
 
@@ -384,10 +384,18 @@ export function studiesTests(engine) {
 
 		it(
 			'narrow window: a double press leaves the panel open, and N opens it on its note',
-			async ({ go }) => {
-				const page = await go('?v=studies');
-				await cell(page, 'r1-films').dblclick();
-				await sleep(500);
+			async ({ context, go }) => {
+				const { page, pressedAt } = await timedPresses(context);
+				await go('?v=studies', page);
+				await cell(page, 'r1-films').scrollIntoViewIfNeeded();
+				const { x, y, width, height } = await cell(page, 'r1-films').boundingBox();
+				for (const ms of [5000, 5150]) {
+					await pressedAt(ms);
+					await page.mouse.click(x + width / 2, y + height / 2);
+					await page.locator('[data-study-panel]').waitFor();
+					// (a slow device gets to the second one only once it has drawn the panel)
+					await sleep(700);
+				}
 				assert.equal(await picked(page), 'r1-films');
 				await page.keyboard.press('Escape');
 				await page.locator('[data-study-panel]').waitFor({ state: 'detached' });
@@ -421,8 +429,9 @@ export function studiesTests(engine) {
 
 		it(
 			'narrow window: the second press of a double one does nothing in the panel that has come under it',
-			async ({ go, server }) => {
-				const page = await go('?v=studies');
+			async ({ context, go, server }) => {
+				const { page, pressedAt } = await timedPresses(context);
+				await go('?v=studies', page);
 				await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
 				const panel = page.locator('[data-study-panel]');
 				const close = async () => {
@@ -451,9 +460,11 @@ export function studiesTests(engine) {
 					await close();
 					if (!spot) continue;
 					on += 1;
+					await pressedAt(5000);
 					await page.mouse.click(...spot);
 					await panel.waitFor();
 					await sleep(150);
+					await pressedAt(5150);
 					await page.mouse.click(...spot);
 					await sleep(250);
 					assert.equal(await picked(page), slug);

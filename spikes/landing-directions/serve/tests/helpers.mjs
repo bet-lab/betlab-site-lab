@@ -27,6 +27,9 @@ export function put(dir, rel, content) {
 /** serve.mjs on a port the system picks, stopped when the test ends. Resolves to its address. */
 export const serve = async (t, ...args) => (await start(t, [], args)).base;
 
+/** The same on a machine whose home folder is this one. */
+export const serveFrom = async (t, home, ...args) => (await start(t, [], args, { HOME: home })).base;
+
 /** The same with hold.mjs loaded before it. `so` tells what has happened, `until` waits for some of it. */
 export async function serveHeld(t, ...args) {
 	const { child, base } = await start(t, ['--import', new URL('hold.mjs', import.meta.url).href], args);
@@ -41,8 +44,8 @@ export async function serveHeld(t, ...args) {
 	return { base, so, until };
 }
 
-function start(t, node, args) {
-	const child = spawn(process.execPath, [...node, path.join(app, 'serve/serve.mjs'), '--port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+function start(t, node, args, env = {}) {
+	const child = spawn(process.execPath, [...node, path.join(app, 'serve/serve.mjs'), '--port', '0', ...args], { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
 	t.after(() => child.kill());
 	return new Promise((resolve, reject) => {
 		let out = '';
