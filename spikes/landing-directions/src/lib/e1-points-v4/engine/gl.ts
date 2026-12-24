@@ -593,6 +593,7 @@ export class DotsGL {
 			gl.uniform1f(this.loc(pr, 'uPast'), past);
 			gl.uniform1f(this.loc(pr, 'uMark'), s.mark);
 			gl.uniform1f(this.loc(pr, 'uMarkA'), s.markA);
+			gl.uniform1f(this.loc(pr, 'uMarkGo'), s.markGo);
 		}
 		const mirror = (pr: Prog, m: number) => gl.uniform1f(this.loc(pr, 'uMirror'), m);
 		/** dots found from their number alone */
@@ -668,7 +669,7 @@ export class DotsGL {
 		grain(4, 90, 1, 1, false);
 		grain(5, MANY, 1, 1, false);
 		if (!d.door && t < NIGHT.eight + 2.4) grain(6, MANY * 60, 60, 1, false);
-		if (s.markA > 0.01) grain(7, Math.ceil((l.w + l.h) / 2.6), 1, 1, false);
+		if (s.markGo > 0 && s.markGo < 1) grain(7, 160, 160, 1, false);
 		gl.bindVertexArray(null);
 		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, null);

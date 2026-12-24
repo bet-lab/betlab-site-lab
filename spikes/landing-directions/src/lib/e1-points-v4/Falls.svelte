@@ -12,7 +12,7 @@
 
 	const site = getSite();
 	const words = $derived(say.falls[site.lang]);
-	const names = ['gas', 'flame', 'water', 'radiator', 'room', 'outside', 'power', 'lift'] as const;
+	const names = ['head', 'gas', 'flame', 'loss', 'water', 'radiator', 'room', 'outside', 'power', 'lift'] as const;
 	type Name = (typeof names)[number];
 
 	/** of a hundred parts of what the fuel could do, how many are there at each height; the room's as the reader comes to it */
@@ -45,8 +45,10 @@
 			const front = l.houses[0].at;
 			box.style.setProperty('--right', `${Math.max(0, w - front[0] - front[2]).toFixed(1)}px`);
 			box.style.setProperty('--sky', `${(pump ? x - 8 : x - half * 1.9).toFixed(1)}px`);
+			put(at.head, far, yOf(l, pump ? LEVEL.power : LEVEL.gas));
 			put(at.gas, far, yOf(l, LEVEL.gas));
 			put(at.flame, far, yOf(l, LEVEL.flame));
+			put(at.loss, far, (yOf(l, LEVEL.flame) + l.y[1]) / 2);
 			put(at.water, far, l.y[1]);
 			put(at.radiator, far, l.y[2]);
 			// (clear of the line of the pool's rim)
@@ -70,8 +72,10 @@
 		if (step !== come) step = come;
 		// (each name as the head of the water passes it; what is not true of the second way goes with the fire)
 		const gone = 1 - smooth(dry, dry + 0.7, t), here = (from: number) => smooth(from - 0.1, from + 0.35, t);
+		fade(at.head, Math.max(here(BEAT.pour + 0.2) * gone, here(wire + 0.1)));
 		fade(at.gas, here(BEAT.pour) * gone);
 		fade(at.flame, under ? 0 : here(BEAT.pour + 0.75) * gone);
+		fade(at.loss, here(landings.water + 0.2) * gone);
 		fade(at.water, here(landings.water) * gone);
 		fade(at.radiator, here(landings.radiator) * gone);
 		fade(at.room, here(landings.room));
@@ -120,12 +124,22 @@
 		display: inline-block;
 		width: 2.2em;
 		color: #ff8d7c;
-		font-size: 20px;
+		font-size: 1.25em;
 		font-weight: 500;
 		text-align: right;
 	}
 	.at em {
 		font-style: normal;
+	}
+	/* (what the numbers count stands over them, in their colour) */
+	.head span {
+		margin-top: -2em;
+		color: #ff8d7c;
+	}
+	.loss span {
+		white-space: pre-line;
+		text-align: right;
+		color: rgb(235 230 220 / 0.92);
 	}
 	.brief {
 		display: none;
@@ -145,7 +159,6 @@
 		font-style: normal;
 	}
 	.tell .aside {
-		color: rgb(235 230 220 / 0.84);
 		transition: opacity 0.5s 0.25s;
 	}
 	/* (its line is kept free until the heat has arrived) */
@@ -182,6 +195,8 @@
 	:global(.track.phone) .tell span:not(.aside):lang(en)::after {
 		content: ' ';
 	}
+	:global(.track.phone) .head,
+	:global(.track.phone) .loss,
 	:global(.track.phone) .gas,
 	:global(.track.phone) .radiator,
 	:global(.track.phone) .outside {

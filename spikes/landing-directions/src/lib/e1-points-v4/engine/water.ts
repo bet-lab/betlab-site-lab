@@ -5,22 +5,25 @@
  *  over how many px that fades out round it. */
 export type Hush = { at: [number, number, number, number]; a: number; soft: number };
 /** so many of them at most */
-export const HUSH = 8;
+export const HUSH = 12;
 
 /** The picture goes quiet behind what is written into it. */
 export const hushed = /* glsl */ `
 uniform vec4 uTell[${HUSH}];      // centre and half size of each piece of it …
 uniform vec2 uTellA[${HUSH}];     // … how quiet the picture goes there, and over how many px round it (the first 0 ends the list)
 
-float quiet(vec2 scr) {
+// (what is written wholly under an edge leaves alone what stands over it)
+float quiet(vec2 scr, float edge) {
 	float q = 1.0;
 	for (int i = 0; i < ${HUSH}; i++) {
 		if (uTellA[i].x <= 0.0) break;
+		if (scr.y < edge && uTell[i].y - uTell[i].w > edge) continue;
 		float d = length(max(abs(scr - uTell[i].xy) - uTell[i].zw, 0.0));
 		q *= 1.0 - uTellA[i].x * (1.0 - smoothstep(0.0, uTellA[i].y, d));
 	}
 	return q;
 }
+float quiet(vec2 scr) { return quiet(scr, -1.0e6); }
 `;
 
 /** For whatever has `common` (shaders.ts). */

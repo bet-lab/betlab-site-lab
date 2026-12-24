@@ -28,7 +28,7 @@ const TANK = 0.5;
 /** the hours a car can as well be charged in, and those a tank is filled in (noon: the mildest air for the heat pump) */
 const NIGHT: [number, number] = [0, 6], NOON: [number, number] = [11, 16];
 /** how the day turns out against what was expected (storeys) */
-const TURNED = [0, -1, 0, 0, 0, 0, 1, 0, 0, -1, 1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 1, 0];
+const TURNED = [0, -1, 0, 0, 0, 0, 1, 0, 0, -1, 1, 0, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 1, 0];
 
 type Move = {
 	/** the tower it leaves and the storey it was, the tower it goes to and the storey it becomes */
@@ -298,13 +298,13 @@ const lookOf = (i: number) => KINDS[[0, 3, 1, 4, 0, 2, 3, 1, 0, 4, 1, 3, 0, 1, 4
 /** Every window of every tower at a time of the clock, written into `s.pieces`; returns how many there are.
  *  A piece: its box on the view (x, y, w, h) · where its wall is in the picture (u, v, and how much of it) · its glass: the
  *  look lit and the look dark (u, v each) · the glass inside the piece (x from, to, y from, to; 0…1) · forecast, real,
- *  freshly turned, alpha · how far its walls stand, its hour, depth, seed · its dots across and down, 1 the lamps are out,
- *  x of the near edge of a wall that goes back (0: it faces the eye) */
+ *  freshly turned, alpha · how far its walls stand, its hour, depth, seed · its dots across and down, 1 the lamps are out (and
+ *  2 more for a storey the plan has moved), x of the near edge of a wall that goes back (0: it faces the eye) */
 export function towersAt(s: SkylineState, c: City, t: number, cell: number): number {
 	const { day, cols, pitch, wide, floor, left, water, door } = c, { n, hours, was, plan, real, moves } = day, out = s.pieces;
 	const down = Math.max(2, Math.round(floor / cell)), dots = (w: number) => Math.max(2, Math.round(w / cell));
 	let k = 0;
-	const put = (tower: number, x0: number, w: number, bays: number, y: number, f: number, blue: number, amber: number, flash: number, a: number, walls: number, z: number, near = 0) => {
+	const put = (tower: number, x0: number, w: number, bays: number, y: number, f: number, blue: number, amber: number, flash: number, a: number, walls: number, z: number, near = 0, moved = false) => {
 		if (a <= 0.004 || k + bays > PIECES) return;
 		const { mx, my, lit: share } = lookOf(tower), bay = w / bays, across = dots(bay);
 		for (let i = 0; i < bays; i++) {
@@ -335,7 +335,7 @@ export function towersAt(s: SkylineState, c: City, t: number, cell: number): num
 			out[o + 23] = seed;
 			out[o + 24] = across;
 			out[o + 25] = down;
-			out[o + 26] = hashed(seed + 77) > (near ? 0.36 : share) ? 1 : 0;
+			out[o + 26] = (hashed(seed + 77) > (moved ? 0.94 : near ? 0.36 : share) ? 1 : 0) + (moved ? 2 : 0);
 			out[o + 27] = near;
 		}
 	};
@@ -360,7 +360,7 @@ export function towersAt(s: SkylineState, c: City, t: number, cell: number): num
 			const y = water - (f + 1) * floor, r = f < real[i] ? come(i, f) : 0, gone = f >= real[i] ? come(i, f) : 0;
 			const at = out0 + STAND * (f / Math.max(5, was[i])), b = f < kept ? smooth(at, at + 0.14, t) : 0;
 			const fresh = b * Math.exp(-Math.max(0, t - at) / 0.28) + r * Math.exp(-Math.max(0, s.now / hours - i - 0.4) / 0.5);
-			put(i, x0, w, cols, y, f, b * (1 - r), r, fresh, Math.max(b * (1 - gone), r), r, 0.2);
+			put(i, x0, w, cols, y, f, b * (1 - r), r, fresh, Math.max(b * (1 - gone), r), r, 0.2, 0, f >= was[i] && f < plan[i]);
 			if (r <= 0 || side < 3) continue;
 			if (side < 13) wall(i, from, y, side, floor, 8 + f, r, 0.3, near);
 			else put(i, from, side, side > 28 ? 2 : 1, y, f, 0, r, 0.4 * fresh, r, r, 0.3, near);
@@ -370,7 +370,7 @@ export function towersAt(s: SkylineState, c: City, t: number, cell: number): num
 			const m = moves.find((q) => q.from === i && q.at === f);
 			if (!m) continue;
 			const y = water - (f + 1) * floor, at = out0 + STAND * (f / was[i]), b = smooth(at, at + 0.14, t), off = smooth(m.go, m.go + 0.35, t);
-			put(i, x0, w, cols, y, f, b, 0, b * Math.exp(-Math.max(0, t - at) / 0.28), b * mix(1, 0.34, off), 0, 0.24);
+			put(i, x0, w, cols, y, f, b, 0, b * Math.exp(-Math.max(0, t - at) / 0.28), b * mix(1, 0.44, off), 0, 0.24, 0, t >= m.go);
 		}
 	}
 	for (const m of moves) {
@@ -379,8 +379,8 @@ export function towersAt(s: SkylineState, c: City, t: number, cell: number): num
 		const at0 = lotOf(m.from), at1 = lotOf(m.to), y0 = water - (m.at + 1) * floor, y1 = water - (m.on + 1) * floor, r = m.on < real[m.to] ? come(m.to, m.on) : 0, gone = m.on >= real[m.to] ? come(m.to, m.on) : 0;
 		const land = Math.exp(-Math.max(0, t - m.go - m.fly) / 0.35);
 		// (once the day has come to it, it stands among the storeys of its house)
-		if (r > 0) put(m.to, at1.x0, at1.w, cols, y1, m.on, 1 - r, 0, 0, 1 - r, 0, 0.21);
-		else put(q < 0.5 ? m.from : m.to, mix(at0.x0, at1.x0, q), mix(at0.w, at1.w, q), cols, mix(y0, y1, q) - liftOf(c, m) * 4 * q * (1 - q), q < 0.5 ? m.at : m.on, 1, 0, q < 1 ? smooth(0, 0.12, q) : land, 1 - gone, 0, 0.16);
+		if (r > 0) put(m.to, at1.x0, at1.w, cols, y1, m.on, 1 - r, 0, 0, 1 - r, 0, 0.21, 0, true);
+		else put(q < 0.5 ? m.from : m.to, mix(at0.x0, at1.x0, q), mix(at0.w, at1.w, q), cols, mix(y0, y1, q) - liftOf(c, m) * 4 * q * (1 - q), q < 0.5 ? m.at : m.on, 1, 0, q < 1 ? smooth(0, 0.12, q) : land, 1 - gone, 0, 0.16, 0, true);
 	}
 	// what stands on the roofs of the houses that have come
 	for (let i = 0; i < n && !door; i++) {
@@ -412,7 +412,7 @@ layout(location = 2) in vec4 iLook;    // u, v of the glass: lit, dark
 layout(location = 3) in vec4 iPane;    // where the glass is in it: x from, to, y from, to
 layout(location = 4) in vec4 iHow;     // forecast · real · freshly turned · alpha
 layout(location = 5) in vec4 iMore;    // how far its walls stand · its hour · depth · seed
-layout(location = 6) in vec4 iGrid;    // its dots across and down · 1 the lamps are out · x of the near edge of a wall that goes back (0: it faces the eye)
+layout(location = 6) in vec4 iGrid;    // its dots across and down · 1 the lamps are out, and 2 more: the plan has moved it · x of the near edge of a wall that goes back (0: it faces the eye)
 `;
 /** a wall that goes back gets lower towards the place on the water's edge before which the eye stands */
 const goesBack = /* glsl */ `
@@ -447,13 +447,15 @@ void main() {
 	if (glass) {
 		vec2 at = (p - iPane.xz) / (iPane.yw - iPane.xz);
 		vec3 lit = textureLod(uFace, iLook.xy + at * uGlass, 1.0).rgb, dark = textureLod(uFace, iLook.zw + at * uGlass, 0.0).rgb;
-		float tone = hash(vec2(seed * 0.7, 2.7)), ll = lumOf(lit);
+		float tone = hash(vec2(seed * 0.7, 2.7)), ll = lumOf(lit), moved = step(1.5, iGrid.z), off = iGrid.z - 2.0 * moved;
 		vec3 amber = lit * mix(vec3(1.05, 0.76, 0.45), vec3(1.0, 0.92, 0.79), tone * tone) * mix(0.66, 1.3, hash(vec2(seed * 0.9, 4.0)));
 		// (by day the sky lies on the glass, and the lamps behind it are paler)
 		amber = mix(amber, amber * 0.8 + vec3(0.05, 0.08, 0.11), day);
-		amber = mix(amber, dark * vec3(0.70, 0.84, 1.08) + day * vec3(0.05, 0.08, 0.12), iGrid.z);
-		vec3 blue = mix(vec3(0.13, 0.31, 0.72), vec3(0.50, 0.77, 1.0), ll) * (0.45 + 0.75 * ll) * mix(0.75, 1.2, tone) * mix(1.0, 0.3, iGrid.z);
+		amber = mix(amber, dark * vec3(0.70, 0.84, 1.08) + day * vec3(0.05, 0.08, 0.12), off);
+		vec3 blue = mix(vec3(0.13, 0.31, 0.72), vec3(0.50, 0.77, 1.0), ll) * (0.45 + 0.75 * ll) * mix(0.75, 1.2, tone) * mix(1.0, 0.3, off);
 		col = mix(blue, amber, iHow.y) * (1.0 + 0.9 * iHow.z);
+		// (what the plan has moved is told by its pale light: where it was, and where it went)
+		col = mix(col, vec3(0.86, 0.95, 1.0) * (0.34 + 0.72 * ll), 0.8 * moved * (1.0 - off));
 		col = mix(col, vec3(0.86, 0.95, 1.0) * (0.55 + 0.6 * ll), 0.6 * iHow.z * (1.0 - iHow.y));
 		lum = lumOf(col);
 	} else {
@@ -483,7 +485,7 @@ void main() {
 		dot *= k;
 		al *= 0.8 * exp(-(scr.y - uWater) / ((uRes.y - uWater) * (uRes.y > 1.5 * uRes.x ? 1.05 : 0.61))) * bright * (glass ? 1.0 : 0.5) * mix(1.0, 0.36, smoothstep(1.0, 2.6, k));
 	}
-	al *= quiet(scr);
+	al *= quiet(scr, uWater);
 	if (glass) al *= mix(0.3, 1.0, smoothstep(uNav - 6.0, uNav + 60.0, scr.y));
 	finish(scr, dot, soft, pow(col, vec3(0.8)) * uGain, al * iHow.w * uAlpha, 1.0);
 	gl_Position.z = iMore.z - 0.02;
@@ -613,7 +615,7 @@ void main() {
 			size *= k;
 			al *= 0.6 * bright * exp(-up * 1.5) * mix(1.0, 0.36, smoothstep(1.0, 2.6, k));
 		}
-		finish(scr, size, soft, col * 1.35, al * uGo * uAlpha * quiet(scr), 0.9);
+		finish(scr, size, soft, col * 1.35, al * uGo * uAlpha * quiet(scr, uWater), 0.9);
 		gl_Position.z = 0.9;
 		return;
 	}
@@ -663,7 +665,7 @@ void main() {
 		// (the lines are there as soon as the first lights have arrived)
 		float there = smoothstep(${(BEAT.rise + 0.7).toFixed(2)}, ${(BEAT.rise + 1.7).toFixed(2)}, uWork - 0.2 * b.y);
 		col = mix(cool * 0.62, white, min(1.0, lit * 0.8));
-		al = there * (0.24 + 0.95 * lit) * (1.0 + 1.5 * uLight.x + 0.5 * uLight.y);
+		al = there * (0.17 + 1.02 * lit) * (1.0 + 1.5 * uLight.x + 0.5 * uLight.y);
 		float near = 1.0 - (b.y + q) / 3.0;
 		size *= mix(0.42, 0.68, min(1.0, lit)) * (1.0 + 0.7 * near);
 		al *= 1.0 - 0.3 * near;
@@ -672,7 +674,7 @@ void main() {
 		float lit = alight(a.z, a.w, 0.5), there = smoothstep(${(BEAT.rise + 0.6).toFixed(2)}, ${(BEAT.rise + 1.5).toFixed(2)}, uWork - 0.2 * a.w), t = n * 2.39996, near = 1.0 + 1.3 * (1.0 - a.w / 3.0) * (1.0 - a.w / 3.0), r = sqrt((n + 0.5) / uGrid.x) * mix(2.2, 3.2, min(1.0, lit)) * uK * near;
 		scr = a.xy + vec2(cos(t), sin(t)) * r;
 		col = mix(cool, white * 1.25, min(1.0, 0.25 + lit));
-		al = there * (0.5 + 0.8 * lit) * (1.0 + 0.7 * uLight.x) / near;
+		al = there * (0.32 + 0.98 * lit) * (1.0 + 0.7 * uLight.x) / near;
 		size *= 0.62 * mix(1.0, near, 0.5);
 		soft = 0.4 * (near - 1.0);
 	} else if (uKind < 6.5) {

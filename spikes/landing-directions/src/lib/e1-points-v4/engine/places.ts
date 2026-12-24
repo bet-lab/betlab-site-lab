@@ -227,6 +227,8 @@ export const places: Place[] = [
 			const chance = Math.abs(Math.sin(u * 9127.3 + v * 5311.7) * 43758.5) % 1;
 			// (what the lamps at the two edges throw on the wet ground would light up empty corners)
 			if (v > 0.785) return Math.abs(u - 0.48) + 0.05 * chance > 0.41 && v + 0.04 * chance > 0.89 ? 2 : 1;
+			// (the wall at the end of the room stands open, low and high)
+			if (Math.abs(u - 0.4815) < 0.0115 && ((v > 0.522 && v < 0.568) || (v > 0.713 && v < 0.767))) return 3;
 			if (u < 0.095 || u > 0.472 || v < 0.518 || v > 0.768) return 0;
 			const [a, b, c, d] = SEAT;
 			return chance < Math.exp(-(((u - a) / c) ** 2) - ((v - b) / d) ** 2) ? 0 : 2;

@@ -10,7 +10,7 @@
 	import type { Kind } from './engine/places.js';
 	import { DEPTH, GAP, RINGS } from './engine/store.js';
 	import type { Hush } from './engine/water.js';
-	import { boxOf, fade, onFaces, put } from './written.js';
+	import { boxOf, fade, onFaces, put, unmarked } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.ground[site.lang]);
@@ -49,7 +49,8 @@
 			ends = [l.x - half, l.x + half];
 			// (on either side of the store, over the name and the number; on a phone in the corner under its round)
 			put(at.core, phone ? w - 20 : l.x - (rim + 2) * l.px, yOf(l, phone ? DEPTH - 1.5 : 6.2));
-			put(at.up, l.x + (rim + 2) * l.px, yOf(l, 6.2));
+			// (what comes back up is told when the light has drawn in)
+			put(at.up, l.x + (rim - 1) * l.px, yOf(l, 6.2));
 			put(at.now, l.x, l.y);
 			put(at.from, ends[0], l.y);
 			put(at.to, ends[1], l.y);
@@ -122,6 +123,7 @@
 		onpointermove={(e) => held && from(e)}
 		onpointerup={() => (held = false)}
 		onpointercancel={() => (held = false)}
+		onselectstart={unmarked}
 		onkeydown={onKey}
 	>
 		<i></i>
@@ -145,8 +147,8 @@
 	}
 	.core b {
 		display: block;
-		font-size: 26px;
-		line-height: 32px;
+		font-size: 1.62em;
+		line-height: 1.24;
 		font-weight: 400;
 		letter-spacing: -0.01em;
 		color: #ffcf92;

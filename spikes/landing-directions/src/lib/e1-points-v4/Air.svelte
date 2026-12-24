@@ -68,7 +68,7 @@
 		const roof = pointOf(s, 0.56, 0.21), edge = w - (kind === 'phone' ? 20 : Math.min(112, Math.max(20, w * 0.044)));
 		// (clear of the head line, and on a phone of what stands over the wind)
 		const under = kind === 'phone' && boxes.tell ? boxes.tell[1] + boxes.tell[3] + 18 : 94;
-		const spots: Record<Probe, [number, number]> = { wind: [Math.min(roof[0], edge), Math.max(roof[1], under)], leaves: pointOf(s, 0.442, 0.452), comes: pointOf(s, 0.495, 0.792) };
+		const spots: Record<Probe, [number, number]> = { wind: [Math.min(roof[0], edge), Math.max(roof[1], under)], leaves: pointOf(s, 0.46, 0.452), comes: pointOf(s, 0.495, 0.792) };
 		// (it stands to either side of its point, and on a narrow phone comes no nearer to the edge than the others)
 		if (boxes.comes) spots.comes[0] = Math.min(spots.comes[0], edge - boxes.comes[2]);
 		for (const id of probes) put(at[id], ...spots[id]);
@@ -162,5 +162,9 @@
 	}
 	.hand span {
 		transform: translate(0, -50%);
+	}
+	/* (it does not count: its figures stand as close as letters) */
+	.tell strong {
+		font-variant-numeric: proportional-nums;
 	}
 </style>

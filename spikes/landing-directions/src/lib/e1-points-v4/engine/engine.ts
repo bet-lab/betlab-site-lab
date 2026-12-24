@@ -331,7 +331,7 @@ export class Points {
 				foot: p.def.foot?.[this.kind],
 				spin: mind,
 				hearth: roof ? [roof.lamps, roof.lamps, 0, 0] : earth && [...earth.hearth, earth.down * 0.9],
-				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
+				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0.96 * workA * air.loose] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				fade: stands && 'left' in stands ? [...(p.plate.aspect < 1 ? [0, 0.06, 0.24] : [0.17, 0.283, 0.385]), stands.left] as [number, number, number, number] : undefined,
 				leave: gone && [(gone[0] * v.rect.w - photo.x) / photo.w, (gone[1] * v.rect.w) / photo.w],
 				add: dots,

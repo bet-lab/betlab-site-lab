@@ -931,7 +931,7 @@
 		color: var(--ink);
 	}
 	.words {
-		--name: clamp(30px, 3.5vw, 52px);
+		--name: clamp(30px, min(3.5vw, 6.2vh), 66px);
 		position: absolute;
 		z-index: 3;
 		left: var(--pad);
@@ -988,9 +988,9 @@
 		}
 	}
 	.words p {
-		max-width: 430px;
+		max-width: 24em;
 		margin-top: 14px;
-		font-size: 18px;
+		font-size: clamp(18px, min(1.3vw, 2.1vh), 23px);
 		line-height: 1.45;
 		color: var(--ink-2);
 		text-wrap: pretty;

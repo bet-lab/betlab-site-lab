@@ -208,8 +208,9 @@ const smoother = (x: number) => {
 
 /** seconds on the place's clock: the room's light goes over to its air (from, until), and the view draws back */
 const LOOSE = [0.7, 2.9], BACK = [2.2, 6.5];
-/** and what is written into the picture comes in: the wind, the air that goes out and the air that comes in, what it brings */
-export const BEAT = { wind: 5.6, leaves: 6.1, comes: 6.5, tell: 7.1 };
+/** and what is written into the picture comes in: at the open window as long as it is seen from close by, then where the air
+ *  goes out, the wind, and what the window brings */
+export const BEAT = { comes: 1.7, leaves: 4.7, wind: 5.6, tell: 6.9 };
 /** how far from the person the eye is at first, and where on the view they are (shares of its width and height) */
 const FROM: Record<Kind, number> = { wide: 1.45, phone: 0.95, door: 1 };
 const SPOT: Record<Kind, [number, number]> = { wide: [0.6, 0.47], phone: [0.54, 0.44], door: [0.5, 0.5] };

@@ -342,6 +342,8 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
    to (.tell): the number large, in a colour the picture gives it (--tint), over the line or two that say what it counts.
    Where the pictures stand still the number stands under them (Stage.svelte). */
 :where(.e1v4) .written {
+	/* (it grows with the window: small in a large picture it would be lost) */
+	--note: clamp(16px, min(1.18vw, 2vh), 20px);
 	position: absolute;
 	inset: 0;
 	z-index: 3;
@@ -356,9 +358,9 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	top: 0;
 	width: 0;
 	margin: 0;
-	font-size: 16px;
-	line-height: 24px;
-	font-weight: 450;
+	font-size: var(--note);
+	line-height: 1.5;
+	font-weight: 470;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
@@ -376,6 +378,8 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	pointer-events: auto;
 	cursor: ew-resize;
 	touch-action: pan-y;
+	-webkit-user-select: none;
+	user-select: none;
 	outline: none;
 	-webkit-tap-highlight-color: transparent;
 }
@@ -411,7 +415,7 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	display: block;
 	margin-bottom: 0.14em;
 	font-family: var(--display);
-	font-size: clamp(40px, min(5vw, 8.2vh), 76px);
+	font-size: clamp(40px, min(5vw, 8.2vh), 104px);
 	line-height: 1;
 	font-weight: 330;
 	letter-spacing: -0.03em;
@@ -424,7 +428,7 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 }
 :where(.e1v4) .tell :is(span, small) {
 	display: block;
-	font-size: 18px;
+	font-size: clamp(17px, min(1.3vw, 2.1vh), 23px);
 	line-height: 1.45;
 }
 :where(.e1v4 .written) .tell small {

@@ -63,6 +63,9 @@ export const say = {
 			room: 'the room, 21\u00a0°C',
 			outside: 'outside, 0\u00a0°C',
 			power: 'electricity',
+			/** (over the numbers beside the water, and where they fall the most) */
+			head: 'usefulness left',
+			loss: 'most of it is destroyed\nin the boiler',
 			lift: 'three quarters of the heat\ncomes from outside',
 			brief: 'heat from outside',
 			count: ['', '%'],
@@ -79,6 +82,8 @@ export const say = {
 			room: '방 21\u00a0°C',
 			outside: '바깥 0\u00a0°C',
 			power: '전기',
+			head: '남은 쓸모',
+			loss: '대부분이 보일러에서\n파괴됩니다',
 			lift: '열의 4분의 3은\n바깥에서 옵니다',
 			brief: '바깥에서 온 열',
 			count: ['', '%'],
@@ -92,16 +97,19 @@ export const say = {
 		en: {
 			now: 'Tonight, 22:00',
 			indoors: '21\u00a0°C indoors',
-			mild: 'if the night stays mild',
-			bitter: 'if it turns bitter cold',
+			/** (how warm it still is indoors before the heating comes on) */
+			mild: (c: number) => `${c}\u00a0°C if the night stays mild`,
+			bitter: (c: number) => `${c}\u00a0°C if it turns bitter cold`,
 			heat: (at: string) => `Heating on at ${at}`,
 			slider: 'When the heating comes on',
 			usual: 'as every other night',
 			chosen: (n: number) => `the least energy that keeps ${n} of 100 warm`,
 			late: (n: number) => `too late for ${n} of 100`,
 			early: (m: number) => `${m} min more heating than it takes`,
-			each: 'Each window is one possible morning',
-			one: 'one window for each',
+			/** (the two words stand in the colours of the windows) */
+			each: ['Each window is one possible morning, ', 'warm', ' or ', 'cold', ''],
+			/** (the colours only where a phone has room for them) */
+			one: ['a window for each', ': ', 'warm', ' or ', 'cold'],
 			count: ['', ' of 100'],
 			mean: 'possible mornings reach 20\u00a0°C by 8:00,',
 			cold: (n: number) => `the other ${n} start out cold`,
@@ -111,16 +119,16 @@ export const say = {
 		ko: {
 			now: '오늘 밤 22:00',
 			indoors: '실내 21\u00a0°C',
-			mild: '포근한 밤이면',
-			bitter: '몹시 추운 밤이면',
+			mild: (c: number) => `포근한 밤이면 ${c}\u00a0°C`,
+			bitter: (c: number) => `몹시 추운 밤이면 ${c}\u00a0°C`,
 			heat: (at: string) => `난방 시작 ${at}`,
 			slider: '난방을 켜는 시각',
 			usual: '늘 켜던 시각',
 			chosen: (n: number) => `100번 중 ${n}번을 따뜻하게 하는 가장 적은 에너지`,
 			late: (n: number) => `100번 중 ${n}번은 늦습니다`,
 			early: (m: number) => `필요보다 ${m}분 더 난방합니다`,
-			each: '창 하나가 가능한 아침 하나입니다',
-			one: '창 하나가 아침 하나입니다',
+			each: ['창 하나가 가능한 아침 하나입니다. ', '따뜻한 아침', '과 ', '추운 아침', ''],
+			one: ['창 하나가 아침 하나', ', ', '따뜻함', '과 ', '추움'],
 			count: ['100번 중 ', '번'],
 			mean: '내일 8시에 20\u00a0°C가 됩니다',
 			cold: (n: number) => `나머지 ${n}번은 추운 아침입니다`,
@@ -140,8 +148,10 @@ export const say = {
 			slider: 'Hour of the day',
 			power: (kw: number) => `${kw}\u00a0kW`,
 			share: (n: number) => `${n}%`,
-			mean: 'lower evening peak',
-			how: 'planned a day ahead'
+			/** (the two words stand in the colours of the towers) */
+			each: ['Each tower is one hour,', 'forecast', ' or ', 'real'],
+			mean: 'less power at the busiest hour',
+			how: 'with a plan made a day ahead'
 		},
 		ko: {
 			fore: ['내일의 전력을 한 시간씩,', '신경망이 예측한 모습'],
@@ -153,34 +163,35 @@ export const say = {
 			slider: '하루의 시각',
 			power: (kw: number) => `${kw}\u00a0kW`,
 			share: (n: number) => `${n}%`,
-			mean: '낮아진 저녁 피크',
-			how: '하루 전에 세운 계획으로'
+			each: ['탑 하나가 한 시간입니다.', '예측', '과 ', '실제'],
+			mean: '전력이 가장 몰리는 시각에 덜 씁니다',
+			how: '하루 전에 세운 계획입니다'
 		}
 	},
 	/** what is written into the fourth place: the sun in the sky and the one in the ground, the month, and how much later it warms */
 	ground: {
 		en: {
-			sun: 'summer sun',
+			sun: 'July sun',
 			core: 'the ground',
 			deep: (m: number) => `${m}\u00a0m deep`,
 			up: 'heat comes back up',
 			slider: 'Month of the year',
 			months: ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'],
 			count: (n: number) => `${n} months`,
-			later: ['later, the summer sun', 'warms these rooms'],
+			later: ['later, the July sun', 'warms these rooms'],
 			shared: ['from one heat store under the lawn', 'shared by all four houses'],
 			/** (where the picture stands still, in September) */
 			full: ['in the ground by September,', 'after a summer of sun on four roofs']
 		},
 		ko: {
-			sun: '여름 해',
+			sun: '7월의 해',
 			core: '땅속',
 			deep: (m: number) => `깊이 ${m}\u00a0m`,
 			up: '열이 다시 올라옵니다',
 			slider: '한 해의 달',
 			months: ['4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월', '1월', '2월', '3월'],
 			count: (n: number) => `${n}개월`,
-			later: ['뒤에 여름 햇볕이', '이 방들을 덥힙니다'],
+			later: ['뒤에 7월의 햇볕이', '이 방들을 덥힙니다'],
 			shared: ['네 집이 잔디밭 아래', '열 저장고 하나를 나눠 씁니다'],
 			full: ['9월의 땅속 온도', '여름내 지붕 네 곳에 내린 햇볕으로']
 		}

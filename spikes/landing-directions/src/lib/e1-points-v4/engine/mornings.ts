@@ -71,6 +71,12 @@ export const endOf = (hour: number, mild: boolean) => {
 	return mild ? Math.max(...all) : Math.min(...all);
 };
 
+/** How warm the mildest of the nights has left the room at an hour, and the bitterest, as they run now. */
+export const rangeOf = (s: MorningsState, hour: number): [number, number] => {
+	const k = Math.round((hour / HOURS) * (STEPS - 1)), all = nights.map((_, i) => s.temps[i * STEPS + k]);
+	return [Math.max(...all), Math.min(...all)];
+};
+
 /** The evening before: the thermostat lets the room swing a little. */
 const evening = Float32Array.from({ length: STEPS }, (_, k) => {
 	const t = (k / (STEPS - 1) - 1) * BEFORE;
@@ -196,9 +202,12 @@ export type MorningsState = {
 	/** how many nights have had their answer, and how many of those end warm */
 	told: number;
 	count: number;
-	/** the night that is looked at, and how strongly */
+	/** the night that is looked at: how strongly its thread and its window stand out, and how far its light has come from the
+	 *  one to the other */
 	mark: number;
 	markA: number;
+	markW: number;
+	markGo: number;
 	pieces: Float32Array;
 	fresh: boolean;
 };
@@ -213,6 +222,8 @@ export const newMornings = (): MorningsState => ({
 	count: 0,
 	mark: 0,
 	markA: 0,
+	markW: 0,
+	markGo: 0,
 	pieces: new Float32Array(PIECES * PIECE),
 	fresh: true
 });
@@ -232,8 +243,8 @@ const leadOf = (cols: number) => {
 	}
 	return (leads[cols] = best);
 };
-/** and those it looks at afterwards, one by one */
-const NEXT = 3.4, tour = shuffled(MANY, 21);
+/** and those it looks at afterwards, one by one · how long the light of one is on its way to its window */
+const NEXT = 3.8, tour = shuffled(MANY, 21), PASS = 0.75;
 
 /** The nights and their windows at a time of the clock, on a building with so many windows to a floor. */
 export function morningsAt(s: MorningsState, t: number, cols: number): MorningsState {
@@ -267,15 +278,23 @@ export function morningsAt(s: MorningsState, t: number, cols: number): MorningsS
 		s.said[o + 6] = clamp((t - at + THROUGH) / (THROUGH + 0.35));
 		s.flash[i] = jump ? 0 : s.flash[i] * Math.exp(-Math.max(0, dt) / 0.55);
 	}
-	// one night is followed through the choice; later the look goes from one to the next
-	const from = BEAT.eight + SPREAD + 0.35, to = BEAT.made + 0.9, idle = t - to - 0.6;
-	if (idle < 0 || s.asked !== undefined) {
+	// one night is followed through the choice; later the look goes from one to the next: first its thread, then its light runs
+	// on to its window
+	const look = (from: number, to: number, t: number) => {
+		const gone = 1 - smooth(to - 0.65, to, t);
+		s.markA = smooth(from, from + 0.5, t) * gone;
+		s.markGo = clamp((t - from - 0.35) / PASS);
+		s.markW = smooth(from + 0.35 + 0.8 * PASS, from + 0.6 + 0.8 * PASS, t) * gone;
+	};
+	const idle = t - BEAT.made - 1.5;
+	if (s.asked !== undefined) s.markA = s.markW = s.markGo = 0;
+	else if (idle < 0) {
 		s.mark = leadOf(cols);
-		s.markA = s.asked !== undefined ? 0 : smooth(from, from + 0.5, t) * (1 - smooth(to - 0.2, to + 0.5, t));
+		look(BEAT.eight + SPREAD + 0.2, BEAT.made + 1.4, t);
 	} else {
-		const n = Math.floor(idle / NEXT), f = idle - n * NEXT;
+		const n = Math.floor(idle / NEXT);
 		s.mark = tour[n % MANY];
-		s.markA = smooth(0.1, 0.7, f) * (1 - smooth(NEXT - 0.8, NEXT - 0.15, f));
+		look(0.1, NEXT - 0.15, idle - n * NEXT);
 	}
 	return s;
 }
@@ -332,7 +351,9 @@ export function piecesAt(s: MorningsState, l: Lay, plate: Lattice, at: At, t: nu
 	const asis = (seed: number) => (door ? 0 : 1 - smooth(0, 0.4, t - (BEAT.now - 0.5 + (BEAT.eight - BEAT.now - 0.1) * turnOf[(seed * 7) % MANY])));
 	for (let k = 0; k < MANY; k++) {
 		const c = k % cols, r = Math.floor(k / cols), low = r === rows - 1, i = nightOf[k], o = i * SAID, d = r - more;
-		const lit = glass(...pick(k + 11, low, true)), dark = glass(...pick(k + 29, low, false));
+		// (lit, the rooms of the ground floor look like those over them: its own are far dimmer in the photograph, and a morning
+		// down there counts for as much)
+		const lit = glass(...pick(k + 11, false, true)), dark = glass(...pick(k + 29, low, false));
 		const h = (low ? LOW : 1) * H, hf = (low ? LOW : 1) * by, x = X + (half + c) * W;
 		let box: Box = [x, Y + d * H, W, h], wall = wallOf(half + c, Math.min(6, d)), depth = 0.2, shot = asis(k);
 		if (d < 0) {
@@ -347,7 +368,7 @@ export function piecesAt(s: MorningsState, l: Lay, plate: Lattice, at: At, t: nu
 				depth = 0.6;
 			}
 		}
-		put(box, wall, [...lit, ...dark], low ? paneLow : paneUp, [s.said[o + 1], s.said[o + 2], s.flash[i], sure], [shot, i === s.mark ? s.markA : 0, depth, k], bx, hf);
+		put(box, wall, [...lit, ...dark], low ? paneLow : paneUp, [s.said[o + 1], s.said[o + 2], s.flash[i], sure], [shot, i === s.mark ? s.markW : 0, depth, k], bx, hf);
 	}
 	// where one half slides behind the other: its ground floor
 	if (!wide && fold < 1) for (let c = 0; c < 5; c++) put([X + (c + 5 * fold) * W, Y + 6 * H, W, LOW * H], wallOf(c, 6), [...glass(c, 6), ...glass(c, 6)], paneLow, [0, 0, 0, sure * (1 - smooth(0.92, 1, fold))], [1, 0, 0.4, 400 + c], bx, LOW * by);
@@ -441,8 +462,8 @@ void main() {
 	vec3 shot = textureLod(uFace, uv, 0.0).rgb, col;
 	float al = 1.0, lum;
 	if (glass) {
-		vec2 at = (p - iPane.xz) / (iPane.yw - iPane.xz), size = iWall.w > 0.13 ? uGlass.zw : uGlass.xy;
-		vec3 lit = textureLod(uFace, iLook.xy + at * size, 0.0).rgb, dark = textureLod(uFace, iLook.zw + at * size, 0.0).rgb;
+		vec2 at = (p - iPane.xz) / (iPane.yw - iPane.xz);
+		vec3 lit = textureLod(uFace, iLook.xy + at * (iLook.y > ${GROUND.toFixed(4)} ? uGlass.zw : uGlass.xy), 0.0).rgb, dark = textureLod(uFace, iLook.zw + at * (iLook.w > ${GROUND.toFixed(4)} ? uGlass.zw : uGlass.xy), 0.0).rgb;
 		float tone = hash(vec2(seed, 2.7)), ll = lumOf(lit), say = max(iHow.x, iHow.y);
 		vec3 amber = lit * mix(vec3(1.05, 0.78, 0.47), vec3(1.0, 0.92, 0.79), tone * tone) * mix(0.72, 1.28, hash(vec2(seed, 4.0))) * (1.05 + 1.3 * iHow.z);
 		// (a room that has stayed cold: the same room, in the grey of the morning)
@@ -478,7 +499,7 @@ void main() {
 		dot *= k;
 		al *= 0.74 * exp(-up / (330.0 * uK)) * bright * (glass ? 1.0 : 0.5) * mix(1.0, 0.36, smoothstep(1.0, 2.6, k));
 	}
-	al *= quiet(scr);
+	al *= quiet(scr, uWater);
 	// (a lit window is the brightest thing of the view: behind the names of the head line it goes down further than the rest)
 	if (glass) al *= mix(0.3, 1.0, smoothstep(uNav - 6.0, uNav + 60.0, scr.y));
 	finish(scr, dot, soft, pow(col, vec3(0.8)) * uGain, al * iHow.w * uAlpha, 1.0);
@@ -607,8 +628,8 @@ uniform float uHour;       // the hour the night as a whole has come to
 uniform float uPast;
 uniform float uStart;
 uniform float uMark;
-uniform float uMarkA;
-uniform float uKind;       // 0 sky · 1 the water's edge · 2 the warmth of the heating · 3 beads · 4 now · 5 the threads' heads · 6 their light on its way to the windows · 7 the way of the one looked at
+uniform float uMarkGo;
+uniform float uKind;       // 0 sky · 1 the water's edge · 2 the warmth of the heating · 3 beads · 4 now · 5 the threads' heads · 6 their light on its way to the windows · 7 that of the one looked at
 uniform vec2 uGrid;        // the sky's cells across and down
 uniform float uCell;
 uniform float uDot;
@@ -654,7 +675,7 @@ void main() {
 			size *= k;
 			al *= 0.6 * bright * exp(-up * 1.5) * mix(1.0, 0.36, smoothstep(1.0, 2.6, k));
 		}
-		finish(scr, size, soft, col * 1.35, al * uGo * uAlpha * quiet(scr), 0.9);
+		finish(scr, size, soft, col * 1.35, al * uGo * uAlpha * quiet(scr, uWater), 0.9);
 		return;
 	}
 	if (uKind < 1.5) {
@@ -704,24 +725,19 @@ void main() {
 		finish(scr, id < 1.0 ? 9.0 * uK : uDot * 0.8, id < 1.0 ? 0.25 : 0.0, vec3(1.0, 0.88, 0.70), on * (id < 1.0 ? 1.0 : 0.5 * (1.0 - r / (24.0 * uK)) * (0.7 + 0.3 * sin(uTime * 1.4 + r3 * 20.0))) * uAlpha, 1.0);
 		return;
 	}
-	if (uKind > 6.5) {
-		// the way from the thread that is looked at to its window
-		int i = int(uMark + 0.5);
-		vec3 p = through(i, id * 2.6);
-		if (id * 2.6 > p.z) { cull(); return; }
-		finish(p.xy + (vec2(r1, r2) - 0.5) * 0.9, uDot * mix(0.55, 0.85, r3), 0.0, vec3(1.0, 0.97, 0.92), 0.95 * uMarkA * uAlpha, 1.0);
-		return;
-	}
 	if (uKind > 5.5) {
-		// a streak of light runs through the frame to each window as its night has come to eight o'clock
-		int i = int(floor(id / uGrid.x));
-		float n = mod(id, uGrid.x) / uGrid.x, go = said(i, 6);
+		// a streak of light runs through the frame to each window as its night has come to eight o'clock, and later once more to
+		// that of the night that is looked at
+		// (on a phone, where that way is short and runs along the building, it is a thin one)
+		bool one = uKind > 6.5;
+		int i = one ? int(uMark + 0.5) : int(floor(id / uGrid.x));
+		float n = mod(id, uGrid.x) / uGrid.x, go = one ? uMarkGo : said(i, 6), slim = one ? step(uRes.x, uRes.y * 0.7) : 0.0;
 		if (go <= 0.0 || go >= 1.0) { cull(); return; }
 		vec3 end = through(i, 0.0);
-		float head = end.z * 1.25 * go, s = head - n * (70.0 + 0.3 * end.z) * smoothstep(0.0, 0.25, go);
-		if (s < 0.0 || s > end.z) { cull(); return; }
+		float head = end.z * 1.25 * go, s = head - n * (one ? mix(90.0, 40.0, slim) * uK + mix(0.45, 0.3, slim) * end.z : 70.0 + 0.3 * end.z) * smoothstep(0.0, 0.25, go);
+		if (s < 0.0 || s > end.z || (slim > 0.5 && r3 > 0.5)) { cull(); return; }
 		vec3 p = through(i, s);
-		finish(p.xy + (vec2(r1, r2) - 0.5) * 1.6, uDot * mix(1.15, 0.6, n), 0.1, mix(vec3(1.0, 0.95, 0.86), vec3(0.95, 0.80, 0.60), n) * 1.25, (1.0 - n) * (1.0 - n) * uAlpha, 1.0);
+		finish(p.xy + (vec2(r1, r2) - 0.5) * 1.6, uDot * mix(1.15, 0.6, n) * (one ? mix(1.25, 0.62, slim) : 1.0), 0.1, mix(vec3(1.0, 0.95, 0.86), one ? vec3(1.0, 0.93, 0.82) : vec3(0.95, 0.80, 0.60), n) * 1.25, (1.0 - n) * (1.0 - n) * uAlpha, 1.0);
 		return;
 	}
 	// the head of each thread while it runs

@@ -6,35 +6,44 @@
 	import { say } from './copy.js';
 	import { smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
-	import { BEAT, CHOSEN, endOf, ENOUGH, hourFrom, layOf, MANY, REACH, SPREAD, USUAL, warmWith, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
+	import type { Rect } from './engine/gl.js';
+	import { BEAT, CHOSEN, endOf, ENOUGH, hourAt, hourFrom, layOf, MANY, REACH, rangeOf, SPREAD, USUAL, warmWith, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
 	import type { Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
-	import { boxOf, fade, onFaces, put } from './written.js';
+	import { boxOf, fade, onFaces, put, unmarked } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.mornings[site.lang]);
 	/** the hour moves in steps of five minutes */
 	const STEP = 1 / 12;
-	const MILD = 4.4, BITTER = 5.2, mild = endOf(MILD, true), bitter = endOf(BITTER, false), before = warmWith(USUAL);
+	const MILD = 3.6, BITTER = 5.2, mild = endOf(MILD, true), bitter = endOf(BITTER, false), before = warmWith(USUAL);
+	/** the hours of the night that are written along the water (h after 22:00) */
+	const HOURLY = [2, 4, 6, 8];
+	/** (to the minute: while the hour moves, the count beside it is that of this very minute) */
 	const clock = (hour: number) => {
-		const m = Math.round(((22 + hour) % 24) * 12) * 5;
-		return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`;
+		const m = Math.round((22 + hour) * 60) % 1440;
+		return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 	};
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), track = $state<HTMLElement>();
 	let at: Record<'now' | 'mild' | 'bitter' | 'heat' | 'eight' | 'each', HTMLElement | undefined> = $state({ now: undefined, mild: undefined, bitter: undefined, heat: undefined, eight: undefined, each: undefined });
+	let hours: HTMLElement[] = $state([]);
 	let count = $state(0), start = $state(0), asked = $state(false), stage = $state<'usual' | 'moves' | 'made'>('usual');
+	/** how warm the mildest and the bitterest night have left the room when the heating comes on (°C) */
+	let least = $state([19, 13]);
 	const note = $derived.by(() => {
 		if (asked) return count < ENOUGH ? words.late(MANY - count) : start < CHOSEN - STEP / 2 ? words.early(Math.round((CHOSEN - start) * 12) * 5) : words.chosen(ENOUGH);
 		return stage === 'usual' ? words.usual : stage === 'made' ? words.chosen(ENOUGH) : '';
 	});
 
 	let told: MorningsState | undefined, lay: Lay | undefined, key = '', seat: Hush['at'] = [0, 0, 0, 0], held = false;
+	/** which of the hours have room over the place's name */
+	let free: boolean[] = [];
 	onFaces(() => (key = ''));
 
-	/** Puts everything where the nights are on a view of this size; `a`: how far the place is there at all. Returns the box of
-	 *  the number under the building, for the picture to go quiet behind it. */
-	export function show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind) {
+	/** Puts everything where the nights are on a view of this size; `a`: how far the place is there at all, `name`: where its name
+	 *  stands. Returns the box of the number under the building, for the picture to go quiet behind it. */
+	export function show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind, name?: Rect) {
 		const s = (told = eng?.told.nights);
 		if (!box) return;
 		if (!s || a <= 0.02) {
@@ -61,13 +70,22 @@
 				track.style.top = `${lay.water}px`;
 			}
 			if (tell) seat = boxOf(tell, box);
+			free = HOURLY.map((hour, i) => {
+				put(hours[i], xOf(lay as Lay, hour), (lay as Lay).water);
+				const [x, y, across, high] = hours[i] && box ? boxOf(hours[i], box) : [0, 0, 0, 0];
+				return !name || y + high < name.y - 2 || x - across > name.x + name.w + 12;
+			});
 			key = now;
 		}
 		const t = s.clock, x = xOf(lay, s.start);
 		put(at.heat, x, lay.water);
 		track?.style.setProperty('--at', `${(x - xOf(lay, REACH[0])).toFixed(1)}px`);
 		if (count !== s.count) count = s.count;
-		if (Math.abs(start - s.start) > 0.004) start = s.start;
+		if (Math.abs(start - s.start) > 0.004) {
+			start = s.start;
+			const now = rangeOf(s, start).map(Math.round);
+			if (now[0] !== least[0] || now[1] !== least[1]) least = now;
+		}
 		if (asked !== (s.asked !== undefined)) asked = s.asked !== undefined;
 		const is = t < BEAT.choice + 0.25 ? 'usual' : t < BEAT.made - 0.35 ? 'moves' : 'made';
 		if (stage !== is) stage = is;
@@ -76,6 +94,8 @@
 		fade(at.bitter, smooth(3.9, 4.6, t));
 		fade(at.heat, smooth(4.1, 4.6, t));
 		fade(track, smooth(4.1, 4.6, t));
+		const come = hourAt(t);
+		HOURLY.forEach((hour, i) => fade(hours[i], kind !== 'phone' && free[i] ? 0.72 * smooth(hour - 0.3, hour + 0.5, come) : 0));
 		fade(at.eight, smooth(BEAT.eight - 0.6, BEAT.eight - 0.1, t));
 		fade(at.each, smooth(BEAT.eight, BEAT.eight + 0.5, t));
 		// (the number is there once every night has had its answer: before, it would be half a count)
@@ -107,11 +127,14 @@
 
 <div class="written" bind:this={box}>
 	<p class="at now" bind:this={at.now}><span>{words.now}</span><small>{words.indoors}</small></p>
-	<p class="at mild" bind:this={at.mild}><small>{words.mild}</small></p>
-	<p class="at bitter" bind:this={at.bitter}><small>{words.bitter}</small></p>
+	<p class="at mild" bind:this={at.mild}><small>{words.mild(least[0])}</small></p>
+	<p class="at bitter" bind:this={at.bitter}><small>{words.bitter(least[1])}</small></p>
+	{#each HOURLY as hour, i (hour)}
+		<p class="at hour" aria-hidden="true" bind:this={hours[i]}><small>{clock(hour)}</small></p>
+	{/each}
 	<p class="at heat" bind:this={at.heat}><span><em>{words.heat(clock(start))}</em><small>{note}</small></span></p>
 	<p class="at eight" bind:this={at.eight}><span>{words.eight}</span></p>
-	<p class="at each" bind:this={at.each}><span>{words.each}</span></p>
+	<p class="at each" bind:this={at.each}><span>{@render coloured(words.each)}</span></p>
 	<div
 		class="track"
 		role="slider"
@@ -126,6 +149,7 @@
 		onpointermove={(e) => held && from(e)}
 		onpointerup={() => (held = false)}
 		onpointercancel={() => (held = false)}
+		onselectstart={unmarked}
 		onkeydown={onKey}
 	>
 		<i></i>
@@ -133,22 +157,40 @@
 	<p class="tell" style:--tint="#ffcf92" bind:this={tell}>
 		<strong class:all={count === MANY}>{words.count[0]}<b>{count}</b>{words.count[1]}</strong>
 		<span>{words.mean}</span>
-		<small class="aside">{count < ENOUGH ? words.cold(MANY - count) : words.up(before, clock(USUAL))}</small>
-		<small class="brief">{words.one}</small>
+		<small class="aside" class:cold={count < ENOUGH}>{count < ENOUGH ? words.cold(MANY - count) : words.up(before, clock(USUAL))}</small>
+		<small class="brief"><span>{words.one[0]}</span><span>{@render coloured(words.one.slice(1))}</span></small>
 	</p>
 </div>
+
+{#snippet coloured([a, warm, b, cold, c]: readonly string[])}{a}<em class="warm">{warm}</em>{b}<em class="cold">{cold}</em>{c ?? ''}{/snippet}
 
 <style>
 	/* what is written stands off its point: over it, or to its left */
 	.now {
-		margin: -74px 0 0 -4px;
+		margin: calc(-3em - 26px) 0 0 -4px;
 	}
 	.mild {
-		margin: -48px 0 0 0;
+		margin: calc(-1.5em - 24px) 0 0 0;
 	}
 	.bitter > *,
 	.eight > * {
 		transform: translateX(-100%);
+	}
+	/* (what is said of the windows stands in their colours) */
+	.warm {
+		font-style: normal;
+		color: #ffcf92;
+	}
+	.cold,
+	.tell .cold {
+		font-style: normal;
+		color: #9fc6ff;
+	}
+	.hour {
+		margin-top: 10px;
+	}
+	.hour > * {
+		transform: translateX(-50%);
 	}
 	.bitter {
 		margin: 16px 0 0 -10px;
@@ -166,7 +208,7 @@
 	}
 	.heat small {
 		display: block;
-		min-height: 24px;
+		min-height: 1.5em;
 	}
 	.eight {
 		margin: 10px 0 0 -2px;
@@ -186,8 +228,18 @@
 	.brief {
 		display: none;
 	}
+	/* (one line: what does not fit beside the building falls to a second one, which is not seen) */
 	:global(.track.phone) .brief {
-		display: block;
+		display: flex;
+		flex-wrap: wrap;
+		max-width: calc(var(--left) - var(--pad) - 4px);
+		height: 1.38em;
+		overflow: hidden;
+	}
+	:global(.track.phone) .brief span {
+		flex: none;
+		max-width: none;
+		white-space: pre;
 	}
 	/* (no wider than the sky beside the building: --em is how long the number is in its own size) */
 	:global(.track.phone) .tell strong {
