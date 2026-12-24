@@ -421,7 +421,7 @@
 					{@const on = current?.version.slug === v.slug}
 					{@const b = bucketOf(v)}
 					{@const same = !firstOfRound[i + 1] && i + 1 < families.length && (i + 1) % (cols || 1) !== 0}
-					<li class="group/cell min-w-0" data-study-card={v.slug} data-family={f.key}>
+					<li class="group/cell @container/cell min-w-0" data-study-card={v.slug} data-family={f.key}>
 						<div class="mb-1 flex h-4 items-center gap-1.5 text-xs leading-none whitespace-nowrap" aria-hidden={!firstOfRound[i]} data-round>
 							{#if firstOfRound[i]}<b class="font-semibold">{f.round}차</b><span class="text-muted-foreground">{roundDays.get(f.round)}</span>
 							{:else if i % (cols || 1) === 0}<span class="text-muted-foreground">{f.round}차</span>{/if}
@@ -446,22 +446,24 @@
 								{#if b && corner[b]}<span aria-hidden="true" class={cn('absolute top-0 left-0 size-3.5 rounded-tl-md', corner[b])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}
 								{#if v.slug === settled}<span aria-hidden="true" class="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 text-xs leading-[18px] font-medium text-brand-foreground">정한 시안</span>{/if}
 							</button>
-							<div class="mt-[5px] flex h-4 items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap tabular-nums">
+							<div class="mt-[5px] flex h-4 items-center text-[12px] leading-4 whitespace-nowrap tabular-nums">
 								{#each f.versions as x, n (x.slug)}
 									{@const own = bucketOf(x)}
-									<!-- (from the keyboard: Shift with ← →, or the panel's list; to the hand it is as tall as the room around it) -->
+									<!-- (from the keyboard: Shift with ← →, or the panel's list; to the hand it is as tall as the room around it, and
+									     wide enough to be hit) -->
 									<button
 										type="button"
 										tabindex={-1}
 										aria-current={x.slug === v.slug ? 'true' : undefined}
-										class={cn('relative rounded-sm outline-none after:absolute after:-inset-x-[3px] after:-inset-y-1 hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
+										class={cn('relative min-w-6 shrink-0 rounded-sm pr-1.5 text-left outline-none after:absolute after:inset-x-0 after:-inset-y-1 hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
 										aria-label="{x.label}{own ? `, ${bucketKo[own]}` : ''}"
 										onclick={(e) => pick(x.slug, e)}
 										data-version-pick={x.slug}
 										>{#if own && corner[own] && x.slug !== v.slug}<span class={cn('mr-[3px] inline-block size-2', corner[own])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</button
 									>
 								{/each}
-								{#if v.round !== f.round}<span class="ml-auto text-muted-foreground">{v.round}차</span>{/if}
+								<!-- (beside four versions a small cell has no room for it; the panel says it too) -->
+								{#if v.round !== f.round}<span class={cn('ml-auto text-muted-foreground', f.versions.length > 3 && '@max-[136px]/cell:hidden')}>{v.round}차</span>{/if}
 							</div>
 							<p class="line-clamp-2 text-xs leading-[15px] text-balance text-muted-foreground" title={f.title}>{whole(f.title)}</p>
 						</div>

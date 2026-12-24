@@ -127,6 +127,24 @@ export function studiesTests(engine) {
 			await until('without a filter it is the settled one', async () => (await picked(page).catch(() => '')) === settled);
 		});
 
+		it('grid: the versions under a picture are wide enough to be hit, and none lies over another', async ({ go }) => {
+			const page = await go('?v=studies');
+			for (const width of [1440, 870]) {
+				await page.setViewportSize({ width, height: 900 });
+				await cell(page, 'b3-cinematic-v9').waitFor();
+				await sleep(200);
+				const wrong = await page.evaluate(() =>
+					[...document.querySelectorAll('[data-version-pick]')].flatMap((x) => {
+						const { left, right, top, bottom } = x.getBoundingClientRect();
+						// (a point is looked up at the whole pixel nearest to it: a pixel in from each end is its own)
+						const hits = (at) => x.contains(document.elementFromPoint(at, (top + bottom) / 2));
+						return right - left >= 24 && hits(left + 1) && hits(right - 1) ? [] : [`${x.dataset.versionPick}: ${(right - left).toFixed(1)}`];
+					})
+				);
+				assert.deepEqual(wrong, [], `${width}`);
+			}
+		});
+
 		it('grid: every study in the window', async ({ go }) => {
 			const page = await go('?v=studies');
 			await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
