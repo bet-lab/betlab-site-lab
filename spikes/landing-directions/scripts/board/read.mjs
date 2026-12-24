@@ -5,7 +5,8 @@
 //   pnpm board:read <project> [--server <address>] [--json]
 //
 // Prints the Markdown the board's export button copies, or with --json the merged state (every entry,
-// the references' `ref-…` too). Reads from --server, SPIKE_SERVER, or this machine's preview server.
+// the references' `ref-…` too, and in `who` whoever decided each). Reads from --server, SPIKE_SERVER, or
+// this machine's preview server. Either names people: keep it out of what is public (commits, pull requests).
 import { parseArgs } from 'node:util';
 import { hubRegistry, kindOf, loadTogether, run, savedBoard, serverOf } from './lib.mjs';
 
@@ -31,22 +32,26 @@ run(async () => {
 	const kind = await kindOf(id);
 	const state = await savedBoard(serverOf(values.server), kind, id);
 
-	const [projects, shown, { withSeed }, { boardMarkdown }, { compareGroups }] = await loadTogether(
+	const [projects, shown, { withSeed }, { handsOf }, { boardMarkdown }, { compareGroups }] = await loadTogether(
 		`src/lib/board/projects/${id}.ts`,
 		'src/lib/board/studies.ts',
 		'src/lib/board/merge.ts',
+		'src/lib/board/hands.ts',
 		'src/lib/board/exportMd.ts',
 		'src/lib/compare/registry.ts'
 	);
 	const project = Object.values(projects).find((p) => p?.id === id && p.data);
 	const item = (name) => withSeed(project.seed[name], state.items[name]);
+	const hands = (name) => handsOf(project.seed[name], state.items[name], state.who?.[name]);
 	if (values.json) {
-		const names = new Set([...Object.keys(project.seed), ...Object.keys(state.items)]);
-		console.log(JSON.stringify({ ...state, items: Object.fromEntries([...names].map((n) => [n, item(n)])) }, null, '\t'));
+		const names = [...new Set([...Object.keys(project.seed), ...Object.keys(state.items)])];
+		const of = (what) => Object.fromEntries(names.map((n) => [n, what(n)]));
+		// (`me` is how the server calls whoever asked: this command)
+		console.log(JSON.stringify({ ...state, items: of(item), who: of(hands), me: undefined }, null, '\t'));
 	} else {
 		// (with the stories of the 비교 tab, as the page has them: they hold the studies' names)
 		shown.useProject(project, compareGroups[id]);
 		// (console.log, unlike a write of our own, takes it calmly when the reader stops early: `| head`)
-		console.log(boardMarkdown(state, item).replace(/\n$/, ''));
+		console.log(boardMarkdown(state, item, hands).replace(/\n$/, ''));
 	}
 });

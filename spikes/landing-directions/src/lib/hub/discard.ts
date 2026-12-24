@@ -44,7 +44,7 @@ export function droppedJudged(store: BoardStore, sites: JudgeSite[], groups: Jud
 			id: s.id,
 			title: s.name,
 			sub: [kind, groups.find((g) => g.id === s.group)?.name, s.linkText ? '' : host(s.url)].filter(Boolean).join(' · '),
-			at: store.item(s.id).bt,
+			by: store.hands(s.id).bucket,
 			poster: s.poster
 		}));
 }
