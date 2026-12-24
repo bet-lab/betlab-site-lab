@@ -113,6 +113,7 @@
 		box-sizing: border-box;
 		cursor: pointer;
 		list-style: none;
+		-webkit-tap-highlight-color: rgb(29 34 40 / 0.07);
 	}
 	summary::-webkit-details-marker {
 		display: none;
