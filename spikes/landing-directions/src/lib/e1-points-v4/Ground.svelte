@@ -1,6 +1,7 @@
 <script lang="ts">
 	// What is written into the fourth place (engine/earth.ts): whose sun it is, how warm the ground under the lawn has become,
-	// and in winter what lifts that warmth, and how many months later it is in the floors. The year can be moved along the line
+	// and in winter how cold it is outside, how far a heat pump lifts that warmth, how warm it is in the rooms, and how many
+	// months later that is. Each stands by the thing it speaks of. The year can be moved along the line
 	// of the ground, by hand or with the keyboard: the sun, the rain and the snow, the ground and the houses answer at once.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
@@ -15,18 +16,19 @@
 	const site = getSite();
 	const words = $derived(say.ground[site.lang]);
 	/** the year moves in steps of a quarter of a month; it runs from the first of April to the end of March */
-	const STEP = 0.25, YEAR = 12;
+	const STEP = 0.25, YEAR = 12, JUNE = 2, SEPTEMBER = 5;
 	/** how quiet the picture goes behind each piece of writing */
-	const QUIET: Record<string, number> = { sun: 0.75, core: 0.6, up: 0.6, now: 0.42, from: 0.7, to: 0.7, tell: 0.8 };
-	type Name = 'sun' | 'core' | 'up' | 'now' | 'from' | 'to';
+	const QUIET: Record<string, number> = { sun: 0.75, core: 0.5, up: 0.6, rooms: 0.6, out: 0.6, now: 0.3, from: 0.4, to: 0.4, tell: 0.8 };
+	type Name = 'sun' | 'core' | 'up' | 'rooms' | 'out' | 'now' | 'from' | 'to';
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), track = $state<HTMLElement>();
 	const at: Partial<Record<Name, HTMLElement>> = $state({});
-	let month = $state(0), core = $state(0), later = $state(6);
+	let month = $state(0), core = $state(0), later = $state(6), outside = $state(0), inside = $state(21);
 	const monthOf = (m: number) => Math.min(YEAR - 1, Math.floor(m + 0.02));
 	const name = $derived(words.months[monthOf(month)]);
+	const degrees = (n: number) => `${n < 0 ? '\u2212' : ''}${Math.abs(n)}\u00a0°C`;
 
-	let told: EarthState | undefined, lay: Lay | undefined, ends = [0, 0], key = '', held = false;
+	let told: EarthState | undefined, lay: Lay | undefined, ends = [0, 0], key = '', held = false, beside = false;
 	const cue = cues();
 	const boxes: Record<string, Hush['at']> = {};
 	onFaces(() => (key = ''));
@@ -43,6 +45,8 @@
 		fade(box, a);
 		const phone = kind === 'phone', warm = Math.round(coreAt(s.now)), n = Math.max(5, monthOf(s.now) - monthOf(JULY));
 		if (core !== warm) core = warm;
+		if (outside !== Math.round(s.air[0])) outside = Math.round(s.air[0]);
+		if (inside !== Math.round(s.air[3])) inside = Math.round(s.air[3]);
 		if (later !== n) later = n;
 		if (Math.abs(month - s.now) > 0.02) month = s.now;
 		const now = `${w} ${h} ${kind} ${site.lang} ${later}`;
@@ -57,6 +61,10 @@
 			// house, or under the lawn, clear of the months)
 			const foot = l.x + (GAP * RINGS + 0.4) * l.px + 24, air = Math.min(l.x + 0.34 * l.f, w - 20) - foot > wide(at.up) + 24;
 			put(at.up, air ? foot : Math.min(l.x + (rim - 0.6) * l.px, w - 64 - wide(at.up)), air ? l.y - 44 : l.y + 92);
+			// (over it the rooms, by the middle one of the storeys; and between the two houses the air they stand in)
+			beside = w - 16 - foot > wide(at.rooms);
+			put(at.rooms, foot, l.y - 0.083 * l.f);
+			put(at.out, l.x, l.y - 0.083 * l.f);
 			put(at.now, l.x, l.y);
 			put(at.from, ends[0], l.y);
 			put(at.to, ends[1], l.y);
@@ -68,10 +76,11 @@
 		}
 		// the sun carries its name along, the hand of the year the month
 		const l = lay, t = s.clock, x = ends[0] + ((ends[1] - ends[0]) * s.now) / YEAR, y = s.sun[0], half = boxes.now?.[2] ?? 30;
-		// (under it, in the dark between the two houses)
-		put(at.sun, l.x, y + l.sun[2] * 1.7);
+		// (under it and its light, in the dark between the two houses)
+		const under = Math.min(y + l.sun[2] * 3.3, l.y - 26);
+		put(at.sun, l.x, under);
 		put(at.now, x, l.y);
-		if (boxes.sun) [boxes.sun[0], boxes.sun[1]] = [l.x, y + l.sun[2] * 1.7];
+		if (boxes.sun) [boxes.sun[0], boxes.sun[1]] = [l.x, under];
 		if (boxes.now) boxes.now[0] = x;
 		track?.style.setProperty('--at', `${(x - ends[0]).toFixed(1)}px`);
 		cue.tick(s.run);
@@ -79,16 +88,18 @@
 		const set = t >= BEAT.spring + 0.3, hand = s.hand > 0.5, winter = s.now >= 7.7 && s.now < 11.4, come = cue.of('come', set);
 		fade(track, come);
 		const there: Record<string, number> = {
-			sun: fade(at.sun, cue.of('sun', set && s.now >= 1 && s.now < 5.4)),
+			sun: fade(at.sun, cue.of('sun', set && s.now >= JUNE && s.now < SEPTEMBER - 0.1)),
 			core: fade(at.core, come),
+			out: fade(at.out, cue.of('out', winter)),
 			up: fade(at.up, phone ? 0 : cue.of('up', winter && (hand || t >= BEAT.foot))),
+			rooms: fade(at.rooms, beside && !phone ? cue.of('rooms', winter && (hand || t >= BEAT.rooms - 0.9)) : 0),
 			now: fade(at.now, come),
 			from: fade(at.from, cue.of('from', set && x - half - ends[0] > 54)),
 			to: fade(at.to, cue.of('to', set && ends[1] - x - half > 54)),
 			// (once the floors it speaks of are warm)
 			tell: fade(tell, cue.of('tell', winter && (hand || t >= BEAT.winter)))
 		};
-		return Object.entries(there).filter(([id, k]) => k > 0.02 && boxes[id]?.[2]).map(([id, k]) => ({ at: boxes[id], a: QUIET[id] * k * a, soft: id === 'now' ? 40 : phone ? 22 : id === 'tell' ? 110 : 30 }));
+		return Object.entries(there).filter(([id, k]) => k > 0.02 && boxes[id]?.[2]).map(([id, k]) => ({ at: boxes[id], a: QUIET[id] * k * a, soft: id === 'now' ? 64 : phone ? 26 : id === 'tell' ? 110 : id === 'core' ? 76 : id === 'from' || id === 'to' ? 56 : 30 }));
 	}
 
 	const ask = (m: number) => {
@@ -115,8 +126,10 @@
 
 <div class="written" bind:this={box}>
 	<p class="at sun" bind:this={at.sun}><span>{words.sun}</span></p>
-	<p class="at core" bind:this={at.core}><span>{words.core} <b>{core} °C</b></span></p>
-	<p class="at up" bind:this={at.up}><span>{words.up[0]} <br />{words.up[1]}<b>{LIFTED} °C</b>{words.up[2]}</span></p>
+	<p class="at core" bind:this={at.core}><span>{words.core} <b class:cold={core < 14}>{core} °C</b></span></p>
+	<p class="at out" bind:this={at.out}><span>{words.out} <b>{degrees(outside)}</b></span></p>
+	<p class="at up" bind:this={at.up}><span>{words.up[0]} <b>{words.up[1](degrees(LIFTED))}</b></span></p>
+	<p class="at rooms" bind:this={at.rooms}><span>{words.rooms} <b>{degrees(inside)}</b></span></p>
 	<p class="at end" bind:this={at.from}><small>{words.months[0]}</small></p>
 	<p class="at end" bind:this={at.to}><small>{words.months[YEAR - 1]}</small></p>
 	<p class="at now" bind:this={at.now}><span>{name}</span></p>
@@ -150,12 +163,24 @@
 	.sun span {
 		transform: translate(-50%, -50%);
 	}
-	.up span {
+	.up span,
+	.rooms span {
 		transform: translateY(-50%);
 	}
-	.up b {
+	.out span {
+		text-align: center;
+		transform: translate(-50%, -50%);
+	}
+	.up b,
+	.rooms b,
+	.out b {
+		display: block;
 		font-weight: 600;
 		color: #ffcf92;
+	}
+	.out b,
+	.core .cold {
+		color: #a9d4ff;
 	}
 	/* to the left of the store */
 	.core span {
@@ -169,6 +194,7 @@
 		font-weight: 400;
 		letter-spacing: -0.01em;
 		color: #ffcf92;
+		transition: color 0.5s;
 	}
 	/* the months stand under the line of the ground and its pipes */
 	.now span {
@@ -184,14 +210,30 @@
 	.track {
 		height: 58px;
 	}
+	/* (white, or it would be another sun) */
 	.track i {
 		left: 22px;
 		top: 34px;
+		width: 11px;
+		height: 11px;
+		margin: -5.5px;
+		background: var(--on-pic);
+		box-shadow:
+			0 0 0 4px rgb(var(--bg-rgb)),
+			0 0 0 5.5px rgb(235 230 220 / 0.8);
 	}
-	/* (where that heat comes from is a second thing, and said more quietly) */
+	/* a stroke for the first of every month */
+	.track::before {
+		content: '';
+		position: absolute;
+		left: 22px;
+		right: 21px;
+		top: 44px;
+		height: 5px;
+		background: repeating-linear-gradient(90deg, rgb(235 230 220 / 0.62) 0 1px, transparent 1px calc(100% / 12));
+	}
 	.tell small {
 		margin-top: 0.4em;
-		color: rgb(235 230 220 / 0.74);
 	}
 	:global(.track.phone) .tell strong:lang(en) {
 		font-size: min(42px, 11vw);
@@ -199,7 +241,8 @@
 	/* (in one line there, clear of the roofs) */
 	:global(.track.phone) .tell br,
 	:global(.track.phone) .tell small,
-	:global(.track.phone) .up {
+	:global(.track.phone) .up,
+	:global(.track.phone) .rooms {
 		display: none;
 	}
 	:global(.track.phone) .now span,

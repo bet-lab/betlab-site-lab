@@ -5,14 +5,15 @@
 // cooled; the warmth of both runs down the concrete of the houses and on down the strings under their columns, and the
 // ground turns from blue to amber, from its middle outward. In autumn the sun comes down between the houses, touches the
 // lawn and sets into the ground, where its warmth stays. Then it snows, and the houses stand blue with cold. The same way
-// back: warmth climbs the strings to the foot of every column, a heat pump lifts it there, and it goes up the columns and
-// out into the floors, storey by storey, until the rooms over them are warm and the frost is off their windows.
+// back: warmth climbs the strings to the foot of every column, a heat pump lifts it there, and it goes up inside the columns
+// and out along the floors, storey by storey, until every room is warm from its floor up. What faces the night stays as cold
+// as the night: a house that is warm is blue outside, and what glows within is neither a lamp's light nor a fire's.
 //
 // The year is a number: how many months have gone by since the first of April. Where the sun stands, how much it rains or
 // snows, how warm the ground is, the houses, the air outside: all of it follows from that month (only the hour at which the
 // heating comes on is the clock's), so a reader who takes the year in hand moves everything at once. The warmth of the
 // ground is computed (store.ts). One colour stands for one temperature wherever it is met, in the ground, in the water, in
-// concrete, in a room or in the snow: ice blue at -5 °C, dark at 14, russet at 18, amber at 25, gold at 30.
+// concrete, in a room or in the snow: ice blue at -5 °C, dark at 14, a dull ember at 18, orange at 22, amber at 28.
 import { EYE, LENS_K, mulberry32, type Grid } from './cloud.js';
 import { mix, smooth, smoother } from './ease.js';
 import type { Kind } from './places.js';
@@ -34,24 +35,27 @@ const RIM = GAP * (RINGS + 0.5);
 export const PIPE = 48;
 /** height of a storey (m) */
 const STOREY = 2.72;
+/** where in a storey its rooms are seen (of its height), and how far apart the dots of a room are (of those of the concrete) */
+const PANE = [0.05, 0.92] as const, TINT = 1.3;
 
 // ── the clock of the place (s), and the year (months since the first of April) ────────────────────────────────────
 
 export const BEAT = {
 	/** the view goes down to the ground (it is on its way as the place comes up) */
 	down: [-0.3, 1.45],
-	/** the year sets out in spring; the sun comes down to the lawn, and is there until it sets; it is the first of
-	 *  December, and of January, where the year stays */
+	/** the year sets out in spring; the sun comes down to the lawn, and is there until it sets; the first frost, in
+	 *  November; the first of December, and of January, where the year stays */
 	spring: 0.7,
 	low: 4.8,
 	set: 5.8,
-	frost: 7.4,
-	winter: 10.1,
+	frost: 7.3,
+	advent: 8.7,
+	winter: 10.4,
 	/** the heat pump comes on: the warmth is at the foot of the columns, has gone through, and is in the rooms */
-	lift: 6.9,
-	foot: 8.2,
-	floors: 10.2,
-	rooms: 11.4
+	lift: 6.8,
+	foot: 8.05,
+	floors: 9.9,
+	rooms: 11
 } as const;
 /** the middle of July, whose heat is used later; the month the place comes to rest in */
 export const JULY = 3.5, JANUARY = 9;
@@ -61,11 +65,11 @@ const WARM = 18;
 
 /** how far the year has come. It stands almost still in October, with the sun on the lawn, and in January, with the houses warm */
 export function monthAt(t: number): number {
-	const { spring, low, set, frost, winter } = BEAT;
+	const { spring, low, set, frost, advent, winter } = BEAT;
 	if (t <= spring) return START;
 	if (t >= winter) return JANUARY;
-	const at = [spring, low, set, frost, winter], m = [START, 5.95, 6.3, 8.05, JANUARY], v = [0, 0.3, 0.3, 0.9, 0];
-	const i = t < low ? 0 : t < set ? 1 : t < frost ? 2 : 3, d = at[i + 1] - at[i], s = (t - at[i]) / d, r = 1 - s;
+	const at = [spring, low, set, frost, advent, winter], m = [START, 5.95, 6.3, 7.35, 8, JANUARY], v = [0, 0.3, 0.3, 0.6, 0.5, 0];
+	const i = at.findIndex((x) => t < x) - 1, d = at[i + 1] - at[i], s = (t - at[i]) / d, r = 1 - s;
 	return (1 + 2 * s) * r * r * m[i] + s * r * r * d * v[i] + s * s * (3 - 2 * s) * m[i + 1] - s * s * r * d * v[i + 1];
 }
 
@@ -193,8 +197,8 @@ export function buildEarth(e: Earth, plate: { aspect: number; horizon: number },
 		const j = Math.floor(rand() * (i + 1));
 		[order[i], order[j]] = [order[j], order[i]];
 	}
-	// the sun: a disc of dots, evenly spread
-	const disc = 620;
+	// the sun: a disc of dots, laid like the seeds of a sunflower
+	const disc = 300;
 	for (let i = 0; i < disc; i++) {
 		const r = Math.sqrt((i + 0.5) / disc), a = i * 2.399963;
 		put(r * Math.cos(a), r * Math.sin(a), 0, 1, 1, 3);
@@ -218,16 +222,30 @@ export function buildEarth(e: Earth, plate: { aspect: number; horizon: number },
 				const c = Math.max(0, aside - f.half) / METRE;
 				// (under the lowest floor there is only what the columns stand on)
 				if (high < y[0] && c > 0.25) continue;
-				const below = over === 0 ? 9 : Math.max(0, low - 0.012) / METRE, above = Math.max(0, top - (over === 2 ? 0.024 : 0.012)) / METRE, off = Math.min(c, below, above);
+				const below = Math.max(0, low - 0.012) / METRE, above = Math.max(0, top - (over === 2 ? 0.024 : 0.012)) / METRE, off = Math.min(c, below, above);
 				const far = off === c ? up / METRE : ((below < above ? y[over] : y[over + 1]) - GROUND) / METRE + 0.55 * (c + 0.3);
-				const t = low / (y[over + 1] - y[over]), b = 2 * (s - Math.floor(s)) - 1, o = (Math.min(colour.h - 1, Math.floor(pv * colour.h)) * colour.w + Math.min(colour.w - 1, Math.floor(pu * colour.w))) * 4;
+				const t = low / (y[over + 1] - y[over]), bay = 2 * (s - Math.floor(s)) - 1, b = s < 0 || s > f.bays ? 2 - Math.abs(bay) : bay, o = (Math.min(colour.h - 1, Math.floor(pv * colour.h)) * colour.w + Math.min(colour.w - 1, Math.floor(pu * colour.w))) * 4;
 				const light = (0.2126 * colour.data[o] + 0.7152 * colour.data[o + 1] + 0.0722 * colour.data[o + 2]) / 255;
-				// (the glass: between the dark panels over and under it, and in three panes)
-				const pane = s > 0 && s < f.bays && c > 0.12 && t > (over ? 0.25 : 0.05) && t < 0.77 && Math.abs(b + 0.42) > 0.035 && Math.abs(b - 0.46) > 0.035;
-				if (!pane && off > 0.9) continue;
+				// (a room goes from column to column and from its floor to its ceiling: its wall is seen through once it is warm)
+				if ((s > 0 && s < f.bays && c > 0.06 && t > PANE[0] && t < PANE[1]) || off > 0.9) continue;
 				wall.push(tan * z, high, z, rand());
-				way.push(pane ? (y[over] - GROUND) / METRE + 0.4 : far, pane ? c : off, b, t);
-				kind.push(pane ? 1 : 0, rand(), light, n + 0.1 * over);
+				way.push(far, off, b, t);
+				kind.push(0, rand(), light, n + 0.1 * over);
+			}
+		// the rooms, in rows like a printed tint
+		for (let i = 0; i < f.bays; i++)
+			for (let over = 0; over < 3; over++) {
+				const edge = (f.half + 0.06 * METRE) / pitch, [x0, z0] = corner(i + edge), [x1, z1] = corner(i + 1 - edge), tall = (y[over + 1] - y[over]) * (PANE[1] - PANE[0]);
+				const many = Math.max(4, Math.round(Math.abs(x1 / z1 - x0 / z0) / LENS_K / (TINT * fine))), rows = Math.max(4, Math.round((2 * tall) / (z0 + z1) / LENS_K / (TINT * fine)));
+				for (let b = 0; b < rows; b++)
+					for (let a = 0; a < many; a++) {
+						const s = i + edge + ((1 - 2 * edge) * (a + (b % 2 ? 0.75 : 0.25))) / many, t = mix(PANE[0], PANE[1], (b + 0.5) / rows), [x, z] = corner(s), at = x / z / ratio + 0.5;
+						if (at < 0.001 || at > 0.999) continue;
+						// (every other one of every other row last, where there is room for fewer)
+						wall.push(x, y[over] + (y[over + 1] - y[over]) * t, z, ((a % 2) + 2 * (b % 2) + rand()) / 4);
+						way.push((y[over] - GROUND) / METRE + 0.4, 0, 2 * (s - i) - 1, t);
+						kind.push(1, rand(), 0, n + 0.1 * over);
+					}
 			}
 	}
 
@@ -338,13 +356,13 @@ export function earthAt(was: EarthState | undefined, t: number, run: number, pag
 	const down = smoother(BEAT.down[0], BEAT.down[1], t), sway = 0.045 * Math.sin((run * 2 * Math.PI) / 23) * down;
 	const lay = was?.lay.w === w && was.lay.h === h ? was.lay : layOf(w, h, kind, page);
 	const high = 0.5 + 0.5 * Math.cos((2 * Math.PI * (now - 2.7)) / 12), [a, b, f] = snap(now), kw = powerAt(now), open = smooth(0.4, 0.94, down);
-	const cold = smooth(6.6, 7.6, now) * (1 - smooth(10.7, 11.7, now)), out = outsideAt(now);
+	const cold = smooth(6.6, 7.4, now) * (1 - smooth(10.7, 11.7, now)), out = outsideAt(now);
 	// The sun goes up and down with the year: over the roofs in June, on the lawn in October, and from then on under it. (It
 	// has come up out of the lawn as the view got there.)
 	const over = (high - 0.36) / 0.64, rise = smoother(0.6, 2.2, t), stand = over > 0 ? mix(lay.sun[1], lay.sun[0], over ** 0.8) : lay.sun[1] - over * 14 * lay.px;
 	// The houses: cooled to 18 °C in summer; with nobody heating them they would follow the air outside. The clock turns the
 	// heating on, and the warmth goes its way up through them; with the year in hand they are as warm as the month has them
-	const alone = smooth(6.3, 7.7, now) * (1 - smooth(11.4, 12.4, now)), need = smooth(6.5, 7.1, now) * (1 - smooth(11.5, 12, now));
+	const alone = smooth(6.3, 7.5, now) * (1 - smooth(11.4, 12.4, now)), need = smooth(6.5, 7.1, now) * (1 - smooth(11.5, 12, now));
 	const { lift, foot, floors, rooms } = BEAT, far = t < foot ? mix(-DEPTH - 2, -0.6, smooth(lift, foot, t) ** 0.8) : t < foot + 0.3 ? mix(-0.6, 0.5, (t - foot) / 0.3) : mix(0.5, WARM, ((t - foot - 0.3) / (floors - foot - 0.3)) ** 1.15);
 	return Object.assign(was ?? {}, {
 		clock: t,
@@ -364,8 +382,8 @@ export function earthAt(was: EarthState | undefined, t: number, run: number, pag
 		sun: [mix(lay.sun[1] + 3.2 * lay.sun[2], stand, rise), open * mix(0.5, 1, smooth(0.2, 0.7, high)) * smooth(-0.32, -0.1, over), high],
 		rain: open * smooth(0.3, 0.8, high) * smooth(0.9, 1.9, t),
 		snow: open * cold,
-		cover: open * smooth(7, 8.3, now) * (1 - smooth(10.5, 11.6, now)),
-		eye: mix(0.92, 2, smooth(7.6, 9, now)) * mix(1, 1.45, 1 - smooth(1.2, 3, now)),
+		cover: open * smooth(6.9, 7.8, now) * (1 - smooth(10.5, 11.6, now)),
+		eye: mix(0.92, 2, smooth(7.3, 8.9, now)) * mix(1, 1.45, 1 - smooth(1.2, 3, now)),
 		air: [out, mix(mix(18, 20, smooth(5, 6.4, now)), out + 2.5, alone), mix(mix(26, 21, smooth(4.4, 6, now) + 1 - smooth(0.4, 1.8, now)), out + 3.5, alone), mix(26, 21, smooth(4.4, 6, now) + 1 - smooth(0.4, 1.8, now))],
 		front: [mix(far, WARM, hand), mix(smooth(foot + 0.5, rooms, t), 1, hand), need],
 		hearth: [mix(1, mix(0.1, 0.03, cold), smooth(0.3, 1.3, t)), mix(1, mix(0.1, 0.03, cold), smooth(0.3, 1.3, t)), 0]
@@ -393,15 +411,15 @@ float warmth(float r, float d) {
 	float t = texture(uField, vec3((at * (size.xy - 1.0) + 0.5) / size.xy, (uSnap + 0.5) / size.z)).r;
 	return mix(${RANGE[0].toFixed(1)}, ${RANGE[1].toFixed(1)}, t);
 }
-// One colour for one temperature, wherever it is met: ice, deep blue, slate, the dark, russet, orange, amber, gold
+// One colour for one temperature, wherever it is met: ice, deep blue, slate, the dark, a dull ember, orange, amber
 vec3 inkAt(float c) {
 	vec3 a = mix(vec3(0.62, 0.81, 1.0), vec3(0.22, 0.42, 0.92), smoothstep(-5.0, 5.0, c));
 	a = mix(a, vec3(0.18, 0.29, 0.54), smoothstep(5.0, 10.0, c));
 	a = mix(a, vec3(0.15, 0.075, 0.06), smoothstep(10.0, 14.0, c));
-	a = mix(a, vec3(0.70, 0.29, 0.11), smoothstep(14.0, 18.0, c));
-	a = mix(a, vec3(0.95, 0.47, 0.15), smoothstep(18.0, 22.0, c));
-	a = mix(a, vec3(1.0, 0.61, 0.21), smoothstep(22.0, 25.0, c));
-	return mix(a, vec3(1.0, 0.83, 0.49), smoothstep(25.0, 30.0, c));
+	a = mix(a, vec3(0.63, 0.235, 0.085), smoothstep(14.0, 18.0, c));
+	a = mix(a, vec3(0.94, 0.40, 0.12), smoothstep(18.0, 22.0, c));
+	a = mix(a, vec3(1.0, 0.53, 0.17), smoothstep(22.0, 25.0, c));
+	return mix(a, vec3(1.0, 0.71, 0.33), smoothstep(25.0, 30.0, c));
 }
 // and how much of it shows: the further from that dark, the more
 float glowAt(float c) { return c < 14.0 ? 0.9 * pow(min((14.0 - c) / 19.0, 1.0), 0.7) : 1.05 * pow(min((c - 14.0) / 13.0, 1.0), 0.85); }
@@ -451,13 +469,13 @@ void main() {
 		float x = abs(m.x), k = clamp(floor(x / GAP + 0.5), 1.0, 5.0), house = m.x < 0.0 ? 1.0 : 2.0, there = uFront.z * smoothstep(-1.2, 0.4, uFront.x - lag(house) * 0.5);
 		vec2 d = vec2(x - k * GAP, (m.y + 0.35) * 0.72);
 		// (no more than the concrete itself, or it is a lamp at its foot)
-		light += inkAt(27.0) * there * (0.045 * exp(-dot(d, d) * 1.6) + 0.05 * exp(-length(d) * 0.9)) * (0.8 + 0.5 * swell(0.0)) * uOpen;
+		light += inkAt(27.0) * there * (0.030 * exp(-dot(d, d) * 2.2) + 0.030 * exp(-length(d) * 1.1)) * (0.8 + 0.5 * swell(0.0)) * uOpen;
 	}
 	// the sun, and the air round it; what has gone under the lawn is the ground's
 	float r = length((p - uSun.xy) / uSun.z), off = max(r - 1.0, 0.0);
 	vec3 tone = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.70, 0.32), smoothstep(0.3, 0.7, uWeather.w));
 	float air = 0.50 * exp(-off * 0.95) + 0.17 * exp(-off * 0.28) + 0.10 * exp(-off * 0.1);
-	light += tone * uSun.w * (air * mix(0.85, 1.0, uWeather.w) * (1.0 - 0.5 * below) + 0.62 * (1.0 - smoothstep(0.93, 1.03, r)) * (1.0 - 0.82 * below));
+	light += tone * uSun.w * (air * mix(0.85, 1.0, uWeather.w) * (1.0 - 0.5 * below) + 0.30 * (1.0 - smoothstep(0.90, 1.03, r)) * (1.0 - smoothstep(-0.10, 0.02, m.y)));
 	light *= uAlpha * quiet(p) * calm(p) * (1.0 - 0.8 * (1.0 - smoothstep(uNav, uNav + 48.0, p.y)));
 	// (so soft a light would show its steps)
 	light += (hash(p + fract(uTime)) - 0.5) / 255.0 * step(0.004, max(light.r, light.b));
@@ -477,6 +495,11 @@ uniform float uEven;          // of the dots of the ground, where a metre of it 
 ${common}
 ${water}
 ${lit}
+// The ground is one even field: the dark the name stands in must have no edge there
+float spoken(vec2 p) {
+	float d = length(max(abs(p - uText.xy) - uText.zw, 0.0)) / mix(76.0, 190.0, smoothstep(600.0, 1100.0, uRes.x));
+	return 1.0 - 0.9 * uTextA * (1.0 - smoothstep(0.0, 1.0, d));
+}
 
 void main() {
 	float what = aOwn.w, r = aOwn.z, al, core, near = 0.0;
@@ -517,25 +540,27 @@ void main() {
 			// (seen from so low the ground is a line: it turns white with the snow, and takes the warmth that goes through it)
 			col = mix(vec3(0.13, 0.17, 0.10) + vec3(0.12, 0.08, 0.02) * uWeather.x, vec3(0.86, 0.92, 1.0) * 0.46, uWeather.z) * aOwn.x;
 			float x = abs((scr.x - uStore.x) / uStore.z), d = x - GAP * clamp(floor(x / GAP + 0.5), 1.0, 5.0);
-			col = mix(col, inkAt(${LIFTED.toFixed(1)}) * aOwn.x * 1.1, uFront.z * smoothstep(-1.5, 0.0, uFront.x) * exp(-d * d * 7.0));
+			col = mix(col, inkAt(${LIFTED.toFixed(1)}) * aOwn.x, uFront.z * smoothstep(-1.5, 0.0, uFront.x) * exp(-d * d * 14.0));
 			al = uOpen * 0.9;
 		} else {
 			// the panels take in the sun: a slow sheen goes over them; in winter they are white
 			float sheen = 0.55 + 0.45 * sin(length(scr - uSun.xy) / uRes.y * 30.0 - uTime * 1.7 + r * 1.4);
-			col = vec3(1.0, 0.66, 0.27) * uWeather.x * (0.34 + 0.62 * sheen * sheen) * aOwn.x + vec3(0.74, 0.83, 1.0) * uWeather.z * 0.42 * aOwn.x;
+			col = vec3(1.0, 0.66, 0.27) * uWeather.x * (0.34 + 0.62 * sheen * sheen) * aOwn.x + vec3(0.74, 0.83, 1.0) * uWeather.z * 0.42 * aOwn.x + vec3(0.13, 0.18, 0.29) * (1.0 - max(uWeather.x, uWeather.z)) * aOwn.x;
 			al = 1.0;
 		}
 		core = uDot * aOwn.y;
 	} else {
 		scr = uSun.xy + aPos.xy * uSun.z;
-		float below = smoothstep(-0.1, 0.3, (scr.y - uStore.y) / uStore.z);
-		col = mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.80, 0.48), smoothstep(0.3, 0.7, uWeather.w)) * mix(1.0, 0.72, dot(aPos.xy, aPos.xy)) * 0.85;
-		al = uSun.w * (1.0 - 0.8 * below);
-		core = uSun.z * 0.075;
+		// (it sets behind the lawn; what it leaves in the ground is the ground's own light)
+		float out2 = dot(aPos.xy, aPos.xy);
+		col = mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.80, 0.48), smoothstep(0.3, 0.7, uWeather.w)) * mix(1.0, 0.8, out2);
+		al = uSun.w * (1.0 - smoothstep(-0.12, 0.02, (scr.y - uStore.y) / uStore.z));
+		core = uSun.z * mix(0.118, 0.052, out2 * out2);
 	}
 	al *= uAlpha * quiet(scr);
+	if (what < 0.5) al *= spoken(scr);
 	if (al <= 0.002) { cull(); return; }
-	finish(scr, max(core, 0.8), near, col * uGain, al, 1.0);
+	finish(scr, max(core, 0.8), near, col * uGain, al, what < 0.5 ? 0.0 : 1.0);
 }
 `;
 
@@ -559,31 +584,47 @@ void main() {
 	vec2 scr = toScreen(q);
 	if (scr.x < -20.0 || scr.x > uRes.x + 20.0) { cull(); return; }
 	float r = aKind.y, r2 = fract(r * 57.31), house = floor(aKind.w + 0.05), storey = floor((aKind.w - house) * 10.0 + 0.5), late = lag(house), c, k, core = uDot * (0.62 + 0.3 * r2);
+	bool filling = uStore.w > 0.0;
 	if (aKind.x < 0.5) {
-		// Concrete. The warmth comes up the column and goes out along the floors, and last into what is next to them
-		float along = aWay.x, off = aWay.y, slab = 1.0 - smoothstep(0.72, 0.88, abs(aWay.z)), near = exp(-off / mix(0.2, 0.32, slab)) * (1.0 + 0.5 * slab), wave = swell(along);
-		float come = uFront.z * smoothstep(0.0, 2.6, (uFront.x - along - late - off * 3.0 - 0.9 * (r - 0.5)) / 2.0);
-		// (the water comes at 30 °C; the concrete round it is at 27 by the lawn, and at 23 under the eaves)
-		float hot = 27.0 - 0.46 * min(along, 8.8) - min(off, 1.0) * 4.0;
-		bool filling = uStore.w > 0.0;
-		// (in summer it is cool, and what it has taken from the rooms and the roof runs down it)
-		c = mix(uAir.y + (filling ? 8.0 * wave * near : 0.0), hot + 1.2 * wave, come);
-		k = near * (0.6 + 1.6 * aKind.z) * (0.45 + 0.9 * r2) * (filling ? 0.42 + 0.5 * wave : 0.8 + 0.5 * wave);
-		k *= c < 14.0 ? 0.42 : 0.6;
+		// Concrete. Outside it stays as cold as the night. The warmth comes up inside the columns and goes out along the floors
+		float along = aWay.x, off = aWay.y, side = abs(aWay.z), slab = 1.0 - smoothstep(0.72, 0.8, side), near = exp(-off / mix(0.2, 0.26, slab)), wave = swell(along);
+		float past = uFront.x - along - late - off * 3.0 - 0.9 * (r - 0.5), come = uFront.z * smoothstep(0.0, 2.6, past / 2.0);
+		k = near * (0.6 + 1.6 * aKind.z) * (0.45 + 0.9 * r2);
+		if (filling) {
+			// (in summer it is cool, and what it has taken from the rooms and the roof runs down it)
+			c = uAir.y + 8.0 * wave * near;
+			k *= (0.42 + 0.5 * wave) * (c < 14.0 ? 0.42 : 0.6);
+		} else {
+			// (the floor over the topmost rooms is the roof's: nothing warms it)
+			float flat1 = slab * step(min(abs(aWay.w), abs(1.0 - aWay.w)), 0.056) * step(along, 7.4), inner = 1.0 - smoothstep(0.03, 0.12, abs(1.0 - side));
+			// (the water comes up in pipes within the columns and runs through the floors: they are what is brightest)
+			float w = come * max(flat1, inner * step(along, 6.4) * mix(1.0, 0.45 + 0.55 * wave, smoothstep(2.0, 8.0, past)));
+			c = w > 0.02 ? ${LIFTED.toFixed(1)} : uAir.y;
+			k = w > 0.02 ? w * (0.8 + 0.92 * r2) * (0.85 + 0.4 * wave) : k * (c < 14.0 ? 0.34 : 0.78) * mix(1.0, 0.62, come);
+		}
 	} else {
-		// A room. The floor under it and the one over it warm it, and its air turns over slowly; until then there is frost on the glass
+		// A room. With nobody heating it there is frost on its window; as it gets warm its wall is seen through, and the warmth
+		// stands in it like a printed tint, thick over the floor and thin under the ceiling, with slow swells going up through it
 		float b = aWay.z, t = aWay.w, n = 0.5 + 0.5 * sin(b * 3.3 + house * 2.1 + storey * 1.3 + 1.6 * sin(t * 4.6 - uTime * 0.52 + b * 1.9) + uTime * 0.17);
-		float come = uFront.z * smoothstep(0.0, 0.42, uFront.y * 1.75 - 0.24 * storey - 0.11 * late - 0.5 * t + 0.16 * (n - 0.5) - 0.1 * r2);
-		c = mix(uAir.z, uAir.w + 4.0 * exp(-t * 3.2) + 1.6 * (n - 0.5), come);
-		float edge = max(abs(b), abs(t - 0.5) * 1.9), ice = mix(0.22, 1.0, smoothstep(0.35, 1.0, edge + 0.3 * (r2 - 0.5)));
-		// (it stays well under the concrete: a room as bright as that is a lamp behind a window)
-		k = c < 14.0 ? 0.36 * ice * (0.4 + r2) : (0.42 + 0.4 * n) * (uStore.w > 0.0 ? 0.42 * mix(0.4, 1.2, t) : 0.08 + 0.66 * exp(-t * 4.2) + 0.2 * exp((t - 0.8) * 9.0)) * (0.65 + 0.45 * r2);
-		q.xy += vec2(sin(uTime * 0.5 + r * 40.0 + t * 5.0), cos(uTime * 0.43 + r * 31.0 + b * 3.0)) * 0.004 * come;
-		scr = toScreen(q);
+		float come = uFront.z * smoothstep(0.0, 0.42, uFront.y * 1.75 - 0.24 * storey - 0.11 * late - 0.5 * t - 0.04 * r2);
+		if (come > 0.0 && !filling) {
+			float high = (t - ${PANE[0]}) / ${(PANE[1] - PANE[0]).toFixed(2)}, rise = 0.5 + 0.5 * sin(6.2832 * (high * 0.8 - uTime * 0.11) + b * 0.8 + house * 2.1 + storey * 1.3);
+			float full = (1.0 - smoothstep(0.0, 0.84, high)) * (0.84 + 0.26 * rise);
+			if (full < 0.06) { cull(); return; }
+			c = mix(uAir.z, uAir.w + 4.5 * exp(-high * 3.0), come);
+			core = uDot * ${TINT.toFixed(1)} * mix(0.22, 1.0, full) * mix(0.5, 1.0, come);
+			k = c < 14.0 ? 0.0 : mix(0.28, 0.5, full);
+		} else {
+			// (the glass: between the panels over and under it, and in three panes)
+			float glass = step(storey < 0.5 ? 0.05 : 0.25, t) * step(t, 0.77) * step(0.035, abs(b + 0.42)) * step(0.035, abs(b - 0.46)) * step(abs(b), 0.687);
+			float edge = max(abs(b), abs(t - 0.5) * 1.9), ice = mix(0.22, 1.0, smoothstep(0.35, 1.0, edge + 0.3 * (r2 - 0.5)));
+			c = uAir.z;
+			k = glass * (c < 14.0 ? 0.36 * ice * (0.4 + r2) : (0.42 + 0.4 * n) * 0.42 * mix(0.4, 1.2, t) * (0.65 + 0.45 * r2));
+		}
 	}
 	vec3 col = inkAt(c) * glowAt(c) * k;
 	// (what is neither warm nor cold still stands there in the light of the night)
-	if (aKind.x < 0.5) col += vec3(0.085, 0.115, 0.18) * exp(-aWay.y / 0.24) * (0.5 + 0.8 * r2) * (1.0 - smoothstep(14.0, 18.0, c));
+	if (aKind.x < 0.5) col += vec3(0.085, 0.115, 0.18) * exp(-aWay.y / 0.24) * (0.5 + 0.8 * r2) * (1.0 - 0.45 * smoothstep(14.0, 18.0, c));
 	float al = uOpen * uAlpha * quiet(scr);
 	if (al * max(col.r, col.b) <= 0.004) { cull(); return; }
 	finish(scr, max(core, 0.8), 0.0, col * uGain, al, 1.0);
@@ -669,23 +710,25 @@ void main() {
 	gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 	float id = float(gl_InstanceID), r1 = hash(vec2(id * 0.731, 1.3)), r2 = hash(vec2(id * 0.517, 7.1)), r3 = hash(vec2(id * 0.913, 3.7));
 	float much = uSnows > 0.5 ? uWeather.y : uWeather.x;
+	if (uSnows < 0.5) much *= 0.25;
 	if (r3 > much) return;
 	vec3 q = aTo.xyz - uCam;
 	if (q.z < 0.5) return;
 	vec2 to = toScreen(q), dir, at;
-	if (to.x < -60.0 || to.x > uRes.x + 60.0) return;
+	if (uSnows > 0.5 && (to.x < -60.0 || to.x > uRes.x + 60.0)) return;
 	float near = clamp(3.0 / q.z, 0.4, 1.6), longer, wide, al;
 	vec3 col;
 	if (uSnows < 0.5) {
-		// (the light falls as the snow will: straight down, on the same roofs)
-		dir = normalize(vec2(-0.09, 1.0));
-		// (what comes down on the lawn is seen all the way)
-		float way = aTo.w > 0.5 ? (190.0 + 170.0 * r2) * uSize : to.y + 60.0, s = fract(uTime * (95.0 + 60.0 * r1) * uSize / way + r2 * 37.0);
-		at = to - dir * way * (1.0 - s);
-		longer = mix(34.0, 96.0, r1 * r1) * uSize * (0.35 + 0.65 * s);
-		wide = 1.4;
-		// (the nearer to the sun, the brighter)
-		al = 0.60 * (aTo.w > 0.5 ? smoothstep(0.0, 0.4, s) : 0.75 - 0.55 * smoothstep(0.32, 0.6, at.y / to.y)) * mix(0.55, 1.25, exp(-length(at - uSun.xy) / (0.34 * uRes.y)));
+		// Light: it goes out all round the sun, as evenly as the dots lie on its disc, and ends in the air or on the lawn
+		float turn = 6.2832 * fract(id * 0.618034), from = 1.45 * uSun.z, reach = mix(2.4, 7.0, r1 * r1) * uSun.z;
+		dir = vec2(cos(turn), sin(turn));
+		if (dir.y > 0.0) reach = min(reach, (uStore.y - uSun.y) / max(dir.y, 0.001) - from);
+		if (reach < 0.4 * uSun.z) return;
+		float s = fract(uTime * (22.0 + 16.0 * r1) * uSize / reach + r2 * 37.0), far = reach * s;
+		at = uSun.xy + dir * (from + far);
+		longer = min(mix(24.0, 84.0, r1) * uSize, far + 1.0);
+		wide = 1.1;
+		al = 0.46 * exp(-far / (3.2 * uSun.z)) * smoothstep(0.0, 0.2, s) * (1.0 - smoothstep(0.7, 1.0, s));
 		col = vec3(1.0, 0.74, 0.36);
 	} else {
 		float high = to.y + 30.0, s = fract(uTime * (0.075 + 0.045 * r1) * near + r2 * 37.0);
@@ -701,7 +744,7 @@ void main() {
 	vIn = corner * vBox;
 	at += side * vIn.x + dir * (vIn.y - (uSnows < 0.5 ? longer * 0.5 : 0.0));
 	vCol = col;
-	vAlpha = al * uOpen * uAlpha * smoothstep(0.0, 0.2, much - r3) * quiet(at) * calm(at) * (1.0 - 0.8 * (1.0 - smoothstep(uNav, uNav + 48.0, at.y)));
+	vAlpha = al * uOpen * uAlpha * smoothstep(0.0, uSnows > 0.5 ? 0.2 : 0.05, much - r3) * quiet(at) * calm(at) * (1.0 - 0.8 * (1.0 - smoothstep(uNav, uNav + 48.0, at.y)));
 	gl_Position = vec4(at.x / uRes.x * 2.0 - 1.0, 1.0 - at.y / uRes.y * 2.0, 0.0, 1.0);
 }
 `;

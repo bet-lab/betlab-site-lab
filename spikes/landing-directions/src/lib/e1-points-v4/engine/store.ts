@@ -2,7 +2,8 @@
 // middle and less toward the rim (the round of it loses the least to the ground about it), in ground that
 // conducts 2 W/mK, holds 2.3 MJ/m³K and is at 15 °C by itself, under a lid that lets no heat through. In summer it takes in the
 // heat of the 2,600 m² of rooms over it as they are cooled (67 MWh) and of the sun on the roofs (31); in winter a heat
-// pump draws the same 98 MWh out again and, with 19 of electricity, warms the floors with water at 30 °C. Filling, the water
+// pump draws the same 98 MWh out again and, with 24 of electricity (that of the pumps in it: a seasonal performance of 5),
+// warms the floors with water at 30 °C. Filling, the water
 // goes in at the middle and out at the rim; drawing, the other way. The heat equation is solved in r and z with a step of a
 // day, year after year until one is like the last; this is that year, twice a month from the first of May.
 
@@ -14,7 +15,7 @@ export const ACROSS = 17, DEEP = 19, STEP = [1.5, 1.5] as const, RANGE = [5, 35]
  *  much ground lies over them (m) */
 export const RINGS = 5, GAP = 3, DEPTH = 17, BOWL = 18, COVER = 1;
 /** of the heat the floors get in a year, the share that comes out of the ground (the rest is the heat pump's electricity) */
-export const SHARE = 0.83;
+export const SHARE = 0.8;
 /** the water the heat pump sends up into the houses (°C) */
 export const LIFTED = 30;
 /** heat that goes in (kW; less than 0: that comes out) */

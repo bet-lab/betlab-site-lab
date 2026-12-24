@@ -427,7 +427,7 @@ export class Points {
 			}
 			if (p.earth && earth) {
 				// (the words of its own page stand right under the light in the ground)
-				const t = this.head && v.text, under: Hush | undefined = t ? { at: [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2], a: 0.6, soft: 48 } : undefined;
+				const t = this.head && v.text, under: Hush | undefined = t ? { at: [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2], a: 0.64, soft: this.phone ? 48 : 170 } : undefined;
 				// (the houses as dense on a narrow door as on a wide view: fewer dots where they would lie on one another)
 				const grain = Math.max(0.6, v.kind === 'door' ? Math.min(2.4, Math.max(1.7, 0.16 * earth.lay.px)) : g.cell[this.phone ? 1 : 0]), apart = earth.lay.f * LENS_K * (this.phone ? 0.0034 : 0.0021) * 0.92, fine = Math.max(0.95, apart);
 				this.glx.drawEarth(p.earth, earth, { dot: grain * g.fill, fine, walls: Math.min(1, 1.5 * (apart / fine) ** 2), gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.7 : 0.9, share: v.kind === 'door' ? 0.5 : 1, tell: under ? [under] : v.tell });
