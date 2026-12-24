@@ -11,10 +11,10 @@
 //
 // The room is mixed for every moment from pictures of it (exergy-room-light.ts). The stage's own photograph is its first
 // moment: it stands until those are in, and where they cannot be had a picture of the heat comes and goes over it.
-import type { FrameId, MakePainter, View } from '../scenes.js';
+import { fit, trialPhoto, viewOf, type FrameId, type MakePainter, type View } from '../scenes.js';
 import type { Lang } from '#lib/site/topics.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
-import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
+import { makePlate, picture, scaleOf, stagePhoto } from './ai-plate.js';
 import { makeRoom, type Moment, type Room } from './exergy-room-light.js';
 import { watch } from './sight.js';
 
@@ -22,7 +22,7 @@ export const STEM = 'exergy-room';
 
 // ---- the story ---------------------------------------------------------------------------------------------------------------
 /** one round, s */
-const ROUND = 23;
+const ROUND = 23.4;
 /** it waits here for its pictures */
 const WAITS = 1.5;
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -40,7 +40,7 @@ const lit = (t: number, off: number, takes: number, on: number, comes: number) =
 const cools = (t: number, at: number, slow: number) => (t < at ? 1 : Math.exp(-(t - at) / slow));
 
 /** the fan: from rest at `on` to its full turn, and to rest again, in steps of 6°; it comes to rest as it began */
-const FAN = { on: 14.1, full: 15.8, off: 20, rest: 22.4 };
+const FAN = { on: 14.5, full: 16.2, off: 20.4, rest: 22.8 };
 const TURNS = 20 * 26;
 const PACE = TURNS / ((FAN.full - FAN.on) / 2 + (FAN.off - FAN.full) + (FAN.rest - FAN.off) / 2);
 const turned = (t: number) => {
@@ -58,42 +58,47 @@ const outward = (t: number, much: number) => {
 	return GONE.seen.map((k, i) => k * much * clamp(1 - Math.abs(at - i))) as Moment['out'];
 };
 
-const momentAt = (t: number, awake: number): Moment => {
+/** The glow of what is at 20 °C, of 1 at 100: the whole room has it, and what is warmer glows by that much more. It is the
+ *  dimmest of all and is made out last, by an eye that has grown used to the dark: a part of it while the warm things are
+ *  bright, the rest as they fade, so that no wall looks brighter than it did. In the end it is all there is. */
+const AT_20 = 0.065;
+
+/** `awake`: how far the snow and the steam have come up; `air`: their own clock, s, and the flames' */
+const momentAt = (t: number, awake: number, air: number): Moment => {
 	// the lamp comes on again: the heat is not seen any more, which is not to say that it is not there
-	const seen = 1 - ease(t, 20.2, 21.1);
-	const flicker = 1 + 0.05 * Math.sin(t * 23) * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 41);
+	const seen = 1 - ease(t, 20.6, 21.5);
+	const flicker = 1 + 0.05 * Math.sin(air * 23) * Math.sin(air * 7.3) + 0.03 * Math.sin(air * 41);
 	/** the day going, and the next one coming */
-	const day = lit(t, 1.6, 2, 20.8, 2);
-	/** how far the room has evened out */
-	const even = ease(t, 8, 12.2);
+	const day = lit(t, 1.6, 2, 21.2, 2);
 	const night = mix(mix(1, 0.2, ease(t, 3.8, 5.8)), 0.12, ease(t, 6.8, 12.2));
-	const back = ease(t, 19.6, 21.8);
+	const back = ease(t, 20, 22.2);
 	return {
 		day,
 		dusk: mix(night, 1, back),
 		noon: day,
-		shade: 0.92 * ease(t, 4.15, 5.7) * (1 - ease(t, 20, 21.2)),
-		lamp: lit(t, 3.8, 0.16, 20.2, 0.22),
-		flame: lit(t, 2.85, 0.12, 20.7, 0.3) * flicker,
-		boiler: lit(t, 3.25, 0.1, 20.45, 0.15) * flicker,
-		toaster: Math.pow(lit(t, 2.4, 1.5, 20.5, 1.6), 1.6),
+		shade: 0.92 * ease(t, 4.15, 5.7) * (1 - ease(t, 20.4, 21.6)),
+		lamp: lit(t, 3.8, 0.16, 20.6, 0.22),
+		flame: lit(t, 2.85, 0.12, 21.1, 0.3) * flicker,
+		boiler: lit(t, 3.25, 0.1, 20.85, 0.15) * flicker,
+		toaster: Math.pow(lit(t, 2.4, 1.5, 20.9, 1.6), 1.6),
 		taken: 0.42 * ease(t, 3.8, 3.94) * (t < 3.94 ? 1 : Math.exp(-(t - 3.94) / 0.75)) * seen,
-		things: [cools(t, 7.4, 0.9) * seen, cools(t, 7.8, 1.4) * seen, cools(t, 7.9, 1.5) * seen, cools(t, 8, 1.7) * seen],
-		out: outward(t, (1 - ease(t, 10.8, 12.8)) * seen),
+		things: [cools(t, 7.4, 0.8) * seen, cools(t, 7.7, 1.1) * seen, cools(t, 7.8, 1.15) * seen, cools(t, 7.9, 1.3) * seen],
+		out: outward(t, (1 - ease(t, 10.2, 12.2)) * seen),
 		floor: [
-			(1 - ease(t, 8, 10.4) + ease(t, 14.8, 15.2)) * seen,
-			(span(t, 8, 9.6, 10, 12.4) + 0.35 * ease(t, 15.2, 18.2)) * seen,
-			// (the floor's own warmth is gone before the water starts to run, and comes back behind it)
-			(mix(1, 0.3, even) * (1 - ease(t, 12.8, 14.2)) + 0.7 * ease(t, 14.8, 15.2)) * seen
+			(1 - ease(t, 8, 10.4) + ease(t, 15.2, 15.6)) * seen,
+			(span(t, 8, 9.6, 10, 12.2) + 0.35 * ease(t, 15.6, 18.6)) * seen,
+			// (it is gone before the water starts to run, and comes back behind it)
+			(1 - ease(t, 8, 12.4) + 0.7 * ease(t, 15.2, 15.6)) * seen
 		],
 		glow: seen,
-		even: 0.12 * even * seen,
+		even: AT_20 * mix(0.4, 1, ease(t, 7.6, 11.8)) * seen,
 		least: 9 * Math.pow(0.0002, ease(t, 3.8, 5.9)),
-		run: t < 14.5 ? 60 : mix(-1.5, 40, clamp((t - 14.9) / 3.4)),
+		run: t < 14.9 ? 60 : mix(-1.5, 40, clamp((t - 15.3) / 3.4)),
 		fan: t > FAN.on && t < FAN.rest ? Math.max(1e-3, turned(t)) : 0,
 		blow: ease(t, FAN.on, FAN.full) * (1 - ease(t, FAN.off, FAN.rest)),
-		steam: lit(t, 3, 0.9, 21.1, 1.4) * awake,
-		t
+		steam: lit(t, 3, 0.9, 21.5, 1.4) * awake,
+		snow: awake,
+		t: air
 	};
 };
 
@@ -106,6 +111,8 @@ type Word = {
 	says: Text;
 	/** where it follows its pair in one place, not beside it */
 	alone?: Text;
+	/** where that is too long for the wall */
+	short?: Text;
 	figure: string;
 	spot: Spot;
 	when: [number, number, number, number];
@@ -116,10 +123,10 @@ const WORDS: Word[] = [
 	{ says: { en: 'Usefulness of electricity', ko: '전기의 쓸모' }, figure: '100%', spot: 'right', when: [0.5, 1, 3.7, 3.95], dark: true },
 	{ says: { en: 'Usefulness at 100 °C', ko: '100 °C 열의 쓸모' }, figure: '27%', spot: 'kettle', when: [4.8, 5.4, 8.1, 8.9] },
 	{ says: { en: 'Usefulness at 29 °C', ko: '29 °C 열의 쓸모' }, figure: '10%', spot: 'floor', when: [6, 6.6, 8.5, 9.3] },
-	{ says: { en: 'Usefulness at 20 °C', ko: '20 °C 열의 쓸모' }, figure: '7%', spot: 'left', when: [11.2, 11.9, 14.1, 14.7] },
-	{ says: { en: 'Outside, 0 °C', ko: '바깥, 0 °C' }, figure: '0%', spot: 'right', when: [11.9, 12.6, 14.3, 14.9] },
-	{ says: { en: 'Usefulness kept by a boiler', ko: '보일러가 남기는 쓸모' }, figure: '7%', spot: 'left', when: [16.3, 16.9, 19.8, 20.2] },
-	{ says: { en: 'By a heat pump', ko: '히트펌프가 남기는 쓸모' }, alone: { en: 'Kept by a heat pump', ko: '히트펌프가 남기는 쓸모' }, figure: '24%', spot: 'right', when: [17.1, 17.7, 19.9, 20.3] }
+	{ says: { en: 'Usefulness at 20 °C', ko: '20 °C 열의 쓸모' }, figure: '7%', spot: 'left', when: [11.8, 12.4, 14.5, 15.1] },
+	{ says: { en: 'Outside, 0 °C', ko: '바깥, 0 °C' }, figure: '0%', spot: 'right', when: [12.4, 13, 14.7, 15.3] },
+	{ says: { en: 'Usefulness kept by a boiler', ko: '보일러가 남기는 쓸모' }, short: { en: 'Kept by a boiler', ko: '보일러가 남기는 쓸모' }, figure: '7%', spot: 'left', when: [16.7, 17.3, 20.2, 20.6] },
+	{ says: { en: 'By a heat pump', ko: '히트펌프가 남기는 쓸모' }, alone: { en: 'Kept by a heat pump', ko: '히트펌프가 남기는 쓸모' }, figure: '24%', spot: 'right', when: [17.5, 18.1, 20.3, 20.7] }
 ];
 /** the moment that stands where less motion is asked for (`-still`), and what is then said */
 const STILL = ['27%', '10%', '0%'];
@@ -137,11 +144,18 @@ const CAP = 0.72;
 const EDGE = 12;
 
 /** the places in the photograph, 0–1: the wall over the shelf (left, top, right, foot), the others by where the words begin and
- *  the figure stands */
-const SPOTS: Record<FrameId, { wall: [number, number, number, number]; kettle: [number, number]; floor: [number, number] }> = {
-	L: { wall: [0.227, 0.02, 0.646, 0.236], kettle: [0.345, 0.385], floor: [0.226, 0.7] },
-	V: { wall: [0.215, 0.012, 0.677, 0.205], kettle: [0.355, 0.33], floor: [0.2, 0.62] }
+ *  the figure stands. Those of the floor stand on it, in front of the cupboards (`from`, their foot), as far from the
+ *  frame's edge as it lets them; where it is cut too soon, on the cupboards' doors over it. */
+const SPOTS: Record<FrameId, { wall: [number, number, number, number]; kettle: [number, number]; floor: [number, number]; from: number; doors: number }> = {
+	L: { wall: [0.227, 0.02, 0.646, 0.236], kettle: [0.345, 0.385], floor: [0.226, 0.925], from: 0.765, doors: 0.7 },
+	V: { wall: [0.215, 0.012, 0.677, 0.205], kettle: [0.355, 0.33], floor: [0.2, 0.9], from: 0.72, doors: 0.62 }
 };
+
+/** The photograph a canvas was last seen with. On a turned screen it stands in the new box until that one's own has come; then
+ *  it stays so many s more (a photograph that is only just in may not be on the screen yet), and is gone in so many. (It is
+ *  kept here: the stage's own changes its file with the window, and may have none meanwhile.) */
+const LAST = new WeakMap<HTMLCanvasElement, { frame: FrameId; im: HTMLImageElement }>();
+const [FAIR, FADES] = [0.15, 0.35];
 
 /** a word as it is set; `lent`, in the place of the kettle's */
 type Set = { word: Word; when: Word['when']; says: string; lent: boolean; x: number; name: number; base: number; small: number; big: number };
@@ -159,12 +173,18 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 	let asked = false;
 	/** how often it may still be made anew, where the browser has taken its drawing from it (a page long out of sight) */
 	let again = 2;
-	/** the snow and the steam come up once the room is drawn */
+	/** the snow and the steam come up once the room is drawn, and go on from one round to the next (`air`, s; the steam is the
+	 *  same again every 4) */
 	let awake = 0;
+	let air = 0;
 	let words: Set[] | undefined;
 	let room = Infinity;
 	/** its beginning is drawn, and nobody is looking */
 	let idle = false;
+	const was = LAST.get(canvas);
+	/** s that the photograph of the other shape is still seen for, once this one's is in */
+	let over = !was || was.frame === frame ? 0 : FAIR + FADES;
+	let kept = false;
 
 	/** the pairs stand on the wall over the shelf, side by side where it is wide enough and one under the other where it is
 	 *  not; where it is too low for two they come one after the other; where the picture is cut below it, under the shelf */
@@ -192,6 +212,9 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		const between = Math.min(18, y1 - y0 - 2 * high);
 		const low = y1 - y0 < high;
 		const after = low || (!beside && between < 6);
+		/** the figure over the kettle, a little lower where the picture is cut right above it */
+		const spout = v.oy + at.kettle[1] * v.dh;
+		const kettle = Math.min(Math.max(spout, high + 6), spout + 0.045 * v.dh);
 		const out: Set[] = [];
 		for (const w of WORDS) {
 			let says = w.says[lang];
@@ -205,7 +228,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 					const half = (pairs[pair & ~1].when[0] + pairs[pair | 1].when[3]) / 2;
 					when = pair & 1 ? [half, half + 0.5, w.when[2], w.when[3]] : [w.when[0], w.when[1], half - 0.4, half - 0.05];
 					x = low ? Math.max(EDGE, v.ox + at.kettle[0] * v.dw) : x0;
-					base = low ? v.oy + at.kettle[1] * v.dh : Math.min(y1, y0 + high);
+					base = low ? kettle : Math.min(y1, y0 + high);
 				} else if (beside) {
 					// (the right one keeps off the window where it can)
 					x = w.spot === 'left' ? x0 : x1 - most('right') - Math.min(14, spare / 2);
@@ -215,12 +238,19 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 					base = w.spot === 'left' ? (y0 + y1 - between) / 2 : (y0 + y1 + between) / 2 + high;
 				}
 			} else {
-				const [px, py] = at[w.spot as 'kettle' | 'floor'];
-				x = Math.max(EDGE, v.ox + px * v.dw);
-				base = v.oy + py * v.dh;
+				const it = w.spot === 'floor' ? at.floor : at.kettle;
+				x = Math.max(EDGE, v.ox + it[0] * v.dw);
+				base = kettle;
+				if (w.spot === 'floor') {
+					base = Math.min(v.oy + it[1] * v.dh, v.H - Math.max(EDGE, 0.045 * v.H));
+					if (base - high < v.oy + at.from * v.dh) base = v.oy + at.doors * v.dh;
+				}
 			}
+			// none of those on the wall reaches over the window
+			const end = w.spot === 'floor' ? v.W - EDGE : x1;
+			if (w.short && x + wide(w, says) > end) says = w.short[lang];
 			const size = wide(w, says);
-			if (x + size > v.W - EDGE) x = v.W - EDGE - size;
+			if (x + size > end) x = end - size;
 			if (x < EDGE || base - high < 4 || base > v.H - 6) continue;
 			out.push({ word: w, when, says, lent: pair >= 0 && low, x, name: base - over, base, small, big });
 		}
@@ -254,7 +284,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		ctx.globalAlpha = 1;
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 	};
-	const picture = (v: View, a: number) => {
+	const warmth = (v: View, a: number) => {
 		const im = heat.img();
 		if (!im || a <= 0) return;
 		const k = scaleOf(canvas, v);
@@ -264,24 +294,44 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		ctx.globalAlpha = 1;
 	};
 
+	const keep = () => {
+		if (kept) return;
+		kept = true;
+		const im = canvas.parentElement?.querySelector<HTMLImageElement>(`img.${frame}`);
+		if (im?.currentSrc) picture(im.currentSrc, (im) => active() && LAST.set(canvas, { frame, im }), () => {});
+	};
+	const former = (v: View) => {
+		const own = trialPhoto.exergy?.room;
+		if (over <= 0 || !was || !own?.focus) return;
+		const at = viewOf(v.W, v.H, was.frame, fit(v.W, v.H, was.frame, own.focus[was.frame], own.keep?.[was.frame]));
+		const k = scaleOf(canvas, v);
+		ctx.setTransform(k, 0, 0, k, 0, 0);
+		ctx.globalAlpha = Math.min(1, over / FADES);
+		ctx.drawImage(was.im, at.ox, at.oy, at.dw, at.dh);
+		ctx.globalAlpha = 1;
+	};
+
 	const draw = () => {
 		const v = view;
 		if (!v || !active()) return;
 		wipe();
-		if (!photo()) return;
+		if (!photo()) return former(v);
+		keep();
 		if (calm) {
 			if (!heat.img()) return;
-			picture(v, 1);
+			warmth(v, 1);
 			write(v, (s) => (STILL.includes(s.word.figure) && !s.lent ? 1 : 0));
 			return;
 		}
 		if (plain()) {
-			picture(v, span(clock, ...PLAIN.comes, ...PLAIN.goes));
+			warmth(v, span(clock, ...PLAIN.comes, ...PLAIN.goes));
 			write(v, (s) => (s.when[3] < 12 ? span(clock, ...s.when) : 0));
+			former(v);
 			return;
 		}
-		if (light?.ready()) light.draw(ctx, v, momentAt(clock, awake));
+		if (light?.ready()) light.draw(ctx, v, momentAt(clock, awake, air));
 		write(v, (s) => span(clock, ...s.when));
+		former(v);
 	};
 	/** the room cannot be mixed here: its picture has to do */
 	const plain = () => asked && (!light || light.lost());
@@ -293,7 +343,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		if (!asked || (light?.gone() && again-- > 0)) {
 			asked = true;
 			light?.drop();
-			light = makeRoom(frame, STEM, momentAt(0, 0));
+			light = makeRoom(frame, STEM, momentAt(0, 0, 0));
 		}
 		light?.want(v, scaleOf(canvas, v));
 	};
@@ -333,10 +383,11 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			begin(v);
 			const bad = plain();
 			if (bad) heat.want(v, scaleOf(canvas, v));
+			if (photo()) over = Math.max(0, over - dt);
 			if (eye.step(dt) !== 'on') {
 				clock = 0;
 				if (!idle) draw();
-				idle = there(bad) && !!photo();
+				idle = there(bad) && photo() && !over;
 				return;
 			}
 			idle = false;
@@ -344,11 +395,18 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 				const all = there(bad);
 				clock = all ? (clock + dt) % (bad ? PLAIN.round : ROUND) : Math.min(WAITS, clock + dt);
 				if (all) awake = Math.min(1, awake + dt / 1.2);
+				air = (air + dt) % 3600;
 			}
 			draw();
 		},
 		still() {
 			calm = true;
+			idle = false;
+			// (it is made again if there is to be motion after all)
+			light?.drop();
+			light = undefined;
+			asked = false;
+			awake = 0;
 			if (view) heat.want(view, scaleOf(canvas, view));
 			draw();
 		},
@@ -361,4 +419,4 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 };
 
 /** for the picture of the still moment, which is made of the room as it is drawn here (notes) */
-export const stillMoment = () => momentAt(STILL_AT, 1);
+export const stillMoment = () => momentAt(STILL_AT, 1, STILL_AT);

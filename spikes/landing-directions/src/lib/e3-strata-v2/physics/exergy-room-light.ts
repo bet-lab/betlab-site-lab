@@ -32,7 +32,7 @@ export type Moment = {
 	/** the glow round the warm things; and the warmth that has left them, by how far it has gone out into the room */
 	glow: number;
 	out: [number, number, number, number];
-	/** the whole room as warm as this */
+	/** what the whole room glows with, at 20 °C */
 	even: number;
 	/** only what is warmer than this is seen yet (an eye growing used to the dark) */
 	least: number;
@@ -43,7 +43,8 @@ export type Moment = {
 	/** how strongly its air blows */
 	blow: number;
 	steam: number;
-	/** s, for what goes on by itself: the snow, the steam, the flames' flicker */
+	snow: number;
+	/** s, for the snow and the steam, which go on by themselves */
 	t: number;
 };
 
@@ -89,7 +90,7 @@ in vec2 p; out vec4 o;
 uniform sampler2D day; uniform sampler2D dusk; uniform sampler2D lamp; uniform sampler2D small; uniform sampler2D a0; uniform sampler2D b0;
 uniform sampler2D a1; uniform sampler2D a2; uniform sampler2D a3; uniform sampler2D a4; uniform sampler2D fan; uniform sampler2D steam; uniform sampler2D ramp;
 uniform vec4 lights;   // dusk, shade, lamp, taken
-uniform vec2 sky;      // day, noon
+uniform vec3 sky;      // day, noon, snow
 uniform vec3 fires;    // flame, boiler, toaster
 uniform vec4 things; uniform vec4 floor_; uniform vec3 heat;   // glow, least, run
 uniform vec4 far_;
@@ -100,12 +101,13 @@ float hash(vec2 q){ vec3 v = fract(vec3(q.xyx) * .1031); v += dot(v, v.yzx + 33.
 vec3 light(vec3 v, float top){ return pow(v, vec3(2.4)) * top; }
 vec3 tone(vec3 x){ x = max(x, 0.); x = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
  return mix(12.92 * x, 1.055 * pow(x, vec3(1. / 2.4)) - .055, step(.0031308, x)); }
-float flakes(vec2 q, float n, float r, float fall, float t, float seed){
+// (one: a px of the canvas)
+float flakes(vec2 q, float n, float r, float fall, float t, float seed, float one){
  q.y -= t * fall; vec2 c = floor(q * n), f = fract(q * n); float h = hash(c + seed); if (h > .34) return 0.;
- vec2 d = f - vec2(.5 + .26 * sin(t * (.5 + h * 2.) + h * 40.), .3 + .4 * hash(c + seed + 9.)); d /= n; float w = max(r, fwidth(q.x) * .9);
+ vec2 d = f - vec2(.5 + .26 * sin(t * (.5 + h * 2.) + h * 40.), .3 + .4 * hash(c + seed + 9.)); d /= n; float w = max(r, one * .9);
  return (1. - smoothstep(w * .35, w, length(d))) * (.45 + .55 * hash(c + seed + 3.)) * min(1., r / w * r / w * 1.6); }
 void main(){
- vec4 s = texture(small, p); float room = s.a; float t = more.w;
+ vec4 s = texture(small, p); float room = s.a, t = more.w, one = fwidth(p.x);
  vec3 out_ = light(texture(dusk, p).rgb, ${TOP.dusk.toFixed(1)});
  vec2 q = (p - fanAt.xy) / (fanAt.zw - fanAt.xy);
  if (more.x > 0. && q.x > 0. && q.y > 0. && q.x < 1. && q.y < 1. && room < .5) {
@@ -115,10 +117,10 @@ void main(){
   float d = length((q - .5) * 2.); out_ = mix(out_, light(mix(one, two, m), ${TOP.dusk.toFixed(1)}), 1. - smoothstep(.93, .99, d));
  }
  // snow, blown away from the fan while it turns
- if (room < .99) { vec2 w = vec2(p.x, p.y * plane.w); vec2 c = vec2((fanAt.x + fanAt.z) * .5, (fanAt.y + fanAt.w) * .5 * plane.w) - w; float near = exp(-dot(c, c) * 260.);
+ if (room < .99 && sky.z > 0.) { vec2 w = vec2(p.x, p.y * plane.w); vec2 c = vec2((fanAt.x + fanAt.z) * .5, (fanAt.y + fanAt.w) * .5 * plane.w) - w; float near = exp(-dot(c, c) * 260.);
   w += c * near * more.y * .55; w.x += .004 * sin(t * .4 + w.y * 30.);
-  float f = flakes(w, 46., .00125, .040, t, 1.) * .55 + flakes(w + .37, 30., .0019, .058, t, 5.) * .8 + flakes(w + .71, 19., .0028, .082, t, 8.);
-  out_ += (1. - room) * f * vec3(.30, .42, .62) * (1. - .7 * near * more.y); }
+  float f = flakes(w, 46., .00125, .040, t, 1., one) * .55 + flakes(w + .37, 30., .0019, .058, t, 5., one) * .8 + flakes(w + .71, 19., .0028, .082, t, 8., one);
+  out_ += sky.z * (1. - room) * f * vec3(.30, .42, .62) * (1. - .7 * near * more.y); }
  out_ *= lights.x * (1. - lights.y * room) * mix(vec3(1.), vec3(1.32, 1.18, 1.07), sky.y);
  if (sky.x > 0.) out_ += light(texture(day, p).rgb, ${TOP.day.toFixed(1)}) * sky.x;
  vec3 by = light(texture(lamp, p).rgb, ${TOP.lamp.toFixed(1)}); s.rgb = pow(s.rgb, vec3(2.4)) * ${TOP.small.toFixed(1)};
@@ -363,7 +365,7 @@ const makeBoard = (frame: FrameId) => {
 				gl.uniform1i(u(name), i);
 			}
 			gl.uniform4f(u('lights'), m.dusk, m.shade, m.lamp, m.taken);
-			gl.uniform2f(u('sky'), m.day, m.noon);
+			gl.uniform3f(u('sky'), m.day, m.noon, m.snow);
 			gl.uniform3f(u('fires'), m.flame, m.boiler, m.toaster);
 			gl.uniform4fv(u('things'), m.things);
 			gl.uniform4f(u('floor_'), ...m.floor, m.even);
@@ -400,6 +402,7 @@ export const makeRoom = (frame: FrameId, stem: string, first: Moment): Room | un
 	let stop: AbortController | undefined;
 	let box: { view: View; dpr: number } | undefined;
 	let steams = false;
+	const left = new AbortController();
 
 	let scrolled = performance.now();
 	const scroll = () => (scrolled = performance.now());
@@ -409,8 +412,9 @@ export const makeRoom = (frame: FrameId, stem: string, first: Moment): Room | un
 	const steaming = async () => {
 		steams = true;
 		try {
-			const im = await bitmap(await bytes(file('-steam')));
+			const im = await bitmap(await bytes(file('-steam'), left.signal));
 			if (!over && !board?.taken()) board?.steam(im);
+			if ('close' in im) im.close();
 		} catch {
 			// (the kettle boils without it)
 		}
@@ -462,8 +466,8 @@ export const makeRoom = (frame: FrameId, stem: string, first: Moment): Room | un
 		try {
 			if (!(await work())) board?.unload(p);
 		} catch (e) {
-			if (off()) return;
 			board?.unload(p);
+			if (off()) return;
 			// (a room that has the smaller ones goes on with them)
 			failed = !have;
 			stop.abort();
@@ -495,6 +499,7 @@ export const makeRoom = (frame: FrameId, stem: string, first: Moment): Room | un
 		drop() {
 			over = true;
 			removeEventListener('scroll', scroll);
+			left.abort();
 			stop?.abort();
 			board?.drop();
 		}

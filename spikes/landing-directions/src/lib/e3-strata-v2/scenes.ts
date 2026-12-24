@@ -182,8 +182,8 @@ export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Recor
 export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
 	exergy: {
 		// room — a kitchen seen by its heat (physics/exergy-room.ts): kept, from the boiler at the left to the heat pump outside
-		// the window; a box too low for it all keeps the wall over the shelf, where the words stand, and the first of the floor
-		room: { stem: 'exergy-room', focus: { L: [0.25, 0.4], V: [0.1, 0.4] }, keep: { L: { mid: 0.45, x: [0.07, 0.83] }, V: { mid: 0.44, x: [0.02, 0.81] } } }
+		// the window; a lower box gives up the wall's top and the front of the floor alike, down to the kettle and the heat pump
+		room: { stem: 'exergy-room', focus: { L: [0.25, 0.4], V: [0.1, 0.4] }, keep: { L: { mid: 0.47, x: [0.07, 0.83] }, V: { mid: 0.48, x: [0.02, 0.81] } } }
 	},
 	ai: {
 		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
