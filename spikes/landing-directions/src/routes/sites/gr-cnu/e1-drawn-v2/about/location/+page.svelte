@@ -33,7 +33,7 @@
 			>{LOCATION.map.label}<span class="sr"> (새 창)</span></a
 		>
 	</address>
-	<dl>
+	<dl id="contact">
 		<div>
 			<dt>이메일</dt>
 			<dd><a class="under" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a></dd>
