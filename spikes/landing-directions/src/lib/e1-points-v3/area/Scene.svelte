@@ -10,6 +10,10 @@
 	let left: number | undefined;
 	/** where a page that is loaded anew stands, before any of its pictures has taken its room */
 	let put: number | undefined;
+	/** The part of the page that a reader is at and where it stood before the pictures changed the page, for all that do so
+	 *  at once: what stands between the change of one and its making good is no place of theirs */
+	let spot: readonly [Element, number] | undefined;
+	let changing = 0;
 	if (typeof window !== 'undefined') {
 		const [how] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
 		// one that comes to a place in the page by its address goes there, not where they once were
@@ -118,24 +122,24 @@
 		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above);
 		const brush = painter(box.querySelector('canvas')!, () => paint()), { canvas } = brush;
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
-		const after = () => section.nextElementSibling?.getBoundingClientRect().top ?? innerHeight;
-		// The page grows or shrinks over the head of a reader who is past the picture: what follows it stays where it was,
-		// told before the change and called after it. A browser that sees to this by itself needs something in the window
-		// that is no picture to hold on to; both at once would go twice as far, so only what it has left undone is made good
-		// (WebKit lets go when the reader scrolls, until the page is laid out again). Where the reader was looking at the
-		// room of one that does not come, what follows takes its place
-		const steady = () => {
-			const was = after();
-			let next = section.nextElementSibling;
-			while (next?.matches('.scene')) next = next.nextElementSibling;
-			const text = next?.getBoundingClientRect().top ?? innerHeight, held = CSS.supports('overflow-anchor', 'none') && text < innerHeight;
-			return () =>
-				tick().then(() => {
-					if (gone) return;
-					const now = after(), off = held ? next!.getBoundingClientRect().top - text : now - was;
-					const by = was < 0.4 * innerHeight ? off : missing && !held ? Math.min(0, now - TOP) : 0;
-					if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
-				});
+		// The page grows or shrinks over the head of a reader who is past the picture. The part of the page that they are at,
+		// the one that stands two fifths of the way down the window, stays where it was through the change that is made right
+		// after this is called. A browser sees to some of this by itself, but not every one, not always, and by another part of
+		// the page: what it has done is in the places measured after the change already, and only the rest is made good. Where
+		// the part they were at is a picture that does not come, what follows takes its place
+		const steady = async () => {
+			const parts = () => [...section.parentElement!.children].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect().top] as const);
+			const [part, was] = (spot ??= parts().filter(([, top]) => top < 0.4 * innerHeight).pop() ?? [section, 0]);
+			changing++;
+			try {
+				await tick();
+				if (gone) return;
+				const now = parts(), there = now.find(([e]) => e === part), next = now.find(([e]) => part.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
+				const by = there ? there[1] - was : next ? Math.min(0, next[1] - TOP) : 0;
+				if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
+			} finally {
+				if (!--changing) spot = undefined;
+			}
 		};
 		// how high the title and the longest of the sentences are in a place of the picture, or over it: `room` the
 		// sentences alone, `all` from the title on
@@ -224,7 +228,7 @@
 			tell();
 			keep();
 			paint();
-			void stay().then(() => gone || stood.set(here(), section.offsetHeight));
+			void stay.then(() => gone || stood.set(here(), section.offsetHeight));
 		};
 		const frame = (now: number) => {
 			raf = 0;
@@ -337,7 +341,7 @@
 			if (missing === !!f) {
 				const stay = steady();
 				missing = !f;
-				await stay();
+				await stay;
 				if (gone) return;
 			}
 			if (!f) {
