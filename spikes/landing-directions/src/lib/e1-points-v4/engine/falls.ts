@@ -12,8 +12,9 @@
 // Nothing here is drawn to taste: heights, amounts, numbers and colours come from the same few lines below. What is left
 // of a hundred parts has one colour (`INK`), and the water, the pool, the windows and the numbers all take theirs from it.
 //
-// Every thread and every dot is found from its number and the place's clock alone. What passes a point now left the top
-// a while ago; what it looks like was settled then, and falls with it.
+// How far it has all come is told by the place's clock: the head of the water, the pool, the look. The water itself runs all
+// the while. Every thread and every dot of it is found from its number and the time alone: what passes a point now left the
+// top a while ago; what it looks like was settled then, and falls with it.
 import { face } from './building.js';
 import { clamp, mix, smooth, smoother } from './ease.js';
 import type { Kind } from './places.js';
@@ -78,12 +79,12 @@ export function tintOf(left: number): { ink: string; glow: string } {
 const DROP = 1.35, REST = 0.3;
 export const BEAT = {
 	/** the roof of the photograph goes */
-	clear: 0.35,
+	clear: 0,
 	/** the first water leaves the top */
-	pour: 0.65,
+	pour: 0.25,
 	/** the second look starts at the top, and has reached the last window */
-	look: 4.7,
-	known: 8.7
+	look: 4.1,
+	known: 7.9
 };
 
 export type Lay = {
@@ -141,7 +142,9 @@ const far: [number, number, number, number, number][] = [
 ];
 
 export type FallsState = {
+	/** how far the story has got, and how long the place has been seen (s) */
 	clock: number;
+	run: number;
 	/** how far the pool has filled */
 	fill: number;
 	/** the light of the fire */
@@ -149,11 +152,14 @@ export type FallsState = {
 	/** the building and the night around the fall are there */
 	there: number;
 	/** how far the second look has come (0 all is seen as heat … 1 as what it is worth), and which of the two the reader has
-	 *  asked for */
+	 *  asked for, and how far the story was then */
 	look: number;
 	asked?: 0 | 1;
-	/** the look goes its own way, not the clock's: it was asked for, or is on its way back */
-	own: boolean;
+	askedAt: number;
+	/** what the numbers count: 0 heat, 1 usefulness */
+	way: 0 | 1;
+	/** how far the look is from where the story has it: it was asked for, or is on its way back */
+	off: number;
 	/** the height the second look has come down to, how far it has gone over the pool and the windows (0…1) */
 	front: number;
 	cool: number;
@@ -182,38 +188,53 @@ const frontAt = (look: number) => {
 	// (it gathers speed in the boiler, as what falls does)
 	return mix(from, to, i === 3 ? k * k : smooth(0, 1, k));
 };
-/** what a number beside the water says while the look comes by */
-export const partAt = (level: number, s: Pick<FallsState, 'front'>) => mix(heatOf(level), useOf(level), smooth(-SOFT, SOFT, level - s.front));
+/** where the numbers turn from heat to usefulness: as the light at the top begins to go */
+const TURN = 0.11;
+/** How far the look that counts now has come by a height (0…1): a number stands there from then on, and until then none does. */
+export const seenAt = (level: number, s: Pick<FallsState, 'front' | 'way'>) => {
+	const by = smooth(-1.5, 1.5, level - s.front);
+	return s.way ? by : 1 - by;
+};
 
-export function fallsAt(was: FallsState | undefined, t: number): FallsState {
-	const c = landings.room, dt = was ? Math.abs(t - was.clock) : 0, span = BEAT.known - BEAT.look;
-	const told = clamp((t - BEAT.look) / span);
-	// (what the reader asked for holds while the place stands; as it runs back, the look finds its way back to the clock)
-	const asked = was && t >= was.clock - 0.02 && t >= BEAT.known ? was.asked : undefined, goal = asked ?? told;
-	const most = dt / (span * 0.72), look = was && (was.own || asked !== undefined) && dt < 1 ? was.look + Math.max(-most, Math.min(most, goal - was.look)) : goal;
-	const front = frontAt(look), cool = smooth(0.71, 1, look), flicker = 0.92 + 0.04 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 12.7 + 1.3) + 0.02 * Math.sin(t * 3.1 + 0.4);
+/** the look takes so long (s) over the whole way when it is asked for, and when it goes back to where the story has it */
+const ASKED = 2.7, BACK = 0.7;
+
+/** `t`: how far the story has got; `run`: how long the place has been seen */
+export function fallsAt(was: FallsState | undefined, t: number, run: number): FallsState {
+	const c = landings.room, dt = was ? run - was.run : 0, jump = !was || dt < 0 || dt > 0.5;
+	const told = clamp((t - BEAT.look) / (BEAT.known - BEAT.look));
+	// (who scrolls on, or back, hands the look over to the story again)
+	const askedAt = was?.askedAt ?? 0, asked = jump || Math.abs(t - askedAt) > 0.35 ? undefined : was.asked;
+	const goal = asked === undefined ? 0 : asked - told, most = dt / (asked === undefined ? BACK : ASKED), off = jump ? 0 : was.off + Math.max(-most, Math.min(most, goal - was.off));
+	const look = clamp(told + off), front = frontAt(look), cool = smooth(0.71, 1, look), flicker = 0.92 + 0.04 * Math.sin(run * 7.3) + 0.03 * Math.sin(run * 12.7 + 1.3) + 0.02 * Math.sin(run * 3.1 + 0.4);
+	const way = asked ?? (look > TURN ? 1 : 0), pool = mix(heatOf(LEVEL.room), useOf(LEVEL.room), cool);
+	// (on its way down the look takes the number along; back to heat, the number comes with the light of the pool)
+	const all = way ? Math.min(heatOf(LEVEL.room), Math.max(useOf(LEVEL.room), useOf(Math.min(front, LEVEL.gas)))) : pool, fast = asked !== undefined && was ? 240 * dt : Infinity;
 	return {
 		clock: t,
+		run,
 		fill: smoother(c - 0.05, c + 1.15, t),
-		fire: smooth(BEAT.pour - 0.15, BEAT.pour + 0.6, t) * flicker,
-		there: smooth(BEAT.clear, BEAT.clear + 1.1, t),
+		fire: smooth(BEAT.pour - 0.25, BEAT.pour + 0.45, t) * flicker,
+		there: smooth(BEAT.clear, BEAT.clear + 0.8, t),
 		look,
 		asked,
-		own: asked !== undefined || Math.abs(look - goal) > 1e-4,
+		askedAt,
+		way,
+		off,
 		front,
 		cool,
-		pool: mix(heatOf(LEVEL.room), useOf(LEVEL.room), cool),
-		left: Math.min(heatOf(LEVEL.room), Math.max(useOf(LEVEL.room), useOf(Math.min(front, LEVEL.gas))))
+		pool,
+		left: was ? was.left + Math.max(-fast, Math.min(fast, all - was.left)) : all
 	};
 }
 
 /** How far the photograph still stands: its roof and all that is on it go, the city beyond stays a while as a haze. */
-export const plateAt = (t: number) => ({ roof: 1 - smooth(BEAT.clear, BEAT.clear + 0.9, t), behind: 1 - smooth(BEAT.clear, BEAT.clear + 0.7, t), city: 1 - smooth(BEAT.clear, BEAT.clear + 1.2, t), lamps: 1 - 0.86 * smooth(BEAT.clear, BEAT.clear + 1.2, t) });
+export const plateAt = (t: number) => ({ roof: 1 - smooth(BEAT.clear, BEAT.clear + 0.7, t), behind: 1 - smooth(BEAT.clear, BEAT.clear + 0.6, t), city: 1 - smooth(BEAT.clear, BEAT.clear + 0.95, t), lamps: 1 - 0.86 * smooth(BEAT.clear, BEAT.clear + 0.95, t) });
 
 // ── the shaders ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 const flow = /* glsl */ `
-uniform float uWork;
+uniform float uWork;       // how far the story has got; what runs all the while goes by uTime
 uniform float uUnit;       // px for one hundredth of height
 uniform vec4 uFall;        // y of the gas, the hot water, the radiator, the room
 uniform vec4 uBody;        // x of the great fall · half its width at the top, and where it lands · how fast it gathers speed
@@ -243,7 +264,8 @@ float reaches(int i) { return uOn.x + dropTime() + (i > 0 ? REST + sqrt(2.0 * (u
 // It was swayed as it left the top, and carries that along: the lower it is, the further aside (px)
 float sway(float e, float q) { return ((vnoise(vec2(e * 0.55, 3.7)) - 0.5) * 34.0 * pow(q, 1.7) + (vnoise(vec2(e * 1.7, 8.1)) - 0.5) * 13.0 * q) * uK; }
 float halfAt(float q) { return mix(uBody.y, uBody.z, pow(q, 0.8)); }
-float poured(float e, float own) { return smoothstep(uOn.x, uOn.x + 0.12, e - 0.22 * own); }
+// whether the head of the water has come by a place that it takes so long to fall to
+float poured(float tau, float own) { return smoothstep(uOn.x, uOn.x + 0.12, uWork - tau - 0.22 * own); }
 // The water comes in bolts, each with a pointed head and a long tail. a: across, e: when it left the top
 float bolts(float a, float e, float many, float seed) {
 	float sum = 0.0;
@@ -293,10 +315,10 @@ float silk(float x, float e) {
 float sheet(vec2 p, vec2 edge, float y0, float y1, float since) {
 	float d = p.y - y0;
 	if (d < 0.0 || p.y > y1) return 0.0;
-	float tau = sqrt(2.0 * d / uBody.w), e = uWork - tau, side = min(p.x - edge.x, edge.y - p.x) / (7.0 * uK);
+	float tau = sqrt(2.0 * d / uBody.w), e = uTime - tau, side = min(p.x - edge.x, edge.y - p.x) / (7.0 * uK);
 	if (side <= 0.0) return 0.0;
 	float x = p.x / (60.0 * uK), low = d / (y1 - y0), fine = 0.55 * vnoise(vec2(x * 24.0, e * 0.8)) + 0.45 * vnoise(vec2(x * 61.0, e * 1.1)), much = vnoise(vec2(x * 2.3 + y0, e * 0.25));
-	return smoothstep(0.0, 1.0, side) * (0.22 + 1.3 * fine * fine + 0.55 * bolts(x, e, 3.4, 3.0)) * mix(0.45, 1.0, much) * smoothstep(since, since + 0.25, e - 0.25 * vnoise(vec2(x * 4.0, 1.0))) * mix(1.0, 0.42, low) * smoothstep(y1, y1 - 5.0 * uK, p.y);
+	return smoothstep(0.0, 1.0, side) * (0.22 + 1.3 * fine * fine + 0.55 * bolts(x, e, 3.4, 3.0)) * mix(0.45, 1.0, much) * smoothstep(since, since + 0.25, uWork - tau - 0.25 * vnoise(vec2(x * 4.0, 1.0))) * mix(1.0, 0.42, low) * smoothstep(y1, y1 - 5.0 * uK, p.y);
 }
 // A step the water lies on: it spreads from where it lands, rings run out over it, and it goes over the front edge all along.
 // (what of it is seen at a point, and the light that its edge catches)
@@ -307,11 +329,11 @@ vec2 basin(vec2 p, vec3 at, float y, float land, float since) {
 	float deep = at.z * pow(1.0 - pow(u, 7.0), 0.5), in1 = 1.0 - (y - p.y) / deep;
 	if (in1 < 0.0) return vec2(0.0);
 	float near = abs(p.x - land) / (p.x < land ? land - at.x : at.y - land), came = smoothstep(near - 0.05, near + 0.2, (uWork - since) / REST * 1.1);
-	float x = p.x / uK, line = came * smoothstep(1.0, 0.9, u) * exp(-pow((p.y - y) / (0.95 * uK), 2.0)) * (0.30 + 0.75 * vnoise(vec2(x / 9.0, uWork * 1.3)));
+	float x = p.x / uK, line = came * smoothstep(1.0, 0.9, u) * exp(-pow((p.y - y) / (0.95 * uK), 2.0)) * (0.30 + 0.75 * vnoise(vec2(x / 9.0, uTime * 1.3)));
 	if (in1 > 1.0) return vec2(0.0, line);
 	vec2 r2 = vec2((p.x - land) / (at.z * 3.6), (in1 - 0.5) * 1.5);
-	float r = length(r2), ring = 0.5 + 0.5 * sin(r * 8.5 - uWork * 5.0 + 1.6 * vnoise(vec2(x / 40.0, uTime * 0.4)));
-	float rows = 0.6 * vnoise(vec2(x / 34.0 + uWork * 0.25, in1 * 5.0 - uWork * 0.35)) + 0.4 * vnoise(vec2(x / 10.0 - uWork * 0.3, in1 * 9.0));
+	float r = length(r2), ring = 0.5 + 0.5 * sin(r * 8.5 - uTime * 5.0 + 1.6 * vnoise(vec2(x / 40.0, uTime * 0.4)));
+	float rows = 0.6 * vnoise(vec2(x / 34.0 + uTime * 0.25, in1 * 5.0 - uTime * 0.35)) + 0.4 * vnoise(vec2(x / 10.0 - uTime * 0.3, in1 * 9.0));
 	return vec2(came * smoothstep(0.0, 0.3, in1) * (mix(0.16, 0.95, pow(mix(rows, ring, exp(-r * 0.45)), 1.6)) + 0.8 * exp(-r * r * 1.8)) * mix(1.0, 0.75, near), line);
 }
 
@@ -323,7 +345,7 @@ void main() {
 	if (abs(dx) < uBody.z * 2.4 + 60.0 * uK && p.y < uFall.y + 3.0 * uK && lit + float(uWork > uOn.x) > 0.0) {
 		float d = p.y - uFall.x - 26.0 * uK * dx * dx / (uBody.y * uBody.y), fall = 0.0, fire = 0.0, mid = exp(-pow(dx / (0.62 * uBody.y), 2.0)), ahead = 0.0;
 		if (d > 0.0) {
-			float q = min(1.0, d / H), tau = sqrt(2.0 * d / g), e = uWork - tau, a = (dx - sway(e, q)) / halfAt(q);
+			float q = min(1.0, d / H), tau = sqrt(2.0 * d / g), e = uTime - tau, a = (dx - sway(e, q)) / halfAt(q);
 			if (abs(a) < 1.7) {
 				float s = silk(a, e), torn = vnoise(vec2(a * 6.0 + 2.0, e * 1.5)) - 0.5;
 				float edge = 1.0 - smoothstep(0.10, 1.15, abs(a) + 0.75 * torn * smoothstep(0.0, 0.5, q));
@@ -335,7 +357,7 @@ void main() {
 				float lick = vnoise(vec2(a * 2.6 + 0.8 * vnoise(vec2(a * 2.0, d / (40.0 * uK) + uTime * 1.9)), d / (62.0 * uK) + uTime * 1.6));
 				body = mix(body, edge * (0.12 + 1.9 * lick * lick * lick + 0.45 * s) * mix(0.30, 1.0, smoothstep(0.0, 0.13, q)), 0.6 * burn) * mix(1.0, 0.45 + 0.55 * smoothstep(0.0, 0.13, q), lit);
 				// (under the flames it has no edge of its own)
-				fall = body * poured(e, vnoise(vec2(a * 5.0, 1.0))) * mix(1.0, smoothstep(0.0, 0.07, q + 0.05 * (lick - 0.6)), lit) * smoothstep(uFall.y + 3.0 * uK, uFall.y - 10.0 * uK, p.y);
+				fall = body * poured(tau, vnoise(vec2(a * 5.0, 1.0))) * mix(1.0, smoothstep(0.0, 0.07, q + 0.05 * (lick - 0.6)), lit) * smoothstep(uFall.y + 3.0 * uK, uFall.y - 10.0 * uK, p.y);
 				mid = mix(mid, core, smoothstep(0.0, 0.2, q));
 				// (the light drains along the strands, in some of them sooner)
 				ahead = 9.0 * (vnoise(vec2(a * 5.0 + 3.0, 4.0)) + 0.5 * vnoise(vec2(a * 17.0, 9.0)) - 0.75);
@@ -385,7 +407,7 @@ void main() {
 			vec3 all = max(inkOf(left, 0.10 + 0.90 * lies.x) * min(1.0, 1.15 * lies.x), inkOf(left, 0.95) * min(mix(1.0, 1.45, dull), mix(1.0, 1.7, dull) * lies.y));
 			all = max(all, inkOf(leftAt(level, 0.0), mix(0.10 + 0.55 * falls, 0.55 + 0.4 * falls, dull)) * falls * mix(0.8, 1.05, dull));
 			// (it foams where it comes down)
-			if (u > 0.0 && u < 1.0) all = max(all, inkOf(leftAt(levelOf(to), 0.0), 0.6) * smoothstep(since + REST + 0.1, since + REST + 0.5, uWork) * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.94, u) * exp(-foot * foot / (foot < 0.0 ? 14.0 : 7.0)) * pow(vnoise(vec2(p.x / (9.0 * uK), uWork * 1.4)), 2.0));
+			if (u > 0.0 && u < 1.0) all = max(all, inkOf(leftAt(levelOf(to), 0.0), 0.6) * smoothstep(since + REST + 0.1, since + REST + 0.5, uWork) * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.94, u) * exp(-foot * foot / (foot < 0.0 ? 14.0 : 7.0)) * pow(vnoise(vec2(p.x / (9.0 * uK), uTime * 1.4)), 2.0));
 			light = max(light, all);
 		}
 	}
@@ -397,14 +419,14 @@ void main() {
 			float lie = vnoise(vec2(x / 130.0 + uTime * 0.05, in1 * 5.0 - uTime * 0.12)) * 0.6 + vnoise(vec2(x / 38.0 - uTime * 0.10, in1 * 11.0)) * 0.4;
 			// (as light it is smooth; as ash it is a powder that lies on the water)
 			float grains = mix(1.0, 0.45 + 1.1 * hash(floor(vec2(x * 0.62 + uTime * 0.6, (p.y - uPool.z) / uK * 0.8)) + 3.0), ash);
-			float dxp = (p.x - mid - 1.6 * uBody.y) / (170.0 * uK), dyp = (in1 - 0.5) * 1.5, rp = sqrt(dxp * dxp + dyp * dyp), rings = pow(0.5 + 0.5 * sin(rp * 11.0 - uWork * 4.4 + 2.2 * lie), 2.0);
+			float dxp = (p.x - mid - 1.6 * uBody.y) / (170.0 * uK), dyp = (in1 - 0.5) * 1.5, rp = sqrt(dxp * dxp + dyp * dyp), rings = pow(0.5 + 0.5 * sin(rp * 11.0 - uTime * 4.4 + 2.2 * lie), 2.0);
 			lie = mix(lie, 0.25 + 0.75 * rings, 0.75 * exp(-0.42 * rp) * (1.0 - 0.6 * ash));
 			float much = mix(mix(0.16, 0.42, ash), 1.0, smoothstep(0.25, 0.8, lie)) * mix(1.0, 0.5, near) * mix(0.35, 1.0, in1 * in1) * grains;
 			light += inkOf(left, smoothstep(0.12, 0.95, much) * mix(1.0 - 0.3 * near, 0.95, ash)) * much * in0 * smoothstep(0.0, 0.24, in1) * mix(0.9, 0.95, ash);
 		}
 		float d = p.y - uPool.w;
 		if (d > -1.5 * uK) {
-			float tau = sqrt(2.0 * max(d, 0.0) / g), e = uWork - tau, h = uWater - uPool.w, s = silk(x / 60.0, e);
+			float tau = sqrt(2.0 * max(d, 0.0) / g), e = uTime - tau, h = uWater - uPool.w, s = silk(x / 60.0, e);
 			float much = (0.12 + 0.55 * s + 0.35 * vnoise(vec2(x / 5.0, e * 1.6))) * mix(0.25, 1.0, smoothstep(0.25, 0.75, vnoise(vec2(x / 74.0, e * 0.2)))) * mix(1.0, 0.22, d / h) * smoothstep(uWater + 4.0 * uK, uWater - 3.0 * uK, p.y);
 			// (what is let go here ends in the night's cold water)
 			light += inkOf(mix(left, left * max(0.0, level / ROOM), smoothstep(-0.10, 0.16, uLook.y * 1.26 - 0.10 - near)), 0.55 * min(1.0, much)) * in0 * much * 0.75;
@@ -445,38 +467,38 @@ void main() {
 	float al = 1.0, size = uDot, soft = 0.0, left, bright = 1.0;
 	vec3 col;
 	if (uKind < 0.5) {
-		float tF = dropTime(), tau = fract(uWork / tF - r3) * tF, e = uWork - tau, q = tau * tau / (tF * tF), l = fract(r3 * 91.7), loose = l * l * l;
+		float tF = dropTime(), tau = fract(uTime / tF - r3) * tF, e = uTime - tau, q = tau * tau / (tF * tF), l = fract(r3 * 91.7), loose = l * l * l;
 		// (most of it in the middle; some comes loose as it falls)
 		float a = (r1 + r2 - 1.0) * 1.12;
 		p = vec2(uBody.x + a * halfAt(q) + sway(e, q), uFall.x + q * (uFall.y - uFall.x)) + vec2(r4 - 0.5, fract(r4 * 57.0) - 0.5) * (2.0 + 96.0 * loose * q) * uK * vec2(1.0, 0.7);
 		left = leftAt(levelOf(p.y), 12.0 * (fract(r1 * 7.3) - 0.5));
 		float dust = dry(left);
 		// (where it is slow it lies dense: each part of the water gives as much light on its way as any other)
-		al = mix(0.22, 0.15, dust) * tau / tF * poured(e, r2) * (0.08 + 1.3 * bolts(a, e, 2.3, 1.0)) * mix(1.0, 4.5, loose * q);
+		al = mix(0.22, 0.15, dust) * tau / tF * poured(tau, r2) * (0.08 + 1.3 * bolts(a, e, 2.3, 1.0)) * mix(1.0, 4.5, loose * q);
 		size *= mix(0.5, 0.95, fract(r3 * 37.3));
 		col = inkOf(left, 0.25 + 0.6 * r4);
 		// (in the lake it is all there is of it)
 		if (uMirror > 0.5) al *= mix(0.5, 1.9, left / 100.0);
 	} else if (uKind < 1.5) {
-		float life = mix(0.9, 2.6, r2), turn = uWork / life - r3, s = fract(turn), e = (floor(turn) + r3) * life, t = s * life, a = r1 + r4 - 1.0;
+		float life = mix(0.9, 2.6, r2), turn = uTime / life - r3, s = fract(turn), e = (floor(turn) + r3) * life, t = s * life, a = r1 + r4 - 1.0;
 		p = vec2(uBody.x + (a * uBody.y * 1.1 / uK + (vnoise(vec2(t * 1.6 + r1 * 40.0, e)) - 0.5) * 110.0 * s + 16.0 * s) * uK, uFall.x + (24.0 * r4 - (50.0 + 90.0 * r2) * t * (1.0 - 0.28 * s)) * uK);
-		al = poured(e, 0.0) * smoothstep(0.0, 0.1, s) * pow(1.0 - s, 1.4) * 0.8;
+		al = poured(t, 0.0) * smoothstep(0.0, 0.1, s) * pow(1.0 - s, 1.4) * 0.8;
 		size *= mix(0.4, 0.75, fract(r1 * 31.0));
 		col = inkOf(mix(100.0, 60.0, s), 0.45);
 	} else if (uKind < 2.5) {
 		// spray: as light it is a glow over the water, as dust it hangs there
-		float life = mix(1.6, 4.6, r2 * r2), turn = uWork / life - r3, s = fract(turn), e = (floor(turn) + r3) * life, t = s * life, a = r1 + fract(r1 * 57.7) - 1.0;
+		float life = mix(1.6, 4.6, r2 * r2), turn = uTime / life - r3, s = fract(turn), e = (floor(turn) + r3) * life, t = s * life, a = r1 + fract(r1 * 57.7) - 1.0;
 		float up = mix(4.0, 62.0, fract(r2 * 77.1) * fract(r1 * 13.7)), puff = vnoise(vec2(e * 1.3, 5.0));
 		p = vec2(uBody.x + a * uBody.z * 1.1 + (a * 52.0 * (1.0 - exp(-1.4 * t)) + 7.0 * t * t + (vnoise(vec2(t * 0.8 + r1 * 9.0, e)) - 0.5) * 40.0 * s) * uK, uFall.y + (1.0 - up * (1.0 - exp(-1.5 * t)) * (0.6 + 0.9 * puff) + 3.0 * t * t + (r4 - 0.5) * 6.0) * uK);
 		left = leftAt(HOT, 0.0);
-		al = poured(e - dropTime(), 0.0) * smoothstep(0.0, 0.06, s) * pow(1.0 - s, 1.7) * mix(0.06, 0.32, puff) * mix(1.0, 0.24, dry(left));
+		al = poured(t + dropTime(), 0.0) * smoothstep(0.0, 0.06, s) * pow(1.0 - s, 1.7) * mix(0.06, 0.32, puff) * mix(1.0, 0.24, dry(left));
 		size *= mix(0.5, 0.95, r1);
 		col = inkOf(left, 0.7);
 	} else if (uKind < 3.5) {
 		// the pool: rings run out over it from where the water comes in, and lie the flatter the further they are
 		float x = mix(uPool.x, uPool.y, r1), d = r2, mid = uBody.x, near = abs(x - mid) / (x < mid ? mid - uPool.x : uPool.y - mid);
 		float dx = (x - mid - 1.6 * uBody.y) / (150.0 * uK), dy = (d - 0.4) * 1.7, r = sqrt(dx * dx + dy * dy);
-		float ring = 0.5 + 0.5 * sin(r * 9.0 - uWork * 4.2 + 1.4 * vnoise(vec2(x / (60.0 * uK), uTime * 0.3))), rows = vnoise(vec2(x / (90.0 * uK), d * 4.0 + uTime * 0.15));
+		float ring = 0.5 + 0.5 * sin(r * 9.0 - uTime * 4.2 + 1.4 * vnoise(vec2(x / (60.0 * uK), uTime * 0.3))), rows = vnoise(vec2(x / (90.0 * uK), d * 4.0 + uTime * 0.15));
 		left = poolAt(near);
 		float dust = dry(left);
 		al = smoothstep(near - 0.02, near + 0.10, uOn.y * 1.12) * mix(0.10, 1.0, pow(mix(rows, ring, exp(-r * 0.5) * (1.0 - 0.6 * dust)), 1.6)) * mix(0.16, 0.40, d) * mix(1.0, 1.35, dust);
@@ -500,11 +522,11 @@ void main() {
 		int i = r4 < 0.30 ? 0 : r4 < 0.62 ? 1 : 2;
 		vec2 edge = i == 0 ? uSteps[0].xy : i == 1 ? uSteps[1].xy : uPool.xy;
 		float y0 = i == 0 ? uFall.y : i == 1 ? uFall.z : uPool.w, y1 = i == 0 ? uFall.z - 0.3 * uSteps[1].z : i == 1 ? uPool.w - 0.25 * (uPool.w - uPool.z) : uWater + 2.0 * uK;
-		float T = sqrt(2.0 * (y1 - y0) / uBody.w), tau = fract(uWork / T - r3) * T, e = uWork - tau, x = mix(edge.x, edge.y, r1), near = abs(x - uBody.x) / (x < uBody.x ? uBody.x - edge.x : edge.y - uBody.x);
+		float T = sqrt(2.0 * (y1 - y0) / uBody.w), tau = fract(uTime / T - r3) * T, e = uTime - tau, x = mix(edge.x, edge.y, r1), near = abs(x - uBody.x) / (x < uBody.x ? uBody.x - edge.x : edge.y - uBody.x);
 		p = vec2(x + (r2 - 0.5) * 5.0 * uK * tau / T, y0 + 0.5 * uBody.w * tau * tau);
 		left = i < 2 ? leftAt(levelOf(p.y), 0.0) : poolAt(near);
 		if (i == 2) left = mix(left, left * max(0.0, levelOf(p.y) / ROOM), smoothstep(-0.10, 0.16, uLook.y * 1.26 - 0.10 - near));
-		float came = i < 2 ? smoothstep(reaches(i) + 0.6 * REST, reaches(i) + 0.6 * REST + 0.4, e) : smoothstep(near - 0.02, near + 0.12, uOn.y * 1.1);
+		float came = i < 2 ? smoothstep(reaches(i) + 0.6 * REST, reaches(i) + 0.6 * REST + 0.4, uWork - tau) : smoothstep(near - 0.02, near + 0.12, uOn.y * 1.1);
 		al = came * (i < 2 ? 0.16 : 0.36) * mix(0.55, 1.0, dry(left)) * (0.35 + 0.65 * tau / T) * mix(0.3, 1.0, vnoise(vec2(x / (22.0 * uK), e * 0.8))) * (i < 2 ? smoothstep(1.0, 0.85, near) : 1.0);
 		size *= mix(0.42, 0.8, fract(r3 * 37.3));
 		col = inkOf(left, 0.5 + 0.5 * r2);
@@ -516,21 +538,13 @@ void main() {
 		al = uOn.w * (0.7 + 0.3 * sin(uTime * (0.5 + r3 * 1.4) + r3 * 90.0)) * (1.0 - 0.8 * p.y / uWater);
 		size *= 0.5 + 0.5 * r4;
 	} else {
-		// What is destroyed in the boiler: as the second look plunges through it, what the water loses there flies off to
+		// What is destroyed in the boiler: while the second look plunges through it, what the water loses there flies off to
 		// both sides and goes out in the night. (A few go on coming off, where it is lost all the time.)
-		float own1 = fract(r1 * 57.7), own2 = fract(r2 * 31.0), turn = 6.2832 * r1, fell = r4, level = mix(68.0, HOT, fell) + 7.0 * (own2 - 0.5), t, life, begun = 1.0;
+		float own1 = fract(r1 * 57.7), own2 = fract(r2 * 31.0), turn = 6.2832 * r1, fell = r4, level = mix(68.0, HOT, fell) + 7.0 * (own2 - 0.5);
 		bool goes = r3 > 0.80;
-		if (goes) {
-			life = 2.0;
-			t = life * fract(uWork / mix(1.2, 2.6, r2) - fract(r3 * 41.0));
-			begun = smoothstep(0.52, 0.8, uLook.z) * 0.4;
-		} else {
-			// (when the look came by here, for some a little later: it gathers speed on its way)
-			life = mix(0.8, 1.9, r2);
-			t = (uLook.z - (0.30 + 0.20 * sqrt(fell))) * ${(BEAT.known - BEAT.look).toFixed(2)} - 0.45 * fract(r3 * 23.0);
-		}
-		float s = t / life;
-		if (s <= 0.0 || s >= 1.0) { cull(); return; }
+		float life = goes ? 2.0 : mix(0.8, 1.9, r2), s = fract(uTime / life - fract(r3 * 41.0)), t = s * life;
+		// (from when the look has come by here, and until it is well past)
+		float by = uLook.z - (0.30 + 0.20 * sqrt(fell)), begun = goes ? 0.4 * smoothstep(0.02, 0.28, by) : smoothstep(0.0, 0.05, by) * (1.0 - smoothstep(0.10, 0.36, by + 0.1 * own1));
 		float y = uWater - level * uUnit, q = (y - uFall.x) / (uFall.y - uFall.x), out1 = (goes ? 0.45 : 1.0) * (14.0 + 190.0 * own1 * own1) * (1.0 - exp(-1.7 * t));
 		p = vec2(uBody.x + cos(turn) * (0.9 * halfAt(q) * sqrt(own2) + out1 * uK) + (vnoise(vec2(t * 0.9 + r1 * 40.0, r2 * 9.0)) - 0.5) * 60.0 * s * uK, y + (0.22 * sin(turn) * out1 + 46.0 * t + 40.0 * t * t * (own2 - 0.4)) * uK);
 		al = begun * smoothstep(0.0, 0.12, s) * pow(1.0 - s, 1.3) * 0.95;

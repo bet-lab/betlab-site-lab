@@ -319,8 +319,8 @@ export class Points {
 				lens.focus = taught.focus;
 				lens.aperture = taught.aperture;
 			}
-			const falls = p.falls && (p.falls.state = fallsAt(p.falls.state, p.clock)), roof = falls ? roofAt(p.clock) : p.layers && skyAt(p.clock);
-			const layers = p.layers && (p.layers.state = layersAt(p.layers.state, p.layers.stir, p.clock, this.head || v.kind === 'door', p.def.moment));
+			const falls = p.falls && (p.falls.state = fallsAt(p.falls.state, p.clock, p.run)), roof = falls ? roofAt(p.clock) : p.layers && skyAt(p.clock);
+			const layers = p.layers && (p.layers.state = layersAt(p.layers.state, p.layers.stir, p.clock, p.run, this.head || v.kind === 'door', p.def.moment));
 			const air = p.air && p.def.air && airAt(p.clock, p.run, v.kind, !!p.fine && v.kind !== 'door', p.def.air, p.plate, lens, v.rect.w, v.rect.h);
 			if (air) {
 				lens.cam = [lens.cam[0] + air.cam[0], lens.cam[1] + air.cam[1], lens.cam[2] + air.cam[2]];

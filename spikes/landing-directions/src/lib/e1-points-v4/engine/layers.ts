@@ -12,7 +12,8 @@
 // point, so the number under the picture is the mean of the picture itself. The wind brings outside air in, which holds no
 // energy: as much of it as leaves all of the heat at the 21 °C of the room.
 //
-// Every stroke is found from its number and the place's clock alone.
+// How far it is stirred is told by the place's clock; the strokes go with the flow all the while. Every one of them is found
+// from its number and the time alone.
 import { face } from './building.js';
 import { clamp, mix, smooth, smoother } from './ease.js';
 import { LEVEL } from './falls.js';
@@ -59,26 +60,31 @@ export function readStir(file: ArrayBuffer): Stir {
 
 export const BEAT = {
 	/** the dots of the roof rise, and stand in layers */
-	rise: 0.15,
-	stand: 2.1,
+	rise: 0,
+	stand: 1.6,
 	/** the names come, one after another */
-	names: 1.5,
+	names: 0.8,
 	/** the wind comes, and all is one */
-	stir: 3.8,
-	still: 11.4
+	stir: 1.4,
+	still: 8.2
 };
 
 /** how far it is stirred (0…1) at a time: it sets in gently and dies away */
 const stirred = (t: number) => {
-	const x = clamp((t - BEAT.stir) / (BEAT.still - BEAT.stir)), a = 0.2, b = 0.34, top = 1 / (1 - (a + b) / 2);
+	const x = clamp((t - BEAT.stir) / (BEAT.still - BEAT.stir)), a = 0.1, b = 0.1, top = 1 / (1 - (a + b) / 2);
 	return x < a ? (top * x * x) / (2 * a) : x < 1 - b ? top * (x - a / 2) : 1 - (top * (1 - x) ** 2) / (2 * b);
 };
 
 export type LayersState = {
+	/** how far the story has got, and how long the place has been seen (s) */
 	clock: number;
-	/** how far it is stirred, and what the reader has asked for */
+	run: number;
+	/** how far it is stirred; what the reader has asked for, and how far the story was then; how far that is from where the
+	 *  story has it (it goes back there when the reader scrolls on) */
 	now: number;
 	asked?: number;
+	askedAt: number;
+	off: number;
 	/** how fast its strokes go (units of the flow's time in a second) */
 	rate: number;
 	/** of a hundred parts of this energy, how many can still do work */
@@ -89,20 +95,21 @@ export type LayersState = {
 	up: number;
 };
 
-/** `stays`: it only opens a page, or stands in a door, and stays in the storm */
-export function layersAt(was: LayersState | undefined, d: Stir, t: number, stays: boolean, moment: number): LayersState {
-	const own = stays ? stirred(Math.min(t, moment)) + 0.012 * Math.sin((t - moment) * 0.5) * clamp((t - moment) / 2) : stirred(t), dt = was ? t - was.clock : 0;
-	// (the place has started over or runs back: what the reader asked for went with it)
-	const asked = !was || dt < -0.02 ? undefined : was.asked, goal = asked ?? own;
-	const now = asked === undefined || !was ? goal : was.now + (goal - was.now) * (1 - Math.exp(-Math.max(0, dt) / 0.22));
+/** `t`: how far the story has got; `run`: how long the place has been seen; `stays`: it only opens a page, or stands in a
+ *  door, and stays in the storm */
+export function layersAt(was: LayersState | undefined, d: Stir, t: number, run: number, stays: boolean, moment: number): LayersState {
+	const own = stays ? stirred(Math.min(t, moment)) + 0.012 * Math.sin((t - moment) * 0.5) * clamp((t - moment) / 2) : stirred(t), dt = was ? run - was.run : 0, jump = !was || dt < 0 || dt > 0.5;
+	// (who scrolls on, or back, hands the sky over to the story again)
+	const askedAt = was?.askedAt ?? 0, asked = jump || Math.abs(t - askedAt) > 0.35 ? undefined : was.asked, goal = asked === undefined ? 0 : asked - own;
+	const to = jump ? 0 : was.off + (goal - was.off) * (1 - Math.exp(-dt / 0.2)), off = asked === undefined && Math.abs(to) < 5e-4 ? 0 : to, now = clamp(own + off);
 	const f = now * (d.n - 1), i = Math.min(d.n - 2, Math.floor(f)), left = 100 * mix(d.mean[i], d.mean[i + 1], f - i);
 	// (in layers it slides quietly, in the storm it runs, in the end it hardly moves)
 	const rate = mix(0.12, 0.5, smooth(0.02, 0.3, now)) * mix(1, 0.3, smooth(0.62, 1, now));
-	return Object.assign(was ?? {}, { clock: t, now, asked, rate, left, can: [...d.gone.map((g) => 1 - smooth(g - 1.6, g + 1.6, f)), 1], up: clamp((t - BEAT.rise) / (BEAT.stand - BEAT.rise)) });
+	return Object.assign(was ?? {}, { clock: t, run, now, asked, askedAt, off, rate, left, can: [...d.gone.map((g) => 1 - smooth(g - 1.6, g + 1.6, f)), 1], up: clamp((t - BEAT.rise) / (BEAT.stand - BEAT.rise)) });
 }
 
 /** how far the photograph still stands: its roof comes loose first, the city beyond it last */
-export const plateAt = (t: number) => ({ roof: 1 - smooth(0.15, 1.1, t), city: 1 - smooth(0.4, 1.3, t), behind: 1 - smooth(0.3, 1.2, t), lamps: 1 - 0.8 * smooth(0.2, 1.2, t) });
+export const plateAt = (t: number) => ({ roof: 1 - smooth(0, 0.75, t), city: 1 - smooth(0.2, 0.95, t), behind: 1 - smooth(0.1, 0.85, t), lamps: 1 - 0.8 * smooth(0, 0.85, t) });
 
 // ── where everything stands ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -142,7 +149,7 @@ const TOPS: [number, number, number][] = [[0.12, 0.3, 0.62], [0, 0, 0], [0.55, 0
 export function layOf(w: number, h: number, kind: Kind): Lay {
 	const door = kind === 'door', phone = kind === 'phone', head = w <= 900 ? 56 : 64, k = Math.min(1.35, Math.max(0.5, h / 900));
 	// (on a phone the number stands in the night over the layers)
-	const water = Math.round(h * (door ? 0.8 : phone ? 0.6 : 0.7)), top = door ? -0.02 * h : phone ? 174 : head, low = water - (door ? 0.07 * h : 46 * k), high = low - top;
+	const water = Math.round(h * (door ? 0.8 : phone ? 0.6 : 0.7)), top = door ? -0.02 * h : phone ? 192 : head, low = water - (door ? 0.07 * h : 46 * k), high = low - top;
 	const houses: House[] = [], pitch = (door ? 13 : phone ? 15 : 23) * k, mid = w * 0.5;
 	for (const [list, p, off] of [[FAR, pitch * 0.62, 1], [NEAR, pitch, 0]] as const)
 		for (const side of [1, -1]) {
@@ -175,7 +182,6 @@ uniform sampler3D uSky;    // how useful the energy is (its square root), snapsh
 uniform sampler3D uWay;    // how it moves
 uniform vec4 uStir;        // which snapshot · how many there are · the time between two · the velocity a byte is at its most
 uniform vec4 uBox;         // x of the view and of the computed sky that stand together · y of its top, its height (px)
-uniform float uWork;
 uniform vec4 uNow;         // how fast the strokes go · mean usefulness · how far the layers have come up · x of where they come from
 uniform vec4 uTown[${HOUSES}];    // the city: x from, to, y of the roof, how far off
 
@@ -322,7 +328,7 @@ void main() {
 	float many = uMesh.x * uMesh.y, r0 = four(uint(st), 5u).x;
 	// each stroke lives a while, and is laid anew elsewhere in its own cell of the sky
 	const float LIFE = 2.6;
-	float turn = uWork / LIFE + r0, s = fract(turn);
+	float turn = uTime / LIFE + r0, s = fract(turn);
 	vec4 own = four(uint(st), uint(floor(turn)) + 100u);
 	// (in no order, so that they lie over one another in no order)
 	float c = mod(float(st) * 7919.0, many);
@@ -350,7 +356,7 @@ void main() {
 	if (late < 1.0) {
 		// as smoke does: straight up out of the chimney, winding, and to its side only under the height it keeps
 		float rise = 1.0 - pow(1.0 - late, 2.6), side = pow(late, 2.4), a = 0.030 * uRes.x * sqrt(rise) * (1.0 - side);
-		p = vec2(mix(uNow.w + (r0 - 0.5) * 0.012 * uRes.x, p.x, side * side * (3.0 - 2.0 * side)) + a * (sin(rise * 7.0 - uWork * 2.2 + own.x * 1.6) + 1.3 * (own.x - 0.5)), mix(uWater - 0.42 * uBox.w, p.y, rise));
+		p = vec2(mix(uNow.w + (r0 - 0.5) * 0.012 * uRes.x, p.x, side * side * (3.0 - 2.0 * side)) + a * (sin(rise * 7.0 - uTime * 2.2 + own.x * 1.6) + 1.3 * (own.x - 0.5)), mix(uWater - 0.42 * uBox.w, p.y, rise));
 	}
 	if (p.y > roofAt(p.x) + 1.0 || p.y > uWater) { cull(); return; }
 	vec3 col = inkAt(u);

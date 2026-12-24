@@ -1550,7 +1550,6 @@ export class DotsGL {
 			this.hush(pr, d.tell);
 			gl.uniform4f(this.loc(pr, 'uStir'), s.now * (stir.n - 1), stir.n, stir.step, stir.speed);
 			gl.uniform4f(this.loc(pr, 'uBox'), l.at[0], l.at[1], l.top, l.high);
-			gl.uniform1f(this.loc(pr, 'uWork'), s.clock);
 			gl.uniform4f(this.loc(pr, 'uNow'), s.rate, s.left / 100, s.up, l.from);
 			gl.uniform4fv(this.loc(pr, 'uTown'), town);
 			gl.uniform1f(this.loc(pr, 'uDot'), d.dot);

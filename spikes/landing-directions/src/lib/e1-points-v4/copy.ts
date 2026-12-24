@@ -71,17 +71,16 @@ export const say = {
 			radiator: 'radiator, 45\u00a0°C',
 			room: 'the room, 21\u00a0°C',
 			outside: 'outside, 0\u00a0°C',
-			/** (over the numbers beside the water: as heat, as usefulness; and where they fall the most) */
+			/** (over the numbers beside the water: as heat, as usefulness, and what that is; and where they fall the most) */
 			head: ['heat left', 'usefulness left'],
+			means: 'the work it could still do',
 			loss: 'most of it is destroyed\nin the boiler',
 			count: ['', '%'],
-			/** what the large number counts: as heat, as usefulness */
-			lines: [
-				['of the gas’s heat', 'reaches the room'],
-				['of its usefulness', 'is left there']
-			],
+			/** what the large number counts: as heat, as usefulness, and of either */
+			of: ['of the gas’s heat', 'of the gas’s usefulness'],
+			reaches: 'reaches the room',
 			/** (where the picture stands still, under it) */
-			still: ['of the gas’s usefulness', 'is left in the warm room,', 'though 90% of its heat is there'],
+			still: ['of the gas’s usefulness', 'reaches the warm room,', 'though 90% of its heat does'],
 			/** the two ways to look at it */
 			look: 'See the water as',
 			ways: ['heat', 'usefulness']
@@ -94,13 +93,12 @@ export const say = {
 			room: '방 21\u00a0°C',
 			outside: '바깥 0\u00a0°C',
 			head: ['남은 열', '남은 쓸모'],
+			means: '아직 할 수 있는 일',
 			loss: '대부분이 보일러에서\n파괴됩니다',
 			count: ['', '%'],
-			lines: [
-				['가스의 열 가운데', '방에 도착한 몫입니다'],
-				['가스의 쓸모 가운데', '방에 남은 몫입니다']
-			],
-			still: ['가스의 쓸모 가운데', '따뜻한 방에 남은 몫입니다', '열은 90%\u2060가 도착했습니다'],
+			of: ['가스의 열 가운데', '가스의 쓸모 가운데'],
+			reaches: '방에 도착한 몫입니다',
+			still: ['가스의 쓸모 가운데', '따뜻한 방에 도착한 몫입니다', '열은 90%\u2060가 도착했습니다'],
 			look: '물을 보는 눈',
 			ways: ['열', '쓸모']
 		}
@@ -116,11 +114,11 @@ export const say = {
 				['radiator, 45\u00a0°C', 'warms a room'],
 				['the room, 21\u00a0°C', 'keeps you warm']
 			],
-			of: 'of this energy can still do work',
+			of: ['of the energy in this sky', 'can still do work'],
 			all: 'though none of it has been lost',
 			slider: 'How far the sky is stirred',
 			value: (n: number, left: number) => `${n}% stirred, ${left}% can still do work`,
-			back: 'only here can it be undone',
+			back: 'only here can you drag it back',
 			line: 'Heat mixes in a moment, and never unmixes',
 			scene:
 				'Heat stands over a city by the water in five layers, white hot at the top and ash grey at the bottom: electricity, a flame, hot water, a radiator, the air of a room. Each holds the same energy, but of all of it only 42 parts in 100 can still do work. Then the sky is stirred once. The borders roll up into waves, the waves into one great eddy, and layer by layer the names of what the heat could do go out, and with them the windows of the city. In the end the whole sky is one lukewarm grey at 21 °C. All of the energy is still there, but only 7 parts in 100 can do any work.'
@@ -133,11 +131,11 @@ export const say = {
 				['방열기 45\u00a0°C', '방을 덥힙니다'],
 				['방 21\u00a0°C', '춥지 않게 합니다']
 			],
-			of: '아직 일할 수 있는 에너지의 몫입니다',
+			of: ['이 하늘의 에너지 가운데', '아직 일할 수 있는 몫입니다'],
 			all: '에너지는 하나도 줄지 않았습니다',
 			slider: '하늘을 저은 정도',
 			value: (n: number, left: number) => `${n}% 저음, ${left}%가 아직 일할 수 있음`,
-			back: '여기서만 되돌릴 수 있습니다',
+			back: '여기서만 되돌려 볼 수 있습니다',
 			line: '열은 한순간에 섞이고, 다시는 갈라지지 않습니다',
 			scene:
 				'물가의 도시 위 밤하늘에 열이 다섯 층으로 서 있습니다. 맨 위는 백열이고 맨 아래는 잿빛입니다. 위에서부터 전기, 불꽃, 온수, 방열기, 방 안의 공기입니다. 층마다 든 에너지는 같지만, 모두 합쳐 100 가운데 42만 아직 일할 수 있습니다. 이어 하늘이 한 번 저어집니다. 경계마다 물결이 일고, 물결은 말려 거대한 소용돌이 하나가 됩니다. 열이 할 수 있던 일이 위에서부터 하나씩 지워지고, 도시의 창도 하나씩 꺼집니다. 끝내 하늘 전체가 21 °C의 미지근한 잿빛 하나가 됩니다. 에너지는 하나도 줄지 않았지만, 100 가운데 7만 일할 수 있습니다.'

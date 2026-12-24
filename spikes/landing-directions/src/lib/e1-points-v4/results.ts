@@ -37,7 +37,7 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 	exergy(lang) {
 		const words = say.falls[lang], mixed = say.layers[lang];
 		// (its picture is the storm's: what it comes to is the ash)
-		if (placeOf('exergy').layers) return { count: ['', `${Math.round(100 * WORTH[4])}%`, ''], lines: [mixed.of, mixed.all] };
+		if (placeOf('exergy').layers) return { count: ['', `${Math.round(100 * WORTH[4])}%`, ''], lines: [...mixed.of, mixed.all] };
 		if (!placeOf('exergy').falls) return;
 		// (its picture is seen as usefulness)
 		return { count: [words.count[0], String(Math.round(useOf(LEVEL.room))), words.count[1]], lines: [...words.still] };

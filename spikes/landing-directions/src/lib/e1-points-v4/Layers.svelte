@@ -1,19 +1,21 @@
 <script lang="ts">
 	// What is written into the third place when its heat stands in layers (engine/layers.ts): at the left end of every layer
-	// what it is and what can be done with it, which goes as the sky is stirred, and what is left of it all. The reader can
+	// what it is and what can be done with it, which goes out as the sky is stirred, and what is left of it all. The reader can
 	// stir, and take it back: only here.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
-	import { clamp, smooth } from './engine/ease.js';
+	import { clamp, mix, smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
 	import { BEAT, borderOf, LAYERS, layOf, type LayersState } from './engine/layers.js';
 	import type { Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
-	import { boxOf, fade, onFaces, put, unmarked } from './written.js';
+	import { boxOf, cues, fade, onFaces, put, unmarked } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.layers[site.lang]);
 	const ids = Array.from({ length: LAYERS }, (_, i) => i);
+	/** how much is still seen of the name of a layer that has gone out: the ladder stays, for what is left to be measured by */
+	const OUT = 0.34;
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), track = $state<HTMLElement>(), back = $state<HTMLElement>(), all = $state<HTMLElement>();
 	const at: HTMLElement[] = $state([]);
@@ -21,6 +23,7 @@
 	/** where the hand took hold of the sky: its x, and how far it was stirred then */
 	let held: { x: number; from: number } | undefined;
 	const boxes: Record<string, Hush['at']> = {};
+	const cue = cues();
 	onFaces(() => (key = ''));
 
 	/** Puts everything where the layers are on a view of this size; `a`: how far the place is there at all. Returns the boxes
@@ -53,24 +56,25 @@
 		if (left !== count) left = count;
 		if (Math.abs(stirred - s.now) > 0.004) stirred = s.now;
 		track?.style.setProperty('--at', `${(s.now * wide).toFixed(1)}px`);
+		cue.tick(s.run);
 		const quiet: Hush[] = [];
 		const go = (id: string | number, much: number, soft: number) => much > 0.02 && boxes[id]?.[2] && quiet.push({ at: boxes[id], a: much * a, soft });
 		ids.forEach((i) => {
-			const come = smooth(BEAT.names + 0.22 * i, BEAT.names + 0.22 * i + 0.4, t), k = fade(at[i], come * s.can[i]);
-			// (the ash is dark enough by itself)
-			go(i, (i < 2 ? 0.95 : 0.86) * k * (1 - 0.7 * smooth(0.7, 1, s.now)), phone ? 60 : 180);
+			const come = cue.of(`name${i}`, t >= BEAT.names + 0.12 * i), k = fade(at[i], come * mix(OUT, 1, cue.of(`can${i}`, s.can[i] > 0.5)));
+			// (the ash is dark enough by itself, but for a name that has gone out)
+			go(i, (i < 2 ? 0.95 : 0.86) * come * (1 - (k < 0.9 * come ? 0.35 : 0.7) * smooth(0.7, 1, s.now)), phone ? 60 : 180);
 		});
-		const said = fade(tell, smooth(BEAT.names + 0.6, BEAT.names + 1.1, t));
+		const said = fade(tell, cue.of('tell', t >= BEAT.names + 0.4));
 		if (!phone) go('tell', 0.86 * said, 64);
 		// (nothing is lost of the heat: that is said once it is all one)
-		fade(all, smooth(0.8, 0.97, s.now));
-		fade(track, smooth(BEAT.names + 0.9, BEAT.names + 1.4, t));
-		fade(back, smooth(0.9, 0.99, s.now) * clamp((t - BEAT.still) / 0.6));
+		fade(all, cue.of('all', s.now > 0.88));
+		fade(track, cue.of('track', t >= BEAT.names + 0.6));
+		fade(back, cue.of('back', s.now > 0.95 && t >= BEAT.still - 0.6));
 		return quiet;
 	}
 
 	const ask = (to: number) => {
-		if (told) told.asked = clamp(to);
+		if (told) Object.assign(told, { asked: clamp(to), askedAt: told.clock });
 	};
 	const onDown = (e: PointerEvent) => {
 		if (e.button || !told) return;
@@ -115,7 +119,7 @@
 	<p class="back" bind:this={back}>{words.back}</p>
 	<p class="tell" style:--tint="#ff8d7c" bind:this={tell}>
 		<strong><b>{left}%</b></strong>
-		<span>{words.of}</span>
+		{#each words.of as line (line)}<span>{line}</span>{/each}
 		<span bind:this={all}>{words.all}</span>
 	</p>
 </div>

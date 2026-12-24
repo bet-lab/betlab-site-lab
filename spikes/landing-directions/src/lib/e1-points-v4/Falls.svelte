@@ -4,37 +4,40 @@
 	// then as usefulness, and all the numbers go with the look; once it has been told, the reader can go back and forth.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
-	import { smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
-	import { BEAT, landings, layOf, LEVEL, partAt, tintOf, yOf } from './engine/falls.js';
+	import { BEAT, heatOf, landings, layOf, LEVEL, seenAt, tintOf, useOf, yOf } from './engine/falls.js';
 	import type { Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
-	import { boxOf, fade, onFaces, put } from './written.js';
+	import { boxOf, cues, fade, onFaces, put } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.falls[site.lang]);
 	const names = ['head', 'gas', 'flame', 'loss', 'water', 'radiator', 'room', 'outside'] as const;
 	type Name = (typeof names)[number];
-	const parts = ['gas', 'flame', 'water', 'radiator', 'room'] as const;
+	const parts = ['gas', 'flame', 'water', 'radiator', 'room', 'outside'] as const;
+	type Part = (typeof parts)[number];
+	/** of a hundred parts, how many are there: as heat, as usefulness (all of it is reckoned from the air outside) */
+	const PARTS = Object.fromEntries(parts.map((name) => [name, name === 'outside' ? [0, 0] : [Math.round(heatOf(LEVEL[name])), Math.round(useOf(LEVEL[name]))]])) as Record<Part, [number, number]>;
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), ways = $state<HTMLElement>();
 	const at: Partial<Record<Name, HTMLElement>> = $state({}), kinds: HTMLElement[] = $state([]);
-	/** of a hundred parts, how many are there: at each height, and in the room as the look comes down to it */
-	const said: Partial<Record<Name, number>> = $state({ outside: 0 });
-	let left = $state(90), useful = $state(false), chosen = $state<0 | 1>(1), key = '';
+	const counts: Partial<Record<Part, HTMLElement>> = $state({});
+	let left = $state(90), chosen = $state<0 | 1>(1), key = '';
+	/** which look the writing beside the water stands for, and how far each piece of it is there: all of it goes before any for
+	 *  the other look comes, for no two that count different things ever to stand in one column */
+	let turned = $state<0 | 1>(0);
+	const cue = cues(), quick = cues(0.2);
 	let stage: Points | undefined;
 	/** (the state of the place is a new one in every frame: it is asked of the one that stands) */
 	function ask(way: 0 | 1) {
 		const s = stage?.told.falls;
-		if (s) s.asked = way;
+		if (s) Object.assign(s, { asked: way, askedAt: s.clock });
 	}
 	const tint = $derived(tintOf(left));
 	type Quiet = 'number' | 'lines' | 'ways' | 'water' | 'radiator' | 'room' | 'outside';
 	const boxes: Partial<Record<Quiet, Hush['at']>> = {};
-	/** how far the look has come (0…1) where the words turn from heat to usefulness: as the number begins to fall */
-	const TURN = 0.11;
 	/** (on a short phone the lines under the number come down to where the flame is named) */
-	let under = false;
+	let under = false, roomy = $state(false);
 	onFaces(() => (key = ''));
 
 	/** Puts everything where the water is on a view of this size; `a`: how far the place is there at all. Returns the
@@ -47,60 +50,61 @@
 			return;
 		}
 		fade(box, a);
-		const now = `${w} ${h} ${kind} ${site.lang} ${useful}`;
+		const now = `${w} ${h} ${kind} ${site.lang}`;
 		if (now !== key) {
-			// (all in one column, for the numbers to stand over one another)
-			const l = layOf(w, h, kind), [x, half] = l.body, far = x - half * (phone ? 2.3 : 2.8) - (phone ? 8 : 14), front = l.houses[0].at;
+			// (all in one column, for the numbers to stand over one another, right at the edge of the lower step)
+			const l = layOf(w, h, kind), [x, half] = l.body, far = x - half * (phone ? 2.3 : 2.35) - (phone ? 8 : 11), front = l.houses[0].at;
 			box.style.setProperty('--right', `${Math.max(0, w - front[0] - front[2]).toFixed(1)}px`);
 			box.style.setProperty('--sky', `${(x - half * 1.9).toFixed(1)}px`);
 			box.style.setProperty('--far', `${far.toFixed(1)}px`);
 			// (on a phone the sky to the left of the top is the number's)
 			put(at.gas, phone ? x + half * 1.5 + 10 : far, yOf(l, LEVEL.gas));
 			put(at.head, far, yOf(l, LEVEL.gas));
+			// (what usefulness is, where there is sky enough for it under the head line)
+			roomy = !phone && l.y[0] - (w <= 900 ? 56 : 64) >= 74;
 			put(at.flame, far, yOf(l, LEVEL.flame));
 			put(at.loss, far, (yOf(l, LEVEL.flame) + l.y[1]) / 2);
-			// (the lowest clear of the line of the pool's rim, and on a low window each clear of the one below it)
-			const room = l.y[3] - (phone ? 7 : 9), gap = phone ? 19 : 22, radiator = Math.min(l.y[2], room - gap);
+			// (the lowest clear of the line of the pool's rim, and each clear of the one below it)
+			const room = l.y[3] - (phone ? 10 : 14), gap = phone ? 20 : Math.max(24, Math.min(30, 27 * l.k)), radiator = Math.min(l.y[2], room - gap);
 			put(at.water, far, Math.min(l.y[1], radiator - gap));
 			put(at.radiator, far, radiator);
 			put(at.room, far, room);
-			put(at.outside, far, l.water);
+			put(at.outside, far, phone ? l.y[3] + 20 : l.water);
 			for (const [name, el] of Object.entries({ water: at.water, radiator: at.radiator, room: at.room, outside: at.outside, number, lines, ways })) if (el) boxes[name as Quiet] = boxOf(el, box);
 			under = phone && !!boxes.ways && boxes.ways[1] + boxes.ways[3] > yOf(l, LEVEL.flame) - 16;
 			key = now;
 		}
-		const t = s.clock, count = Math.round(s.left), second = s.look > TURN, way = s.asked ?? 1;
+		const t = s.clock, count = Math.round(s.left), way = s.asked ?? 1;
 		if (left !== count) left = count;
-		if (useful !== second) useful = second;
 		if (chosen !== way) chosen = way;
-		for (const name of parts) {
-			const n = Math.round(partAt(LEVEL[name], s));
-			if (said[name] !== n) said[name] = n;
-		}
+		cue.tick(s.run);
+		quick.tick(s.run);
+		const stays = turned === s.way, to = (name: Part | 'words', there: boolean) => quick.of(name, stays && there);
+		// (all of the gas is there either way: its number stays)
+		const seen = parts.map((name) => (name === 'gas' ? (fade(counts.gas, 1), 0) : fade(counts[name], to(name, name === 'outside' ? s.way > 0 && seenAt(1.5, s) > 0.5 : seenAt(LEVEL[name], s) > 0.5))));
+		const clear = to('words', true);
+		if (!stays && clear <= 0 && seen.every((a) => a <= 0)) turned = s.way;
 		// (each name as the head of the water passes it, and what is lost as the look does)
-		const here = (from: number) => smooth(from - 0.1, from + 0.35, t), turned = smooth(TURN - 0.05, TURN + 0.05, s.look);
-		fade(at.head, here(BEAT.pour + 0.2) * Math.abs(1 - 2 * turned));
-		fade(at.gas, here(BEAT.pour));
-		fade(at.flame, under ? 0 : here(BEAT.pour + 0.75));
-		fade(at.loss, 1 - smooth(LEVEL.water + 2, LEVEL.water + 24, s.front));
-		fade(at.water, here(landings.water));
-		fade(at.radiator, here(landings.radiator));
-		fade(at.room, here(landings.room));
-		const nothing = fade(at.outside, 1 - smooth(LEVEL.room - 1, LEVEL.radiator, s.front));
-		const counts = fade(tell, here(landings.water + 0.1)), choice = fade(ways, smooth(BEAT.known, BEAT.known + 0.5, t));
-		fade(kinds[0], 1 - smooth(0, 0.5, turned));
-		fade(kinds[1], smooth(0.5, 1, turned));
+		const here = (name: string, from: number) => cue.of(name, t >= from);
+		fade(at.head, here('head', BEAT.pour + 0.2) * clear);
+		fade(at.gas, here('gas', BEAT.pour));
+		fade(at.flame, under ? 0 : here('flame', BEAT.pour + 0.75));
+		fade(at.loss, turned * clear * cue.of('loss', s.front > LEVEL.radiator));
+		const water = fade(at.water, here('water', landings.water)), radiator = fade(at.radiator, here('radiator', landings.radiator)), room = fade(at.room, here('room', landings.room));
+		const outside = fade(at.outside, here('outside', landings.room + 0.3));
+		const told = fade(tell, here('tell', landings.radiator + 0.2)), choice = fade(ways, here('ways', BEAT.known));
+		kinds.forEach((el, i) => fade(el, turned === i ? clear : 0));
 		// (on a phone it stands in the sky beside the fall)
-		const over = phone ? 0 : counts, spray = 0.55;
+		const over = phone ? 0 : told, spray = 0.55;
 		const quiet: [Quiet, number, number][] = [
 			['number', over, 40],
 			['lines', over, 48],
 			['ways', over * choice, 34],
-			// (the spray and the pool shine behind the lowest names)
-			['water', 0.4 * here(landings.water), 26],
-			['radiator', spray * here(landings.radiator), 18],
-			['room', (phone ? 0.85 : 0.7) * here(landings.room), 18],
-			['outside', 0.5 * nothing, 14]
+			// (the spray and the pool shine behind the lowest names, and on a narrow window the city)
+			['water', 0.7 * water, 22],
+			['radiator', spray * radiator, 18],
+			['room', (phone ? 0.85 : 0.7) * room, 18],
+			['outside', 0.8 * outside, 14]
 		];
 		return quiet.flatMap(([name, k, soft]) => (k > 0.02 && boxes[name]?.[2] ? [{ at: boxes[name], a: k * a, soft }] : []));
 	}
@@ -108,15 +112,22 @@
 
 <div class="written" bind:this={box}>
 	{#each names as name (name)}
-		{@const part = said[name]}
-		<p class="at {name}" bind:this={at[name]}><span>{name === 'head' ? words.head[useful ? 1 : 0] : words[name]}{#if part !== undefined}{@const { ink, glow } = tintOf(part)}<b style:color={ink} style:--glow={glow}>{part}</b>{/if}</span></p>
+		<p class="at {name}" bind:this={at[name]}>
+			{#if name === 'head'}
+				<span>{words.head[turned]}{#if turned && roomy}<small>{words.means}</small>{/if}</span>
+			{:else if name === 'loss'}
+				<span>{words.loss}</span>
+			{:else}
+				{@const part = PARTS[name][turned]}{@const { ink, glow } = tintOf(part)}
+				<span>{words[name]}<b style:color={ink} style:--glow={glow} bind:this={counts[name]}>{part}</b></span>
+			{/if}
+		</p>
 	{/each}
 	<div class="tell" style:--tint={tint.ink} style:--glow={tint.glow} bind:this={tell}>
 		<strong bind:this={number}>{words.count[0]}<b>{left}</b>{words.count[1]}</strong>
 		<div class="lines" bind:this={lines}>
-			{#each words.lines as kind, i (i)}
-				<p bind:this={kinds[i]}>{#each kind as line (line)}<span>{line}</span>{/each}</p>
-			{/each}
+			{#each words.of as line, i (i)}<span class="of" bind:this={kinds[i]}>{line}</span>{/each}
+			<span>{words.reaches}</span>
 		</div>
 		<div class="ways" role="group" aria-label={words.look} bind:this={ways}>
 			{#each words.ways as way, i (i)}
@@ -142,10 +153,18 @@
 			0 0 3px rgb(var(--bg-rgb) / 0.8),
 			0 0 14px var(--glow);
 	}
-	/* (what the numbers count stands over them) */
+	/* (what the numbers count stands over them, and what that is) */
 	.head span {
-		margin-top: -2em;
+		margin-top: -1.25em;
 		color: rgb(235 230 220 / 0.92);
+		text-align: right;
+		line-height: 1.35;
+		transform: translate(-100%, -100%);
+	}
+	.head small {
+		display: block;
+		font-weight: 420;
+		color: rgb(235 230 220 / 0.7);
 	}
 	.loss span {
 		white-space: pre-line;
@@ -173,9 +192,10 @@
 		display: grid;
 		grid-area: 2 / 1 / 3 / 3;
 	}
-	.lines p {
+	/* (one word of it changes with the look: broken, the longer one would leave the other a line short) */
+	.of {
 		grid-area: 1 / 1;
-		margin: 0;
+		text-wrap: nowrap;
 	}
 	.ways {
 		display: flex;
@@ -224,7 +244,7 @@
 		display: block;
 		max-width: calc(var(--sky) - var(--pad) - 6px);
 	}
-	:global(.track.phone) .lines span {
+	:global(.track.phone) .lines span:not(.of) {
 		text-wrap: balance;
 	}
 	:global(.track.phone) .ways {
@@ -233,8 +253,7 @@
 	:global(.track.phone) .ways button {
 		text-align: left;
 	}
-	:global(.track.phone) .head,
-	:global(.track.phone) .outside {
+	:global(.track.phone) .head {
 		display: none;
 	}
 	:global(.track.phone) .at b {
