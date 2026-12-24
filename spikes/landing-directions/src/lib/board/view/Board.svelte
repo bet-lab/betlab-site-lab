@@ -1544,7 +1544,7 @@
 												<div class="mt-1 flex h-6 items-center gap-2 text-xs first:mt-0" data-study-row={run.study}>
 													<button
 														type="button"
-														class="flex h-6 min-w-0 items-center gap-2 rounded-sm px-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+														class="flex h-6 min-w-0 scroll-mt-[calc(var(--top-h)+44px)] items-center gap-2 rounded-sm px-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 														onclick={() => selectStudy(run.study, run.items)}
 														title="이 시안의 요소 {run.items.length}개 모두 고르기"
 													>
@@ -1553,7 +1553,7 @@
 														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-xs font-normal" data-study-bucket={sb}>{bucketKo[sb]}</Badge>{/if}
 														<span class="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{run.items.length}</span>
 													</button>
-													<Button variant="ghost" size="xs" class="ml-auto h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground" onclick={() => playStudy(run.study)} data-play-study
+													<Button variant="ghost" size="xs" class="ml-auto h-6 shrink-0 scroll-mt-[calc(var(--top-h)+44px)] gap-1 px-1.5 text-xs text-muted-foreground" onclick={() => playStudy(run.study)} data-play-study
 														><Play class="size-3" />전체 재생</Button
 													>
 												</div>

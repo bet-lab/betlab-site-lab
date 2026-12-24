@@ -706,6 +706,27 @@ export function lookTests(engine) {
 			}
 		});
 
+		it('요소: what the keyboard comes to is not under the bar over the tiles', async ({ go }) => {
+			const page = await go('?v=library');
+			const row = page.locator('[data-study-row]').nth(3);
+			await row.waitFor();
+			for (const n of [0, 1]) {
+				const button = row.getByRole('button').nth(n);
+				await button.evaluate((x) => {
+					document.activeElement.blur();
+					scrollBy(0, x.getBoundingClientRect().top - 60);
+				});
+				await button.focus();
+				const name = await button.innerText();
+				await until(`${name} is in sight`, () =>
+					button.evaluate((x) => {
+						const { left, right, top, bottom } = x.getBoundingClientRect();
+						return [top + 1, bottom - 1].every((y) => x.contains(document.elementFromPoint((left + right) / 2, y)));
+					})
+				);
+			}
+		});
+
 		// --- 효과 ---
 		it('효과: the address of a discarded one says so, and brings it back', async ({ go, server }) => {
 			const page = await go(`${REFS}?v=effects`);

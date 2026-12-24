@@ -685,7 +685,7 @@
 										href={current.url}
 										target="_blank"
 										rel="noreferrer"
-										class="inline-flex min-h-6 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+										class="inline-flex min-h-6 items-center gap-0.5 rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
 									>
 										{current.linkText ?? host(current.url)}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
 									</a>

@@ -647,7 +647,7 @@
 							data-ref={c.slug}
 							aria-current={c.slug === current.slug ? 'true' : undefined}
 							class={cn(
-								'grid min-w-0 gap-2 rounded-lg border border-transparent p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+								'grid min-w-0 gap-2 rounded-lg border border-transparent p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
 								c.slug === current.slug && rowOn
 							)}
 							onclick={() => select(c)}
@@ -686,7 +686,7 @@
 									href="https://{current.source}/"
 									target="_blank"
 									rel="noreferrer"
-									class="inline-flex min-h-6 shrink-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+									class="inline-flex min-h-6 shrink-0 items-center gap-0.5 rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
 								>
 									{current.source}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
 								</a>
