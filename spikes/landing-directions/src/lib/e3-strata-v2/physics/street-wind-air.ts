@@ -5,6 +5,9 @@
 // the street, then along it and into the picture, and back. So where a bit of smoke is, t - s after a nozzle let it go at s,
 // is the nozzle's place and the way the wind has gone between the two: D(t) - D(s). A thread is what one nozzle has let go,
 // and a moment of the round is worked out from its time alone. The photograph's perspective does the rest.
+//
+// Where the story goes with the reader's scroll the wind never comes round: it blows on by time, the way the reader has it, and
+// D is written down as it goes, for as long as there is smoke that old (`blown`).
 import { clamp, ease } from './depth-cam.js';
 
 export const FRONT = 18;
@@ -48,6 +51,7 @@ const TICKS = 50;
 const N = ROUND * TICKS;
 const [ACROSS, ALONG, TURN, GOES_ACROSS, GOES_ALONG, SWUNG, HEAVED, OF] = [0, 1, 2, 3, 4, 5, 6, 7];
 const TAU = (2 * Math.PI) / ROUND;
+const swayAt = (u: number) => [0.24 * Math.sin(8 * TAU * u) + 0.08 * Math.sin(14 * TAU * u + 1.2), 0.13 * Math.sin(7 * TAU * u + 0.6) + 0.05 * Math.sin(13 * TAU * u)] as const;
 const TABLE = new Float32Array((N + 2) * OF);
 let [WHOLE_ACROSS, WHOLE_ALONG] = [0, 0];
 for (let i = 0; i <= N + 1; i++) {
@@ -60,11 +64,17 @@ for (let i = 0; i <= N + 1; i++) {
 	}
 	const [s, fast] = [turned(u), paceAt(u)];
 	const a = (s * Math.PI) / 2;
-	const swung = 0.24 * Math.sin(8 * TAU * u) + 0.08 * Math.sin(14 * TAU * u + 1.2);
-	const heaved = 0.13 * Math.sin(7 * TAU * u + 0.6) + 0.05 * Math.sin(13 * TAU * u);
-	TABLE.set([WHOLE_ACROSS, WHOLE_ALONG, s, Math.cos(a) * fast, Math.sin(a) * fast, swung, heaved], i * OF);
+	TABLE.set([WHOLE_ACROSS, WHOLE_ALONG, s, Math.cos(a) * fast, Math.sin(a) * fast, ...swayAt(u)], i * OF);
 }
-/** the wind at any time, before this round and after it too */
+/** the way the wind has gone, and what else is known of it, at a moment t (ACROSS … HEAVED) */
+export type Wind = {
+	look(t: number, to: Float64Array): void;
+	/** how far it has gone along the street since it last began to, m, with `along` so much in all; nothing before it has */
+	since(t: number, along: number): number;
+	/** the time its small waves go by, s */
+	beat(t: number): number;
+};
+/** at any time, before this round and after it too */
 const look = (t: number, to: Float64Array) => {
 	const r = Math.floor(t / ROUND);
 	const q = (t - r * ROUND) * TICKS;
@@ -78,14 +88,17 @@ const look = (t: number, to: Float64Array) => {
 const [THEN, NOW] = [new Float64Array(OF), new Float64Array(OF)];
 let whose: object | undefined;
 let when = NaN;
-const nowFor = (thread: object, t: number) => {
-	if (thread === whose && t === when) return;
-	[whose, when] = [thread, t];
-	look(t, NOW);
+let blows: Wind | undefined;
+const nowFor = (thread: object, t: number, wind: Wind) => {
+	if (thread === whose && t === when && wind === blows) return;
+	[whose, when, blows] = [thread, t, wind];
+	wind.look(t, NOW);
 };
 /** how far it has gone along when it blows along, as good as */
 look(TURNS + 0.75 * TAKES, THEN);
 const FIRST = THEN[ALONG];
+/** the wind that comes round and round */
+export const ROUNDS: Wind = { look, since: (t, along) => (t % ROUND > TURNS ? along - FIRST : -Infinity), beat: (t) => t };
 
 // ---- the nozzles ------------------------------------------------------------------------------------------------------------
 export type Nozzle = {
@@ -189,10 +202,10 @@ const knot = ([few, many, from]: Knots, then: number) => clamp(0.5 + 0.31 * (Mat
 
 /** what a nozzle has let go `age` s before t: into P. Where there is nothing of it, P has no place; `false` once none is left of
  *  any older smoke either. */
-export const smokeAt = (n: Nozzle, t: number, age: number) => {
-	nowFor(n, t - n.late);
+export const smokeAt = (n: Nozzle, t: number, age: number, wind: Wind) => {
+	nowFor(n, t - n.late, wind);
 	const then = t - n.late - age;
-	look(then, THEN);
+	wind.look(then, THEN);
 	const [s, s0] = [NOW[TURN], THEN[TURN]];
 	P.much = n.over ? (n.stays ? 1 : 1 - ease((s0 - 0.1) / 0.6)) : ease((s0 - n.from) / 0.5);
 	if (P.much <= 0) return true;
@@ -203,11 +216,12 @@ export const smokeAt = (n: Nozzle, t: number, age: number) => {
 	// (far off its bends are less, or they would crowd at the vanishing point)
 	const calm = 1 / (1 + (z / 22) ** 2);
 	// ripples of its own; and behind the edge of the left roof the air that comes over it goes in waves
-	const wave = 0.05 * Math.min(1, n.z / 12) * calm * (1 - Math.exp(-age / 0.8)) * Math.sin(0.42 * (x + z) + n.knots[2] - 13 * TAU * t);
+	const beat = wind.beat(t);
+	const wave = 0.05 * Math.min(1, n.z / 12) * calm * (1 - Math.exp(-age / 0.8)) * Math.sin(0.42 * (x + z) + n.knots[2] - 13 * TAU * beat);
 	const lee = (1 - s) * clamp((n.x + x + 3) / 9) * clamp((0.62 - (n.y - EYE) / n.z) / 0.2);
 	P.x = n.x + x + (NOW[SWUNG] - THEN[SWUNG]) * s * calm + wave * s;
 	P.y = n.y + (NOW[HEAVED] - THEN[HEAVED]) * calm + wave * 0.8;
-	if (lee > 0) P.y += lee * (0.3 * Math.sin(0.5 * (n.x + x) - 8 * TAU * t + n.own * 1.6) - 0.25);
+	if (lee > 0) P.y += lee * (0.3 * Math.sin(0.5 * (n.x + x) - 8 * TAU * beat + n.own * 1.6) - 0.25);
 	P.across = THEN[GOES_ACROSS];
 	P.along = THEN[GOES_ALONG];
 	P.much *= n.dense * (1 - (0.45 + 0.45 * s0) * (1 - knot(n.knots, then))) * (1 - ease((gone - 0.65) / 0.7));
@@ -215,7 +229,7 @@ export const smokeAt = (n: Nozzle, t: number, age: number) => {
 	if (s0 < 1) P.much *= 1 - ease((z - 8) / 32) * (1 - ease((s0 - 0.93) / 0.07));
 	if (s0 > 0) P.much *= 1 - ease((x - 2) / 12) * s0 * (1 - s);
 	// the first of the wind along to have come is seen last: it thins out toward its end, far off
-	const first = (t - n.late) % ROUND > TURNS ? n.z + NOW[ALONG] - FIRST : 0;
+	const first = n.z + wind.since(t - n.late, NOW[ALONG]);
 	if (first > 20) P.much *= 1 - ease((s0 - 0.25) / 0.5) * ease((first - 25) / 30) * (1 - ease((first - P.z) / (0.45 * first)));
 	return true;
 };
@@ -235,4 +249,99 @@ export const warmthAt = (t: number) => {
 	if (u >= SHUT) return { way: 0, much: ease((u - SHUT) / WARMS) };
 	look(u, THEN);
 	return { way: DOWN * THEN[ALONG], much: 1 - ease((u - 9.4) / 3.2) };
+};
+
+// ---- the wind by the reader's scroll --------------------------------------------------------------------------------------------
+/** the times of the round the story is told from and to: the wind about to turn; and nearly all of the warm air gone */
+const [OPENS, CLOSES] = [TURNS + 0.1, 11.1];
+export const roundAt = (tell: number) => OPENS + (CLOSES - OPENS) * clamp(tell);
+/** so far back it is written down, s: the oldest smoke there is, let go late */
+const KEPT = Math.ceil(15.6 * TICKS);
+/** how fast it blows where the reader stays, across and along, m/s; and while they go back, for so many seconds to one of the
+ *  round: its smoke is to have the whole sky again by the time they are there */
+const [STAYS, BACK, LONGER] = [[PACE[0][1], PACE[5][1]], [33, 9], 3.5] as const;
+const mix = ([across, along]: readonly [number, number], s: number) => across + (along - across) * s;
+/** the wind has turned into the street from here on (`FIRST` in the round); and so far across it sweeps the sky, m */
+const [INTO_IT, SWEEPS] = [0.84, 14];
+
+export type Blown = Wind & {
+	/** now, s of its own time: this goes on with every second, and faster while the story moves, forward or back */
+	readonly now: number;
+	/** `dt` seconds go by while the story is brought to `tell` */
+	blow(dt: number, tell: number): void;
+};
+/** a wind that has blown across for long, as at the round's beginning */
+export const blown = (): Blown => {
+	const log = new Float64Array(KEPT * OF);
+	let tick = Math.floor(BEGINS * TICKS);
+	let now = tick / TICKS;
+	/** now, between two ticks */
+	const head = new Float64Array(OF);
+	for (let i = tick - KEPT + 1; i <= tick; i++) {
+		look(i / TICKS, head);
+		log.set(head, (((i % KEPT) + KEPT) % KEPT) * OF);
+	}
+	let u = OPENS;
+	/** its swaying goes by time alone, or the whole sky would shake as the reader scrolls */
+	let sway = now;
+	/** how far it had gone along as it turned into the street, and across as it last blew along it */
+	let front = Infinity;
+	let swept = -Infinity;
+	const step = (by: number, to: number, pace: number, swaying: number) => {
+		const mid = (turned((u + to) / 2) * Math.PI) / 2;
+		const was = head[TURN];
+		u = to;
+		sway += swaying;
+		const s = turned(u);
+		const a = (s * Math.PI) / 2;
+		head[ACROSS] += Math.cos(mid) * pace * by;
+		head[ALONG] += Math.sin(mid) * pace * by;
+		head[TURN] = s;
+		head[GOES_ACROSS] = Math.cos(a) * pace;
+		head[GOES_ALONG] = Math.sin(a) * pace;
+		[head[SWUNG], head[HEAVED]] = swayAt(sway);
+		now += by;
+		// (what an earlier turn has left in the sky keeps its own front, until it is swept aside)
+		if (s >= INTO_IT) {
+			if (was < INTO_IT && head[ACROSS] - swept > SWEEPS) front = head[ALONG];
+			swept = head[ACROSS];
+		}
+	};
+	return {
+		get now() {
+			return now;
+		},
+		blow(dt, tell) {
+			const [from, to] = [u, roundAt(tell)];
+			const moved = Math.abs(to - from) * (to < from ? LONGER : 1);
+			const all = dt + moved;
+			if (all < 1e-6) return;
+			let gone = 0;
+			while (gone < all - 1e-9) {
+				// to the next tick, or to the end
+				const by = Math.min((tick + 1) / TICKS - now, all - gone);
+				const at = from + ((to - from) * (gone + by / 2)) / all;
+				const s = turned(at);
+				const pace = (dt * mix(STAYS, s) + moved * (to < from ? mix(BACK, s) : paceAt(at))) / all;
+				gone += by;
+				step(by, from + ((to - from) * gone) / all, pace, (by * dt) / all);
+				if (now < (tick + 1) / TICKS - 1e-9) continue;
+				now = ++tick / TICKS;
+				log.set(head, (tick % KEPT) * OF);
+			}
+			u = to;
+		},
+		look(t, to) {
+			const q = t * TICKS;
+			const i = Math.max(tick - KEPT + 1, Math.min(tick, Math.floor(q)));
+			const o = (((i % KEPT) + KEPT) % KEPT) * OF;
+			// after the last tick, between that and now
+			const last = i === tick;
+			const next = last ? 0 : ((((i + 1) % KEPT) + KEPT) % KEPT) * OF;
+			const f = clamp(last ? (t - tick / TICKS) / Math.max(1e-9, now - tick / TICKS) : q - i);
+			for (let k = 0; k < OF; k++) to[k] = log[o + k] + ((last ? head[k] : log[next + k]) - log[o + k]) * f;
+		},
+		since: (_, along) => along - front,
+		beat: () => sway
+	};
 };

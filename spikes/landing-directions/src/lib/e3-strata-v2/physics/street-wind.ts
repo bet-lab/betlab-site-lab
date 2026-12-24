@@ -5,6 +5,8 @@
 // and soon the whole sky runs to the street's vanishing point and down into the street, and the warm air is pushed out of it.
 // How it feels to be in the street is the one figure; and the wind turns back.
 //
+// Where the story goes with the reader's scroll, they turn the wind, and it stays as they leave it: the smoke goes on by time.
+//
 // The threads live in the street, in metres (street-wind-air.ts), and are seen through the photograph's camera: a box of
 // another size or shape shows the same smoke. They are drawn between the sky and the blocks, which cover them. The warm air is
 // a colour on the street itself (street-wind-heat.ts), before the blocks.
@@ -14,7 +16,7 @@ import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { storyOf, watch } from './sight.js';
-import { BEGINS, EYE, FRONT, HALF, P, ROUND, airedAt, nozzlesOf, smokeAt, warmthAt } from './street-wind-air.js';
+import { BEGINS, EYE, FRONT, HALF, P, ROUND, ROUNDS, airedAt, blown, nozzlesOf, roundAt, smokeAt, warmthAt, type Blown, type Wind } from './street-wind-air.js';
 import { makeHeat } from './street-wind-heat.js';
 import { HALF_WIDTH, Strip, makePen, stroke, wipe, type Pen } from './street-wind-ink.js';
 
@@ -38,8 +40,8 @@ const OLDEST = 15;
 
 const NOZZLES = nozzlesOf();
 
-/** the smoke at a moment of the round, as ribbons in a box, `share` of its threads */
-export const strands = (out: Strip, t: number, v: View, share: number) => {
+/** the smoke at a moment of a wind's time, as ribbons in a box, `share` of its threads */
+export const strands = (out: Strip, t: number, v: View, share: number, wind: Wind = ROUNDS) => {
 	const eye = EYES[v.frame];
 	const [cx, cy, k] = [v.ox + eye.x * v.dw, v.oy + eye.y * v.dh, eye.k * v.dw];
 	const size = clamp(v.dw / 1150, 0.72, 1.2);
@@ -56,7 +58,7 @@ export const strands = (out: Strip, t: number, v: View, share: number) => {
 		if (last <= 0) continue;
 		const wide = 0.85 + 0.35 * n.dense;
 		let c = 0;
-		for (let age = 0; age < OLDEST && smokeAt(n, t, age); ) {
+		for (let age = 0; age < OLDEST && smokeAt(n, t, age, wind); ) {
 			const a = P.much * last;
 			if (a <= 0) {
 				ribbon(out, c, v);
@@ -167,6 +169,10 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	/** the time of the round, s */
 	let clock = story.from ?? BEGINS;
 	let calm = false;
+	/** where the story goes with the scroll: the wind, how far the story is told, and the time the warm air turns by, s. It is kept
+	 *  as the clock is, so that the same smoke goes on */
+	const turning = storyOf<{ wind: Blown; told: number; air: number }>(canvas, 'the wind in the street, as it is turned');
+	let by = turning.from;
 	/** how many threads are shown, and how many the device is good for */
 	let share = 0;
 	let good = 1;
@@ -239,8 +245,9 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			wipe(ctx);
 			return;
 		}
-		const t = calm ? STILL : clock;
-		strands(out, t, v, calm ? sharesOf(v.W) : share);
+		const t = calm ? STILL : by ? roundAt(by.told) : clock;
+		if (by && !calm) strands(out, by.wind.now, v, share, by.wind);
+		else strands(out, t, v, calm ? sharesOf(v.W) : share);
 		if (!pen?.draw(back, out, v.W, v.H)) {
 			// (a phone may take the pen's context away while the page is out of sight: it gets another, once)
 			pen = again ? makePen() : undefined;
@@ -256,7 +263,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		}
 		const at = EYES[v.frame];
 		const { way, much } = warmthAt(t);
-		heat.draw(ctx, v.W, v.ox + at.x * v.dw, v.oy + at.y * v.dh, at.k * v.dw, t, way, much);
+		heat.draw(ctx, v.W, v.ox + at.x * v.dw, v.oy + at.y * v.dh, at.k * v.dw, by && !calm ? by.air : t, way, much);
 		speak(v, t);
 	};
 	const photo = stagePhoto(canvas, frame, 'env', active, () => calm && draw());
@@ -286,10 +293,16 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			share = wants();
 			draw();
 		},
-		frame(_, dt) {
+		get waits() {
+			return !photo();
+		},
+		frame(_, dt, tell) {
 			calm = false;
 			if (!view) return;
-			if (eye.step(dt) !== 'on') clock = BEGINS;
+			if (tell === undefined) by = undefined;
+			else by ??= { wind: blown(), told: 0, air: BEGINS };
+			if (by) by.told = tell!;
+			else if (eye.step(dt) !== 'on') clock = BEGINS;
 			// (and it waits for the photograph)
 			else if (photo()) clock = (clock + dt) % ROUND;
 			owed += dt;
@@ -297,8 +310,12 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			const from = performance.now();
 			const to = wants();
 			share = share < to ? Math.min(to, share + CHANGES * owed) : Math.max(to, share - CHANGES * owed);
+			if (by) {
+				by.wind.blow(owed, by.told);
+				by.air += owed;
+				turning.keep(by);
+			} else story.keep(clock);
 			owed = 0;
-			story.keep(clock);
 			draw();
 			heavy = Math.max(0, heavy + (performance.now() - from > HEAVY ? 1 : -1));
 			if (heavy >= TIMES && good > LEAST) {

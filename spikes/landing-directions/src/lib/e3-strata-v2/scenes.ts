@@ -223,11 +223,11 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
  * scene that is not here has no story, only its motion: it holds as long as it does without.
  */
 export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
-	prob: { a: 2.4 },
+	prob: { a: 2 },
 	ai: { t2: 1.8, s2: 2 },
 	exergy: { room: 3.2 },
 	renew: { '': 2.6 },
-	env: { a: 1.8 }
+	env: { a: 1.4 }
 };
 
 export type PainterSetup = {

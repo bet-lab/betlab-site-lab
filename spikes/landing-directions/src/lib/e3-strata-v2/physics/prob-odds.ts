@@ -12,6 +12,9 @@
 //
 // And what the chances are for: once rain or snow is as likely as not, the houses close their shutters for that day; when
 // it is not, they stand open.
+//
+// Where the story goes with the reader's scroll it is one day, told once (`BEATS`): the runs set out, sort, and the day comes
+// as near as tomorrow, with all four weathers still standing and the houses closed for it. Clouds, rain and snow go by time.
 import type { Text } from '#lib/site/topics.js';
 import { ownMedia, type FrameId, type MakePainter, type View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
@@ -41,6 +44,8 @@ const DAYS: readonly { mean: Air; wide: Air; comes: Air; seed: number }[] = [
 	{ mean: [1, 1.2], wide: [0.95, 2.4], comes: [1.9, -4], seed: 64177 },
 	{ mean: [0.55, 2.2], wide: [1.05, 2.6], comes: [0.5, 5], seed: 21588 }
 ];
+/** the one day told with the scroll: out of a clear one, like the third, and all four weathers may come of it to the last */
+const ONCE: (typeof DAYS)[number] = { mean: [0.953, 2.021], wide: [1.872, 2.907], comes: [1.923, -1.654], seed: 35265 };
 /** the forecasts: how far the runs still are from the day (as the root of the days to go), and how many days those are */
 const APART = [1, 0.72, 0.45, 0];
 const DUE = [5, 3, 1, 0];
@@ -124,10 +129,10 @@ const waysTo = (was: readonly number[], now: readonly number[]) => {
 	return told;
 };
 
-/** a day's forecast in `n` runs */
+/** a day's forecast in `n` runs; under 0, the one told with the scroll */
 const planOf = (d: number, n: number): Plan => {
-	const { mean, wide, comes, seed } = DAYS[d];
-	const from = DAYS[(d + DAYS.length - 1) % DAYS.length].comes;
+	const { mean, wide, comes, seed } = d < 0 ? ONCE : DAYS[d];
+	const from = DAYS[d < 0 ? 1 : (d + DAYS.length - 1) % DAYS.length].comes;
 	const next = random(seed);
 	const today = skyOf(...from);
 	const runs: Run[] = Array.from({ length: n }, (_, seat) => {
@@ -180,10 +185,36 @@ const bordersOf = (plan: Plan, t: number) => {
 
 /** how many days ahead the picture is, moment by moment: up a day at a stroke as the runs drift apart, and down as the day
  *  nears, where one word goes before the next comes */
-const CALLS: readonly { at: number; days: number; fade: number }[] = [
-	...[1, 2, 3, 4, 5].map((days) => ({ at: PART[0] + ((PART[1] - PART[0]) * (days - 0.5)) / 5, days, fade: 0 })),
-	...NEW.map((t, i) => ({ at: t - 0.3, days: DUE[i + 1], fade: 0.5 }))
+type Call = { at: number; days: number; fade: number };
+const OUT: readonly Call[] = [1, 2, 3, 4, 5].map((days) => ({ at: PART[0] + ((PART[1] - PART[0]) * (days - 0.5)) / 5, days, fade: 0 }));
+const CALLS: readonly Call[] = [...OUT, ...NEW.map((t, i) => ({ at: t - 0.3, days: DUE[i + 1], fade: 0.5 }))];
+
+// ---- the same day by the reader's scroll -----------------------------------------------------------------------------------------
+/** what is told from where to where of the story (0–1), and from when to when of the day (s): the times nothing moves in are left out */
+const BEATS: readonly (readonly [from: number, to: number, t0: number, t1: number])[] = [
+	[0, 0.29, PART[0], PART[1] + TURN],
+	[0.29, 0.54, SORT, SORTED],
+	[0.56, 0.79, NEW[0], NEW[0] + PASS + 0.45],
+	[0.79, 0.98, NEW[1], NEW[1] + PASS]
 ];
+const momentOf = (tell: number) => {
+	const [from, to, t0, t1] = BEATS[Math.max(0, BEATS.filter((b) => tell >= b[0]).length - 1)];
+	return t0 + (t1 - t0) * clamp((tell - from) / (to - from));
+};
+/** the days ahead are counted down as they were counted up, so that a word stands wherever the reader stops */
+const COUNTED: readonly Call[] = [...OUT, ...[4, 3, 2, 1].map((days, i) => ({ at: NEW[i >> 1] + PASS * (i % 2 ? 0.7 : 0.25), days, fade: 0 }))];
+/** when in a day the shutters begin to close there: as rain and snow, on their way to a forecast, come to be as likely as not */
+const closesAt = (plan: Plan) => {
+	const i = plan.shut.indexOf(true);
+	if (i < 1) return i ? Infinity : -Infinity;
+	const ways = plan.told[i];
+	const half = ways.findIndex((c) => c[RAIN] + c[SNOW] >= 25) / (ways.length - 1);
+	let p = 0;
+	while (p < 1 && ease(p) < half) p += 0.01;
+	return NEW[i - 1] + p * PASS;
+};
+/** the names come and go in so long, s, once the strips have come to rest: none is left half there where the reader stops */
+const NAMING = 0.18;
 
 const frac = (x: number) => x - Math.floor(x);
 
@@ -247,8 +278,8 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	const house = HOUSES[frame];
 	let view: View | undefined;
 	/** the loop goes on where it was: on a turned screen, and on the page its link leads to */
-	const story = storyOf<number>(ctx.canvas, 'the odds of tomorrow');
-	let clock = story.from ?? FIRST;
+	const story = storyOf<{ at: number; told?: number }>(ctx.canvas, 'the odds of tomorrow');
+	let clock = story.from?.at ?? FIRST;
 	const eye = watch(ctx.canvas);
 	/** the photographs of the four weathers come up together over the stage's own; at once, if the forecast was under way
 	 *  before and they are at hand (the page in the other language, the page its link leads to) */
@@ -256,6 +287,9 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	let seen = false;
 	const again = story.from !== undefined && typeof performance !== 'undefined' ? performance.now() + 250 : 0;
 	let calm = false;
+	/** how far the story is told, where it goes with the scroll; and how far its names have come */
+	let told = story.from?.told;
+	let named: number | undefined;
 	let room = Infinity;
 	/** whose strip a column of the canvas shows while they slide, and the weather in it */
 	let whose = new Uint8Array(0);
@@ -706,15 +740,15 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	};
 
 	/** how far ahead the day in the picture is, at the top left: ink or white, as each sky behind it asks for */
-	const ahead = (t: number, parts: readonly Part[], a: number) => {
+	const ahead = (t: number, parts: readonly Part[], a: number, calls: readonly Call[]) => {
 		if (a < 0.01) return;
 		const d = ctx.canvas.width / view!.W;
 		const { day, side, first } = type();
-		const i = CALLS.filter((c) => t >= c.at).length;
-		const now = i ? CALLS[i - 1] : undefined;
+		const i = calls.filter((c) => t >= c.at).length;
+		const now = i ? calls[i - 1] : undefined;
 		const p = now?.fade ? clamp((t - now.at) / now.fade) : 1;
 		const gone = p < 0.4;
-		const word = AHEAD[(gone ? CALLS[i - 2]?.days : now?.days) ?? 0][lang];
+		const word = AHEAD[(gone ? calls[i - 2]?.days : now?.days) ?? 0][lang];
 		const k = gone ? 1 - ease(p / 0.4) : ease((p - 0.4) / 0.6);
 		ctx.font = NAME(day);
 		const end = (side + ctx.measureText(word).width + 2) * d;
@@ -765,15 +799,14 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		const { first, day, side } = type();
 		const half = view.W / 2;
 		room = Math.max(0, Math.min(first - day - 4, view.H * ((half - side * 0.5) / Math.max(1, half - side) - 1)));
-		const days = Math.floor(clock / CYCLE);
-		const t = clock - days * CYCLE;
 		const n = view.W < NARROW ? 25 : 50;
-		const now = plan(days % DAYS.length, n);
-		const before = plan((days + DAYS.length - 1) % DAYS.length, n);
+		const days = Math.floor(clock / CYCLE);
+		const t = told === undefined ? clock - days * CYCLE : momentOf(told);
+		const now = plan(told === undefined ? days % DAYS.length : -1, n);
 		const { today, runs, over } = now;
 		const at = (x: number) => Math.round((x * W) / n);
 		const sides = bordersOf(now, t).map((x) => Math.round(x * W));
-		const shut = shutters(t, before, now);
+		const shut = told === undefined ? shutters(t, plan((days + DAYS.length - 1) % DAYS.length, n), now) : clamp(Math.round(((t - closesAt(now)) / SHUT) * 1000) / 1000);
 
 		/** what stands where, and the shades on it: [from, how far, how dark] */
 		const parts: Part[] = [];
@@ -855,8 +888,9 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		const wet = Math.max(today === RAIN ? 1 - ease((t - PART[0] - 0.4) / 2) : 0, runs[0].seen[3] === RAIN ? ease((t - NEW[2] - 0.8) / 2.4) : 0);
 		fall(RAIN, parts, wet, alpha);
 		fall(SNOW, parts, 0, alpha);
-		if (t >= NAMED) chances(sides, now, t, ease((t - NAMED) / 0.5) * (1 - ease((t - HERE) / 0.6)));
-		ahead(t, parts, 1);
+		const names = told === undefined ? ease((t - NAMED) / 0.5) * (1 - ease((t - HERE) / 0.6)) : ease(named ?? Number(t >= NAMED));
+		if (names > 0) chances(sides, now, t, names);
+		ahead(t, parts, 1, told === undefined ? CALLS : COUNTED);
 		ctx.restore();
 	};
 
@@ -890,8 +924,22 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			for (const p of [...skies, water, panels]) p.want();
 			draw();
 		},
-		frame(now, dt) {
+		get waits() {
+			return !laid && !short;
+		},
+		frame(_, dt, tell) {
 			calm = false;
+			told = tell;
+			if (tell !== undefined) {
+				if (!view || !lay()) return;
+				clock += dt;
+				veil = Math.min(1, veil + dt / 0.5);
+				const to = Number(momentOf(tell) >= NAMED);
+				named = named === undefined ? to : clamp(named + (to ? dt : -dt) / NAMING);
+				story.keep({ at: clock, told });
+				draw();
+				return;
+			}
 			// a visit begins where the first did, with the next day's forecast, and not behind another scene
 			const at = eye.step(dt);
 			if (at !== 'on') clock = FIRST + Math.ceil((clock - FIRST) / CYCLE - 1e-9) * CYCLE;
@@ -899,16 +947,17 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			if (!view || !lay()) return;
 			if (at !== 'away') clock += dt;
 			veil = Math.min(1, veil + dt / 0.5);
-			story.keep(clock);
+			story.keep({ at: clock });
 			draw();
 		},
 		still() {
 			calm = true;
+			told = named = undefined;
 			veil = 1;
 			// the next such moment, never an earlier one
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
 			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
-			story.keep(clock);
+			story.keep({ at: clock });
 			draw();
 		},
 		dispose() {
