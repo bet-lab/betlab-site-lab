@@ -7,11 +7,14 @@
 
 	let { item, href, eager = false }: { item: Item; href: string; eager?: boolean } = $props();
 	const title = $derived(ends(item.title));
+	/** the picture fills an upright square: a wide one stands wider than the square it fills */
+	const over = $derived(Math.max(1, (item.photo?.ratio ?? 1) / 0.8));
+	const sizes = $derived(`(max-width: 860px) ${Math.ceil(33.4 * over)}vw, ${Math.ceil(346 * over)}px`);
 </script>
 
 <a class="tile" class:text={!item.photo} href={to(href)}>
 	{#if item.photo}
-		<span class="pic"><Pic photo={item.photo} {eager} /></span>
+		<span class="pic"><Pic photo={item.photo} {eager} {sizes} /></span>
 		<div class="over">
 			<span class="meta"><span class="branch">{LABEL[item.branch]}</span><time class="num" datetime={iso(item.date)}>{item.date}</time></span>
 			<h3 class="t">{item.title}</h3>

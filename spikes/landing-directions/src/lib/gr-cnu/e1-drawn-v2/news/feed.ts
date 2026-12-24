@@ -5,6 +5,9 @@
 import { NOTICES, POSTS, STORIES, type Kind } from '../content.js';
 import { admissions, bodyOf } from '../press/notices.js';
 import { own, walk } from '../site.js';
+import { asset } from '$app/paths';
+import { kept } from './breath.js';
+import { pictured } from './pictures.js';
 
 export type Branch = 'notices' | 'stories' | 'activity';
 export type On = 'all' | Branch;
@@ -39,7 +42,17 @@ export const HEAD: Record<On, { title: string; lead: string; description: string
 	}
 };
 
-export type Photo = { from: 'walk' | 'own'; name: string; alt: string; ratio: number; caption?: string };
+export type Photo = {
+	from: 'walk' | 'own' | 'news';
+	name: string;
+	alt: string;
+	ratio: number;
+	caption?: string;
+	/** where a crop of it holds, as CSS object-position */
+	pos?: string;
+	/** how wide its file is: given for the pictures that come in two sizes */
+	width?: number;
+};
 
 export type Item = {
 	id: string;
@@ -49,6 +62,8 @@ export type Item = {
 	title: string;
 	/** the title broken by hand, where the story gives it */
 	lines?: string[];
+	/** the title in the parts a narrow column ends its lines between */
+	phrases?: string[];
 	date: string;
 	/** the one line a list shows under the title */
 	lead: string;
@@ -100,23 +115,42 @@ export const ITEMS: Item[] = [...notices, ...stories, ...activity].sort(
 	(a, b) => b.date.localeCompare(a.date) || ORDER[a.branch] - ORDER[b.branch]
 );
 
-export const itemsOf = (on: On) => (on === 'all' ? ITEMS : ITEMS.filter((i) => i.branch === on));
-export const byId = (id: string) => ITEMS.find((i) => i.id === id);
+/** A title in its parts: after its comma, or its dash. */
+export const partsOf = (title: string) => title.split(/(?<=[,—]) /);
 
-/** The picture's address: the walk's two, or this study's own. */
-export const srcOf = (p: Photo) => (p.from === 'walk' ? walk(p.name) : own(p.name));
+/** The same posts with the pictures of pictures.ts, their lines ending where the words do. */
+const PICTURED: Item[] = ITEMS.map((i) => ({
+	...i,
+	title: kept(i.title),
+	phrases: (i.lines ?? partsOf(i.title)).map(kept),
+	lead: kept(i.lead),
+	body: i.body.map(kept),
+	photo: i.photo && pictured(i.id, i.photo)
+}));
+
+export const itemsOf = (on: On, poc = false) => (poc ? PICTURED : ITEMS).filter((i) => on === 'all' || i.branch === on);
+export const byId = (id: string, poc = false) => itemsOf('all', poc).find((i) => i.id === id);
+
+/** `asset` is typed by the app's own files; these are built from data. */
+const file = asset as unknown as (path: string) => string;
+const news = (name: string) => file(`sites/gr-cnu/e1-drawn-v2/media/news/${name}.webp`);
+
+/** The picture's address: the walk's two, E1's own, or the part's own. */
+export const srcOf = (p: Photo) => (p.from === 'walk' ? walk(p.name) : p.from === 'own' ? own(p.name) : news(p.name));
+/** The small one the lists show, for a picture that has one. */
+export const smallOf = (p: Photo) => (p.width ? news(`${p.name}-s`) : undefined);
 
 /** A short text cut before its last two words, so the two can be kept together and no word stands alone on the last line. */
 export function ends(text: string): [string, string] {
-	const words = text.trim().split(/\s+/);
+	const words = text.trim().split(/ +/);
 	if (words.length < 3) return ['', words.join(' ')];
 	return [words.slice(0, -2).join(' ') + ' ', words.slice(-2).join(' ')];
 }
 
 /** The items of the same branch either side of this one, in the order of its list (a notice: of its kind, when read among one kind). */
-export function near(item: Item, kind: Kind | null = null) {
-	const list = itemsOf(item.branch).filter((i) => !kind || i.kind === kind);
-	const at = list.indexOf(item);
+export function near(item: Item, kind: Kind | null = null, poc = false) {
+	const list = itemsOf(item.branch, poc).filter((i) => !kind || i.kind === kind);
+	const at = list.findIndex((i) => i.id === item.id);
 	return { newer: list[at - 1], older: list[at + 1] };
 }
 
@@ -131,24 +165,21 @@ export function months(items: Item[]) {
 
 /** The addresses of the part's lists in one layout (an album's sit under album/), and of each post: the
  * notices and the stories where they have always been, the activity posts under the activity. */
-export function routes(view: View = 'list') {
+export function routes(view: View = 'list', poc = false) {
 	const tail = view === 'album' ? 'album/' : '';
-	const at: Record<On, string> = {
-		all: `news/${tail}`,
-		notices: `news/notices/${tail}`,
-		stories: `news/stories/${tail}`,
-		activity: `activity/${tail}`
+	const part = poc ? 'news/poc-d/' : 'news/';
+	const home: Record<On, string> = {
+		all: part,
+		notices: `${part}notices/`,
+		stories: `${part}stories/`,
+		activity: poc ? `${part}activity/` : 'activity/'
 	};
+	const at = Object.fromEntries(TABS.map((t) => [t, home[t] + tail])) as Record<On, string>;
 	const query = (k: Kind | null) => (k ? `?kind=${encodeURIComponent(k)}` : '');
 	return {
 		...at,
 		/** a post; a notice read among the notices of one kind keeps that kind */
-		item: (item: Item, k: Kind | null = null) =>
-			item.branch === 'notices'
-				? `news/notices/${item.id}/${query(k)}`
-				: item.branch === 'stories'
-					? `news/stories/${item.id}/`
-					: `activity/${item.id}/`,
+		item: (item: Item, k: Kind | null = null) => `${home[item.branch]}${item.id}/${item.branch === 'notices' ? query(k) : ''}`,
 		kind: (k: Kind | null) => `${at.notices}${query(k)}`
 	};
 }

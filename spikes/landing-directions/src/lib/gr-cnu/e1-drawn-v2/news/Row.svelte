@@ -2,11 +2,14 @@
 	// One post in the blog's list: the day and its branch in the margin, the title and the first line,
 	// and its picture small at the end of the row. A notice stands as words.
 	import { iso, to } from '../site.js';
+	import Phrases from '../Phrases.svelte';
 	import Pic from './Pic.svelte';
 	import { LABEL, ends, type Item } from './feed.js';
 
 	let { item, href }: { item: Item; href: string } = $props();
 	const lead = $derived(ends(item.lead));
+	/** as wide as its box, or wider where the box is taller than the picture (the phone's square) */
+	const sizes = $derived(`(max-width: 640px) ${Math.ceil(92 * Math.max(1, item.photo?.ratio ?? 1))}px, 248px`);
 </script>
 
 <a class="row" class:bare={!item.photo} href={to(href)}>
@@ -15,11 +18,11 @@
 		<span class="branch">{item.kind ? `${item.kind} 공지` : LABEL[item.branch]}</span>
 	</span>
 	<span class="words">
-		<span class="t">{item.title}</span>
+		<span class="t">{#if item.phrases}<Phrases of={item.phrases} />{:else}{item.title}{/if}</span>
 		<span class="ld">{lead[0]}<span class="nw">{lead[1]}</span></span>
 	</span>
 	{#if item.photo}
-		<span class="thumb"><Pic photo={item.photo} /></span>
+		<span class="thumb"><Pic photo={item.photo} {sizes} /></span>
 	{/if}
 </a>
 

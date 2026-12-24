@@ -10,10 +10,10 @@
 	import PageHead from '../PageHead.svelte';
 	import { SITE, iso, to } from '../site.js';
 	import Pic from './Pic.svelte';
-	import { LABEL, itemsOf, keptView, months, near, routes, type Item, type View } from './feed.js';
+	import { LABEL, itemsOf, keptView, months, near, partsOf, routes, type Item, type View } from './feed.js';
 	import Side from './Side.svelte';
 
-	let { item }: { item: Item } = $props();
+	let { item, poc = false }: { item: Item; poc?: boolean } = $props();
 
 	let view = $state<View>('list');
 	onMount(() => {
@@ -23,13 +23,13 @@
 	$effect(() => {
 		kind = item.branch === 'notices' ? noticeKind(page.url.search, NOTICES.find((n) => n.id === item.id)) : null;
 	});
-	const at = $derived(routes(view));
+	const at = $derived(routes(view, poc));
 	/** the list this post goes back to: its branch, or the notices of its kind */
 	const back = $derived(item.branch === 'notices' ? at.kind(kind) : at[item.branch]);
-	const side = $derived(near(item, kind));
+	const side = $derived(near(item, kind, poc));
 	const label = $derived(LABEL[item.branch]);
 	/** the title in its own lines: by hand where given, else after its comma or its dash */
-	const lines = $derived(item.lines ?? item.title.split(/(?<=,) |(?<= —) /));
+	const lines = $derived(item.lines ?? partsOf(item.title));
 </script>
 
 <svelte:head>
@@ -38,7 +38,7 @@
 </svelte:head>
 
 <PageHead
-	title={{ d: lines, p: item.branch === 'notices' ? lines : [item.title] }}
+	title={{ d: lines, p: item.phrases ?? (item.branch === 'notices' ? lines : [item.title]) }}
 	lead={item.branch === 'stories' ? item.lead : undefined}
 	crumb={{ label, path: back }}
 >
@@ -51,17 +51,18 @@
 <div class="body blog">
 	<Side
 		on={item.branch}
-		months={view === 'album' ? [] : months(itemsOf(item.branch))}
+		months={view === 'album' ? [] : months(itemsOf(item.branch, poc))}
 		page={at[item.branch]}
 		listing={false}
 		{view}
+		{poc}
 	/>
 
 	<div class="main">
 		<article>
 			{#if item.photo}
 				<figure style:--r={item.photo.ratio}>
-					<Pic photo={item.photo} natural eager />
+					<Pic photo={item.photo} natural eager sizes="(max-width: 800px) 100vw, 736px" />
 					{#if item.photo.caption}<figcaption>{item.photo.caption}</figcaption>{/if}
 				</figure>
 			{/if}
@@ -109,7 +110,7 @@
 		color: var(--glow);
 		font-weight: var(--fw-ui);
 	}
-	.blog {
+	.body.blog {
 		display: grid;
 		grid-template-columns: 12.5rem minmax(0, 1fr);
 		gap: clamp(40px, 5vw, 80px);
@@ -188,7 +189,7 @@
 		text-underline-offset: 0.3em;
 	}
 	@media (max-width: 860px) {
-		.blog {
+		.body.blog {
 			grid-template-columns: minmax(0, 1fr);
 			gap: clamp(24px, 4vw, 40px);
 		}
