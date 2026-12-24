@@ -92,6 +92,8 @@
 		const inks = [1, 2, 3].map((i) => sheets[`${want}${i}`]);
 		if (!el || !canvas || inks.some((s) => !s)) return;
 		live = false;
+		// set up anew (a phone unfolded, or turned), the model grows again from the bare building the page shows meanwhile
+		now = clock = 0;
 
 		const brush = builder(canvas, want === 'd', onfail);
 		if (!brush) {
@@ -110,8 +112,7 @@
 					brush.take(own, pictures.get(name)!);
 					has.add(own);
 				}
-				// set up anew (a phone unfolded), the model waits for the pictures of where it had come to
-				if (!ready && pictures.get(`${want}/first`) && has.has('when') && has.has('s2') && reach() >= now) {
+				if (!ready && pictures.get(`${want}/first`) && has.has('when') && has.has('s2')) {
 					paint();
 					live = ready = true;
 				}
@@ -238,6 +239,16 @@
 		padding-top: var(--head-h);
 		background: var(--ground);
 		color: var(--ink);
+	}
+	/* the header's own dark goes over into the wall's. It only lightens, so the lamp and the words stay as they are */
+	.first::after {
+		content: '';
+		position: absolute;
+		inset: var(--head-h) 0 auto;
+		height: 130px;
+		background: linear-gradient(180deg, var(--ground), rgb(11 20 32 / 0));
+		mix-blend-mode: lighten;
+		pointer-events: none;
 	}
 	.stage {
 		position: relative;
@@ -458,28 +469,26 @@
 			position: absolute;
 			left: 50%;
 			bottom: 0;
-			--k: min(max(100cqw / 2200, min(var(--H) / 900, 100cqw / 1500)), var(--H) / 760);
+			--k: min(var(--H) / 900, 100cqw / 1500);
 			margin: 0 0 0 calc(-1100 * var(--k));
 		}
+		/* in a window wider than the photograph, its sides go over into the dark */
 		.plate::after {
-			display: none;
+			--fade: clamp(0px, 4 * (100cqw - 2200 * var(--k)), 16%);
+			inset: 0;
+			height: auto;
+			background: linear-gradient(90deg, var(--ground), rgb(11 20 32 / 0) var(--fade), rgb(11 20 32 / 0) calc(100% - var(--fade)), var(--ground));
 		}
-		/* the header's own dark goes over into the wall's. By the lamp it only lightens, so the lamp stays as it is */
-		.stage::before,
-		.stage::after {
+		/* on the side of the words the wall is the lighter of the two: there the header's dark covers it */
+		.stage::before {
 			content: '';
 			position: absolute;
+			z-index: 1;
 			inset: 0 0 auto;
 			height: 130px;
 			background: linear-gradient(180deg, var(--ground), rgb(11 20 32 / 0));
-			pointer-events: none;
-		}
-		.stage::before {
-			z-index: 1;
 			mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
-		}
-		.stage::after {
-			mix-blend-mode: lighten;
+			pointer-events: none;
 		}
 	}
 	/* a low window has the whole of it for the picture */
@@ -489,6 +498,15 @@
 		}
 		.open {
 			top: 74px;
+		}
+	}
+	/* a low window: the words in fewer lines, clear of what lies on the desk under them */
+	@media (max-height: 700px) and (min-aspect-ratio: 5/4) and (min-width: 1000px) {
+		.open {
+			top: 74px;
+		}
+		p {
+			width: 23em;
 		}
 	}
 	/* a phone on its side: the words from right under the tabs, and the names two by two */
@@ -511,14 +529,6 @@
 			display: none;
 		}
 	}
-	/* wider than the photograph: its sides go into the dark */
-	@media (min-aspect-ratio: 13/5) and (min-width: 1000px) {
-		.plate.d {
-			--k: calc(var(--H) / 900);
-			mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
-		}
-	}
-
 	@media (max-width: 599px) and (max-aspect-ratio: 1/1) {
 		.plate.d {
 			display: none;
