@@ -425,7 +425,7 @@
 								{/if}
 								<span class="grid min-w-0">
 									<span class="text-[13px] font-semibold">{labelOf(s.study)}</span>
-									<span class="truncate text-[12px] text-muted-foreground">{titleOf(s.study)}</span>
+									<span class="truncate text-[12px] text-muted-foreground" title={titleOf(s.study)}>{titleOf(s.study)}</span>
 								</span>
 							</Button>
 						</li>

@@ -73,7 +73,7 @@ const tidy = (page) => page.getByRole('region', { name: '정리' });
 const asking = (page, what) => page.getByRole('textbox', { name: `${what}에 대한 요청`, exact: true });
 const has = (page, what, text) =>
 	until(`the field of ${what} has "${text}"`, async () => (await asking(page, what).inputValue({ timeout: 500 }).catch(() => undefined)) === text);
-const leaveIt = (page) => page.getByRole('button', { name: '요청 남기기' }).click();
+const leaveIt = (page) => page.getByRole('button', { name: '보내기', exact: true }).click();
 const pickPiece = async (page, name) => (await page.getByLabel('볼 조각').click(), await page.getByRole('option', { name }).click());
 const leftThere = async (server) => (await server.read()).requests.map((r) => [r.text, ...r.targets]);
 const drop = (server, id) => server.post({ op: 'item', id, patch: { bucket: 'drop' } }, COMMON);
@@ -1117,7 +1117,7 @@ export function savingTests(engine) {
 			await asking(page, 'two').fill('이렇게');
 			await leaveIt(page);
 			await page.getByText('betlab 보드에 남기지 못했습니다').waitFor();
-			const button = page.getByRole('button', { name: '요청 남기기' });
+			const button = page.getByRole('button', { name: '보내기', exact: true });
 			await until('it cannot be left now', () => button.isDisabled());
 			await page.unroute('**/api/board');
 			await until('it can', () => button.isEnabled(), 12_000);

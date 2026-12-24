@@ -1531,7 +1531,7 @@
 												>
 											{/if}
 											<span class="text-[13px] font-semibold whitespace-nowrap">{g.option.title}</span>
-											{#if g.option.what}<span class="min-w-0 truncate text-xs text-muted-foreground max-md:hidden">{g.option.what}</span>{/if}
+											{#if g.option.what}<span class="min-w-0 truncate text-xs text-muted-foreground max-md:hidden" title={g.option.what}>{g.option.what}</span>{/if}
 											<span class="ml-auto shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums" data-count>{g.items.length}</span>
 										</button>
 									</h2>
@@ -1550,7 +1550,7 @@
 														title="이 시안의 요소 {run.items.length}개 모두 고르기"
 													>
 														<span class="shrink-0 font-semibold whitespace-nowrap tabular-nums">{st?.label}</span>
-														<span class="truncate text-muted-foreground">{saidOf(project, run.study)}</span>
+														<span class="truncate text-muted-foreground" title={saidOf(project, run.study)}>{saidOf(project, run.study)}</span>
 														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-xs font-normal" data-study-bucket={sb}>{bucketKo[sb]}</Badge>{/if}
 														<span class="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{run.items.length}</span>
 													</button>

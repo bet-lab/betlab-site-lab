@@ -774,7 +774,7 @@
 							</p>
 						{/if}
 						<Button type="submit" size="sm" class="justify-self-start" disabled={!!sending || text.trim() === '' || !reachable}>
-							요청 남기기
+							보내기
 						</Button>
 						<p class="min-h-4 text-xs text-muted-foreground" role="status">
 							{#if sendingSlow}

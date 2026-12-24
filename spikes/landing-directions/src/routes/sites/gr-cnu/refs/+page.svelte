@@ -44,7 +44,7 @@
 			unmarked: true,
 			count: `${families.length}`,
 			countLabel: '계열 후보',
-			lead: '사이트 전체의 방향 후보. 추천 순서대로 놓았고, 계열마다 주 레퍼런스와 네 구역(첫 장면 · 과정 소개 · 공지·뉴스 · 활동)이 어떤 모습이 되는지 적었다. 번호로 고른다.'
+			lead: '사이트 전체의 방향 후보입니다. 추천 순서대로 놓았고, 계열마다 주 레퍼런스와 네 구역(첫 장면 · 과정 소개 · 공지·뉴스 · 활동)이 어떤 모습이 되는지 적었습니다. 번호로 고릅니다.'
 		},
 		{ id: 'sites', label: '사이트', icon: AppWindow, count: `${marked}/${liveSites.length}`, countLabel: '판정한 사이트' },
 		{

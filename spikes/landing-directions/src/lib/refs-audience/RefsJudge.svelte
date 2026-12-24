@@ -494,13 +494,13 @@
 		{#if named}<p class="text-xs text-muted-foreground" data-named-line>이 목록에 없는 {noun}입니다: <span class="text-foreground [overflow-wrap:anywhere]">{named}</span></p>{/if}
 	</div>
 	<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-		<Tabs.List aria-label="참고 묶음" class="max-w-full max-sm:flex-wrap max-sm:group-data-horizontal/tabs:h-auto">
+		<Tabs.List aria-label="참고 묶음" class="h-8 max-w-full max-sm:flex-wrap max-sm:group-data-horizontal/tabs:h-auto">
 			{#each groups as g (g.id)}
 				{@const count = `${likes(g.id, 1) + likes(g.id, -1)}/${sitesOf(g.id).length}`}
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
-							<Tabs.Trigger {...props} value={g.id} class="gap-1.5 px-2.5" data-group-tab={g.id}>
+							<Tabs.Trigger {...props} value={g.id} class="h-7 gap-1.5 px-2.5 text-[13px]" data-group-tab={g.id}>
 								{g.name}
 								<span
 									class={cn('text-xs text-muted-foreground tabular-nums', !store.known && 'invisible')}
@@ -573,7 +573,7 @@
 												<img src={s.poster} alt="" loading="lazy" class="size-full object-cover" onerror={() => (missing[`poster:${s.slug}`] = true)} />
 											{/if}
 										</span>
-										<span class="min-w-0 flex-1 truncate text-sm">{s.name}</span>
+										<span class="min-w-0 flex-1 text-sm leading-snug">{s.name}</span>
 										{#if m.like === 1}
 											<ThumbsUp class="size-3.5 shrink-0" aria-label="좋아요" />
 										{:else if m.like === -1}
