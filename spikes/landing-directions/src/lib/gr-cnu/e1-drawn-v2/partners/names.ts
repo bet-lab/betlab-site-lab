@@ -18,7 +18,12 @@ type Kept = {
 export type Named = Kept & { mark: string };
 
 const found = import.meta.glob<Kept[]>('../private/partners.json', { eager: true, import: 'default' });
-const marks = import.meta.glob<string>('../private/logos/*.{svg,webp}', { eager: true, query: '?url', import: 'default' });
+// A drawn mark is a file of its own; a mark that is a small picture goes into the page, for the preview's deploy takes
+// pictures out of static/ alone and would leave a built one behind.
+const marks = {
+	...import.meta.glob<string>('../private/logos/*.svg', { eager: true, query: '?url', import: 'default' }),
+	...import.meta.glob<string>('../private/logos/*.webp', { eager: true, query: '?inline', import: 'default' })
+};
 
 export const NAMED: Named[] = (Object.values(found)[0] ?? []).map((n) => {
 	const mark = marks[`../private/logos/${n.logo}`];
