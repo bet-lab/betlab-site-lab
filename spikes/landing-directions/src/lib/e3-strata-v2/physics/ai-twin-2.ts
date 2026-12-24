@@ -176,8 +176,9 @@ const LIFT = 'rgba(226, 232, 235, 0.6)';
 /** how long a figure takes to go from one plan's to the next, and a reading to come and go, s */
 const COUNT = 0.45;
 const SAYS = 0.35;
-/** px a reading keeps from the frame's edge */
+/** px a reading keeps from the frame's edge; and, where it can, from its foot (closer up to the reflection for it) */
 const EDGE = 4;
+const FOOT = 11;
 
 const frac = (x: number) => x - Math.floor(x);
 
@@ -442,7 +443,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			const up = roof - gap;
 			// going up, the stage grows from the middle of its top: the words stay under its edge, and off its side
 			room = Math.max(0, Math.min(up - tall - EDGE, v.H * ((v.W / 2 - 2) / (v.W / 2 - x) - 1)));
-			return { x, up, down: low + gap + tall, name, figure, after };
+			return { x, up, down: Math.min(low + gap + tall, Math.max(low + 3 + tall, v.H - FOOT)), name, figure, after };
 		};
 		room = Infinity;
 		return set(Math.round(clamp(v.W * 0.031, 22, 34)), false) ?? set(20, true);
