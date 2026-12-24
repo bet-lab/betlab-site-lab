@@ -15,6 +15,10 @@
 //    come on and ends close to the forecast; the water has their reflection now, a little dimmer than they are. Then both
 //    let it go, and the twin tries for another day, with fewer people.
 //
+// Where the story goes with the reader's scroll (`Painter.frame`'s `tell`), it is the first of its days, told once: each room
+// has its place in it and is lit or not by whether the reader has come past that, so that wherever the scroll stands there is
+// a whole picture; only the switching goes by time. It ends with the building and the water lit and both readings up.
+//
 // The water moves a little all the while: its part of the photograph is drawn again in thin rows, each a hair to the
 // side and up or down, more toward the viewer; the rooms' light moves with it. The facade is square to the camera, so
 // a room is a rectangle of the picture and its reflection is that rectangle mirrored about the water line (`A`), a
@@ -139,6 +143,26 @@ const HANDED = 0.24;
 /** the still (reduced motion): the plan kept and warm in the twin, the building with it, and both readings */
 const STILL_T = 9.2;
 
+// ---- by the scroll, in shares of the story -------------------------------------------------------------------------------
+/** a plan takes the place of the one before it along the front, from the left end to the right: a room is in the one or in
+ *  the other, never in both */
+const SWEEPS = [[0.02, 0.11], [0.18, 0.27], [0.34, 0.43]] as const;
+/** the light turns warm from the floor farthest from the water, and goes on up the building, so much to a floor; a room is
+ *  later than its floor by no more than this share of that */
+const TURNS = 0.49;
+const CLIMB = 0.042;
+const SPREAD = 0.8;
+/** s a room takes to light, to turn warm and to go out, however far the scroll has gone */
+const SWITCH = { on: 0.12, warm: 0.15, off: 0.1 } as const;
+/** a room of the building is over-bright so long after it has begun to light, and for so long about that, s */
+const PEAK = [0.09, 0.06] as const;
+/** s a reading takes to come and go, and a figure to come to the next plan's */
+const TELLS = 0.14;
+/** s the unit of what is measured takes to draw up to a narrower figure, so that it does not shake with every one counted */
+const DRAWS_UP = 0.05;
+/** not asked for a frame for longer than this, s, the picture stands at once where the story is */
+const STALE = 1;
+
 // ---- readings ----------------------------------------------------------------------------------------------------------
 const FORECAST: Text = { en: 'Heating forecast', ko: '난방 예측' };
 const MEASURED: Text = { en: 'Heating measured', ko: '난방 실측' };
@@ -164,8 +188,13 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 	let lang: Lang = first;
 	let view: View | undefined;
 	/** the loop goes on where it was: on a turned screen, and on the page its link leads to */
-	const story = storyOf<number>(ctx.canvas, 'the digital twin');
-	let clock = story.from ?? 0;
+	const story = storyOf<{ clock: number; air: number; told?: number }>(ctx.canvas, 'the digital twin');
+	let clock = story.from?.clock ?? 0;
+	/** what the water goes by where the story goes with the scroll, s; how far that is told, and when it was last asked for */
+	let air = story.from?.air ?? 0;
+	let told = story.from?.told;
+	let asked = -Infinity;
+	const keep = () => story.keep({ clock, air, told });
 	const eye = watch(ctx.canvas);
 	/** the water's stir: none in the still, let in over a second when it moves */
 	let stir = 0;
@@ -213,23 +242,151 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 	/** a room's light: on at `t0`, off at `t1`, all at once but for a breath */
 	const span = (r: R, t: number, t0: number, t1: number) => r.bright * ease((t - t0) / LIGHT) * (1 - ease((t - t1 - 0.12 * r.x) / (t1 === OUT ? FADE : GO)));
 
-	/** the twin's light at a moment, by the rooms its plans light */
-	const twin = (c: CanvasRenderingContext2D, plans: readonly Set<R>[], t: number, warmth: HTMLImageElement, cool: HTMLImageElement) => {
+	/** a reading: its value, how far from the value's beginning its unit stands, and how plain it is (0–1) */
+	type Reading = readonly [number, number, number];
+	/** what there is to see at a moment, whatever the story goes by */
+	type Moment = {
+		/** a room's light in the water: how much of it, how warm it is, and how far the room itself has come on */
+		twin(r: R): readonly [number, number, number];
+		/** the building's rooms that take part, and one's light: how much, and how far it is at its brightest */
+		rooms: Iterable<R>;
+		own(r: R): readonly [number, number];
+		/** the forecast and what is measured; `width`, a whole number's in the readings' face */
+		readings(width: (n: number) => number): readonly [Reading, Reading];
+		/** what the water moves by, s */
+		readonly air: number;
+	};
+	/** the widest number of so many figures */
+	const widest = (places: number, width: (n: number) => number) => places * Math.max(...[0, 2, 3, 4, 5, 6, 7, 8, 9].map(width));
+
+	/** the loop at its clock */
+	const byTime = (): Moment => {
+		const n = Math.floor(clock / CYCLE);
+		const t = clock - n * CYCLE;
+		const { plans, read } = DAYS[n % DAYS.length];
+		const sets = lights[n % DAYS.length];
+		const last = sets[sets.length - 1];
+		return {
+			air: clock,
+			rooms: last,
+			twin(r) {
+				let a = 0;
+				sets.forEach((plan, i) => {
+					// each plan crosses the front as it comes on
+					if (plan.has(r)) a = Math.max(a, span(r, t, COMES[i] + SWEEP * r.x, COMES[i + 1] ?? OUT));
+				});
+				const warm = last.has(r) ? ease((t - TURN - (FLOORS - 1 - r.f) * RISE - r.late) / WARM) : 0;
+				return [a, warm, ease((t - FOLLOW - r.f * RISE - r.late) / LIGHT)];
+			},
+			own(r) {
+				const on = FOLLOW + r.f * RISE + r.late;
+				const u = (t - on - LIGHT) / 0.26;
+				return [span(r, t, on, OUT), Math.exp(-u * u) * ease((t - on) / LIGHT)];
+			},
+			readings(width) {
+				const gone = 1 - ease((t - OUT) / FADE);
+				// the forecast goes from one plan's to the next as they come on, and the unit with it
+				const along = (of: (kWh: number) => number) => plans.reduce((v, [, kWh], i) => (i ? v + (of(kWh) - v) * ease((t - COMES[i]) / COUNT) : of(kWh)), 0);
+				// what is measured counts up as the building's floors come on; its unit keeps clear of the widest figure on the way
+				// there, and draws up to the one it comes to rest at
+				const counted = (t - FOLLOW) / (FLOORS * RISE + LIGHT);
+				const most = widest(`${read}`.length, width);
+				return [
+					[along((n) => n), along(width), ease((t - COMES[0]) / SAYS) * gone],
+					[read * ease(counted), most + (width(read) - most) * ease((counted - 0.86) / 0.34), ease((t - FOLLOW) / SAYS) * gone]
+				];
+			}
+		};
+	};
+
+	// --- by the scroll ----------------------------------------------------------------------------------------------------
+
+	const [{ plans, read }] = DAYS;
+	const [sets] = lights;
+	const kept = sets[sets.length - 1];
+	/** each room's places in the story, and how far its lights have come (0–1, evenly in time): in a plan, warm, and on in the
+	 *  building; and since when it has been on there, s */
+	type Lamp = { readonly comes: readonly number[]; readonly turns: number; readonly follows: number; lit: number; warm: number; on: number; since: number };
+	const lamps = new Map(
+		rooms.map((r): [R, Lamp] => {
+			const late = SPREAD * frac(r.own * 7.13);
+			const comes = SWEEPS.map(([a, b]) => a + (b - a) * r.x);
+			return [r, { comes, turns: TURNS + (FLOORS - 1 - r.f + late) * CLIMB, follows: TURNS + (FLOORS + r.f + late) * CLIMB, lit: 0, warm: 0, on: 0, since: 0 }];
+		})
+	);
+	/** the building begins to follow */
+	const follows = Math.min(...[...kept].map((r) => lamps.get(r)!.follows));
+	/** the readings: the plan whose forecast stands, the value it comes from and how far it has come; how plain each is; and
+	 *  where the unit of what is measured stands, and how much of its way to the figure it goes at the next drawing */
+	const says = { plan: 0, from: plans[0][1], way: 1, forecast: 0, measured: 0, unit: 0, go: 1 };
+	const forecast = (of: (kWh: number) => number) => of(says.from) + (of(plans[says.plan][1]) - of(says.from)) * ease(says.way);
+	/** the lights and the readings go on toward where the story stands, for `dt` s; for good, if that has no end */
+	const settle = (tell: number, dt: number) => {
+		const toward = (x: number, on: boolean, up: number, down: number) => (on ? Math.min(1, x + dt / up) : Math.max(0, x - dt / down));
+		for (const [r, l] of lamps) {
+			const plan = l.comes.filter((x) => tell > x).length - 1;
+			l.lit = toward(l.lit, plan >= 0 && sets[plan].has(r), SWITCH.on, SWITCH.off);
+			if (!kept.has(r)) continue;
+			l.warm = toward(l.warm, tell > l.turns, SWITCH.warm, SWITCH.warm);
+			const on = tell > l.follows;
+			l.since = on ? l.since + dt : 0;
+			l.on = toward(l.on, on, SWITCH.on, SWITCH.off);
+		}
+		// a plan's forecast stands from when it has half the front
+		const half = SWEEPS.filter(([a, b]) => tell > (a + b) / 2).length;
+		const plan = Math.max(0, half - 1);
+		if (plan !== says.plan) {
+			says.from = Math.round(forecast((n) => n));
+			says.plan = plan;
+			says.way = 0;
+		}
+		says.way = Math.min(1, says.way + dt / TELLS);
+		says.go = 1 - (1 - says.go) * Math.exp(-dt / DRAWS_UP);
+		says.forecast = toward(says.forecast, half > 0, TELLS, TELLS);
+		says.measured = toward(says.measured, tell > follows, TELLS, TELLS);
+	};
+	const byScroll: Moment = {
+		get air() {
+			return air;
+		},
+		rooms: kept,
+		twin(r) {
+			const l = lamps.get(r)!;
+			return [r.bright * ease(l.lit), ease(l.warm), ease(l.on)];
+		},
+		own(r) {
+			const l = lamps.get(r)!;
+			const u = (l.since - PEAK[0]) / PEAK[1];
+			return [r.bright * ease(l.on), l.since > 0 ? Math.exp(-u * u) * ease(l.on) : 0];
+		},
+		readings(width) {
+			// what is measured is as much of the day's as there are rooms on
+			let share = 0;
+			for (const r of kept) share += ease(lamps.get(r)!.on) / kept.size;
+			const value = Math.round(read * share);
+			says.unit = Math.max(width(value), says.unit + (width(value) - says.unit) * says.go);
+			says.go = 0;
+			return [
+				[forecast((n) => n), forecast(width), ease(says.forecast)],
+				[value, says.unit, ease(says.measured)]
+			];
+		}
+	};
+
+	// ----------------------------------------------------------------------------------------------------------------------
+
+	/** the twin's light at a moment */
+	const twin = (c: CanvasRenderingContext2D, now: Moment, warmth: HTMLImageElement, cool: HTMLImageElement) => {
 		for (const r of rooms) {
-			let a = 0;
-			plans.forEach((plan, i) => {
-				// each plan crosses the front as it comes on
-				if (plan.has(r)) a = Math.max(a, span(r, t, COMES[i] + SWEEP * r.x, COMES[i + 1] ?? OUT));
-			});
-			const kept = plans[plans.length - 1].has(r) ? ease((t - TURN - (FLOORS - 1 - r.f) * RISE - r.late) / WARM) : 0;
+			const [a, warm, on] = now.twin(r);
 			// pale under, warm over it as it is kept
-			part(c, cool, r.down, a * (1 - kept * kept));
-			part(c, warmth, r.down, a * kept * (1 - HANDED * ease((t - FOLLOW - r.f * RISE - r.late) / LIGHT)));
+			part(c, cool, r.down, a * (1 - warm * warm));
+			part(c, warmth, r.down, a * warm * (1 - HANDED * on));
 		}
 	};
 
 	/** the pool's rows as the ripples carry them */
-	const water = (still: HTMLCanvasElement, y0: number, amp: number) => {
+	const water = (still: HTMLCanvasElement, y0: number, amp: number, clock: number) => {
 		const v = view!;
 		const d = scaleOf(ctx.canvas, v);
 		const step = 2;
@@ -272,7 +429,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			const names = Math.max(...[FORECAST, MEASURED].map((what) => ctx.measureText(what[lang]).width));
 			const unit = ctx.measureText(UNIT).width;
 			ctx.font = FIGURE(figure);
-			const value = PLACES * Math.max(...[0, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ctx.measureText(`${n}`).width)) + figure * 0.2 + unit;
+			const value = widest(PLACES, (n) => ctx.measureText(`${n}`).width) + figure * 0.2 + unit;
 			ctx.restore();
 			const after = line ? Math.round(names + name * 0.6) : 0;
 			const wide = line ? after + value : Math.max(names, value);
@@ -290,10 +447,9 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 		room = Infinity;
 		return set(Math.round(clamp(v.W * 0.031, 22, 34)), false) ?? set(20, true);
 	};
-	const speak = (day: Day, t: number) => {
+	const speak = (now: Moment) => {
 		if (!words) return;
 		const { x, up, down, name, figure, after } = words;
-		const gone = 1 - ease((t - OUT) / FADE);
 		/** a reading: its name, and under it (or after it) its value and the unit, which stands `wide` from the value's beginning */
 		const say = (what: string, value: number, wide: number, base: number, a: number, on?: string) => {
 			if (a < 0.02) return;
@@ -311,17 +467,9 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 		ctx.textAlign = 'left';
 		ctx.textBaseline = 'alphabetic';
 		ctx.font = FIGURE(figure);
-		const width = (n: number) => ctx.measureText(`${n}`).width;
-		// the forecast goes from one plan's to the next as they come on, and the unit with it
-		const { plans, read } = day;
-		const along = (of: (kWh: number) => number) => plans.reduce((v, [, kWh], i) => (i ? v + (of(kWh) - v) * ease((t - COMES[i]) / COUNT) : of(kWh)), 0);
-		const [forecast, wide] = [along((n) => n), along(width)];
-		say(FORECAST[lang], forecast, wide, down, ease((t - COMES[0]) / SAYS) * gone, LIFT);
-		// what is measured counts up as the building's floors come on; its unit keeps clear of the widest figure on the way
-		// there, and draws up to the one it comes to rest at
-		const counted = (t - FOLLOW) / (FLOORS * RISE + LIGHT);
-		const most = `${read}`.length * Math.max(...[0, 2, 3, 4, 5, 6, 7, 8, 9].map(width));
-		say(MEASURED[lang], read * ease(counted), most + (width(read) - most) * ease((counted - 0.86) / 0.34), up, ease((t - FOLLOW) / SAYS) * gone);
+		const [forecast, measured] = now.readings((n) => ctx.measureText(`${n}`).width);
+		say(FORECAST[lang], forecast[0], forecast[1], down, forecast[2], LIFT);
+		say(MEASURED[lang], measured[0], measured[1], up, measured[2]);
 		ctx.restore();
 	};
 
@@ -333,22 +481,18 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 		ctx.restore();
 		const [warm, cool, own] = [lit.img(), pale.img(), photo.img()];
 		if (!view || view.W < 2 || view.H < 2 || !warm || !cool || !shown()) return;
-		const n = Math.floor(clock / CYCLE);
-		const t = clock - n * CYCLE;
-		const day = DAYS[n % DAYS.length];
-		const plans = lights[n % DAYS.length];
+		const now = told === undefined ? byTime() : byScroll;
 		ctx.save();
 		ctx.beginPath();
 		ctx.rect(0, 0, view.W, view.H);
 		ctx.clip();
 
 		// the building, after the twin: from the ground up
-		for (const r of plans[plans.length - 1]) {
-			const on = FOLLOW + r.f * RISE + r.late;
-			part(ctx, warm, r.up, span(r, t, on, OUT));
-			const u = (t - on - LIGHT) / 0.26;
+		for (const r of now.rooms) {
+			const [a, over] = now.own(r);
+			part(ctx, warm, r.up, a);
 			ctx.globalCompositeOperation = 'lighter';
-			part(ctx, warm, r.up, CREST * Math.exp(-u * u) * ease((t - on) / LIGHT));
+			part(ctx, warm, r.up, CREST * over);
 			ctx.globalCompositeOperation = 'source-over';
 		}
 
@@ -365,10 +509,10 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			c.setTransform(d, 0, 0, d, 0, -y0 * d);
 			c.imageSmoothingQuality = 'high';
 			part(c, own, [0, g.A - 8, g.w, g.h], 1);
-			twin(c, plans, t, warm, cool);
-			water(pond, y0, amp);
-		} else twin(ctx, plans, t, warm, cool);
-		speak(day, t);
+			twin(c, now, warm, cool);
+			water(pond, y0, amp, now.air);
+		} else twin(ctx, now, warm, cool);
+		speak(now);
 		ctx.restore();
 	};
 
@@ -379,14 +523,20 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 				() => {
 					if (!active() || !view) return;
 					words = place(view);
+					says.go = 1;
 					again();
 				},
 				() => {}
 			);
 
+	if (told !== undefined) settle(told, Infinity);
+
 	return {
 		get room() {
 			return room;
+		},
+		get waits() {
+			return !lit.img() || !pale.img() || !shown();
 		},
 		speak(l) {
 			lang = l;
@@ -395,6 +545,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			const first = !view;
 			view = v;
 			words = place(v);
+			says.go = 1;
 			back.save();
 			back.setTransform(1, 0, 0, 1, 0, 0);
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
@@ -404,14 +555,25 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			if (first && story.from !== undefined && photo.img()) stir = 1;
 			draw(stir);
 		},
-		frame(now, dt) {
+		frame(now, dt, tell) {
 			if (!view) return;
+			if (tell !== undefined) {
+				settle(tell, told === undefined || now - asked > STALE ? Infinity : dt);
+				told = tell;
+				asked = now;
+				air += dt;
+				keep();
+				if (photo.img()) stir = Math.min(1, stir + dt);
+				draw(stir);
+				return;
+			}
+			told = undefined;
 			// a round begins when the picture is seen, not behind another scene
 			const at = eye.step(dt);
 			if (at !== 'on') clock = Math.ceil(clock / CYCLE - 1e-9) * CYCLE;
 			// (nor before its pictures are in: what they show would have begun without them)
 			if (at !== 'away' && lit.img() && pale.img() && shown()) clock += dt;
-			story.keep(clock);
+			keep();
 			if (photo.img()) stir = Math.min(1, stir + dt);
 			draw(stir);
 		},
@@ -419,7 +581,8 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			// the next such moment, never an earlier one
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
 			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
-			story.keep(clock);
+			told = undefined;
+			keep();
 			stir = 0;
 			draw(0);
 		},

@@ -14,8 +14,9 @@
 
 	// A story that goes with the scroll (scenes.ts `tells`).
 	/** it is this far behind the reader, s, so that a wheel's steps run into one another; and goes no faster than this, in
-	 *  stories a second, where it has to catch up (its pictures came in late) */
-	const [BEHIND, FASTEST] = [0.13, 1.6];
+	 *  stories a second, where it has to catch up (its pictures came in late), and no slower than this at its end, so that it
+	 *  stands still soon after the reader does */
+	const [BEHIND, FASTEST, SLOWEST] = [0.13, 1.6, 0.08];
 	/** where nothing is scrolled (the head of an area's own page) it goes on by itself, once, to its end: s to a window height
 	 *  of it. It starts where the landing left it, no longer than so many s ago */
 	const [PACE, SINCE] = [2.8, 5];
@@ -184,8 +185,9 @@
 				else if (!held) told = Math.min(1, told + dt / (PACE * long));
 			} else if (told === undefined || fresh) told = held ? 0 : tell;
 			else if (!held) {
-				const way = (tell - told) * (1 - Math.exp(-dt / BEHIND));
-				told = Math.abs(tell - told) < 2e-5 ? tell : told + Math.max(-FASTEST * dt, Math.min(FASTEST * dt, way));
+				const off = Math.abs(tell - told);
+				const way = Math.min(FASTEST * dt, Math.max(SLOWEST * dt, off * (1 - Math.exp(-dt / BEHIND))));
+				told = off <= way ? tell : told + Math.sign(tell - told) * way;
 			}
 			left.set(name, { told, when: performance.now() });
 			return told;
