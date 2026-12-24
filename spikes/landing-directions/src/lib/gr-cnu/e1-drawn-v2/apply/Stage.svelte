@@ -207,8 +207,8 @@
 			</div>
 			{#if !still}
 				<div class="screen moves" role="img" aria-label={alt}><canvas class:drawn bind:this={canvas}></canvas></div>
-				<div class="who moves" bind:this={who}>{@render terms()}</div>
 			{/if}
+			<!-- the paper lies over the rest, and is read before it -->
 			<div class="paper" bind:this={paper}>
 				<div class="film" style:background-image="url({land('trace.webp')})"></div>
 				<!-- drawn anew when the page comes to stand still: the hand may have been anywhere -->
@@ -219,7 +219,10 @@
 					{#if call}<a class="under" href={to(noticePath('모집', call))}>{call.title}</a>{/if}
 				</div>
 			</div>
-			{#if !still}<div class="moves"><Roll bind:this={roll} /></div>{/if}
+			{#if !still}
+				<div class="who moves" bind:this={who}>{@render terms()}</div>
+				<div class="over moves"><Roll bind:this={roll} /></div>
+			{/if}
 		</div>
 	</div>
 	<div class="there">
@@ -243,6 +246,7 @@
 		top: var(--head-h);
 		height: calc(100svh - var(--head-h));
 		overflow: hidden;
+		isolation: isolate;
 		container-type: size;
 		/* the colour of its paper */
 		background: #dcdcd8;
@@ -304,7 +308,8 @@
 	.screen,
 	canvas,
 	.paper,
-	.film {
+	.film,
+	.over {
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -320,6 +325,11 @@
 
 	/* ── the paper: over all of it, with the drawing and the words on it ── */
 	.paper {
+		z-index: 1;
+		pointer-events: none;
+	}
+	.over {
+		z-index: 2;
 		pointer-events: none;
 	}
 	.film {

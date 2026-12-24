@@ -34,7 +34,8 @@
 </section>
 
 <style>
-	.calls {
+	/* over the measure every `.body` has, in whichever order the two sheets come */
+	.calls.body {
 		padding-top: 0;
 	}
 	h2 {
