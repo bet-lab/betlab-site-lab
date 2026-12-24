@@ -5,6 +5,7 @@
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, still } from './context.js';
 	import { say } from './copy.js';
+	import { lineOf } from './results.js';
 	import Short from './Short.svelte';
 
 	let { items }: { items: Topic[] } = $props();
@@ -22,7 +23,7 @@
 				</span>
 				<span class="txt">
 					<strong class="cardname" lang="en">{topic.name}</strong>
-					<em><Short text={topic.about[lang]} max={24} soft /></em>
+					<em><Short text={lineOf(topic.id, lang)} max={24} soft /></em>
 				</span>
 			</a>
 		</li>

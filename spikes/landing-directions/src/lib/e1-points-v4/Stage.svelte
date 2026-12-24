@@ -21,7 +21,7 @@
 	import Falls from './Falls.svelte';
 	import Ground from './Ground.svelte';
 	import Mornings from './Mornings.svelte';
-	import { resultOf } from './results.js';
+	import { lineOf, resultOf } from './results.js';
 	import Short from './Short.svelte';
 	import Skyline from './Skyline.svelte';
 	import { DRAWN, frameOf, IDLE, Points, type View } from './engine/engine.js';
@@ -692,7 +692,7 @@
 				<div class="wrap">
 					<div>
 						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
-						<p><Short text={topic.about[lang]} /></p>
+						<p><Short text={lineOf(topic.id, lang)} /></p>
 					</div>
 					{#if result}
 						<p class="tell">
@@ -727,7 +727,7 @@
 				{#each topics as topic (topic.id)}
 					<div class="words {seat[topic.id] ?? 'low'}" class:above={above.has(topic.id)} data-off>
 						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
-						<p><Short text={topic.about[lang]} /></p>
+						<p><Short text={lineOf(topic.id, lang)} /></p>
 					</div>
 				{/each}
 				{#each topics as topic (topic.id)}
@@ -752,7 +752,7 @@
 									</span>
 									<span class="txt">
 										<strong class="cardname" lang="en">{topic.name}</strong>
-										<em><Short text={topic.about[lang]} max={24} soft /></em>
+										<em><Short text={lineOf(topic.id, lang)} max={24} soft /></em>
 									</span>
 								</a>
 							</li>

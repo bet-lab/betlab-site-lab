@@ -41,3 +41,6 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 };
 
 export const resultOf = (id: TopicId, lang: Lang) => of[id]?.(lang);
+
+/** the line under the name of a place, for the telling of it that stands */
+export const lineOf = (id: TopicId, lang: Lang) => say.lines[id][lang];
