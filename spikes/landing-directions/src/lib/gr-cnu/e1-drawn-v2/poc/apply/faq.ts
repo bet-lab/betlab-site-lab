@@ -19,7 +19,7 @@ export const QUESTIONS: Asked[] = [
     group: "그린리모델링",
     q: "새로 짓는 것과 무엇이 다른가요?",
     a: e1("새로 짓는 것과 무엇이 다른가요?"),
-    actions: [{ label: "고치기 전후 견주기", path: "gr/#compare" }],
+    actions: [{ label: "고치기 전후 견주기", path: "gr/" }],
   },
   {
     group: "과정",
