@@ -146,6 +146,11 @@
 	let pickedStudy = $state('');
 	/** The place of its page the address asks for (?at=, in screens), as a moment of it: until another study is picked. */
 	let askedMoment = $state('');
+	/** That place: of no other study, also while another has just been picked. */
+	const askedAt = $derived.by(() => {
+		const pin = parsePin(askedMoment);
+		return pin?.slug === pickedStudy ? pin.pos : undefined;
+	});
 	let studyKind = $state('');
 	let pairOf = $state<string[]>([]);
 	/** How far those that were moved stand in their recordings: kept while another tab is open. */
@@ -1623,7 +1628,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} at={parsePin(askedMoment)?.pos} bind:kind={studyKind} onkind={keepKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} at={askedAt} bind:kind={studyKind} onkind={keepKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">

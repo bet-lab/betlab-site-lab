@@ -467,7 +467,7 @@ export function studiesTests(engine) {
 		);
 
 		it(
-			'narrow window: the panel comes with the place an address asks for once, and not again with the tab',
+			'narrow window: the panel comes with the place an address asks for once, and not again with the tab or another study',
 			async ({ go }) => {
 				const page = await go('?v=studies&s=e1-points-v3&at=7.85');
 				const panel = page.locator('[data-study-panel]');
@@ -483,6 +483,12 @@ export function studiesTests(engine) {
 				// (pressed, the study is there as it was asked for)
 				await cell(page, 'e1-points-v3').click();
 				await until('its scene is named again', async () => (await shownScene(page)) === 'E1v3-7');
+				await page.keyboard.press('Escape');
+				await panel.waitFor({ state: 'detached' });
+				await page.keyboard.press('ArrowRight');
+				await until('the next one is picked', async () => (await at(page, 's')) !== 'e1-points-v3');
+				await sleep(400);
+				assert.equal(await panel.count(), 0);
 			},
 			{ viewport: { width: 870, height: 810 } }
 		);
