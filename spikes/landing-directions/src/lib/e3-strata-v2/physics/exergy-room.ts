@@ -425,6 +425,9 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 	 *  where the story is all but stopped.) */
 	const fits = (p: Place, v: View, side: number, still = false) =>
 		Math.min(p.left - EDGE, v.W - EDGE - p.right, p.top - 8, v.H - 8 - p.base, p.x - side, v.W - side - p.x, p.y - 3, v.H - 3 - p.y) > (still ? -6 : -0.5);
+	/** How much of its words the frame leaves on their way out: they are gone before its side cuts them, however fast the
+	 *  picture goes. (All of them where they stand: `fits` keeps those further in.) */
+	const out = (p: Place, v: View) => clamp(Math.min(p.left / 6, (v.W - p.right) / 6, p.top / 2, (v.H - p.base) / 2));
 	/** whether the words of two are clear of each other: side by side they are read as one line, unless they are well apart */
 	const clear = (p: Place, o: Place, still = false) =>
 		Math.max(p.left - o.right, o.left - p.right) >= (still ? 11 : 16) || Math.max(p.top - o.base, o.top - p.base) >= (still ? 2 : 5);
@@ -453,9 +456,9 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		ctx.textBaseline = 'alphabetic';
 		for (const [i, s] of words.entries()) {
 			const { it, lines } = s;
-			const a = much(it, i);
-			if (a < 0.004) continue;
 			const p = place(s, v);
+			const a = much(it, i) * out(p, v);
+			if (a < 0.004) continue;
 			const [dot, reach, say] = [clamp(a * 4), ease(a, 0.1, 0.6), ease(a, 0.4, 1)];
 			const ink = (much: number) => `rgba(${PALE}, ${(0.98 * much).toFixed(3)})`;
 			ctx.shadowColor = `rgba(8, 2, 2, ${(0.85 * say).toFixed(3)})`;
