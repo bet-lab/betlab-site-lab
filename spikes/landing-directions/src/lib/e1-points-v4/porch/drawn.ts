@@ -25,6 +25,9 @@ uniform vec3 uLens;
 uniform vec3 uCam2;
 uniform vec3 uLens2;
 uniform float uSplit;
+// (on a low one the hall reaches up behind the title: from where it may be lit, how much it matters, and how soon the
+// second part comes out of the dark, px)
+uniform vec3 uHead;
 uniform float uLamp[5];
 uniform vec2 uDoor;
 uniform float uFade;
@@ -247,7 +250,9 @@ vec4 ink(inout vec2 p, vec2 cell, vec3 r) {
 	float down = p.y - lens.y - lens.z * (GROUND - cam.y) / -cam.z;
 	c *= mix(1.0 - uDark.z, 1.0, smoothstep(uDark.x, uDark.y, p.x)) * (1.0 - uDark.w * smoothstep(uWords.x, uWords.y, down) * (1.0 - streak * (1.0 - smoothstep(uWords.z * 0.35, uWords.z + 0.01, down))));
 	// (and the menu's, wherever the page stands, and between a phone's two parts)
-	c *= mix(mix(0.42, 0.24, min(1.0, uTop / 80.0)), 1.0, smoothstep(26.0, 100.0, p.y - uTop)) * smoothstep(0.0, second ? 80.0 : 40.0, abs(p.y - uSplit));
+	float menu = smoothstep(46.0, 122.0, p.y - uTop);
+	c = min(c, vec3(0.3 + 4.0 * menu));
+	c *= mix(mix(0.14, 0.1, min(1.0, uTop / 80.0)), 1.0, menu) * smoothstep(0.0, second ? uHead.z : 40.0, abs(p.y - uSplit)) * (1.0 - 0.86 * uHead.y * (1.0 - smoothstep(uHead.x - 14.0, uHead.x + 34.0, p.y)));
 	float y = dot(c, vec3(0.3, 0.59, 0.11));
 	return vec4(c * mix(1.5, 1.2, smoothstep(0.25, 0.8, y)) * uFade, mix(0.62, 1.04, smoothstep(0.02, 0.5, y)));
 }

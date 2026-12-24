@@ -133,11 +133,12 @@
 	}
 	.address {
 		position: absolute;
-		inset: auto var(--pad) clamp(18px, 3cqh, 30px) calc((223.5 - var(--x)) * var(--u) + 6px);
+		inset: auto var(--pad) clamp(18px, 3cqh, 30px);
 	}
 	.address :global(.reach) {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(max-content, calc(92.37 * var(--u)))) minmax(0, 1fr);
+		/* (from the page's own edge; the second part starts where the first way's name does) */
+		grid-template-columns: minmax(max-content, calc((223.5 - var(--x)) * var(--u) + 6px - var(--pad))) minmax(max-content, calc(92.37 * var(--u))) minmax(0, 1fr);
 	}
 	.address :global(.reach div) {
 		padding: 0 28px 0 0;
@@ -151,8 +152,8 @@
 		li {
 			--beside: 0px;
 		}
-		.address {
-			left: var(--pad);
+		.address :global(.reach) {
+			grid-template-columns: repeat(2, minmax(max-content, calc(92.37 * var(--u)))) minmax(0, 1fr);
 		}
 	}
 	/* a phone: one door over the other, each over its name (the picture is drawn into `.view`) */
@@ -160,6 +161,8 @@
 		.stage {
 			container-type: normal;
 			height: auto;
+			/* what the two doors have between them of the first window: all that the words leave */
+			--doors: 100svh - 398px;
 			padding: var(--title-top) var(--pad) 44px;
 		}
 		.say {
@@ -169,7 +172,7 @@
 		}
 		ul {
 			display: grid;
-			gap: 30px;
+			gap: 24px;
 		}
 		li {
 			position: static;
@@ -178,11 +181,11 @@
 		}
 		.view {
 			width: calc(100% + 2 * var(--pad));
-			height: clamp(196px, 27svh, 240px);
+			height: clamp(128px, (var(--doors)) * 0.33 + 40px, 240px);
 			margin-inline: calc(-1 * var(--pad));
 		}
 		.students .view {
-			height: clamp(230px, 35svh, 320px);
+			height: clamp(138px, (var(--doors)) * 0.67 - 40px, 320px);
 		}
 		strong {
 			font-size: 25px;

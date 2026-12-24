@@ -43,7 +43,7 @@ export const near = (id: WayId, w: number, h: number, phone: boolean, words: num
 /** on a phone, the end of the hall a door is at, in its own part of the window over its name. In the first the hall
  *  stands whole, its roof under the sky (`tall`: that part's height); the second is as large, and shows what fits. */
 export const band = (id: WayId, box: Box, tall: number): View => {
-	const foot = box.y + box.h - 26, k = Math.max((tall - 26) / 240, box.w / 400);
+	const foot = box.y + box.h - 26, k = Math.max((tall - 26) / 240, box.w / 478);
 	return { cam: [TAKEN.x, TAKEN.y, TAKEN.z], k, at: [DOOR[id] ? 694 : 62, GROUND], to: [box.x + (DOOR[id] ? box.w : 0), foot] };
 };
 

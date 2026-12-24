@@ -4,8 +4,9 @@
 	// interest is left to the profile. The grid takes as many columns as the window allows and fills
 	// them from the left: one member is one card at the same size as forty, and a group appears or goes
 	// with its members. The whole card is the way to the member's profile; its picture goes on to the
-	// head of that page.
-	import { people } from '#lib/site/people.js';
+	// head of that page. Pointed at, a member's ring lights, and so do the rings of the members they have written with,
+	// their runs of dots turned to one another.
+	import { coauthorsOf, people } from '#lib/site/people.js';
 	import { getSite, read } from '../context.js';
 	import { listWay } from '#lib/people-kit/back.js';
 	import { firstOf, photoOf } from '../people-kit/photos.js';
@@ -13,6 +14,7 @@
 	import Opening from '../people-kit/Opening.svelte';
 	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
+	import { apart, middleOf, restOf, towards } from './orbit.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -22,6 +24,36 @@
 
 	let list: HTMLElement | undefined = $state();
 	listWay(here, prefix, () => list, read);
+
+	const wrote = new Map(people.map((p) => [p.slug, coauthorsOf(p).map((q) => q.slug)]));
+	/** how far the rings of those who look at one another are turned (degrees), while one of them is pointed at */
+	let turns = $state.raw<Record<string, number>>({});
+	let asked = '';
+	const point = (slug: string) => {
+		if (slug === asked) return;
+		asked = slug;
+		const spot = (s: string) => {
+			const pic = list?.querySelector(`[data-member="${s}"] [data-pic]`);
+			return pic ? middleOf(pic) : null;
+		};
+		const own = spot(slug), next: Record<string, number> = {};
+		if (own) {
+			let near = Infinity;
+			for (const s of wrote.get(slug) ?? []) {
+				const at = spot(s);
+				if (!at) continue;
+				next[s] = towards(at, own, restOf(s));
+				// (they look at the nearest of them)
+				const d = apart(own, at);
+				if (d < near) [near, next[slug]] = [d, towards(own, at, restOf(slug))];
+			}
+		}
+		turns = next;
+	};
+	const leave = () => {
+		asked = '';
+		turns = {};
+	};
 </script>
 
 <svelte:head>
@@ -37,7 +69,16 @@
 			<ul class="cards">
 				{#each g.people as p (p.slug)}
 					{@const ph = photoOf(p)}
-					<li class="card" data-member={p.slug}>
+					<li
+						class={['card', { with: p.slug in turns }]}
+						data-member={p.slug}
+						style:--rest="{restOf(p.slug)}deg"
+						style:--turn={p.slug in turns ? `${turns[p.slug]}deg` : null}
+						onpointermove={(e) => e.pointerType === 'mouse' && point(p.slug)}
+						onpointerleave={(e) => e.pointerType === 'mouse' && leave()}
+						onfocusin={(e) => (e.target as Element).matches(':focus-visible') && point(p.slug)}
+						onfocusout={leave}
+					>
 						<div class="pic" class:photo={!!ph} data-pic data-frame="card" {@attach frame}>
 							{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt="" loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
@@ -128,6 +169,26 @@
 	.pic {
 		width: min(100%, var(--pic));
 		aspect-ratio: 4 / 5;
+	}
+	/* everyone's run of dots rests in a place of its own (orbit.ts). A member pointed at who has written with nobody here
+	   turns it a quarter of the way round; those who have look at one another */
+	.card .pic[data-frame='card']::after {
+		rotate: var(--turn, var(--rest));
+	}
+	@media (hover: hover) {
+		.card:hover .pic[data-frame='card']::after {
+			rotate: var(--turn, calc(var(--rest) + 90deg));
+		}
+	}
+	.card:has(a:focus-visible) .pic[data-frame='card']::after {
+		rotate: var(--turn, calc(var(--rest) + 90deg));
+	}
+	.card.with .pic[data-frame='card']::after {
+		opacity: 1;
+		filter: brightness(1.18);
+	}
+	:global(html[data-e1v4-theme='light']) .card.with .pic[data-frame='card']::after {
+		filter: brightness(0.82);
 	}
 	/* an engine without container units (Safari before 16) has no column to size a card by and
 	   sizes it by what it holds: there a frame with a picture keeps the width it has elsewhere (its

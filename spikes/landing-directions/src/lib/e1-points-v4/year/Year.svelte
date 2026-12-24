@@ -43,7 +43,6 @@
 	} = $props();
 
 	const DAYS = { en: 'The days of the news', ko: '소식이 있는 날' } as const;
-	const KINDS = ['activity', 'conference', 'award', 'blog'] as const;
 	const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 	const yearOf = (e: Entry) => Number(e.date.slice(0, 4));
 	// svelte-ignore state_referenced_locally
@@ -66,8 +65,8 @@
 		shown
 			.filter((e) => yearOf(e) === years[0])
 			.map((e) => {
-				const [a, b] = span(e), [rise, set] = daylight(years[0], a);
-				return { id: e.id, a, n: b - a + 1, rise, set };
+				const [a, b] = span(e), [rise] = daylight(years[0], a);
+				return { id: e.id, a, n: b - a + 1, rise };
 			})
 	);
 
@@ -75,41 +74,73 @@
 	let text = $state<HTMLElement>();
 	let row = $state<HTMLElement>();
 	let label = $state<HTMLElement>();
+	let title = $state<HTMLElement>();
 	/** the dots are drawn (else the drawing of lines stays, and the year does not follow the reader down) */
 	let on = $state(false), bare = $state(false);
 	/** the entry was pointed at here, not in the list: its title is told too */
 	let mine = $state(false);
 	const told = $derived(entries.find((e) => e.id === (over ?? reading)) ?? null);
+	/** the entry whose title stands beside its day (it stays while it fades) */
+	let named = $state.raw<Entry | null>(null);
+	const naming = $derived(!!over && mine && !!told);
+	/** the year is the line under the head line (its titles take one line) */
+	let low = $state(false);
 
 	// ---- what the drawing reads ----
 	const at = { w: 0, h: 0, head: 64, line: 80, foot: 0, end: 0, gone: 0, k: 0 };
 	const lit = new Float32Array(366 * years.length * 4), want = new Float32Array(366 * years.length * 4);
 	const sheet: Numbers = { w: 366, h: years.length, data: lit, per: 4 };
-	const v = { dawn: 0, mark: 0, speed: 0, glow: 0, from: 0, mix: 0, now: 0, text: [0, 0, 0, 0] as [number, number, number, number] };
+	type Box = [number, number, number, number];
+	const v = { dawn: 0, mark: 0, speed: 0, glow: 0, from: 0, mix: 0, now: 0, told: 0, text: [0, 0, 0, 0] as Box, tell: [0, 0, 0, 0] as Box };
 	let here = { year: 0, day: 0, hour: 0 };
 	const smooth = (x: number) => x * x * (3 - 2 * x);
+
+	/** the hour the picture opens at: earlier in a low window, where the first light would else come up behind the words */
+	let open = $state(OPEN);
+	const clearOf = (words: HTMLElement) => {
+		const lines = document.createRange(), over = box!.getBoundingClientRect(), n = daysIn(years[0]);
+		let hour = OPEN;
+		lines.selectNodeContents(words);
+		for (const l of lines.getClientRects()) {
+			const day = Math.min(n - 1, Math.max(0, Math.floor(((l.right - over.left) / at.w) * n)));
+			// (dusk is bright enough to trouble a letter some three quarters of an hour before the sun)
+			const light = daylight(years[0], day)[0] - 0.75, y = l.bottom - over.top;
+			if (y < at.h * 0.5) hour = Math.min(hour, (light * at.h - y * SHUT) / (at.h - y));
+		}
+		return Math.max(-8, hour);
+	};
+	/** where the hours start and end in the picture (px), and those hours */
+	const band = (): Box => {
+		const k = at.k;
+		return [at.gone + at.head * smooth(k), at.h - (at.foot + 3) * k, open + (OPEN + 5.8 - open) * smooth(k), SHUT - 1.2 * k];
+	};
 
 	const spec: FieldSpec = {
 		ink,
 		back,
-		glow: 0.42,
-		knee: 0.72,
+		glow: 0.36,
+		knee: 0.78,
 		loose: 0.62,
 		pictures: { uSun: tables(years), uRamp: ramp(), uDays: sheet },
 		values: () => {
 			const k = at.k;
 			return {
-				uBand: [at.gone + at.head * smooth(k), at.h - (at.foot + 3) * k, OPEN + 5.8 * smooth(k), SHUT - 1.2 * k],
+				uBand: band(),
 				uFoot: at.h - at.foot - 8 * (1 - k) + 1,
 				uYear: [years.indexOf(year), v.from, v.mix, days],
 				uDawn: v.dawn,
+				uAwake: smooth(Math.min(1, Math.max(0, (v.dawn - 0.55) / 0.45))),
+				uMoon: at.w < 600 ? 3.6 : 4.8,
+				uTell: v.tell,
+				uTold: v.told,
 				uAir: 1,
 				uTop: at.gone + at.head,
-				uWhole: 0.42,
+				uWhole: 0.5,
 				uText: v.text,
 				uClear: Math.max(0, 1 - at.gone / 160),
 				uMark: [v.mark, v.glow, 2.6, 0],
-				uNow: [here.day + 0.5, here.hour, v.now]
+				// (the last of an evening stands at the top of the next day)
+				uNow: here.hour > SHUT ? [here.day + 1.5, here.hour - 24, v.now] : [here.day + 0.5, here.hour, v.now]
 			};
 		}
 	};
@@ -127,14 +158,12 @@
 		want.fill(0);
 		for (const e of shown) {
 			const [a, b] = span(e), y = years.indexOf(yearOf(e));
-			// a stay of some weeks swells and ebbs, so that it does not stand as a slab
-			const n = b - a + 1, tall = n > 3 ? 0.62 : 0.9;
+			// (a stay is a line for its first day and one for its last, and a veil between them)
 			for (let d = a; d <= b; d++) {
-				const i = (y * 366 + d) * 4, k = KINDS.indexOf(e.kind);
-				// an award or a post keeps its colour on a day it shares
-				if (!want[i] || k > want[i + 2]) want[i + 2] = k;
-				want[i] = Math.max(want[i], n > 3 ? tall * Math.sin((Math.PI * (d - a + 0.8)) / (n + 0.6)) ** 0.8 : tall);
-				if (e.id === (over ?? reading)) want[i + 1] = n > 3 ? 0.7 * Math.sin((Math.PI * (d - a + 0.8)) / (n + 0.6)) ** 0.8 : 1;
+				const i = (y * 366 + d) * 4, line = b - a < 3 || d === a || d === b;
+				if (line) want[i + 2] = 1;
+				want[i] = Math.max(want[i], line ? 1 : 0.2);
+				if (e.id === (over ?? reading)) want[i + 1] = 1;
 			}
 		}
 		settled = false;
@@ -161,6 +190,7 @@
 			const r = text.getBoundingClientRect();
 			v.text = [r.left, r.top + scrollY, r.width, r.height];
 			wordsTop = r.top + scrollY;
+			if (at.gone === 0) open = clearOf(text);
 		}
 		rows = shown.flatMap((e) => {
 			const el = document.getElementById(e.id);
@@ -230,6 +260,7 @@
 		};
 		v.dawn = calm || v.dawn >= 1 ? 1 : Math.min(1, v.dawn + dt / 2.6);
 		v.mix = ease(v.mix, 0, 7);
+		v.told = ease(v.told, naming ? 1 : 0, naming ? 12 : 8);
 		v.now = v.dawn < 1 ? 0 : ease(v.now, at.k < 0.4 && here.year === year ? 1 : 0, 2.4);
 		const e = told, x = e && yearOf(e) === year ? middle(e) : v.mark;
 		// (the first day read lights up where it is; from there the light goes on to the next)
@@ -255,7 +286,7 @@
 			for (let i = 0; i < lit.length; i++) {
 				if (lit[i] === want[i]) continue;
 				if (i % 4 === 2) {
-					// a day's colour changes only for one that comes
+					// whether a day is a line changes only for one that comes
 					if (want[i - 2]) lit[i] = want[i];
 					continue;
 				}
@@ -266,6 +297,7 @@
 			settled = done;
 		}
 		tell();
+		name();
 		// the line over the picture is clear: the words that go up with the page are gone before they reach it
 		if (text && at.gone < 480) {
 			text.style.setProperty('--y', `${(scrollY + at.head + 4 - wordsTop).toFixed(1)}px`);
@@ -273,6 +305,43 @@
 		}
 		return more || (!calm && at.k < 1);
 	};
+
+	/** The title of the entry pointed at, beside its day: at midday, in the air that clears round it (v.tell). */
+	let lines: Range | undefined;
+	const name = () => {
+		if (!title || !named) return;
+		if (low !== at.k > 0.5) low = !low;
+		const [a, b] = span(named), n = daysIn(yearOf(named)), l = (a / n) * at.w, r = ((b + 1) / n) * at.w, side = low ? 12 : 16;
+		// on the side with room for it (a line of the narrow year that has room on neither stands over its day)
+		const most = low ? at.w - 24 : Math.min(300, Math.max(l, at.w - r) - side - 16);
+		title.style.width = '';
+		title.style.maxWidth = `${Math.max(120, most).toFixed(0)}px`;
+		// (its lines are shorter than its box)
+		if (!lines) (lines = document.createRange()).selectNodeContents(title);
+		const w = Math.min(title.offsetWidth, Math.ceil(lines.getBoundingClientRect().width)), h = title.offsetHeight, right = at.w - r - side - 12 >= w, left = l - side - 12 >= w;
+		const x = right ? r + side : left ? l - side - w : Math.min(at.w - w - 12, Math.max(12, (l + r - w) / 2));
+		const [top, foot, from, to] = band(), y = top + ((12.55 - from) / (to - from)) * (foot - top) - h / 2;
+		title.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+		v.tell = [x, y, w, h];
+		// (without the dots the words stand on a ground of their own, no wider than they are)
+		if (!on) title.style.width = `${w + 1}px`;
+	};
+	// (its words are in the page before the picture is asked to make room for them; without the dots they are put there
+	// all the same)
+	$effect(() => {
+		if (!naming || !told) return;
+		named = told;
+		void tick().then(() => {
+			name();
+			wake();
+		});
+	});
+
+	// (while the dots are drawn their step says when)
+	$effect(() => {
+		void told;
+		if (bare) tell();
+	});
 
 	/** The words of the line at the foot: the months, and the date told over them, which they make room for. */
 	const tell = () => {
@@ -320,12 +389,13 @@
 			removeEventListener('wheel', leaves);
 			removeEventListener('touchmove', leaves);
 			clearInterval(clock);
+			clearTimeout(going);
 		};
 	});
 
-	/** the entry nearest a place across the picture, within a finger's reach */
+	/** the entry nearest a place across the picture */
 	const near = (x: number) => {
-		let best: Entry | null = null, gap = 22;
+		let best: Entry | null = null, gap = Infinity;
 		for (const e of inYear) {
 			const [a, b] = span(e), l = (a / days) * at.w, r = ((b + 1) / days) * at.w;
 			const g = Math.max(l - x, x - r, 0);
@@ -336,15 +406,35 @@
 		}
 		return best;
 	};
-	const point = (e: PointerEvent) => {
-		if (!moved(e)) return;
-		over = near(e.clientX)?.id ?? null;
+	const show = (x: number) => {
+		clearTimeout(going);
+		over = near(x)?.id ?? null;
 		mine = !!over;
 	};
 	const leave = () => {
+		clearTimeout(going);
 		over = null;
 		mine = false;
 	};
+	// A mouse tells the entry nearest to it. So does a finger drawn along the year (up and down it moves the page), and
+	// what it told stays a while after it has gone.
+	let going: ReturnType<typeof setTimeout> | undefined, finger: { x: number; y: number; along: boolean } | null = null;
+	const point = (e: PointerEvent) => {
+		if (moved(e)) show(e.clientX);
+		else if (finger && e.pointerType !== 'mouse') {
+			if (!finger.along && Math.abs(e.clientX - finger.x) > 8 && Math.abs(e.clientX - finger.x) > Math.abs(e.clientY - finger.y)) finger.along = true;
+			if (finger.along) show(e.clientX);
+		}
+	};
+	const touch = (e: PointerEvent) => {
+		if (e.pointerType !== 'mouse') finger = { x: e.clientX, y: e.clientY, along: false };
+	};
+	const lift = () => {
+		if (finger?.along) going = setTimeout(leave, 2600);
+		// (the press that may end a touch comes after this)
+		setTimeout(() => (finger = null));
+	};
+	const away = (e: PointerEvent) => e.pointerType === 'mouse' && leave();
 	// By the keyboard the days are one stop: the arrows go from day to day (and on into the year before), Enter to
 	// the entry.
 	let stop = $state<string | null>(null), moving = false;
@@ -365,7 +455,7 @@
 	};
 	const press = (e: MouseEvent) => {
 		// (Enter on a day is the link's own)
-		if ((e.target as Element).closest('a')) return;
+		if ((e.target as Element).closest('a') || finger?.along) return;
 		const to = near(e.clientX);
 		if (!to) return;
 		hold(to.id);
@@ -375,7 +465,7 @@
 
 <div class="almanac" class:on>
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class="sky" data-sky="night" data-e1v4-under bind:this={box} onpointermove={point} onpointerleave={leave} onclick={press}>
+	<div class="sky" data-sky="night" data-e1v4-under bind:this={box} onpointermove={point} onpointerdown={touch} onpointerup={lift} onpointercancel={lift} onpointerleave={away} onclick={press}>
 		<Field
 			class="light"
 			{spec}
@@ -390,9 +480,9 @@
 				settled = false;
 			}}
 		/>
-		<svg class="lines" class:gone={on} class:bare viewBox="0 {OPEN * 10} {daysIn(years[0])} {(SHUT - OPEN) * 10}" preserveAspectRatio="none" aria-hidden="true">
+		<svg class="lines" class:gone={on} class:bare viewBox="0 {open * 10} {daysIn(years[0])} {(SHUT - open) * 10}" preserveAspectRatio="none" aria-hidden="true">
 			{#each picture as p, i (i)}<path d={p.d} fill={p.fill} />{/each}
-			{#each marks as m (m.id)}<rect x={m.a} y={m.rise * 10} width={m.n} height={(m.set - m.rise) * 10} fill="#cfe9ff" fill-opacity={m.n > 3 ? 0.22 : 0.5} />{/each}
+			{#each marks as m (m.id)}<rect x={m.a} y={m.rise * 10 - 6} width={m.n} height={(SHUT - m.rise) * 10 - 6} fill="#ffdf9e" fill-opacity={m.n > 3 ? 0.4 : 1} />{/each}
 		</svg>
 		<!-- svelte-ignore a11y_interactive_supports_focus -->
 		<div class="days" role="toolbar" aria-label={DAYS[lang]} onkeydown={move}>
@@ -410,12 +500,13 @@
 				>
 			{/each}
 		</div>
+		<p class="title" class:show={naming} class:low aria-hidden="true" lang="en" bind:this={title}>{named?.title ?? ''}</p>
 		<div class="foot" aria-hidden="true" bind:this={row}>
 			{#each monthsOf(year) as d, m (m)}
 				<span class="month" data-at={d + 15} style:left="{((d + 15) / 366) * 100}%">{lang === 'ko' ? `${m + 1}월` : MONTHS[m]}</span>
 			{/each}
 			<p class="told" class:show={!!told} bind:this={label}>
-				{#if told}<span>{dateOf(told.date, lang, told.until)}</span>{#if over && mine}<b lang="en">{told.title}</b>{/if}{/if}
+				{told ? dateOf(told.date, lang, told.until) : ''}
 			</p>
 		</div>
 	</div>
@@ -451,6 +542,8 @@
 		height: var(--sky);
 		overflow: hidden;
 		background: var(--bg);
+		/* (a finger goes along the year on it, and up and down the page) */
+		touch-action: pan-y;
 	}
 	/* its foot comes to rest as the line under the head line */
 	.on .sky {
@@ -532,9 +625,6 @@
 		position: absolute;
 		left: 0;
 		top: 0;
-		display: flex;
-		gap: 12px;
-		max-width: calc(100vw - 24px);
 		white-space: nowrap;
 		color: var(--ink);
 		font-weight: 520;
@@ -545,10 +635,36 @@
 	.told.show {
 		opacity: 1;
 	}
-	.told b {
+	/* the title of a day pointed at, in the night's own colour on the clear sky (sky.ts makes the room) */
+	.title {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: max-content;
+		font-size: 16px;
+		line-height: 1.34;
+		font-weight: 560;
+		text-wrap: balance;
+		color: var(--bg);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.16s;
+	}
+	.title.show {
+		opacity: 1;
+		transition-duration: 0.24s;
+	}
+	.title.low {
 		overflow: hidden;
 		text-overflow: ellipsis;
-		font-weight: 440;
+		white-space: nowrap;
+		line-height: 1.25;
+	}
+	/* (where there are no dots to part, it brings its own ground) */
+	.almanac:not(.on) .title {
+		box-sizing: content-box;
+		padding: 6px 10px;
+		background: #8fd2f7;
 	}
 	.words {
 		position: absolute;

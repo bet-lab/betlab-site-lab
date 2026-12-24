@@ -24,7 +24,7 @@
 	let on = $state(false), bare = $state(false);
 	let wake = () => {};
 
-	const size = { w: 0, h: 0, words: 0, split: 0, bands: null as [View, View] | null, lay: { x: 62, span: 686, low: 256 } as Lay };
+	const size = { w: 0, h: 0, words: 0, split: 0, head: [0, 0, 80] as [number, number, number], bands: null as [View, View] | null, lay: { x: 62, span: 686, low: 256 } as Lay };
 	const lamp = [0, 0, 0, 0, 0], door: [number, number] = [0, 0];
 	const lean = { x: 0, y: 0, tx: 0, ty: 0 };
 	const go = {
@@ -79,6 +79,8 @@
 				size.split = r.top - o.top;
 				return band(IDS[i], { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }, parts[0].offsetHeight);
 			}) as [View, View];
+			const top = parts[0].getBoundingClientRect().top - o.top, v = size.bands[0];
+			size.head = [top, smooth(0, 24, top - (v.to[1] - 193 * v.k)), Math.min(80, Math.max(30, (parts[1].offsetHeight - 80) * 0.75))];
 		} else size.bands = null;
 		wake();
 	};
@@ -173,6 +175,7 @@
 				uCam2: b.cam,
 				uLens2: b.lens,
 				uSplit: now.split,
+				uHead: phone ? [size.head[0], here ? 0 : size.head[1], size.head[2]] : [0, 0, 80],
 				uTop: Math.max(0, -box!.getBoundingClientRect().top),
 				uLamp: lamp,
 				uDoor: door,
@@ -255,6 +258,14 @@
 	.right .shot {
 		--px: 567.9;
 	}
+	/* (the menu stands on the dark there too) */
+	.scene:not(.on)::after {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto;
+		height: 122px;
+		background: linear-gradient(rgb(6 13 22 / 0.9) 40%, rgb(6 13 22 / 0));
+	}
 	.one:not(.on) {
 		mask-image: linear-gradient(90deg, transparent 42%, #000 70%);
 	}
@@ -264,7 +275,7 @@
 	@media (max-width: 700px) {
 		.scene:not(.one) .shot {
 			--k: 0.72px;
-			--foot: 420px;
+			--foot: calc(var(--title-top) + 320px);
 		}
 		.one .shot {
 			--k: 1.3px;

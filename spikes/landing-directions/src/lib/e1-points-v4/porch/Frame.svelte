@@ -83,7 +83,12 @@
 			--stage: max(100svh, 860px);
 			--one: clamp(470px, 68svh, 640px);
 		}
-		/* (the photograph that stands in for the picture shows both doors at once: the second needs no part of its own) */
+		/* (the photograph that stands in for the picture shows both doors at once: the second needs no part of its own, and the
+		   first keeps the photograph's height) */
+		:global(html:not([data-e1v4-theme])) .porch :global(.students .view),
+		.porch:has(:global(.bare)) :global(.students .view) {
+			height: 270px;
+		}
 		:global(html:not([data-e1v4-theme])) .porch :global(.collaboration .view),
 		.porch:has(:global(.bare)) :global(.collaboration .view) {
 			height: 0;

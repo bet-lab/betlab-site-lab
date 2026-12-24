@@ -32,6 +32,7 @@
 	import { titleParts, venueParts } from '../paper.js';
 	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
+	import { restOf } from './orbit.js';
 
 	let { person }: { person: Person } = $props();
 
@@ -67,6 +68,7 @@
 			class="pic"
 			data-pic
 			data-frame="head"
+			style:--rest="{restOf(p.slug)}deg"
 			style:view-transition-name={picName(prefix, p.slug)}
 			{@attach frame}
 		>
@@ -167,7 +169,8 @@
 				<section class="kind" id={k.id}>
 					<h3>{t.pubKinds[k.id][lang]}</h3>
 					{#each k.years as y (y.year)}
-						<div class="yeargroup">
+						<!-- (a part of its own: the row over the list reads the year from it, Kinds) -->
+						<section class="yeargroup">
 							<p class="yr" data-year={y.year}>{y.year}</p>
 							<ul>
 								{#each y.items as w (keyOf(w))}
@@ -188,7 +191,7 @@
 									</li>
 								{/each}
 							</ul>
-						</div>
+						</section>
 					{/each}
 				</section>
 			{/each}
@@ -236,6 +239,10 @@
 	}
 	/* the picture's frame (frame/frame.css draws it, as it does the small ones beside the members
 	   written with) */
+	/* (the run of dots rests where it does on the list) */
+	.pic[data-frame='head']::after {
+		rotate: var(--rest);
+	}
 	.pic {
 		grid-area: pic;
 		align-self: start;
