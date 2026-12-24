@@ -567,7 +567,8 @@ void main() {
 		d = along(i, min(1.0, q + 0.02)) - along(i, max(0.0, q - 0.02));
 		float lit = alight(b.x + q, b.z), there = smoothstep(0.0, 0.7, uWork - ${(BEAT.give - 0.5).toFixed(2)} - 0.3 * (b.x + q));
 		a = there * uShow * (0.17 + 0.95 * lit) * b.w;
-		wide *= mix(0.8, 1.35, min(1.0, lit));
+		// (only what is alight glows: the glow round a line at rest cannot be seen, and takes as long to draw as all the rest)
+		wide *= uHalo > 0.5 ? 1.35 * smoothstep(0.10, 0.42, lit) : mix(0.8, 1.35, min(1.0, lit));
 		col = mix(vec3(1.0, 0.72, 0.42), vec3(0.72, 0.84, 1.0), smoothstep(0.3, 1.9, b.x + q));
 		col = mix(col, vec3(0.92, 0.96, 1.0), 0.6 * smoothstep(1.0, 2.6, b.x + q) * min(1.0, lit));
 		// (in the morning it takes on the warmth of the day, and stands out from the silver behind it)
@@ -659,7 +660,7 @@ void main() {
 		vec2 q = vec2(scr.x / (230.0 * uK) + uTime * 0.012, up * 15.0);
 		float cloud = 0.62 * vnoise(q) + 0.38 * vnoise(q * vec2(2.3, 2.1) + 7.0);
 		vec3 dawn = mix(vec3(0.17, 0.18, 0.25), mix(vec3(0.60, 0.36, 0.13), vec3(1.0, 0.60, 0.18), smoothstep(0.45, 1.0, low)), smoothstep(0.12, 0.6, low));
-		dawn *= (0.24 * exp(-up * 1.8) + 0.62 * exp(-up * 6.0)) * (1.0 + (cloud - 0.5) * 0.9);
+		dawn *= (0.24 * exp(-up * 1.8) + 0.30 * exp(-up * 6.0)) * (1.0 + (cloud - 0.5) * 0.9);
 		col = mix(col, col * vec3(1.0, 0.86, 0.62), uDay * side * low) + dawn * uDay * (0.10 + 0.95 * side);
 		float d = length((scr - sun) * vec2(1.0, 1.06)) / uK;
 		col += uReal.z * (vec3(1.0, 0.70, 0.33) * 0.40 * exp(-d / 44.0) + vec3(1.0, 0.58, 0.26) * 0.22 * exp(-d / 150.0));
