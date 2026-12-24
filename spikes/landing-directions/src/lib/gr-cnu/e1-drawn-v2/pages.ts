@@ -1,8 +1,9 @@
 // What the pages under the four parts of the menu say, those this study adds to E1's or says anew.
 // The programme is told by its frame only: the two majors, the stages they go through, the three kinds
 // of work outside the classes, how students are chosen and how the grants follow the stages. No amount,
-// credit count, course name, head count, person or partner is named; those places are laid out to stand
-// without them. The school's address and homepage are its public ones; the e-mail is the programme's own.
+// credit count, course name, head count, person or partner is named here; those places are laid out to stand
+// without them (사업단 소개 and 함께하는 기관 read their names from files kept out of git). The school's address and
+// homepage are its public ones; the e-mail is the programme's own.
 import type { Lines } from './walk/copy.js';
 
 const same = (...l: string[]): Lines => ({ d: l, p: l });
@@ -18,35 +19,16 @@ export const INTRO = {
 	]
 };
 
-export const PARTNERS = {
-	title: same('함께하는 기관'),
-	lead: '교실 밖의 배움은 지역의 기관과 함께 만듭니다. 그린리모델링 사업을 돕는 공공기관과 지역의 기후 · 에너지 기관, 설계사무소와 건설사가 함께합니다.',
-	kindsHead: '함께하는 곳',
-	kinds: [
-		{ name: '그린리모델링 지원 기관', line: '공공건축물의 그린리모델링 사업을 지원하는 기관' },
-		{ name: '지역 기후 · 에너지 기관', line: '지역의 탄소중립과 에너지 전환을 맡는 기관' },
-		{ name: '설계사무소', line: '건물을 진단하고 고치는 안을 그리는 지역의 사무소' },
-		{ name: '건설사', line: '고치는 안을 현장에서 짓는 지역의 회사' }
-	],
-	waysHead: '함께하는 방식',
-	ways: [
-		{ name: '현장 견학', line: '학기 중에 그린리모델링 사업 현장을 찾아갑니다.' },
-		{ name: '인턴십', line: '방학 동안 지역의 기관과 회사에서 일해 봅니다.' },
-		{ name: '종합설계 공동 지도', line: '현장의 실무자가 멘토로 종합설계 수업에 함께합니다.' },
-		{ name: '지역 협력 프로젝트', line: '실제 사업 대상지를 두고 함께 문제를 풉니다.' }
-	]
-};
+/** 함께하는 기관 has its own words (partners/copy.ts). */
+export const PARTNERS = { title: same('함께하는 기관') };
 
+/** Where the programme is and how to reach it; 찾아오는 길 has the rest (location/copy.ts). */
 export const LOCATION = {
 	title: same('찾아오는 길'),
-	lead: '사업단은 전남대학교 광주캠퍼스의 건축학부에 있습니다.',
-	place: ['전남대학교', '건축학부'],
 	address: ['전남광주통합특별시 북구', '용봉로 77'],
 	/** The programme's one contact: it has no telephone. */
 	mail: 'cnu.grplatform@gmail.com',
-	home: { label: '건축학부 홈페이지', href: 'https://archi.jnu.ac.kr/archi/index.do' },
-	map: { label: '지도에서 보기', href: 'https://map.kakao.com/link/search/전남대학교 광주캠퍼스' },
-	visit: '찾아오기 전에 이메일로 사업단에 먼저 알려 주세요.'
+	home: { label: '건축학부 홈페이지', href: 'https://archi.jnu.ac.kr/archi/index.do' }
 };
 
 // ── 교육과정 ───────────────────────────────────────────────────────────────────────────────────

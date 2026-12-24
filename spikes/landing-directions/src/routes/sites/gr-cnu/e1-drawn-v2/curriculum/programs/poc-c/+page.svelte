@@ -8,7 +8,7 @@
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import { NOTICES, POSTS, type Notice, type Post } from '#lib/gr-cnu/e1-drawn-v2/content.js';
-	import { PARTNERS, PROGRAMS } from '#lib/gr-cnu/e1-drawn-v2/pages.js';
+	import { PROGRAMS } from '#lib/gr-cnu/e1-drawn-v2/pages.js';
 	import { noticePath } from '#lib/gr-cnu/e1-drawn-v2/press/notices.js';
 	import { SITE, iso, own, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 
@@ -39,7 +39,7 @@
 		const n = NOTICES.find((x) => x.id === id) as Notice;
 		return { key: id, kind, week: weekOf(n.date), date: n.date, title: n.title, tag: n.kind, href: to(noticePath(null, n)) };
 	};
-	const intern = PARTNERS.ways.find((w) => w.name === '인턴십')!;
+	const intern = { name: '인턴십', line: '방학 동안 지역의 기관과 회사에서 일해 봅니다.' };
 
 	/** the term: four stretches of its eighteen weeks, the last of them the break */
 	const ZONES = [
