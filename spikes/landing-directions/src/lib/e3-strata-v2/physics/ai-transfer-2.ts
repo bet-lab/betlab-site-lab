@@ -16,6 +16,13 @@
 // 3. use: as the sun comes in under them, the new building's rooms come on as brightly as the old one's and in the same
 //    habit, from the left, the lower floors first; then evening and morning pass in both at once, the same few rooms
 //    late in each.
+//
+// Where the story goes with the reader's scroll (`Painter.frame`'s `tell`), it is told once and without the days between: the
+// old building's day comes and goes; the sun crosses the square; a day comes and goes in both. It ends in the evening, the
+// same few rooms lit in either building and the way between them still on the stone. Each room has its places in the story
+// and is lit or not by whether the reader has come past them, so that wherever the scroll stands there is a whole picture;
+// only the switching goes by time, and what lives in a picture that stands: thin cloud over the sun on the stone, and
+// somebody in a lit room.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
@@ -183,6 +190,24 @@ const OUT = [16.4, 17.4] as const;
 /** the still (reduced motion): the new building lit as the old one is, the way across still on the stone */
 const STILL_T = 10.1;
 
+// ---- by the scroll, in shares of the story -------------------------------------------------------------------------------
+/** the rooms come on and go out in the habit's order: the old building's day, then the day of both */
+const LEARNS = { on: [0.02, 0.14], off: [0.18, 0.29] } as const;
+const USES = { on: [0.53, 0.68], off: [0.75, 0.86] } as const;
+/** the sun's way: from the old building's foot on to the new one's */
+const CROSS = [0.3, 0.56] as const;
+/** what a slab keeps of it, one that holds a trace and one that does not */
+const LEFT = [0.86, 0.3] as const;
+/** s a room takes to light and to go out, however far the scroll has gone */
+const SWITCH = { on: 0.12, off: 0.1 } as const;
+/** not asked for a frame for longer than this, s, the picture stands at once where the story is */
+const STALE = 1;
+/** thin cloud before the sun: how much of the light it takes, how long it is from one to the next, s, and how many there are
+ *  over the way at a time */
+const CLOUD = { takes: 0.34, every: 9, over: 0.7 } as const;
+/** a lit room is so much darker at times, each at its own pace */
+const STIRS = 0.12;
+
 /** a small fixed draw, 0–1 */
 const draw01 = (a: number, b: number) => {
 	const s = Math.sin(a * 91.17 + b * 47.31 + 3.7) * 24634.6345;
@@ -214,6 +239,10 @@ const habit = (q: Room, isLate: boolean, hour: number) => {
 	const off = isLate ? 2 : 0.8 + 0.12 * (1 - q.x) - 0.022 * q.f;
 	return ease((hour - on) / 0.09) * (1 - ease((hour - off) / 0.07));
 };
+
+/** a room's place in the order the habit has them come on (0–1), and in the one it has them go out: the same in both */
+const comesOn = (q: Room) => (0.24 * q.x + 0.05 * q.f) / 0.44;
+const goesOut = (q: Room) => (0.12 * (1 - q.x) + 0.022 * (4 - q.f)) / 0.208;
 
 type Slab = {
 	/** its four corners, the photograph's shown part (fractions) */
@@ -274,7 +303,7 @@ const slabsOf = (g: Geo): Slab[] => {
 	return out.filter((s) => out.some((o) => o !== s && Math.abs(o.col - s.col) < 2 && o.y[0] < s.y[1] + 4 && o.y[1] > s.y[0] - 4));
 };
 
-/** a slab's light at a moment: up in half a second, held, down to a trace (or to nothing), and out with the way */
+/** a slab's light at a moment: up in half a second, held, down to a trace (or to nothing), and, in the loop, out with the way */
 const UP = 0.5;
 const HOLD = 1.6;
 const DOWN = 1.6;
@@ -282,12 +311,12 @@ const TRACE = 0.55;
 /** the light around the slabs: its strength, and the scale it is blurred at */
 const SPILL = 0.5;
 const SOFT = 0.09;
-const slabAt = (s: Slab, t: number) => {
+const slabUp = (s: Slab, t: number, left: number) => {
 	if (t <= s.on) return 0;
 	const go = s.gathers ? CARRY[0] + 0.9 + 1.2 * clamp(s.u / 0.27) : s.on + HOLD;
-	const left = s.keeps ? TRACE : 0;
-	return s.k * ease((t - s.on) / UP) * (1 - (1 - left) * ease((t - go) / DOWN)) * (1 - ease((t - (FADE[0] + 0.7 * s.u)) / (FADE[1] - FADE[0] - 0.7)));
+	return s.k * ease((t - s.on) / UP) * (1 - (1 - left) * ease((t - go) / DOWN));
 };
+const slabAt = (s: Slab, t: number) => slabUp(s, t, s.keeps ? TRACE : 0) * (1 - ease((t - (FADE[0] + 0.7 * s.u)) / (FADE[1] - FADE[0] - 0.7)));
 
 export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 	const g = GEO[frame];
@@ -297,10 +326,15 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 	let late = latesIn(g, 0, 0, g.w);
 	let view: View | undefined;
 	/** the loop goes on where it was: on a turned screen, and on the page its link leads to */
-	const story = storyOf<number>(ctx.canvas, 'transfer learning');
-	let clock = story.from ?? 0;
+	const story = storyOf<{ clock: number; air: number; told?: number }>(ctx.canvas, 'transfer learning');
+	let clock = story.from?.clock ?? 0;
+	/** what the cloud goes by where the story goes with the scroll, s; how far that is told, and when it was last asked for */
+	let air = story.from?.air ?? 0;
+	let told = story.from?.told;
+	let asked = -Infinity;
+	const keep = () => story.keep({ clock, air, told });
 	const eye = watch(ctx.canvas);
-	const again = () => draw(clock % CYCLE);
+	const again = () => draw();
 	const plate = makePlate(frame, 'ai-transfer-2', 'lit', active, again);
 	const photo = stagePhoto(ctx.canvas, frame, 'ai-transfer-2', active, again);
 
@@ -325,7 +359,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		ctx.globalAlpha = 1;
 	};
 
-	const paving = (im: HTMLImageElement, t: number) => {
+	const paving = (im: HTMLImageElement, level: (s: Slab) => number) => {
 		const v = view!;
 		const c = sheet?.getContext('2d');
 		const b = soft?.getContext('2d');
@@ -333,7 +367,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		const y0 = Math.max(0, Math.floor(v.oy + top * v.dh));
 		const h = v.H - y0;
 		if (h < 2) return;
-		const lights = slabs.map((s) => ({ p: s.p, a: slabAt(s, t) })).filter((s) => s.a > 0.004);
+		const lights = slabs.map((s) => ({ p: s.p, a: level(s) })).filter((s) => s.a > 0.004);
 		if (!lights.length) return;
 		const fill = (to: CanvasRenderingContext2D, scale: number) => {
 			const [W, H] = [Math.max(1, Math.round(v.W * scale)), Math.ceil(h * scale)];
@@ -368,7 +402,57 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		ctx.drawImage(sheet, 0, y0, sw, sh);
 	};
 
-	const draw = (t: number) => {
+	/** what there is to see at a moment, whatever the story goes by: how brightly a room of either building is lit, and a slab */
+	type Moment = { old(q: Room): number; neu(q: Room): number; slab(s: Slab): number };
+
+	/** the loop at its clock */
+	const byTime = (): Moment => {
+		const t = clock % CYCLE;
+		/** a day of `len` s, its night, and a second morning, whose light stays: `at` s into them */
+		const days = (q: Room, isLate: boolean, at: number, len: number) => {
+			if (at <= 0) return 0;
+			if (at < len) return habit(q, isLate, at / len);
+			return isLate ? 1 : habit(q, false, Math.min(at / len - 1, 0.7));
+		};
+		const out = (q: Room) => 1 - ease((t - (OUT[0] + 0.4 * (1 - q.x) + 0.08 * (4 - q.f))) / 0.5);
+		// the old building is lit since its second morning, until the new building's first evening
+		const since = t - USE;
+		return {
+			old: (q) => (since > 0.7 * USE_DAY ? days(q, late.old.has(q), since, USE_DAY) : days(q, late.old.has(q), t - LEARN, DAY)) * out(q),
+			neu: (q) => days(q, late.neu.has(q), since, USE_DAY) * out(q),
+			slab: (s) => slabAt(s, t)
+		};
+	};
+
+	// --- by the scroll ----------------------------------------------------------------------------------------------------
+
+	/** how far each room's light has come, 0–1, evenly in time */
+	const lamps = new Map([...g.old, ...g.neu].map((q) => [q, 0]));
+	/** the lights go on toward where the story stands, for `dt` s; for good, if that has no end */
+	const settle = (tell: number, dt: number) => {
+		const past = ([a, b]: Pair, order: number) => tell > a + (b - a) * order;
+		const day = (q: Room, isLate: boolean, { on, off }: { on: Pair; off: Pair }) => past(on, comesOn(q)) && (isLate || !past(off, goesOut(q)));
+		const go = (q: Room, on: boolean) => lamps.set(q, on ? Math.min(1, lamps.get(q)! + dt / SWITCH.on) : Math.max(0, lamps.get(q)! - dt / SWITCH.off));
+		for (const q of g.old) go(q, day(q, late.old.has(q), LEARNS) || day(q, late.old.has(q), USES));
+		for (const q of g.neu) go(q, day(q, late.neu.has(q), USES));
+	};
+	const stirs = new Map([...g.old, ...g.neu].map((q, i) => [q, { pace: 0.7 + 0.6 * draw01(i, 1.3), from: 6.3 * draw01(i, 4.1) }]));
+	const lamp = (q: Room) => {
+		const { pace, from } = stirs.get(q)!;
+		return ease(lamps.get(q)!) * (1 - STIRS * (0.5 + 0.5 * Math.sin(air * pace + from)));
+	};
+	const byScroll = (tell: number): Moment => {
+		const t = GATHER + ((tell - CROSS[0]) / (CROSS[1] - CROSS[0])) * (CARRY[1] + 0.4 - GATHER);
+		return {
+			old: lamp,
+			neu: lamp,
+			slab: (s) => slabUp(s, t, LEFT[s.keeps ? 0 : 1]) * (1 - CLOUD.takes * (0.5 + 0.5 * Math.sin(2 * Math.PI * (s.u * CLOUD.over - air / CLOUD.every))))
+		};
+	};
+
+	// ----------------------------------------------------------------------------------------------------------------------
+
+	const draw = () => {
 		if (!active()) return;
 		ctx.save();
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -380,48 +464,52 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		ctx.beginPath();
 		ctx.rect(0, 0, view.W, view.H);
 		ctx.clip();
-		/** a day of `len` s, its night, and a second morning, whose light stays: `at` s into them */
-		const days = (q: Room, isLate: boolean, at: number, len: number) => {
-			if (at <= 0) return 0;
-			if (at < len) return habit(q, isLate, at / len);
-			return isLate ? 1 : habit(q, false, Math.min(at / len - 1, 0.7));
-		};
-		const out = (q: Room) => 1 - ease((t - (OUT[0] + 0.4 * (1 - q.x) + 0.08 * (4 - q.f))) / 0.5);
-		windows(im, g.old, (q) => {
-			const l = late.old.has(q);
-			// lit since its second morning, until the new building's first evening
-			const since = t - USE;
-			return (since > 0.7 * USE_DAY ? days(q, l, since, USE_DAY) : days(q, l, t - LEARN, DAY)) * out(q);
-		});
-		windows(im, g.neu, (q) => days(q, late.neu.has(q), t - USE, USE_DAY) * out(q));
-		paving(im, t);
+		const now = told === undefined ? byTime() : byScroll(told);
+		windows(im, g.old, now.old);
+		windows(im, g.neu, now.neu);
+		paving(im, now.slab);
 		ctx.restore();
 	};
 
 	return {
+		get waits() {
+			return !plate.img() || !photo();
+		},
 		resize(v) {
 			view = v;
 			const x = (at: number) => cx + ((at - v.ox) / v.dw) * cw;
 			late = latesIn(g, x(0), cy - (v.oy / v.dh) * ch, x(v.W));
 			plate.want(v, scaleOf(ctx.canvas, v));
-			draw(clock % CYCLE);
+			if (told !== undefined) settle(told, Infinity);
+			draw();
 		},
-		frame(now, dt) {
+		frame(now, dt, tell) {
 			if (!view) return;
+			if (tell !== undefined) {
+				settle(tell, told === undefined || now - asked > STALE ? Infinity : dt);
+				told = tell;
+				asked = now;
+				air += dt;
+				keep();
+				draw();
+				return;
+			}
+			told = undefined;
 			// a round begins when the picture is seen, not behind another scene
 			const at = eye.step(dt);
 			if (at !== 'on') clock = 0;
 			// (nor before its pictures are in: what they show would have begun without them)
 			if (at !== 'away' && plate.img() && photo()) clock += dt;
-			story.keep(clock);
-			draw(clock % CYCLE);
+			keep();
+			draw();
 		},
 		still() {
 			// the next such moment, never an earlier one
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
 			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
-			story.keep(clock);
-			draw(clock % CYCLE);
+			told = undefined;
+			keep();
+			draw();
 		}
 	};
 };
