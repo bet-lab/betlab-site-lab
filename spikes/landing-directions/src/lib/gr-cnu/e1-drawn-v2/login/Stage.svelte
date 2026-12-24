@@ -176,7 +176,8 @@
 	/* ── upright, or nearly square: the desk, and the words under it ── */
 	@media (max-aspect-ratio: 143/100), (max-width: 639px) {
 		.desk {
-			--tall: max(30.7vw, min(60vw, 58svh));
+			/* as tall as it can be with all of the words still on the screen */
+			--tall: max(30.7vw, min(60vw, 100svh - var(--head-h) - 270px - 4.6vw));
 			--w: max(100vw, min(174.5vw, 2.3 * var(--tall)));
 			display: flex;
 			flex-direction: column;
