@@ -241,7 +241,8 @@ export const places: Place[] = [
 		work: {
 			wide: { cam: [0, 0, 0], shift: [0.035, -0.085], focus: 3.5, aperture: 0.003 },
 			phone: { cam: [0, 0, 0], shift: [0.29, -0.04], focus: 3.5, aperture: 0.003 },
-			door: { cam: [0, 0, 0], shift: [0.06, -0.1], focus: 3.5, aperture: 0.003, zoom: 1.4 }
+			// (the great eddy over the roofs, the room, and what leaves it)
+			door: { cam: [0, 0, 0], shift: [0.12, 0.035], focus: 3.5, aperture: 0.003 }
 		},
 		// (the head of the area's page is lower than the stage, and its words stand on the wet ground)
 		head: { wide: { cam: [0, 0, 0], shift: [0.035, -0.105], focus: 3.5, aperture: 0.003 } },

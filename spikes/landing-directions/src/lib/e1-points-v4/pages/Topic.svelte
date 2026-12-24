@@ -1,11 +1,16 @@
 <script lang="ts">
-	// A research area's own page. Its head is the area's place with its dots at work. What follows
+	// A research area's own page. Its head is the area's place with its dots at work. Under it stand
+	// the area's pictures: what it is good for, worked out as the reader sets one thing. What follows
 	// is for reading: an area with a longer piece shows that piece in a reading column, an area
 	// without one shows three statements; then the software and the publications that belong to it,
 	// and the doors to the other areas.
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
+	// (the pictures are those of E1 v3's area pages, which find the language and the addresses in its context)
+	import Scene from '../../e1-points-v3/area/Scene.svelte';
+	import { scenesOf } from '../../e1-points-v3/area/scenes.js';
+	import { setSite } from '../../e1-points-v3/context.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import Doors from '../Doors.svelte';
@@ -16,6 +21,7 @@
 	let { topic }: { topic: Topic } = $props();
 
 	const site = getSite();
+	setSite(site);
 	const lang = $derived(site.lang);
 
 	const feature = $derived(topic.id === 'ai' || topic.id === 'exergy' ? features[topic.id] : undefined);
@@ -38,6 +44,10 @@
 		{#if tools.length}<a class="link" href="#software">{t.softwareInArea[lang]}</a>{/if}
 	</p>
 </div>
+
+{#each scenesOf[topic.id] ?? [] as id (id)}
+	<Scene {id} />
+{/each}
 
 {#if feature}
 	<article class="wrap piece" lang="en">
