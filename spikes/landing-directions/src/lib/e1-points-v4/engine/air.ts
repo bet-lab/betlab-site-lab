@@ -84,16 +84,16 @@ const TALL = 19.2, WIND = 2.2;
 const OUTSIDE = 14, INSIDE = 22.5, MEAN = 0.4;
 /** a full byte stands for so much of either */
 const MOST = { speed: 2.6, warmth: 1.3 };
-/** the moment of the field that is seen when the place's clock starts comes so long (s) before its first one */
+/** the moment of the field that is seen when the place comes up lies so long (s) before its first one */
 const PHASE = 7.5;
 
-/** What is read at a point of the plate at a moment of the place's clock: °C where the air is coloured by its warmth, metres a
+/** What is read at a point of the plate when the place has been seen for so long (s): °C where the air is coloured by its warmth, metres a
  *  second elsewhere, and nothing in a wall or off the plate. */
-export function readingAt(r: Readings, clock: number, u: number, v: number): { warm: boolean; value: number } | undefined {
+export function readingAt(r: Readings, run: number, u: number, v: number): { warm: boolean; value: number } | undefined {
 	const x = ((u - U0) / (U1 - U0)) * r.cols - 0.5, y = ((v - V0) / (V1 - V0)) * r.rows - 0.5;
 	const i = Math.round(x), j = Math.round(y);
 	if (i < 0 || j < 0 || i >= r.cols || j >= r.rows) return;
-	const t = ((((clock - PHASE) / r.period) % 1) + 1) * r.frames - 0.5, k = Math.floor(t);
+	const t = ((((run - PHASE) / r.period) % 1) + 1) * r.frames - 0.5, k = Math.floor(t);
 	const cell = (k: number, i: number, j: number) => (i < 0 || j < 0 || i >= r.cols || j >= r.rows ? 0 : r.data[((k % r.frames) * r.rows + j) * r.cols + i]);
 	const here = cell(k, i, j);
 	if (!here) return;
@@ -121,7 +121,7 @@ export function roomful({ room: [u0, , v0, v1], near: [, , wall], open: { low, h
 }
 
 /** What the place has come to, for what is written into its picture. */
-export type AirTold = { clock: number; read: Readings; lens: { cam: [number, number, number]; f: number; shift: [number, number] }; w: number; h: number; plate: { aspect: number; horizon: number }; near: Air['near'] };
+export type AirTold = { clock: number; run: number; read: Readings; lens: { cam: [number, number, number]; f: number; shift: [number, number] }; w: number; h: number; plate: { aspect: number; horizon: number }; near: Air['near'] };
 
 const depthAt = ([z0, z1, a, b]: Air['near'], u: number) => z0 + (z1 - z0) * smooth(a, b, u);
 
@@ -231,10 +231,11 @@ export type AirState = {
 	front: number;
 };
 
-/** `opens`: the place opens on the person (its door and the head of the area's page show the whole of it from the start). */
-export function airAt(t: number, kind: Kind, opens: boolean, air: Air, plate: { aspect: number; horizon: number }, lens: { f: number; shift: [number, number] }, w: number, h: number): AirState {
+/** `t`: how far its story has got; `run`: how long the place has been seen. `opens`: it opens on the person (its door and the
+ *  head of the area's page show the whole of it from the start). */
+export function airAt(t: number, run: number, kind: Kind, opens: boolean, air: Air, plate: { aspect: number; horizon: number }, lens: { f: number; shift: [number, number] }, w: number, h: number): AirState {
 	const near = opens ? 1 - smoother((t - BACK[0]) / (BACK[1] - BACK[0])) : 0;
-	const shift: [number, number] = [0, 0], cam: [number, number, number] = [kind === 'door' ? 0 : 0.035 * Math.sin((t * 2 * Math.PI) / 31) * (1 - near), 0, 0];
+	const shift: [number, number] = [0, 0], cam: [number, number, number] = [kind === 'door' ? 0 : 0.035 * Math.sin((run * 2 * Math.PI) / 31) * (1 - near), 0, 0];
 	if (near > 0) {
 		const [u, v, z] = air.first.at, x = (u - 0.5) * plate.aspect * LENS_K * z, y = -(v - plate.horizon) * LENS_K * z;
 		// each step back is the same share of the way that is left, as an eye sees it. The eye stands before the person, at

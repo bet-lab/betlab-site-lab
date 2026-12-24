@@ -3,12 +3,13 @@
 	// then visits five places of the same neighbourhood at eye level, one for each research area.
 	// In each place the dots do that area's work while its name stands beside them.
 	//
-	// The stage stays pinned for the whole landing. The scroll says where in the sequence we are, and
-	// each place's own clock runs the work. After the fifth place the rest of the page (the children)
-	// passes over the stage like a sheet; when it has gone by, the last place is still there, and it
-	// draws back into a row of five doors, each still running. The foot of the site follows them. On
-	// a phone window the stage lets go after the fifth place and the doors stand as a list. With reduced
-	// motion, or where the dots cannot be drawn, the same content stands as a page of still pictures.
+	// The stage stays pinned for the whole landing. The scroll says where in the sequence we are and
+	// tells each place's story as it goes, to and fro; the air, the water and the lights in a place
+	// move all the while. After the fifth place the rest of the page (the children) passes over the
+	// stage like a sheet; when it has gone by, the last place is still there, and it draws back into a
+	// row of five doors, each still running. The foot of the site follows them. On a phone window the
+	// stage lets go after the fifth place and the doors stand as a list. With reduced motion, or where
+	// the dots cannot be drawn, the same content stands as a page of still pictures.
 	import { untrack, type Component, type Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -58,7 +59,12 @@
 	/** the reader has left the opening */
 	const GONE = 0.18;
 	/** how long each place stays: each has something to tell, and the first the most */
-	const HOLD = topics.map((_, i) => (i === 0 ? 1.7 : 1.25));
+	const HOLD = topics.map((_, i) => (i === 0 ? 1.8 : i === N - 1 ? 1.4 : 1.6));
+	/** where in its stretch a place's story begins, and where all of it has been told */
+	const TALE: [number, number] = [0.02, 0.86];
+	/** the story comes so long (s) after the reader, so that the steps of a wheel run into one another, and goes no faster
+	 *  than so much of it a second */
+	const BEHIND = 0.14, FASTEST = 1.2;
 	/** the sheet has this much of the stage still to clear when the last place starts to draw back */
 	const EARLY = 0.2;
 	/** the next place's dots come on the wind this much later in the move than the last one's go with it (on a phone
@@ -66,7 +72,7 @@
 	const AFTER = { wide: 0.14, phone: 0.02 };
 	/** where in a place's stretch its words come in (from, full), and by when its view has come from the
 	 *  photograph's into its own */
-	const WORDS: [number, number] = [0.24, 0.38], ARRIVE = 0.42;
+	const WORDS: [number, number] = [0.08, 0.18], ARRIVE = 0.34;
 	/** px the words rise through as they come in */
 	const RISE = 12;
 	const starts = HOLD.map((_, i) => OPEN + HOLD.slice(0, i).reduce((a, b) => a + b + MOVE, 0));
@@ -99,7 +105,8 @@
 	// at the doors. It is kept for the moment the stage changes its shape under them (the preference
 	// for motion, the window's width or the way it is held, a stage that falls back to stills) and they
 	// are put back on the same thing in the new shape, not on the same pixel.
-	type Place = { open: true } | { place: number } | { rest: number } | { end: true };
+	// (`u`: how far into a place's stretch; the page of stills has none)
+	type Place = { open: true } | { place: number; u?: number } | { rest: number } | { end: true };
 	let root = $state<HTMLElement>();
 	let where: Place = { open: true };
 	const top = (el: Element) => el.getBoundingClientRect().top + scrollY;
@@ -126,7 +133,8 @@
 		const track = root.querySelector('.track');
 		if (track) {
 			const p = -track.getBoundingClientRect().top / screen();
-			where = p < GONE ? { open: true } : { place: placeAt(p) };
+			const i = placeAt(p);
+			where = p < GONE ? { open: true } : { place: i, u: clamp01((p - start(i)) / HOLD[i]) };
 			return;
 		}
 		const passed = [...root.querySelectorAll('.p-place')].filter((el) => el.getBoundingClientRect().top < mid).length;
@@ -139,8 +147,8 @@
 		if ('open' in was) y = top(root.querySelector('.track, .plain') ?? root);
 		else if ('place' in was) {
 			const el = root.querySelectorAll('.p-place')[was.place];
-			// on the stage, where the place's words have come in and stay
-			y = track ? top(track) + (start(was.place) + 0.6 * HOLD[was.place]) * screen() : el ? top(el) : 0;
+			// on the stage, as far into its story as they were, or where all of it has been told
+			y = track ? top(track) + (start(was.place) + (was.u ?? TALE[1]) * HOLD[was.place]) * screen() : el ? top(el) : 0;
 		} else if ('rest' in was) {
 			const el = root.querySelector('[data-e1v4-rest]');
 			y = el ? top(el) + was.rest * el.getBoundingClientRect().height - innerHeight / 2 : 0;
@@ -428,6 +436,8 @@
 
 		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran)
 		let raf = 0, last = -1, at = -1, qa = 0;
+		/** how far each place's story has got (s of its clock; -1 while the place is not on the stage) */
+		const told = ids.map(() => -1);
 		const show = (el: HTMLElement, a: number) => {
 			el.style.opacity = a.toFixed(3);
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
@@ -441,7 +451,7 @@
 		};
 		const onFocus = (e: FocusEvent) => {
 			const i = words.findIndex((el) => el.contains(e.target as Node));
-			if (i >= 0 && words[i].hasAttribute('data-off')) scrollTo({ top: top(track) + (start(i) + 0.6 * HOLD[i]) * full.h, behavior: 'instant' });
+			if (i >= 0 && words[i].hasAttribute('data-off')) scrollTo({ top: top(track) + (start(i) + TALE[1] * HOLD[i]) * full.h, behavior: 'instant' });
 		};
 		pin.addEventListener('focusin', onFocus);
 		// The door whose link was pressed: from then until the page leaves, each frame puts what the stage draws in that
@@ -495,8 +505,6 @@
 			// ground fades in, and a link that went at once under a ground still coming in would be seen to go)
 			const reach = (r: Rect | null | undefined) => !!r && !(sheetTop <= r.y - gone && sheetEnd >= r.y + r.h - gone);
 			const ease = 1 - Math.exp(-dt * 13);
-			// a page that opens part of the way down has moved there too
-			const moving = at < 0 || Math.abs(target - at) > 0.0015, up = at >= 0 && target - at < -0.0015;
 			at = at < 0 ? target : at + (target - at) * ease;
 			const p = at;
 			qa += (clamp01((back - (1 - EARLY)) / SHRINK) - qa) * ease;
@@ -516,14 +524,18 @@
 				const into = i === 0 ? 1 : clamp01((p - (s0 - MOVE)) / MOVE);
 				const out = i === N - 1 ? 0 : clamp01((p - (s0 + hold)) / MOVE);
 				// (who stops just where the place has come together is told as well what it is)
-				const lingers = u > 0 ? smooth(1.1, 1.9, eng?.clockOf(ids[i]) ?? 0) : 0;
+				const lingers = smooth(0, 0.03, u) * smooth(1.1, 1.9, eng?.runOf(ids[i]) ?? 0);
 				const wa = Math.max(smooth(WORDS[0], WORDS[1], u), lingers) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
 				const shown = wa * clear(wordRects[i]?.y ?? full.h);
 				speak(words[i], shown);
 				if (into <= 0 || out >= 1) {
 					tellers[ids[i]]?.show(undefined, 0, full.w, full.h, kind);
+					told[i] = -1;
 					continue;
 				}
+				// its story: to where the scroll has it (at once where the page has only now come to the place, or its dots have)
+				const goal = def.fill * clamp01((u - TALE[0]) / (TALE[1] - TALE[0])), most = FASTEST * def.fill * dt;
+				told[i] = told[i] < 0 || fresh[ids[i]] ? goal : told[i] + Math.max(-most, Math.min(most, (goal - told[i]) * (1 - Math.exp(-dt / BEHIND))));
 				const view: View = {
 					id: ids[i],
 					rect: full,
@@ -532,10 +544,8 @@
 					morph: i === 0 ? smooth(0.05, 0.42, p) : 1,
 					alpha: 1,
 					gust: out > 0 ? [out, 1, i] : into < 1 ? [into - AFTER[kind], -1, i - 1] : undefined,
-					work: Math.max(smooth(0, 0.22, u), lingers),
-					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
-					// what happens in the place runs back as the reader goes back up
-					ceil: up ? clamp01(u) * def.fill : undefined,
+					work: smooth(0, 0.06, u),
+					story: told[i],
 					// the boxes are measured where the texts rest: the ground under them moves with them
 					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					// the ground under the words goes as they do, also where the stage leaves and they go before the head line

@@ -46,9 +46,11 @@ export type View = {
 	gust?: [number, number, number];
 	/** height of the head line over the view */
 	nav?: number;
-	/** the least the place's clock may read, and the most (the landing ties it to the scroll; it runs back to the most) */
+	/** what the place's clock reads: the landing tells a place's story by the scroll, to and fro. What only moves about it
+	 *  has a time of its own (`run`), which goes on all the while. Without it the clock goes by time as well */
+	story?: number;
+	/** the least a clock that goes by time may read */
 	floor?: number;
-	ceil?: number;
 	/** what the place's clock is set to on this frame, once (a door that has just come into sight starts on its moment) */
 	start?: number;
 };
@@ -56,7 +58,7 @@ export type View = {
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; city?: CityGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; layers?: LayersGPU; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; city?: CityGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; layers?: LayersGPU; clock: number; run: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -228,6 +230,7 @@ export class Points {
 					air: air && Object.assign(this.glx.uploadAir(air), { read: cells && readReadings(cells) }),
 					fine,
 					clock: 0,
+					run: 0,
 					idle: -1
 				});
 				kept = true;
@@ -262,8 +265,8 @@ export class Points {
 	}
 
 	/** how long (s) a place has been at work by now */
-	clockOf(id: TopicId) {
-		return this.loaded.get(id)?.clock ?? 0;
+	runOf(id: TopicId) {
+		return this.loaded.get(id)?.run ?? 0;
 	}
 
 	render(views: View[], dt: number) {
@@ -274,18 +277,22 @@ export class Points {
 			const asked = views.filter((v) => v.id === id && v.work > 0.001 && v.alpha > 0.001);
 			if (asked.length) {
 				p.idle = -1;
-				p.clock += dt;
-				const start = asked.find((v) => v.start !== undefined)?.start;
-				if (start !== undefined) p.clock = start;
-				const floor = Math.max(...asked.map((v) => v.floor ?? 0));
-				if (floor > p.clock) p.clock = floor;
-				const ceil = asked.find((v) => v.ceil !== undefined)?.ceil;
-				if (ceil !== undefined && p.clock > ceil) p.clock = Math.max(ceil, ceil + (p.clock - ceil) * Math.exp(-dt * 7) - dt);
+				p.run += dt;
+				const story = asked.find((v) => v.story !== undefined)?.story;
+				if (story !== undefined) p.clock = story;
+				else {
+					p.clock += dt;
+					const start = asked.find((v) => v.start !== undefined)?.start;
+					if (start !== undefined) p.clock = start;
+					p.clock = Math.max(p.clock, ...asked.map((v) => v.floor ?? 0));
+					// (what moves about it goes on from the still that it takes over from)
+					p.run = p.clock;
+				}
 			} else {
 				// the time up to this frame went to the last frame that asked: the count starts here (so it never runs
 				// ahead of a stage that times an absence from the first frame a view is gone)
 				p.idle = p.idle < 0 ? 0 : p.idle + dt;
-				if (p.idle > IDLE) p.clock = 0;
+				if (p.idle > IDLE) p.clock = p.run = 0;
 			}
 		}
 		this.glx.begin(this.time);
@@ -319,14 +326,14 @@ export class Points {
 			}
 			const falls = p.falls && (p.falls.state = fallsAt(p.falls.state, p.clock)), roof = falls ? roofAt(p.clock) : p.layers && skyAt(p.clock);
 			const layers = p.layers && (p.layers.state = layersAt(p.layers.state, p.layers.stir, p.clock, this.head || v.kind === 'door', p.def.moment));
-			const air = p.air && p.def.air && airAt(p.clock, v.kind, !!p.fine && v.kind !== 'door', p.def.air, p.plate, lens, v.rect.w, v.rect.h);
+			const air = p.air && p.def.air && airAt(p.clock, p.run, v.kind, !!p.fine && v.kind !== 'door', p.def.air, p.plate, lens, v.rect.w, v.rect.h);
 			if (air) {
 				lens.cam = [lens.cam[0] + air.cam[0], lens.cam[1] + air.cam[1], lens.cam[2] + air.cam[2]];
 				lens.shift = [lens.shift[0] + air.shift[0], lens.shift[1] + air.shift[1]];
 				lens.focus -= air.cam[2];
 				// (what lies between that near an eye and the glass would come out as large pale discs)
 				lens.aperture *= 1 - air.near;
-				if (p.air?.read && p.def.air && v.kind !== 'door') p.air.told = { clock: p.clock, read: p.air.read, lens, w: v.rect.w, h: v.rect.h, plate: p.plate, near: p.def.air.near };
+				if (p.air?.read && p.def.air && v.kind !== 'door') p.air.told = { clock: p.clock, run: p.run, read: p.air.read, lens, w: v.rect.w, h: v.rect.h, plate: p.plate, near: p.def.air.near };
 			}
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, v.gust);
@@ -384,12 +391,12 @@ export class Points {
 			if (p.mornings && p.def.mornings) {
 				const { lattice, z } = p.def.mornings(p.plate.aspect < 1), { aspect, horizon } = p.plate, door = v.kind === 'door';
 				const k = (LENS_K * z * lens.f) / Math.max(0.02, z - lens.cam[2]);
-				const lay = layOf(v.rect.w, v.rect.h, v.kind), s = morningsAt(p.mornings.state, p.clock, lay.cols), grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]);
+				const lay = layOf(v.rect.w, v.rect.h, v.kind), s = morningsAt(p.mornings.state, p.clock, p.run, lay.cols), grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]);
 				const many = piecesAt(s, lay, lattice, (a, b) => [v.rect.w / 2 + lens.shift[0] + (a - 0.5) * aspect * k - (lens.cam[0] * lens.f) / (z - lens.cam[2]), v.rect.h / 2 + lens.shift[1] + (b - horizon) * k + (lens.cam[1] * lens.f) / (z - lens.cam[2])], p.clock, door, grain);
 				this.glx.drawMornings(p.mornings, lay, many, { dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, door, thread: this.phone || door ? 0.8 : 1.1, dark: g.dark, tell: v.tell });
 			}
 			if (p.skyline) {
-				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]), city = cityOf(v.rect.w, v.rect.h, v.kind), s = skylineAt(p.skyline.state, p.clock);
+				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]), city = cityOf(v.rect.w, v.rect.h, v.kind), s = skylineAt(p.skyline.state, p.clock, p.run);
 				const net = netOf(city, (a, b) => [photo.x + a * photo.w, photo.y + b * photo.h], p.clock, s.table);
 				// (houses this far off are drawn finer than the photograph)
 				this.glx.drawSkyline(p.skyline, city, net, towersAt(s, city, p.clock, grain * 0.72), { fine: 0.72, dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, dark: g.dark, tell: v.tell });
@@ -439,7 +446,7 @@ export class Points {
 			}
 			if (p.air && p.def.air && air)
 				this.glx.drawAir(p.air, {
-					work: p.clock,
+					work: p.run,
 					alpha: workA * v.alpha,
 					// a dot of air is about the size of a dot of the place, and never too small to see
 					dot: Math.max(1.7, Math.min(4.2, cell * g.fill * 1.08)),

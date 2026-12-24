@@ -190,10 +190,15 @@ export const PIECES = MANY + 5 + 10 + 2;
 export const SAID = 7;
 
 export type MorningsState = {
+	/** how far the story has got, and how long the place has been seen (s) */
 	clock: number;
-	/** when the heating comes on now, and where a reader has put it */
+	run: number;
+	/** when the heating comes on now; where a reader has put it, and how far the story was then */
 	start: number;
 	asked?: number;
+	askedAt: number;
+	/** how long the story has been at its end */
+	rest: number;
 	/** °C at every moment of every night, and of the evening before */
 	temps: Float32Array;
 	said: Float32Array;
@@ -214,7 +219,10 @@ export type MorningsState = {
 
 export const newMornings = (): MorningsState => ({
 	clock: -1,
+	run: 0,
 	start: -1,
+	askedAt: 0,
+	rest: 0,
 	temps: new Float32Array((MANY + 1) * STEPS),
 	said: new Float32Array((MANY + 1) * SAID),
 	flash: new Float32Array(MANY),
@@ -246,20 +254,22 @@ const leadOf = (cols: number) => {
 /** and those it looks at afterwards, one by one · how long the light of one is on its way to its window */
 const NEXT = 3.8, tour = shuffled(MANY, 21), PASS = 0.75;
 
-/** The nights and their windows at a time of the clock, on a building with so many windows to a floor. */
-export function morningsAt(s: MorningsState, t: number, cols: number): MorningsState {
-	const dt = t - s.clock, jump = s.clock < 0 || dt < -0.02 || dt > 0.5;
-	// (the place has started over or runs back: what the reader asked for went with it)
-	if (s.clock < 0 || dt < -0.02) s.asked = undefined;
-	const goal = s.asked ?? startAt(t), start = jump || Math.abs(goal - s.start) < 0.004 || s.asked === undefined ? goal : s.start + (goal - s.start) * (1 - Math.exp(-Math.max(0, dt) / 0.09));
+/** The nights and their windows on a building with so many windows to a floor. `t`: how far the story has got; `run`: how long
+ *  the place has been seen. */
+export function morningsAt(s: MorningsState, t: number, run: number, cols: number): MorningsState {
+	const dt = run - s.run, jump = s.clock < 0 || dt < 0 || dt > 0.5;
+	// (who scrolls on, or back, hands the hour over to the story again)
+	if (jump || Math.abs(t - s.askedAt) > 0.35) s.asked = undefined;
+	const goal = s.asked ?? startAt(t), start = jump || Math.abs(goal - s.start) < 0.004 ? goal : s.start + (goal - s.start) * (1 - Math.exp(-dt / 0.09));
 	if (Math.abs(start - s.start) > 1e-4) {
 		nightsWith(start, s.temps);
 		s.temps.set(evening, MANY * STEPS);
 		s.start = start;
 		s.fresh = true;
 	}
-	const k = jump ? 1 : 1 - Math.exp(-Math.max(0, dt) / 0.16);
+	const k = jump ? 1 : 1 - Math.exp(-dt / 0.16);
 	s.clock = t;
+	s.run = run;
 	s.told = s.count = 0;
 	for (let i = 0; i < MANY; i++) {
 		const o = i * SAID, at = toldAt(i), told = t >= at, warm = s.temps[i * STEPS + STEPS - 1] >= WARM;
@@ -276,21 +286,23 @@ export function morningsAt(s: MorningsState, t: number, cols: number): MorningsS
 		s.said[o + 4] = windowOf[i] % cols;
 		s.said[o + 5] = Math.floor(windowOf[i] / cols);
 		s.said[o + 6] = clamp((t - at + THROUGH) / (THROUGH + 0.35));
-		s.flash[i] = jump ? 0 : s.flash[i] * Math.exp(-Math.max(0, dt) / 0.55);
+		s.flash[i] = jump ? 0 : s.flash[i] * Math.exp(-dt / 0.55);
 	}
-	// one night is followed through the choice; later the look goes from one to the next: first its thread, then its light runs
-	// on to its window
+	// one night is followed through the choice; for as long as the reader stays after that the look goes from one to the next:
+	// first its thread, then its light runs on to its window
+	s.rest = jump || t < BEAT.made ? 0 : s.rest + dt;
+	const since = Math.max(t, BEAT.made + s.rest);
 	const look = (from: number, to: number, t: number) => {
 		const gone = 1 - smooth(to - 0.65, to, t);
 		s.markA = smooth(from, from + 0.5, t) * gone;
 		s.markGo = clamp((t - from - 0.35) / PASS);
 		s.markW = smooth(from + 0.35 + 0.8 * PASS, from + 0.6 + 0.8 * PASS, t) * gone;
 	};
-	const idle = t - BEAT.made - 1.5;
+	const idle = since - BEAT.made - 1.5;
 	if (s.asked !== undefined) s.markA = s.markW = s.markGo = 0;
 	else if (idle < 0) {
 		s.mark = leadOf(cols);
-		look(BEAT.eight + SPREAD + 0.2, BEAT.made + 1.4, t);
+		look(BEAT.eight + SPREAD + 0.2, BEAT.made + 1.4, since);
 	} else {
 		const n = Math.floor(idle / NEXT);
 		s.mark = tour[n % MANY];

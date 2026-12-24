@@ -253,15 +253,18 @@ export const PIECE = 28;
 export const PIECES = 5 * (NEED.reduce((a, b) => a + b, 0) + 24 * 4 + 40);
 
 export type SkylineState = {
+	/** how far the story has got, and how long the place has been seen (s) */
 	clock: number;
-	/** the hour the day has come to, and where a reader has put it */
+	run: number;
+	/** the hour the day has come to; where a reader has put it, and how far the story was then */
 	now: number;
 	asked?: number;
+	askedAt: number;
 	/** what the highest evening tower stands at, and stood at (storeys) */
 	pieces: Float32Array;
 	table: Float32Array;
 };
-export const newSkyline = (): SkylineState => ({ clock: -1, now: 0, pieces: new Float32Array(PIECES * PIECE), table: new Float32Array(LINES * ROWS * 4) });
+export const newSkyline = (): SkylineState => ({ clock: -1, run: 0, now: 0, askedAt: 0, pieces: new Float32Array(PIECES * PIECE), table: new Float32Array(LINES * ROWS * 4) });
 
 type Four = [number, number, number, number];
 /** the windows of the photographed facade that are lit, and those that are not */
@@ -273,13 +276,14 @@ const hashed = (n: number) => {
 };
 
 /** The hour the day has come to, at a time of the clock. */
-export function skylineAt(s: SkylineState, t: number): SkylineState {
-	const dt = t - s.clock, jump = s.clock < 0 || dt < -0.02 || dt > 0.5;
-	// (the place has started over or runs back: what the reader asked for went with it)
-	if (s.clock < 0 || dt < -0.02) s.asked = undefined;
+export function skylineAt(s: SkylineState, t: number, run: number): SkylineState {
+	const dt = run - s.run, jump = s.clock < 0 || dt < 0 || dt > 0.5;
+	// (who scrolls on, or back, hands the day over to the story again)
+	if (jump || Math.abs(t - s.askedAt) > 0.35) s.asked = undefined;
 	const goal = s.asked ?? nowAt(t);
-	s.now = jump || s.asked === undefined ? goal : s.now + (goal - s.now) * (1 - Math.exp(-Math.max(0, dt) / 0.12));
+	s.now = jump ? goal : s.now + (goal - s.now) * (1 - Math.exp(-dt / 0.12));
 	s.clock = t;
+	s.run = run;
 	return s;
 }
 
@@ -550,7 +554,7 @@ uniform float uKind;       // 0 sky · 1 the water's edge · 2 the way of the su
 uniform vec2 uGrid;        // the sky's cells across and down; else how many dots one thing has
 uniform float uCell;
 uniform float uDot;
-uniform float uWork;       // the place's clock
+uniform float uWork;       // how far the story has got
 uniform float uNow;        // the hour the day has come to
 uniform vec4 uDays;        // x of 0:00, px an hour, how high the sun goes (px), hours a tower stands for
 uniform vec2 uUp;          // the hours the sun is up and down
@@ -578,7 +582,7 @@ float alight(float along, float layer, float seed) {
 	float a = 1.0 * bell(uWork - out0, 0.26);
 	a += 0.8 * bell(uWork - ${(BEAT.shift - 0.1).toFixed(2)} - abs(along - 0.8) * 1.1 - layer * 0.08, 0.22);
 	a += 0.55 * bell(along - uNow / 24.0, 0.05) * smoothstep(${BEAT.dawn.toFixed(1)}, ${(BEAT.dawn + 0.3).toFixed(1)}, uWork) ;
-	float swell = 0.5 + 0.5 * sin(along * 9.0 - uWork * 1.5 - layer * 1.2 + seed * 1.2);
+	float swell = 0.5 + 0.5 * sin(along * 9.0 - uTime * 1.5 - layer * 1.2 + seed * 1.2);
 	return a + 0.22 * swell * swell * swell;
 }
 

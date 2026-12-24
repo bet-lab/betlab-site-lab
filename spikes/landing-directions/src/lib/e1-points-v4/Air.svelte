@@ -5,11 +5,11 @@
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
 	import { BEAT, plateAt, pointOf, readingAt, roomful } from './engine/air.js';
-	import { mix, smooth } from './engine/ease.js';
+	import { mix } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
 	import { placeOf, type Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
-	import { boxOf, fade, onFaces, put } from './written.js';
+	import { boxOf, cues, fade, onFaces, put } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.air[site.lang]);
@@ -33,6 +33,7 @@
 	/** centre and half size of each piece of writing, from the point it is put at */
 	const boxes: Partial<Record<Probe | 'tell' | 'hand', Hush['at']>> = {};
 	let key = '', tick = -1, beat = -1;
+	const cue = cues();
 	onFaces(() => (key = ''));
 
 	const written = ({ warm, value }: Reading) => (warm ? words.warmth(value) : words.speed(value));
@@ -58,7 +59,8 @@
 			return;
 		}
 		fade(box, a);
-		const t = s.clock, now = Math.floor(t * OFTEN);
+		const t = s.clock, now = Math.floor(s.run * OFTEN);
+		cue.tick(s.run);
 		if (tick !== now) {
 			tick = now;
 			for (const id of probes) read[id] = readingAt(s.read, now / OFTEN, ...PROBES[id]) ?? read[id];
@@ -88,7 +90,7 @@
 			}
 		}
 		const quiet: Hush[] = [];
-		const come = (id: Probe | 'tell') => smooth(BEAT[id], BEAT[id] + 0.5, t);
+		const come = (id: Probe | 'tell') => cue.of(id, t >= BEAT[id]);
 		for (const id of probes) {
 			const k = fade(at[id], come(id)), b = boxes[id];
 			if (b && k > 0.02) quiet.push({ at: [b[0] + spots[id][0], b[1] + spots[id][1], b[2], b[3]], a: 0.82 * k * a, soft: 26 });
@@ -97,12 +99,12 @@
 		if (boxes.tell && k > 0.02) quiet.push({ at: boxes.tell, a: 0.88 * k * a, soft: 64 });
 
 		// the instrument in the hand: nothing in a wall, and it follows a little behind
-		const seen = point && readingAt(s.read, t, ...plateAt(s, ...point));
-		if (seen && beat !== Math.floor(t * HELD)) {
-			beat = Math.floor(t * HELD);
+		const seen = point && t >= BEAT.wind ? readingAt(s.read, s.run, ...plateAt(s, ...point)) : undefined;
+		if (seen && beat !== Math.floor(s.run * HELD)) {
+			beat = Math.floor(s.run * HELD);
 			held = seen;
 		}
-		there += ((seen ? smooth(BEAT.wind, BEAT.wind + 0.5, t) : 0) - there) * 0.16;
+		there += ((seen ? 1 : 0) - there) * 0.16;
 		if (hand && boxes.hand) {
 			const [, , half, high] = boxes.hand;
 			if (point) last = there < 0.03 ? point : [mix(last[0], point[0], 0.35), mix(last[1], point[1], 0.35)];

@@ -13,6 +13,26 @@ export function fade(el: HTMLElement | undefined, a: number) {
 	return a;
 }
 
+/** A piece of writing comes in once the story has reached it, and goes when it has run back before it: over a third of a
+ *  second either way, however fast the reader scrolls, so that nobody comes to rest on half a word. */
+export function cues(over = 0.32) {
+	const all: Record<string, number> = {};
+	let last = -1, step = 1;
+	return {
+		/** once a frame, before the rest; `run`: how long the place has been seen (s) */
+		tick(run: number) {
+			// (a place that has only now come up is found as it stands)
+			step = last < 0 || run < last || run - last > 0.5 ? 1 : (run - last) / over;
+			last = run;
+		},
+		/** how far a piece is in */
+		of(id: string, told: boolean) {
+			const to = told ? 1 : 0, was = all[id] ?? to, a = (all[id] = was + Math.max(-step, Math.min(step, to - was)));
+			return a * a * (3 - 2 * a);
+		}
+	};
+}
+
 /** Puts it at a point of the view (px). */
 export function put(el: HTMLElement | undefined, x: number, y: number) {
 	if (el) el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;

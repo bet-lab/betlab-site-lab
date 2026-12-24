@@ -4,13 +4,12 @@
 	// be moved, by hand or with the keyboard: the nights and their windows answer at once.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
-	import { smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { BEAT, CHOSEN, endOf, ENOUGH, hourAt, hourFrom, layOf, MANY, REACH, rangeOf, SPREAD, USUAL, warmWith, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
 	import type { Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
-	import { boxOf, fade, onFaces, put, unmarked } from './written.js';
+	import { boxOf, cues, fade, onFaces, put, unmarked } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.mornings[site.lang]);
@@ -39,6 +38,7 @@
 	let told: MorningsState | undefined, lay: Lay | undefined, key = '', seat: Hush['at'] = [0, 0, 0, 0], held = false;
 	/** which of the hours have room over the place's name */
 	let free: boolean[] = [];
+	const cue = cues();
 	onFaces(() => (key = ''));
 
 	/** Puts everything where the nights are on a view of this size; `a`: how far the place is there at all, `name`: where its name
@@ -89,24 +89,27 @@
 		if (asked !== (s.asked !== undefined)) asked = s.asked !== undefined;
 		const is = t < BEAT.choice + 0.25 ? 'usual' : t < BEAT.made - 0.35 ? 'moves' : 'made';
 		if (stage !== is) stage = is;
-		fade(at.now, smooth(BEAT.past + 0.4, BEAT.now, t));
-		fade(at.mild, smooth(3.5, 4.2, t));
-		fade(at.bitter, smooth(3.9, 4.6, t));
-		fade(at.heat, smooth(4.1, 4.6, t));
-		fade(track, smooth(4.1, 4.6, t));
+		cue.tick(s.run);
+		fade(at.now, cue.of('now', t >= BEAT.past + 0.4));
+		fade(at.mild, cue.of('mild', t >= 3.6));
+		fade(at.bitter, cue.of('bitter', t >= 4));
+		const heats = cue.of('heat', t >= 4.2);
+		fade(at.heat, heats);
+		fade(track, heats);
 		const come = hourAt(t);
-		HOURLY.forEach((hour, i) => fade(hours[i], kind !== 'phone' && free[i] ? 0.72 * smooth(hour - 0.3, hour + 0.5, come) : 0));
-		fade(at.eight, smooth(BEAT.eight - 0.6, BEAT.eight - 0.1, t));
-		fade(at.each, smooth(BEAT.eight, BEAT.eight + 0.5, t));
+		HOURLY.forEach((hour, i) => fade(hours[i], kind !== 'phone' && free[i] ? 0.72 * cue.of(`h${i}`, come >= hour) : 0));
+		fade(at.eight, cue.of('eight', t >= BEAT.eight - 0.5));
+		fade(at.each, cue.of('each', t >= BEAT.eight));
 		// (the number is there once every night has had its answer: before, it would be half a count)
-		const counted = smooth(BEAT.eight + SPREAD - 0.05, BEAT.eight + SPREAD + 0.4, t);
-		fade(tell, counted);
+		const counted = fade(tell, cue.of('tell', t >= BEAT.eight + SPREAD));
 		// (on a phone it stands beside the building, over an all but empty sky)
 		return [{ at: seat, a: kind === 'phone' ? 0 : 0.88 * counted * a, soft: 72 }];
 	}
 
 	const ask = (hour: number) => {
-		if (told) told.asked = Math.min(REACH[1], Math.max(REACH[0], Math.round(hour / STEP) * STEP));
+		if (!told) return;
+		told.asked = Math.min(REACH[1], Math.max(REACH[0], Math.round(hour / STEP) * STEP));
+		told.askedAt = told.clock;
 	};
 	const from = (e: PointerEvent) => {
 		if (box && lay) ask(hourFrom(lay, e.clientX - box.getBoundingClientRect().left));

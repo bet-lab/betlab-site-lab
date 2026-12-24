@@ -10,7 +10,7 @@
 	import type { Kind } from './engine/places.js';
 	import { BEAT, cityOf, dayOf, hourFrom, lightAt, STOREY, xAt, type City, type SkylineState } from './engine/skyline.js';
 	import type { Hush } from './engine/water.js';
-	import { boxOf, fade, onFaces, put, unmarked } from './written.js';
+	import { boxOf, cues, fade, onFaces, put, unmarked } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.skyline[site.lang]);
@@ -40,6 +40,7 @@
 	let full = false;
 	/** half as wide as the hour is at its longest (px) */
 	let reach = 0;
+	const cue = cues();
 	onFaces(() => (key = ''));
 
 	/** Puts everything where the city is on a view of this size; `a`: how far the place is there at all, `name`: where its name
@@ -92,21 +93,22 @@
 		put(at.now, here, city.water);
 		if (boxes.now) boxes.now[0] = here;
 		track?.style.setProperty('--at', `${(x - xAt(city, 0)).toFixed(1)}px`);
-		const come = smooth(BEAT.dawn, BEAT.dawn + 0.3, t), ends = smooth(BEAT.last, BEAT.last + 0.4, t);
+		cue.tick(s.run);
+		const come = cue.of('now', t >= BEAT.dawn), ends = cue.of('ends', t >= BEAT.last), small = kind === 'phone';
 		// (what is written over the roofs is for the hours without sun: by day the city stands alone)
 		const dark = 1 - smooth(0.12, 0.5, lightAt(s.now)[0]);
-		const left = smooth(BEAT.shift + 0.9, BEAT.shift + 1.4, t), counted = smooth(BEAT.told, BEAT.told + 0.45, t);
+		const left = cue.of('left', t >= BEAT.shift + 1), counted = cue.of('tell', t >= BEAT.told);
 		/** an hour makes way for the place's name where a low window has them in one place */
 		const clear = (id: string) => (name && boxes[id] && boxes[id][1] + boxes[id][3] > name.y + 3 && boxes[id][0] - boxes[id][2] < name.x + name.w + 12 ? 0 : 1);
 		fade(rest, left);
 		fade(first, tight ? 1 - smooth(0, 0.5, left) : 1);
 		fade(track, come);
 		const there: Record<string, number> = {
-			fore: fade(at.fore, smooth(BEAT.first + 0.1, BEAT.first + 0.6, t) * (1 - (kind === 'phone' ? smooth(BEAT.shift + 0.2, BEAT.shift + 0.6, t) : smooth(BEAT.dawn - 0.3, BEAT.dawn, t)))),
-			each: fade(at.each, smooth(BEAT.dawn, BEAT.dawn + 0.4, t) * (kind === 'phone' ? 1 - smooth(BEAT.told - 0.5, BEAT.told - 0.1, t) : 1)),
-			peak: fade(at.peak, dark * smooth(BEAT.last - 0.1, BEAT.last + 0.35, t)),
-			night: fade(at.night, dark * smooth(BEAT.shift + 1, BEAT.shift + 1.4, t)),
-			noon: fade(at.noon, dark * smooth(BEAT.shift + 1.2, BEAT.shift + 1.6, t) * (full ? 1 - counted : 1)),
+			fore: fade(at.fore, cue.of('fore', t >= BEAT.first + 0.1 && t < (small ? BEAT.shift + 0.2 : BEAT.dawn - 0.3))),
+			each: fade(at.each, cue.of('each', t >= BEAT.dawn && !(small && t >= BEAT.told - 0.5))),
+			peak: fade(at.peak, dark * cue.of('peak', t >= BEAT.last - 0.1)),
+			night: fade(at.night, dark * cue.of('night', t >= BEAT.shift + 1.1)),
+			noon: fade(at.noon, dark * cue.of('noon', t >= BEAT.shift + 1.3) * (full ? 1 - counted : 1)),
 			now: fade(at.now, come),
 			// (the ends of the day make way for the hour it is, and the first of them for the place's name on a low window)
 			from: fade(at.from, clear('from') * ends * Math.max(1 - come, clamp((x - half - city.left - 42) / 20))),
@@ -118,7 +120,9 @@
 	}
 
 	const ask = (hour: number) => {
-		if (told) told.asked = clamp(Math.round(hour / STEP) * STEP / 24) * 24;
+		if (!told) return;
+		told.asked = clamp(Math.round(hour / STEP) * STEP / 24) * 24;
+		told.askedAt = told.clock;
 	};
 	const from = (e: PointerEvent) => {
 		if (box && city) ask(hourFrom(city, e.clientX - box.getBoundingClientRect().left));
