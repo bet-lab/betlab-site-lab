@@ -1,11 +1,12 @@
 <script lang="ts">
 	// The end of the page: the pavement and the street before the finished building, on from the foot of the stage's last
-	// view, and on the street, where the four names stood, what they came together in and where to read on. Without the
-	// stage's last view (`end`) the words stand on the page's own ground.
+	// view, and on the street, where the four names stood, what they came together in. Without the stage's last view (`end`)
+	// the words stand on the page's own ground. Where to read on stands here when no list of names follows (Names.svelte).
 	import Lines from '../walk/Lines.svelte';
 	import type { Cam } from '../walk/cam.js';
 	import { to } from '../site.js';
 	import { LAST } from './copy.js';
+	import { NAMED } from './names.js';
 	import { STREET, media, type Cut } from './pictures.js';
 
 	let { end }: { end?: { cam: Cam; cut: Cut } } = $props();
@@ -27,9 +28,11 @@
 	{/if}
 	<div class="say" style:--curb="{end ? 48 * end.cam.k : 0}px">
 		<h2 id="partners-end"><Lines lines={LAST.title} /></h2>
-		<p>
-			{#each LAST.next as n (n.path)}<a class="under" href={to(n.path)}>{n.label}</a>{/each}
-		</p>
+		{#if !NAMED.length}
+			<p>
+				{#each LAST.next as n (n.path)}<a class="under" href={to(n.path)}>{n.label}</a>{/each}
+			</p>
+		{/if}
 	</div>
 </section>
 

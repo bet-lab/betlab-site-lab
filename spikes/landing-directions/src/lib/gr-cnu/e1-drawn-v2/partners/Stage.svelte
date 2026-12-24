@@ -16,7 +16,8 @@
 	import Lines from '../walk/Lines.svelte';
 	import { calm, onframe, view } from '../walk/view.svelte.js';
 	import { clamp, smooth } from '../walk/timeline.js';
-	import { LAST, OPEN, PLACES } from './copy.js';
+	import { LAST, NAMES, OPEN, PLACES } from './copy.js';
+	import { NAMED } from './names.js';
 	import { painter } from './paint.js';
 	import { album, lies, media, type Cut } from './pictures.js';
 	import { REEL, all, away, evening, lamp, moment, type Moment } from './shot.js';
@@ -124,6 +125,7 @@
 
 		const told = (what: string) => [...el.querySelectorAll<HTMLElement>(`[data-o="${what}"]`)];
 		const parts = { open: told('open'), low: told('low'), says: WHO.map((who) => told(who)) };
+		const jump = el.querySelector<HTMLElement>('.lead a');
 		const was = new WeakMap<HTMLElement, string>();
 		const fade = (els: HTMLElement[], v: number) => {
 			const o = clamp(v).toFixed(3);
@@ -156,7 +158,10 @@
 			if (has && !drawn) drawn = true;
 			else if (brush!.lost() && drawn) drawn = false;
 
-			fade(parts.open, kind === 'open' ? 1 : kind === 'go' && !i ? 1 - smooth(0, 0.3, t) : 0);
+			const open = kind === 'open' ? 1 : kind === 'go' && !i ? 1 - smooth(0, 0.3, t) : 0;
+			fade(parts.open, open);
+			// a link that cannot be seen is not there to be reached
+			if (jump) jump.style.visibility = open > 0 ? '' : 'hidden';
 			fade(parts.low, kind === 'go' ? (i ? 1 : smooth(0.2, 0.8, t)) : kind === 'at' ? 1 : back ? 1 - smooth(0.04, 0.42, t) : 0);
 			parts.says.forEach((say, j) => {
 				const v = kind === 'at' ? (i === j ? 1 : 0) : kind === 'go' ? (i === j ? smooth(0.62, 0.96, t) : i === j + 1 ? 1 - smooth(0, 0.3, t) : 0) : back && j === i ? 1 - smooth(0, 0.2, t) : 0;
@@ -223,7 +228,7 @@
 <section class="shown" class:still bind:this={track} style:--reel={REEL} aria-labelledby="partners-title">
 	<div class="tabs"><PartTabs /></div>
 	<div class="stage" bind:this={stage}>
-		<div class="in">
+		<div class="in" style:--more={NAMED.length ? 1 : 0}>
 			<!-- the photograph where the canvas will draw it -->
 			<div class="band" bind:this={band}>
 				<div class="plate" bind:this={plate}>
@@ -239,7 +244,10 @@
 
 			<div class="open" data-o="open" style:--o={1}>
 				<h1 id="partners-title"><Lines lines={OPEN.title} /></h1>
-				<p><Phrases of={OPEN.lead} /></p>
+				<div class="lead">
+					<p><Phrases of={OPEN.lead} /></p>
+					{#if NAMED.length}<a class="under" href="#{NAMES.id}">{OPEN.names}</a>{/if}
+				</div>
 			</div>
 			<ul class="four" data-o="open" style:--o={1}>
 				{#each WHO as who (who)}
@@ -390,12 +398,19 @@
 		font-size: var(--fs-hero);
 		font-weight: var(--fw-scene);
 	}
-	.open p {
+	.lead {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 24px;
 		margin-top: clamp(4px, 1cqh, 12px);
 		color: rgb(238 240 242 / 0.94);
 	}
+	.lead a {
+		font-weight: var(--fw-item);
+		text-decoration-color: var(--glow);
+	}
 
-	/* on the street, each under the feet of those it names: as far apart as they stand, and the two long names on one line */
+	/* on the street, each under the feet of those it names: as far apart as they stand, and each name on one line */
 	.four {
 		position: absolute;
 		left: calc(var(--x) + 262 * var(--k));
@@ -536,7 +551,8 @@
 			--wide: 1060;
 			--least: 1060;
 			--from: 186;
-			--zone: clamp(196px, 25cqh, 250px);
+			/* the link to the names is a line of its own here */
+			--zone: calc(clamp(196px, 25cqh, 250px) + var(--more) * 26px);
 			--names: 204px;
 		}
 		.plate {
@@ -549,7 +565,7 @@
 		.plate .cut {
 			display: block;
 		}
-		/* the two long names are in the first column */
+		/* the longest of the names is in the first column */
 		.four {
 			grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
 			column-gap: 14px;
@@ -586,7 +602,7 @@
 			flex: none;
 			font-size: 22px;
 		}
-		.open p {
+		.lead {
 			margin-top: 0;
 			font-size: 13px;
 		}
@@ -611,6 +627,9 @@
 	}
 	.still [data-o] {
 		--o: 1 !important;
+	}
+	.still .lead a {
+		visibility: visible !important;
 	}
 	.still .stage {
 		position: relative;
