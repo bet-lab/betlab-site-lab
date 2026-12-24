@@ -182,7 +182,7 @@
 			if (tell === undefined) {
 				const it = left.get(name);
 				if (told === undefined) told = it && performance.now() - it.when < SINCE * 1000 ? it.told : 0;
-				else if (!held) told = Math.min(1, told + dt / (PACE * long));
+				else if (!held) told = Math.min(1, told + dt / ((painter?.pace ?? PACE) * long));
 			} else if (told === undefined || fresh) told = held ? 0 : tell;
 			else if (!held) {
 				const off = Math.abs(tell - told);

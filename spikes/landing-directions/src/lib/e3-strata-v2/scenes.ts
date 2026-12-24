@@ -150,6 +150,8 @@ export type Painter = {
 	frame(t: number, dt: number, tell?: number): void;
 	/** what the story is told with is not in yet: one that goes with the scroll waits at its beginning, and then catches up */
 	readonly waits?: boolean;
+	/** s for each window height of it, where such a story tells itself, on an area's page (Stage's own, if it has none) */
+	readonly pace?: number;
 	/** a still composition, for readers who ask for less motion */
 	still(): void;
 	/** px the buildings can go up (and grow, Stage) before words drawn on them meet the frame's edge */
@@ -185,9 +187,9 @@ export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
 export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
 	exergy: {
-		// room — a kitchen seen by its heat (physics/exergy-room.ts): kept, from the boiler at the left to the heat pump outside
-		// the window; a lower box gives up the wall's top and the front of the floor alike, down to the kettle and the heat pump
-		room: { stem: 'exergy-room', focus: { L: [0.25, 0.4], V: [0.1, 0.4] }, keep: { L: { mid: 0.47, x: [0.07, 0.83] }, V: { mid: 0.48, x: [0.02, 0.81] } } }
+		// room — a kitchen by what its energy is good for (physics/exergy-room.ts): kept, from the boiler at the left to the heat
+		// pump outside the window; a lower box gives up the wall's top and the front of the floor alike
+		room: { stem: 'exergy-kitchen', focus: { L: [0.1, 0.4], V: [0.1, 0.4] }, keep: { L: { mid: 0.48, x: [0.03, 0.81] }, V: { mid: 0.46, x: [0.005, 0.835] } } }
 	},
 	ai: {
 		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
@@ -225,7 +227,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
 	prob: { a: 2 },
 	ai: { t2: 1.8, s2: 2 },
-	exergy: { room: 3.2 },
+	exergy: { room: 4 },
 	renew: { '': 2.6 },
 	env: { a: 1.4 }
 };

@@ -5,8 +5,8 @@
 // (10 °C), where the same energy is worth nothing. The band's red core, the exergy, narrows at every
 // fall to the step's Carnot factor (1 → 0.22 → 0.11 → 0.04 → 0); the rest of the band is grey. No
 // readout: the narrowing is the reading.
-// `?ex=a` tells the same ladder with the building itself, at nightfall (exergy-dusk.ts); `?ex=room` is a kitchen seen by its
-// heat (exergy-room.ts); `?ex=18a`, `18b` and `18c` are films of their own (exergy-film.ts).
+// `?ex=a` tells the same ladder with the building itself, at nightfall (exergy-dusk.ts); `?ex=room` is a kitchen by what its
+// energy is good for (exergy-room.ts); `?ex=18a`, `18b` and `18c` are films of their own (exergy-film.ts).
 import type { MakePainter, Pt, View } from '../scenes.js';
 import { px } from '../scenes.js';
 import { makeExergyDusk } from './exergy-dusk.js';
