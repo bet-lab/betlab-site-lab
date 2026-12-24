@@ -44,7 +44,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { watchRatio } from '../engine/engine.js';
-	import { getSite } from '../context.js';
+	import { getSite, heldPlace } from '../context.js';
 	import { clamp } from './math.js';
 	import type { Label, Numbers, Range, Scene } from './scene.js';
 	import { hold, play, tie } from './say.js';
@@ -124,16 +124,23 @@
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
 		// The page grows or shrinks over the head of a reader who is past the picture. The part of the page that they are at,
 		// the one that stands two fifths of the way down the window, stays where it was through the change that is made right
-		// after this is called. A browser sees to some of this by itself, but not every one, not always, and by another part of
-		// the page: what it has done is in the places measured after the change already, and only the rest is made good. Where
-		// the part they were at is a picture that does not come, what follows takes its place
+		// after this is called: its beginning or, where that is over the window already and its end is in sight, its end, which
+		// is where what follows begins. A browser sees to some of this by itself, but not every one, not always, and by another
+		// part of the page: what it has done is in the places measured after the change already, and only the rest is made good.
+		// Where the part they were at is a picture that does not come, what follows takes its place. A page that is held at a
+		// place, since a link has led there, is taken to it again
 		const steady = async () => {
 			const parts = () => [...section.parentElement!.children].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect().top] as const);
-			const [part, was] = (spot ??= parts().filter(([, top]) => top < 0.4 * innerHeight).pop() ?? [section, 0]);
+			if (!spot) {
+				const all = parts(), i = all.findLastIndex(([, top]) => top < 0.4 * innerHeight), next = all[i + 1];
+				spot = (all[i]?.[1] < 0 && next?.[1] < innerHeight ? next : all[i]) ?? [section, 0];
+			}
+			const [part, was] = spot, place = heldPlace();
 			changing++;
 			try {
 				await tick();
 				if (gone) return;
+				if (place) return place();
 				const now = parts(), there = now.find(([e]) => e === part), next = now.find(([e]) => part.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
 				const by = there ? there[1] - was : next ? Math.min(0, next[1] - TOP) : 0;
 				if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
