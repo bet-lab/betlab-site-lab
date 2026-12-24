@@ -445,12 +445,15 @@ export const makeRoom = (frame: FrameId, stem: string, first: Moment): Room | un
 			let [w, h] = [0, 0];
 			for (const [i, name] of FILES.entries()) {
 				const im = await bitmap(await coming[i]);
-				if (!(await turn())) return false;
-				// (asked only now: the browser builds the programs aside meanwhile, and would have made the page wait)
-				if (!i) board.sound();
-				board.put(p, name, im);
-				if (name === 'fast') [w, h] = [im.width, im.height];
-				if ('close' in im) im.close();
+				try {
+					if (!(await turn())) return false;
+					// (asked only now: the browser builds the programs aside meanwhile, and would have made the page wait)
+					if (!i) board.sound();
+					board.put(p, name, im);
+					if (name === 'fast') [w, h] = [im.width, im.height];
+				} finally {
+					if ('close' in im) im.close();
+				}
 				if (!(await turn())) return false;
 			}
 			for (const _ of board.glow(p, w, h)) if (!(await turn())) return false;
