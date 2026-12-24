@@ -3,7 +3,7 @@
 	// stage's pictures do not come: after the wall in its five parts (Stage.svelte's own) the whole building, drawn on and
 	// done, and the neighbourhood under its paper. Always in the page and fetched only where it is seen.
 	import Lines from '../walk/Lines.svelte';
-	import Phrases from './Phrases.svelte';
+	import Phrases from '../Phrases.svelte';
 	import { ALONG, HOUSE, NAMES, TOWN } from './copy.js';
 	import { media } from './pictures.js';
 	import { H, W } from './space.js';

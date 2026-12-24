@@ -1,6 +1,5 @@
 <script lang="ts">
-	// The landing: the walk (E1's copy of drawn-v3's, walk/) — its words, pictures and pencil — and under it what
-	// the programme is and its news, each now opening the site's own pages.
+	// The landing: the walk, and under it what the programme is and its news, each opening the site's own pages.
 	import { page } from '$app/state';
 	import LandAbout from '#lib/gr-cnu/e1-drawn-v2/LandAbout.svelte';
 	import LandNews from '#lib/gr-cnu/e1-drawn-v2/LandNews.svelte';

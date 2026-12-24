@@ -3,8 +3,7 @@
 // tiled ground floor with its barred windows and pipes. Whole ones: the stair tower, the heat pump behind its screen, the sun
 // panels, the wide windows under their long eave, the ramp, the bench and the planted bed the rain sinks into. Measured on
 // the photographs, in their units (space.ts).
-import { add, off, stems, thin, type Plan } from '../poc/land/hand.js';
-import { runs } from './runs.js';
+import { add, off, runs, stems, thin, type Plan } from '../walk/hand.js';
 
 export const WORK: Plan = {
 	gone: [

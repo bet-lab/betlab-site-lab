@@ -1,6 +1,6 @@
 // What the page says. It is told by the pictures, so the words are few; what the works are is E1's own list
 // (../content.ts), put into sentences. A line of short words is written as the phrases it may be broken between
-// (Phrases.svelte).
+// (../Phrases.svelte).
 import { GR } from '../content.js';
 import type { House } from './town.js';
 

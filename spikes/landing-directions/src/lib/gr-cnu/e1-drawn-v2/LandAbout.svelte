@@ -2,20 +2,22 @@
 	// The learning behind the five pictures and the strip that lets a reader visit any one again.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { POSTS } from './content.js';
-	import { own, to, walk } from './site.js';
+	import { to } from './site.js';
 	import { SCENES } from './walk/copy.js';
+	import { media } from './walk/media.js';
 
 	const lessons = [
 		{
-			post: POSTS.find((p) => p.id === 'a03'),
+			photo: media('lesson-thermal.webp'),
+			alt: '두 손에 든 열화상 카메라의 화면. 벽은 따뜻한 주황색, 낡은 창틀은 푸른색으로 비치고 오른쪽 아래 모서리의 틈이 가장 짙은 남색이다. 창밖은 해 진 뒤의 건물이다.',
 			title: '창틀의 온도를 읽습니다',
 			text: '열화상 사진에서 온도 차가 큰 곳을 찾습니다. 그 자리를 단면도에 표시하고 단열재를 어디까지 이어야 할지 그려 봅니다.',
 			path: 'curriculum/',
 			label: '교육과정 살펴보기'
 		},
 		{
-			post: POSTS.find((p) => p.id === 'a05'),
+			photo: media('lesson-model.webp'),
+			alt: '하얀 판지로 만든 열람실 모형을 작은 조명이 옆에서 비춘다. 한 손이 살 간격이 넓은 루버 틀을 끼우고 있고, 촘촘한 루버 뒤 책상에는 가는 그림자가, 넓은 루버 뒤 책상에는 굵은 빛줄기가 떨어진다.',
 			title: '모형으로 볕의 길을 봅니다',
 			text: '열람실 모형에 겨울 볕처럼 낮게 빛을 비춥니다. 루버의 간격을 바꿔 가며 책상 위에 드리우는 그림자를 비교합니다.',
 			path: 'activity/',
@@ -64,8 +66,8 @@
 	<div class="lessons">
 		{#each lessons as lesson (lesson.path)}
 			<a class="lesson" href={to(lesson.path)}>
-				{#if lesson.post && !lost[lesson.path]}
-					<span class="pic"><img src={own(lesson.post.photo)} alt={lesson.post.alt} loading="lazy"
+				{#if !lost[lesson.path]}
+					<span class="pic"><img src={lesson.photo} alt={lesson.alt} loading="lazy"
 						decoding="async" onerror={() => (lost[lesson.path] = true)} /></span>
 				{/if}
 				<h3>{lesson.title}</h3>
@@ -82,7 +84,7 @@
 					<a href="#walk-{i + 1}" onclick={(e) => revisit(e, i + 1)}>
 						{#if !lost[s.field]}
 							<span class="pic">
-								<img src={walk(`p/h${i + 1}a.webp`)} alt="" loading="lazy" decoding="async"
+								<img src={media(`p/h${i + 1}a.webp`)} alt="" loading="lazy" decoding="async"
 									width="1080" height="1350" onerror={() => (lost[s.field] = true)} />
 							</span>
 						{/if}

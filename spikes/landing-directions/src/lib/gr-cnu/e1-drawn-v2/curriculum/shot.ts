@@ -4,7 +4,7 @@
 // (the one building steps apart into two, each gets its paper, and what is there is drawn), and is over at once for a
 // reader who scrolls. Where the title leaves no room for two (`tight`), the one building gets the paper and all of that
 // drawing, and it comes apart into the two when the title has gone.
-import { clamp, smooth } from '../poc/land/timeline.js';
+import { clamp, smooth } from '../walk/timeline.js';
 
 const ORDER = ['first', 'deep', 'both', 'slide', 'one', 'lift', 'last'] as const;
 export type Kind = (typeof ORDER)[number];

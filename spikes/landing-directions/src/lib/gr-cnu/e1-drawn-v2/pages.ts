@@ -61,8 +61,6 @@ export const STAGES: Stage[] = [
 
 export const SYSTEM = {
 	title: same('이수 체계'),
-	lead: '두 전공이 기초에서 시작해 심화를 거쳐, 한 대상지를 두고 함께 하는 종합설계로 모입니다.',
-	pathHead: '두 전공의 길',
 	tracks: [
 		{
 			name: '건축공학전공',
@@ -75,13 +73,7 @@ export const SYSTEM = {
 			cells: ['건축 계획과 도시, 법규와 구조', '친환경 설계와 공간 재생, 도시 설계']
 		}
 	],
-	core: '두 전공이 함께 듣는 코어',
-	capstone: '실제 사업 대상지를 두고, 현장의 실무자와 함께 개선안을 그립니다.',
-	alongHead: '이수하는 동안 함께',
-	along: [
-		{ name: '비교과 프로그램', line: '특강과 답사, 인턴십, 학회 발표가 세 갈래로 이어집니다.', path: 'curriculum/programs/' },
-		{ name: '단계마다 장학', line: '이수한 학점이 단계에 이를 때마다 장학을 받습니다.', path: 'apply/scholarship/' }
-	]
+	core: '두 전공이 함께 듣는 코어'
 };
 
 export const COURSES = {

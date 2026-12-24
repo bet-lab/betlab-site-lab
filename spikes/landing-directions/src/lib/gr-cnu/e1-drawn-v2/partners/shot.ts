@@ -1,7 +1,7 @@
 // The page's time. The stage is pinned while the page scrolls REEL screens under it: before the whole front, up to each of
 // the four in turn, and back, while the evening after the work comes over the wall from where it was being built, as far as
 // the door, and the lamps go on.
-import { clamp, smooth } from '../poc/land/timeline.js';
+import { clamp, smooth } from '../walk/timeline.js';
 
 /** Before everything; on the way to the i-th; before it; on the way back; before the finished building. */
 export type Kind = 'open' | 'go' | 'at' | 'back' | 'last';

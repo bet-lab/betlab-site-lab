@@ -3,7 +3,7 @@
 // foot, the covers over the wells, the paving with its slot drain, the bench round the tree. Fine dots, for what lies in
 // the ground: the pipes down the well, from the wells to the plant room and on to the house. Broken lines: the flue, the
 // gas pipes, the condenser and the meter, the downpipes, the bars, the old platform and step, the clogged grating.
-import { along, line, ring, run, sides, zig, type Pt, type Quad } from '../../about/pencil.js';
+import { along, line, ring, run, sides, zig, type Pt, type Quad } from '../about/pencil.js';
 import { add, all, count, off, stems, thin, ticks, type Plan } from './hand.js';
 import { LANE as BED, PAVING, SLATS } from './traced.js';
 

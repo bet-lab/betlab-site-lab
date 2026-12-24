@@ -1,7 +1,7 @@
 // The tenement. Whole lines: the new windows with their sills, a pair of air grilles for every room, and the one
 // heat pump that serves them all, behind its screen of slats. Broken lines: a condenser and a canopy for every
 // window, the flue that climbs the front, the pipes and the cable strung between them.
-import { line, ring, run, sides, type Pt, type Quad } from '../../about/pencil.js';
+import { line, ring, run, sides, type Pt, type Quad } from '../about/pencil.js';
 import { add, all, box, count, level, off, opening, thin, type Plan } from './hand.js';
 
 /** An air grille: its frame, the inner edge of it and the blades. */

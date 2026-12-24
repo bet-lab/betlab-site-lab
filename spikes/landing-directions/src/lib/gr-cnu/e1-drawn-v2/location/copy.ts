@@ -1,6 +1,6 @@
 // What the page says. The address, the telephone and the school's pages are in ../pages.ts; the walking times are measured
 // along the map's own footways, at 67 m a minute. A line of short words is written as the phrases it may be broken between
-// (../gr/Phrases.svelte).
+// (../Phrases.svelte).
 import { LOCATION } from '../pages.js';
 import type { Way } from './space.js';
 

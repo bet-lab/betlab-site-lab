@@ -1,8 +1,7 @@
 // The sheets over the neighbourhood: one for each of eight buildings that are not mended yet, and on each the work that is its
 // own — windows and walls, sun panels, louvres before the great windows, a roof laid with plants. The ninth, the building the
 // page has just mended, has none. Measured on the photograph of the neighbourhood, in its own units (space.ts).
-import { add, off, stems, thin, type Plan } from '../poc/land/hand.js';
-import { runs } from './runs.js';
+import { add, off, runs, stems, thin, type Plan } from '../walk/hand.js';
 
 export const HOUSES = {
 	health: {

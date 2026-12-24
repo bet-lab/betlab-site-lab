@@ -13,15 +13,15 @@
 	// no more; Still.svelte has the rest.
 	import { tick as settled } from 'svelte';
 	import PartTabs from '../PartTabs.svelte';
-	import Phrases from '../gr/Phrases.svelte';
+	import Phrases from '../Phrases.svelte';
 	import { between, shownBy, type Cam } from '../walk/cam.js';
 	import { keep } from '../walk/keep.js';
 	import Lines from '../walk/Lines.svelte';
 	import { calm, onframe, view } from '../walk/view.svelte.js';
-	import Sheet, { AWAY } from '../poc/land/Sheet.svelte';
-	import { media as land } from '../poc/land/media.js';
-	import { rollAt, thick } from '../poc/land/roll.js';
-	import { clamp, smooth } from '../poc/land/timeline.js';
+	import Sheet, { AWAY } from '../walk/Sheet.svelte';
+	import { media as land } from '../walk/media.js';
+	import { rollAt, thick } from '../walk/roll.js';
+	import { clamp, smooth } from '../walk/timeline.js';
 	import { to } from '../site.js';
 	import { ALT, CORE, LAST, OPEN, ROUNDS, TRACKS } from './copy.js';
 	import { painter } from './paint.js';

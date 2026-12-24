@@ -1,7 +1,7 @@
 <script lang="ts">
 	// On down the same paper: how long the walk is from each gate, whom to call before coming, and where the drawing's map
 	// is from.
-	import Phrases from '../gr/Phrases.svelte';
+	import Phrases from '../Phrases.svelte';
 	import { LOCATION } from '../pages.js';
 	import { BEFORE, CREDIT, WALK } from './copy.js';
 </script>

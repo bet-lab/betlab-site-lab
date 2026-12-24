@@ -2,7 +2,7 @@
 	// The page standing still, for a visitor who asked for less motion, a browser that runs no script, or when the stage's
 	// pictures do not come: after the first screen (Stage.svelte's own) the two sheets as they are drawn, the one they make,
 	// and the building after the work. Always in the page and fetched only where it is seen.
-	import Phrases from '../gr/Phrases.svelte';
+	import Phrases from '../Phrases.svelte';
 	import { to } from '../site.js';
 	import { ALT, CORE, LAST, ROUNDS, TRACKS } from './copy.js';
 	import { media } from './pictures.js';

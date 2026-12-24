@@ -10,12 +10,12 @@
 	// Standing still (`still`: less motion asked for, no script, or the pictures did not come) it is the first screen and
 	// no more; Still.svelte has the rest.
 	import PartTabs from '../PartTabs.svelte';
-	import Phrases from '../gr/Phrases.svelte';
+	import Phrases from '../Phrases.svelte';
 	import { between, type Box, type Cam } from '../walk/cam.js';
 	import { keep } from '../walk/keep.js';
 	import Lines from '../walk/Lines.svelte';
 	import { calm, onframe, view } from '../walk/view.svelte.js';
-	import { clamp, smooth } from '../poc/land/timeline.js';
+	import { clamp, smooth } from '../walk/timeline.js';
 	import { LAST, OPEN, PLACES } from './copy.js';
 	import { painter } from './paint.js';
 	import { album, lies, media, type Cut } from './pictures.js';

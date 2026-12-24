@@ -1,7 +1,7 @@
 // The library. Whole lines: the new window from wall to wall, the upright louvers outside it, the light they let
 // through as it stands on the far wall, the long seat built over the shelves. Broken lines: the blinds that hung in
 // the way, the frames of the old sliding windows, the heater.
-import { atX, line, ring, run, sides, type Pt, type Quad } from '../../about/pencil.js';
+import { atX, line, ring, run, sides, type Pt, type Quad } from '../about/pencil.js';
 import { add, all, off, thin, type Plan } from './hand.js';
 
 const HEAD: [Pt, Pt] = [[500, 187.4], [1360, 44.7]];

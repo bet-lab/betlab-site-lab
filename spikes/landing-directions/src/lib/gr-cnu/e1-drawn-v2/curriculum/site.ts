@@ -2,8 +2,7 @@
 // street. Broken lines: the pickets and the gate, the slab over the door, the slide on its mat, the rusty stair. New: a veranda
 // with a balcony over it, a ramp and a light stair, a house to play in with sand round it, a garden, a bench along the street.
 // Measured on the two photographs, in their units (space.ts).
-import { add, off, stems, thin, type Plan } from '../poc/land/hand.js';
-import { runs } from '../gr/runs.js';
+import { add, off, runs, stems, thin, type Plan } from '../walk/hand.js';
 
 export const BASE: Plan = {
 	gone: [],

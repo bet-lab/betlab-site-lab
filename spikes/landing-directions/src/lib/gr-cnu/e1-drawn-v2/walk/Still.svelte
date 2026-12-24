@@ -1,16 +1,18 @@
 <script lang="ts">
 	// The walk standing still: for a visitor who asked for less motion, or when its pictures do not
 	// come. The window and its drawing open it; the five buildings stand one under another, each as it
-	// is with the sheet laid over it beside the building as it stands after the work, with the problem
-	// and how it changes; then the whole neighbourhood the same way, under the window's drawing and
-	// after the work; the window at dusk carries the name. A picture that does not arrive leaves its
-	// words on the ground.
+	// is with the tracing paper over it and the drawing done, beside the building as it stands after the
+	// work, with the problem and how it changes; then the whole neighbourhood the same way, the five
+	// mended and the other houses drawn, beside all of it after the work; the window at dusk, its paper
+	// taken down, carries the name on the wall. A picture that does not arrive leaves its words on the
+	// ground.
 	import { MediaQuery } from 'svelte/reactivity';
 	import Lines from './Lines.svelte';
 	import Sheet from './Sheet.svelte';
 	import { AFTER, DUSK_ALT, OPENING, REVEAL, SCENES, SITE } from './copy.js';
-	import { TALL, WIDE, cover, region, still, toSpace, type Rect } from './media.js';
-	import { FIELDS, PLAN } from './sketch.js';
+	import { CROP, TALL, W, WIDE, cover, holds, media, region, still, toSpace } from './media.js';
+	import { REST } from './rest.js';
+	import { SHEETS } from './sheets.js';
 	import { FX, STILLS } from './timeline.js';
 
 	const at = (name: (typeof STILLS)[number]) => STILLS.indexOf(name);
@@ -18,11 +20,11 @@
 	const END = at('k0d');
 	const BEFORE = ['h1b', 'h2b', 'h3b', 'h4b', 'h5b'].map((n) => at(n as (typeof STILLS)[number]));
 	const DONE = ['h1a', 'h2a', 'h3a', 'h4a', 'h5a'].map((n) => at(n as (typeof STILLS)[number]));
-	/** The whole neighbourhood at dusk, as it is and after the work. */
+	/** The whole neighbourhood at dusk, with the five mended and with all of it mended. */
 	const NOW = at('k6');
 	const NEXT = at('k6f');
-	/** The tracing paper in the studio window, in the window picture's units. */
-	const PAPER: Rect = { x: 528, y: 158, w: 584, h: 442 };
+	/** Where the hillside's drawings lie on the window: they are drawn in the near picture's units, and that picture is the window's own crop. */
+	const GLASS = { x: CROP.x, y: CROP.y, k: CROP.w / W };
 
 	/** The cuts that did not come, by shape: `d3` is the wide cut of still 3, `p3` its upright one. */
 	let failed = $state<Record<string, boolean>>({});
@@ -39,8 +41,6 @@
 	);
 	let openW = $state(1440);
 	let openH = $state(900);
-	let endW = $state(1440);
-	let endH = $state(900);
 	let frameW = $state(720);
 
 	const cut = $derived(tall ? TALL : WIDE);
@@ -48,16 +48,8 @@
 	 * The part of a still a place shows, in its space's units: the whole screen on a wide one, a box
 	 * of the upright cut's shape on top of the place on an upright one.
 	 */
-	const shownOf = (i: number, w: number, h: number) => toSpace(i, cover(cut, i, w, tall ? w * 1.25 : h, FX[i]));
-	const openPart = $derived(shownOf(FIRST, openW, openH));
-	const endPart = $derived(shownOf(END, endW, endH));
-	/** Where the paper lies on the dusk window, for the name: as a share of the place. */
-	const paper = $derived({
-		x: ((PAPER.x - endPart.x) / endPart.w) * 100,
-		y: ((PAPER.y - endPart.y) / endPart.h) * 100,
-		w: (PAPER.w / endPart.w) * 100,
-		h: (PAPER.h / endPart.h) * 100
-	});
+	const shownOf = (i: number, w: number, h: number) => toSpace(i, cover(cut, i, w, h, holds(cut, i, w, h)));
+	const openPart = $derived(shownOf(FIRST, openW, tall ? openW * 1.25 : openH));
 </script>
 
 {#snippet picture(i: number, alt: string)}
@@ -73,7 +65,7 @@
 <section class="still" aria-label="설계실 창에서 동네까지">
 	<div class="place first" class:lost={lost[FIRST]} bind:clientWidth={openW} bind:clientHeight={openH}>
 		{@render picture(FIRST, OPENING.alt)}
-		{#if !lost[FIRST]}<Sheet sheet={PLAN} still part={openPart} px={openW} />{/if}
+		{#if !lost[FIRST]}<Sheet plan={SHEETS[0]} at={GLASS} still part={openPart} px={openW} />{/if}
 		<div class="shade" aria-hidden="true"></div>
 		<div class="words wall">
 			<h1 class="hero"><Lines lines={OPENING.title} /></h1>
@@ -88,7 +80,8 @@
 						<div class="frame" bind:clientWidth={frameW}>
 							{@render picture(BEFORE[k], s.alt)}
 							{#if !lost[BEFORE[k]]}
-								<Sheet sheet={FIELDS[k]} still part={tall ? region(TALL, BEFORE[k]) : region(WIDE, BEFORE[k])} px={frameW} />
+								<div class="film" style:background-image="url({media('trace.webp')})"></div>
+								<Sheet plan={SHEETS[k + 1]} still part={region(cut, BEFORE[k])} px={frameW} />
 							{/if}
 						</div>
 						<div class="frame">{@render picture(DONE[k], s.altAfter)}</div>
@@ -106,7 +99,9 @@
 					<div class="frame">
 						{@render picture(NOW, DUSK_ALT)}
 						{#if !lost[NOW]}
-							<Sheet sheet={PLAN} ink="chalk" still part={toSpace(NOW, region(cut, NOW))} px={frameW} />
+							{#each REST as house, i (i)}
+								<Sheet plan={house} at={GLASS} ink="chalk" still part={toSpace(NOW, region(cut, NOW))} px={frameW} />
+							{/each}
 						{/if}
 					</div>
 					<div class="frame">{@render picture(NEXT, AFTER.alt)}</div>
@@ -118,19 +113,10 @@
 			</div>
 		</li>
 	</ol>
-	<div
-		class="place last"
-		class:lost={lost[END]}
-		bind:clientWidth={endW}
-		bind:clientHeight={endH}
-		style:--px="{paper.x}%"
-		style:--py="{paper.y}%"
-		style:--pw="{paper.w}%"
-		style:--ph="{paper.h}%"
-	>
+	<div class="place last" class:lost={lost[END]}>
 		{@render picture(END, REVEAL.alt)}
-		{#if !lost[END]}<Sheet sheet={PLAN} ink="chalk" still quiet={tall ? 1 : 0.38} part={endPart} px={endW} />{/if}
-		<div class="words paper" class:lost={lost[END]}>
+		<div class="shade" aria-hidden="true"></div>
+		<div class="words wall">
 			<p class="kicker">{REVEAL.lead}</p>
 			<h2 class="big"><Lines lines={REVEAL.title} /></h2>
 			<p class="mark">
@@ -165,9 +151,6 @@
 	.pic.hold-left {
 		object-position: 0% 50%;
 	}
-	.last .pic.d {
-		object-position: 30% 50%;
-	}
 	.pic.p {
 		display: none;
 	}
@@ -179,21 +162,6 @@
 		left: var(--pad);
 		top: calc(var(--head-h) + 15svh);
 		width: min(440px, calc(max(30.1vw, 53.6svh) - var(--pad) - 32px));
-	}
-	.words.paper {
-		--sheet-left: min(calc(var(--px) + var(--pw) * 0.1), 100% - 300px - var(--pad));
-		left: var(--sheet-left);
-		top: calc(var(--py) + var(--ph) * 0.5);
-		width: min(calc(var(--pw) * 0.8), 100% - var(--sheet-left) - var(--pad));
-		transform: translateY(-50%);
-		text-shadow: 0 1px 2px rgb(5 9 14 / 0.35), 0 1px 18px rgb(5 9 14 / 0.5);
-	}
-	/* no picture: the name on the ground, where the paper would be on a wide screen */
-	.words.paper.lost {
-		left: var(--pad);
-		top: 50%;
-		width: auto;
-		right: var(--pad);
 	}
 	.hero {
 		font-size: var(--fs-hero);
@@ -220,7 +188,7 @@
 	.kicker {
 		margin-bottom: 16px;
 		line-height: 1.5;
-		color: rgb(238 240 242 / 0.88);
+		color: rgb(238 240 242 / 0.94);
 	}
 	.mark {
 		margin-top: 28px;
@@ -235,7 +203,6 @@
 	}
 	.house {
 		font-size: var(--fs-small);
-		color: var(--ink-2);
 	}
 	.list {
 		box-sizing: border-box;
@@ -269,6 +236,13 @@
 		background: #16202c;
 		overflow: hidden;
 	}
+	/* the tracing paper over the building as it is */
+	.film {
+		position: absolute;
+		inset: 0;
+		background: #f1eee6 0 0 / 384px;
+		opacity: 0.7;
+	}
 	.change {
 		margin-top: 20px;
 		line-height: 1.62;
@@ -278,8 +252,8 @@
 	.shade {
 		display: none;
 	}
-	/* A low wide screen: the wall is too narrow for the opening's lines, so they stand at the top left
-	   on a shade that falls off toward the window, smaller, as on the walk. */
+	/* A low wide screen: the wall is too narrow for its words, so they stand at the top left on a shade
+	   that falls off toward the window, smaller, as on the walk. */
 	@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
 		.shade {
 			display: block;
@@ -294,10 +268,20 @@
 		.hero {
 			font-size: 24px;
 		}
+		.big {
+			font-size: 20px;
+		}
 		.lead {
 			margin-top: 8px;
 			font-size: 13px;
 			line-height: 1.55;
+		}
+		.kicker {
+			margin-bottom: 8px;
+			font-size: 13px;
+		}
+		.mark {
+			margin-top: 12px;
 		}
 	}
 	@media (max-width: 1100px) {
@@ -336,8 +320,7 @@
 			aspect-ratio: 4 / 5;
 		}
 		.words,
-		.words.wall,
-		.words.paper {
+		.words.wall {
 			position: static;
 			width: auto;
 			transform: none;

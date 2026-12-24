@@ -1,6 +1,6 @@
 <script lang="ts">
 	// What is said before the building: the floor, the office, the address and the way there.
-	import Phrases from '../gr/Phrases.svelte';
+	import Phrases from '../Phrases.svelte';
 	import { LOCATION } from '../pages.js';
 	import { PLACE } from './copy.js';
 </script>

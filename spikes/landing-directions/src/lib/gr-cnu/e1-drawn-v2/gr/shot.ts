@@ -2,7 +2,7 @@
 // building, the sheet of tracing paper over it and off it again, out over the neighbourhood, and the sheet over that.
 // Everything on the stage is a function of one number, 0 – 1 — except the wall's own opening, which plays by the clock
 // once its pictures have come, and is over at once for a reader who scrolls.
-import { clamp, smooth } from '../poc/land/timeline.js';
+import { clamp, smooth } from '../walk/timeline.js';
 
 export type Kind = 'wall' | 'back' | 'house' | 'stand' | 'far' | 'town' | 'rest';
 /** `len` is in screens of scrolling. */

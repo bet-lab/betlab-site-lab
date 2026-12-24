@@ -1,6 +1,6 @@
 // What the page says: the two majors, their two rounds of courses, the core and the design studio are the site's own
 // (../pages.ts), told by the building. A line of short words is written as the phrases it may be broken between
-// (../gr/Phrases.svelte).
+// (../Phrases.svelte).
 import { SYSTEM } from '../pages.js';
 
 export const OPEN = {

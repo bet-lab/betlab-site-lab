@@ -1,7 +1,7 @@
 // The roof of the village hall. Whole lines: the solar roof on its steel frame, the benches in its shade, the new
 // railing all round, the beds with their steel edges, the strips of gravel beside them and what grows there. Broken
 // lines: the water tank on its blocks with its hose, the blocked drain, the places where the water stood.
-import { along, line, ring, run, type Pt } from '../../about/pencil.js';
+import { along, line, ring, run, type Pt } from '../about/pencil.js';
 import { add, all, behind, off, stems, thin, type Plan } from './hand.js';
 import { BACK as BED_BEHIND, FRONT as BED_IN_FRONT, LEFT as BED_LEFT } from './traced.js';
 

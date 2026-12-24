@@ -2,8 +2,7 @@
 // the rail before them, the pipes, the two condensers, the water tank. New: windows down to the floor in a wrapped wall, a
 // blind outside each, a grille of fresh air for every room, ten sun panels, the heat pump behind its louvres.
 // Measured on the two photographs, in their units (space.ts).
-import { add, off, thin, type Plan } from '../poc/land/hand.js';
-import { runs } from '../gr/runs.js';
+import { add, off, runs, thin, type Plan } from '../walk/hand.js';
 
 export const BASE: Plan = {
 	gone: [],

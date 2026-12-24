@@ -4,11 +4,11 @@
 	// (kind, title, date).
 	// The walk's news, each row now opening its own page.
 	import { NEWS } from './walk/copy.js';
-	import { NOTICES, STORIES } from './content.js';
+	import { NOTICES, STORIES, type Story } from './content.js';
 	import { iso, own, to, walk } from './site.js';
 
-	/** Another cut of a story's photo for this small row, by the story. */
-	let { thumbs = {} }: { thumbs?: Record<string, string> } = $props();
+	/** A story's photo. The section drawing is cut closer: a row this small does not show the whole of it. */
+	const photo = (s: Story) => (s.id === 'section-first' ? walk('n1.webp') : s.photo.from === 'walk' ? walk(s.photo.name) : own(s.photo.name));
 
 	/** A photo that did not come: its story stands as words. */
 	let lost = $state<Record<string, boolean>>({});
@@ -26,7 +26,7 @@
 							{#if !lost[s.id]}
 								<span class="pic"
 									><img
-										src={thumbs[s.id] ?? (s.photo.from === 'walk' ? walk(s.photo.name) : own(s.photo.name))}
+										src={photo(s)}
 										alt={s.alt}
 										loading="lazy"
 										decoding="async"
@@ -181,20 +181,15 @@
 		font-weight: var(--fw-item);
 		line-height: 1.5;
 	}
-	.more {
-		display: inline-block;
-		margin-top: 16px;
+	.news .more {
 		padding: 6px 0;
-		font-size: var(--fs-small);
-		font-weight: var(--fw-ui);
 	}
 	.news :global(.under:hover) {
 		text-decoration-color: var(--lamp-deep);
 	}
 	@media (pointer: coarse) {
-		.more {
+		.news .more {
 			padding: 12px 0;
-			margin-top: 8px;
 		}
 	}
 	@media (max-width: 720px) {

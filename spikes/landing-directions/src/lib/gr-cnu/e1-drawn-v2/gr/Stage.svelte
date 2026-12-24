@@ -20,11 +20,11 @@
 	import { keep } from '../walk/keep.js';
 	import { between, shownBy, type Cam } from '../walk/cam.js';
 	import { calm, onframe, view } from '../walk/view.svelte.js';
-	import Sheet, { AWAY } from '../poc/land/Sheet.svelte';
-	import { media as land } from '../poc/land/media.js';
-	import { leftOf, rightOf, rollAt, thick } from '../poc/land/roll.js';
-	import { clamp, sheetAt, smooth } from '../poc/land/timeline.js';
-	import Phrases from './Phrases.svelte';
+	import Sheet, { AWAY } from '../walk/Sheet.svelte';
+	import { media as land } from '../walk/media.js';
+	import { leftOf, rightOf, rollAt, thick } from '../walk/roll.js';
+	import { clamp, sheetAt, smooth } from '../walk/timeline.js';
+	import Phrases from '../Phrases.svelte';
 	import { ALONG, HOUSE, NAMES, OPEN, ROUND, TOWN, WORKS } from './copy.js';
 	import { painter, type Piece, type Pt } from './paint.js';
 	import { STRIP, TOWN as FAROFF, album, media, type Cut, type Look } from './pictures.js';

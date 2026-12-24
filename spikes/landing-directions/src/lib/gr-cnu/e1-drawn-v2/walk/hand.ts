@@ -1,6 +1,6 @@
-// What the five sheets share: the few shapes a hand draws again and again on a building, on top of the pencil's
-// own moves (../../about/pencil.ts). Units are the photographs' own: 1360 × 765.
-import { along, atX, line, run, sides, type Pt, type Quad, type Stroke as Drawn } from '../../about/pencil.js';
+// What the drawings share, on the landing and on the pages under it: the few shapes a hand draws again and again on a
+// building, on top of the pencil's own moves (../about/pencil.ts). Units are the photographs' own.
+import { along, atX, line, run, sides, type Pt, type Quad, type Stroke as Drawn } from '../about/pencil.js';
 
 /** A stroke of the pencil. `fine`: dots, for what lies in the ground and cannot be seen. `thin`: a lighter hand, for
  *  what repeats (the bars of a railing, the seams of a roof, the blades of a grille). */
@@ -54,6 +54,23 @@ export const ticks = (packed: string): string =>
 		.map((s) => {
 			const [x, y, a, b] = s.split(' ').map(Number);
 			return line([x / 10, y / 10], [(x + a) / 10, (y + b) / 10]);
+		})
+		.join(' ');
+
+/** Strokes of straight pieces, packed the same way: a start, then each point as the way from the one before. */
+export const runs = (packed: string): string =>
+	packed
+		.split(',')
+		.map((s) => {
+			const v = s.split(' ').map(Number);
+			let [x, y] = v;
+			let d = `M${x / 10} ${y / 10}`;
+			for (let i = 2; i + 1 < v.length; i += 2) {
+				x += v[i];
+				y += v[i + 1];
+				d += ` L${x / 10} ${y / 10}`;
+			}
+			return d;
 		})
 		.join(' ');
 

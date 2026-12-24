@@ -1,11 +1,10 @@
-// The whole site in one frame: its addresses, its menus and where its pictures are. The landing is the
-// walk, E1's own copy of drawn-v3's (walk/), read here too so the landing and the pages stay one text;
-// every other page is this study's own. Addresses are built from the study's root, so a page can be served under
-// any base path.
+// The whole site in one frame: its addresses, its menus and where its pictures are. The landing is the walk (walk/),
+// whose words and pictures are read here too, so the landing and the pages stay one text. Addresses are built from the
+// study's root, so a page can be served under any base path.
 import { asset, resolve } from '$app/paths';
 
 export { SITE } from './walk/copy.js';
-import { OWN } from './walk/media.js';
+import { media } from './walk/media.js';
 
 export const ROOT = '/sites/gr-cnu/e1-drawn-v2/';
 
@@ -23,10 +22,7 @@ export const pathOf = (pathname: string) => {
 };
 
 /** The pictures of the walk (the five buildings, the window, the neighbourhood). */
-export const walk = (name: string) =>
-	file(OWN.test(name) ? `/sites/gr-cnu/e1-drawn/media/walk/${name}` : `/sites/gr-cnu/drawn/media/${name}`);
-/** The film of the one building being worked on, frame by frame. */
-export const film = (name: string) => file(`/sites/gr-cnu/film/media/${name}`);
+export const walk = media;
 /** This study's own pictures: the news, the activity feed. */
 export const own = (name: string) => file(`/sites/gr-cnu/e1-drawn/media/${name}`);
 

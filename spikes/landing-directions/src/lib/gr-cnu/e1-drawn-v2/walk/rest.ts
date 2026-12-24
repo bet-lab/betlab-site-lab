@@ -1,7 +1,7 @@
 // The rest of the neighbourhood: the houses the walk did not stop at, one after another, on the picture of the
 // whole hillside at dusk — from the roofs in front up the left side, over the hill and down to the right. Each has
 // its lines and the shape it takes up in the picture: inside that shape it is mended once it is drawn.
-import type { Pt } from '../../about/pencil.js';
+import type { Pt } from '../about/pencil.js';
 import type { Plan } from './hand.js';
 import { brick, far, front, hill, tenement, terrace, tiled } from './s0.js';
 import { clamp, smooth } from './timeline.js';

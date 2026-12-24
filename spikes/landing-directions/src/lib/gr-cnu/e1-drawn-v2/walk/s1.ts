@@ -2,7 +2,7 @@
 // from the eaves to the ground, the deep new windows with the insulation in their reveals, the open railing on a
 // slab that is wrapped too. Broken lines: the condenser, the concrete balusters and their pier, the barred window,
 // the awning, the walled-up opening and the pipes on the roof and down the side.
-import { along, atX, line, ring, run, sides, zig, type Pt, type Quad } from '../../about/pencil.js';
+import { along, atX, line, ring, run, sides, zig, type Pt, type Quad } from '../about/pencil.js';
 import { add, all, box, count, off, opening, rails, thin, type Plan } from './hand.js';
 
 const DOOR: Quad = [[726, 334.5], [964.4, 340.1], [965.1, 507.1], [726.5, 507.7]];

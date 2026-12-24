@@ -2,7 +2,7 @@
 	// The end of the page: the street before the mended building, on from the foot of the stage's last view and into the
 	// evening, and on it what goes along with the courses. Without the stage's last view (`end`) the words stand on the
 	// page's own ground.
-	import Phrases from '../gr/Phrases.svelte';
+	import Phrases from '../Phrases.svelte';
 	import { to } from '../site.js';
 	import { ALONG } from './copy.js';
 	import { media, type End } from './pictures.js';

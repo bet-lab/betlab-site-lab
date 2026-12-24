@@ -2,7 +2,7 @@
 	// The page standing still, for a visitor who asked for less motion, a browser that runs no script, or when the stage's
 	// pictures do not come: after the first screen (Stage.svelte's own) the four of them from nearby, and the same front on
 	// the evening after the work. Always in the page and fetched only where it is seen.
-	import Phrases from '../gr/Phrases.svelte';
+	import Phrases from '../Phrases.svelte';
 	import { LAST, PLACES } from './copy.js';
 	import { media } from './pictures.js';
 	import { WHO } from './space.js';

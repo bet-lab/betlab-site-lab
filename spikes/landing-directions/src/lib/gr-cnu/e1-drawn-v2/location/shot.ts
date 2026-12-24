@@ -1,6 +1,6 @@
 // The page's time. The stage is pinned while the page scrolls REEL screens under it: the whole campus on the desk, down to
 // the one building, and before it, where the floor the school is on is coloured in.
-import { clamp, smooth } from '../poc/land/timeline.js';
+import { clamp, smooth } from '../walk/timeline.js';
 
 /** Before the whole sheet; on the way down; before the building. */
 export type Kind = 'open' | 'go' | 'here';

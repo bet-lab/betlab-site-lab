@@ -96,14 +96,14 @@
 		flex-direction: column;
 		gap: 6px;
 	}
-	.sign {
+	.who .sign {
 		align-self: flex-start;
 		margin-top: 18px;
 		padding: 4px 0;
 		text-decoration-color: var(--paper-rule);
 	}
-	.sign:hover,
-	.sign[aria-current] {
+	.who .sign:hover,
+	.who .sign[aria-current] {
 		text-decoration-color: var(--lamp-deep);
 	}
 	li a.under {

@@ -1,6 +1,6 @@
 // What the page says. The kinds of partners and the ways of working with them are the page's own two lists (../pages.ts)
 // told together, each kind with the way it stands closest to; none is named. A line of short words is written as the
-// phrases it may be broken between (../gr/Phrases.svelte).
+// phrases it may be broken between (../Phrases.svelte).
 import { PARTNERS } from '../pages.js';
 import type { Who } from './space.js';
 

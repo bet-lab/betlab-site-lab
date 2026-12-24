@@ -3,7 +3,7 @@
 // with its steps and its lamp. Broken lines: the tanks, the balustrade, the condenser, the drum, the torn sheet.
 // All of it is on the paper at the window; at dusk the houses the walk did not stop at are drawn once more, one by one.
 // Units are the near picture's; the window shows the same hillside smaller, and the sheet is laid on it scaled.
-import { along, atX, line, ring, run, sides, type Pt, type Quad } from '../../about/pencil.js';
+import { along, atX, line, ring, run, sides, type Pt, type Quad } from '../about/pencil.js';
 import { add, all, behind, count, off, opening, thin, upright, type Plan } from './hand.js';
 
 /** Solar panels: the four sides of the array, then the joints between the panels and the line across them. */
