@@ -15,10 +15,12 @@ const file = asset as unknown as (path: string) => string;
 /** The address of a page of the site: '' is the landing, 'news/' the news. */
 export const to = (path = '') => address(`${ROOT}${path}`);
 
-/** The page under the root that an address is, without the root ('news/notices/', ''). */
+/** The page under the root that an address is, without the root ('news/notices/', ''). The news under
+ * `news/poc-d/` is read as the pages it would take the place of, so the head and the menu are theirs. */
 export const pathOf = (pathname: string) => {
 	const at = pathname.indexOf(ROOT);
-	return at < 0 ? '' : decodeURIComponent(pathname.slice(at + ROOT.length));
+	const path = at < 0 ? '' : decodeURIComponent(pathname.slice(at + ROOT.length));
+	return path.replace(/^news\/poc-d\/(activity\/)?/, (_, activity?: string) => activity ?? 'news/');
 };
 
 /** The pictures of the walk (the five buildings, the window, the neighbourhood). */
