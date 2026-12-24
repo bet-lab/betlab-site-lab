@@ -1,12 +1,15 @@
 <script lang="ts">
-	// What else a student needs to know about the courses: which are given this term, and what they count towards.
-	import Phrases from '../Phrases.svelte';
-	import { to } from '../site.js';
-	import { NOTES } from './copy.js';
+	// What else a student needs to know, under the page of the courses or of the work outside them: a word on each of two
+	// things, and where to read on about it.
+	import Phrases from './Phrases.svelte';
+	import { to } from './site.js';
+
+	type Note = { title: string; line: readonly string[]; link: { label: string; path: string } };
+	let { of, label }: { of: readonly Note[]; label: string } = $props();
 </script>
 
-<section class="notes" aria-label="과목 안내">
-	{#each NOTES as n (n.title)}
+<section class="notes" aria-label={label}>
+	{#each of as n (n.title)}
 		<div>
 			<h2>{n.title}</h2>
 			<p><Phrases of={n.line} /></p>
