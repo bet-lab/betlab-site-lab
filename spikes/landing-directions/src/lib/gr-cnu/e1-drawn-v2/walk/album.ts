@@ -2,6 +2,8 @@
 export type Album = {
 	/** The picture, once it has come and can be drawn at once. */
 	get(name: string): HTMLImageElement | undefined;
+	/** Fetch this one now. */
+	ask(name: string): void;
 	/** Fetch the rest of the way. */
 	fill(): void;
 	stop(): void;
@@ -15,11 +17,13 @@ export function fetched(
 ): Album {
 	const here = new Map<string, HTMLImageElement>();
 	const flying = new Set<HTMLImageElement>();
+	const asked = new Set<string>();
 	let stopped = false;
 	let failed = false;
 	const ask = (name: string, urgent: boolean) =>
 		new Promise<void>((next) => {
-			if (stopped || here.has(name)) return next();
+			if (stopped || asked.has(name)) return next();
+			asked.add(name);
 			const img = new Image();
 			img.decoding = 'async';
 			img.fetchPriority = urgent ? 'high' : 'auto';
@@ -44,6 +48,7 @@ export function fetched(
 	let filled = false;
 	return {
 		get: (name) => here.get(name),
+		ask: (name) => void ask(name, true),
 		fill() {
 			if (filled) return;
 			filled = true;
