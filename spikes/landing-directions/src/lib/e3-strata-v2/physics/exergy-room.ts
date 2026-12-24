@@ -203,12 +203,15 @@ type Label = {
 	round?: Record<FrameId, number>;
 	/** what it names has a picture of its own, for which the room does not wait: it does, the kettle's steam */
 	awaits?: true;
-	/** its words are on the sky, which is light in the evening, too */
-	sky?: boolean;
-	/** they lie in this part of the photograph: from, to, and down to */
+	/** its words are on the sky, which is light in the evening, too. Or only its dot is, and its line as far as the window's
+	 *  frame: where that is, across the photograph, and how far down the sky goes */
+	sky?: true | Record<FrameId, Pt>;
+	/** its words lie in this part of the photograph: from, to, and down to */
 	within?: Record<FrameId, [number, number, number]>;
 	/** the place it has where the frame cuts the one above, or its words do not lie `within`, in this frame */
-	or?: Partial<Record<FrameId, Pick<Label, 'at' | 'goes' | 'far' | 'slides' | 'sky'>>>;
+	or?: Partial<Record<FrameId, Pick<Label, 'at' | 'goes' | 'far' | 'sky' | 'least' | 'beside'>>>;
+	/** it is read with the one named before it, and stands on a line with that one, however high its own place is */
+	beside?: true;
 };
 /** the ladder's go here */
 const OFF = 2.86;
@@ -297,21 +300,30 @@ const LABELS: Label[] = [
 		or: { L: { at: { L: [0.2223, 0.836], V: [0, 0] }, goes: 'up', far: { L: 70, V: 0 } } },
 		when: [2.46, OFF]
 	},
-	{ says: { en: 'Room', ko: '방' }, figure: '7%', at: { L: [0.385, 0.17], V: [0.44, 0.14] }, goes: 'on', when: [3.1, PUMP] },
+	{
+		says: { en: 'Room', ko: '방' },
+		figure: '7%',
+		// (on the wall, over the shelf and what stands on it; or under that, where the frame leaves no wall over it)
+		at: { L: [0.345, 0.17], V: [0.385, 0.155] },
+		goes: 'on',
+		within: { L: [0.254, 0.6145, 0.24], V: [0.273, 0.656, 0.2] },
+		or: { L: { at: { L: [0.345, 0.36], V: [0, 0] }, goes: 'on' } },
+		when: [3.1, PUMP]
+	},
 	{
 		says: { en: 'Outside', ko: '바깥' },
 		figure: '0%',
-		at: { L: [0.7025, 0.168], V: [0.862, 0.155] },
+		// (on the sky, between the lamp's cord and the window's frame, level with the room's; or on the wall beside that one, and
+		// a line goes out to the sky)
+		at: { L: [0.7045, 0.17], V: [0.857, 0.155] },
 		goes: 'on',
 		sky: true,
-		// (on the sky, between the window's frame and the lamp's cord; or on the wall, and a line goes out to it)
 		within: { L: [0.659, 0.7501, 0.24], V: [0.7798, 0.9344, 0.2] },
 		or: {
-			L: { at: { L: [0.684, 0.193], V: [0, 0] }, goes: 'left', far: { L: 68, V: 0 }, slides: 0.18, sky: false },
-			V: { at: { L: [0, 0], V: [0.72, 0.155] }, goes: 'left', far: { L: 0, V: 65 }, sky: false }
+			L: { at: { L: [0.684, 0.193], V: [0, 0] }, goes: 'left', far: { L: 68, V: 0 }, sky: { L: [0.659, 0.25], V: [0, 0] }, least: 320, beside: true },
+			V: { at: { L: [0, 0], V: [0.72, 0.172] }, goes: 'left', far: { L: 0, V: 65 }, sky: { L: [0, 0], V: [0.6946, 0.21] }, least: 320, beside: true }
 		},
-		when: [3.15, PUMP],
-		least: 380
+		when: [3.15, PUMP]
 	},
 	{
 		says: { en: 'Kept by a heat pump', ko: '히트펌프가 남기는 쓸모' },
@@ -341,7 +353,8 @@ const NAME = (px: number) => `500 ${px}px ${FACE}`;
 const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
 /** The ink, and what lies softly round it to part it from the picture: dark in the light room; pale in the evening, and by day
  *  on the lamp. */
-const INKS = {
+type Ink = { ink: string; round: string; much: number };
+const INKS: Record<'dark' | 'sky' | 'pale' | 'lamp', Ink> = {
 	dark: { ink: '23, 24, 27', round: '226, 232, 235', much: 0.6 },
 	sky: { ink: '23, 24, 27', round: '226, 232, 235', much: 0.95 },
 	pale: { ink: '246, 241, 234', round: '8, 2, 2', much: 0.85 },
@@ -413,6 +426,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			const or = it.or?.[frame];
 			return or && !(fits(place(s, v), v, sides(v, v)) && inside(place(s, v), v, it)) ? { ...s, it: { ...it, ...or } } : s;
 		});
+		for (const [i, s] of all.entries()) if (s.it.beside) s.down = (place(all[i - 1], v).base - place(s, v).base) / v.dh;
 		// Where another has its place, or the frame would cut it, one on a pipe stands lower on it. This is settled once for a
 		// box, for the whole room in it and for the part seen from near, so that none goes along its pipe while the story is
 		// told. (Where no place will do for both, the whole room is the more important.)
@@ -489,9 +503,9 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 		words ??= set(far);
 		const side = sides(v, far);
 		const at = words.map((s) => place(s, v));
-		const yes = LABELS.map(() => false);
-		for (let i = LABELS.length - 1; i >= 0; i--) {
-			const it = LABELS[i];
+		const yes = words.map(() => false);
+		for (let i = words.length - 1; i >= 0; i--) {
+			const { it } = words[i];
 			if (w < it.when[0] || w >= it.when[1] || v.dw < (it.least ?? 0) || !has(it) || !fits(at[i], v, side, were?.[i])) continue;
 			yes[i] = at.every((o, j) => !yes[j] || clear(at[i], o, were?.[i]));
 		}
@@ -511,25 +525,40 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			const a = much(it, i) * out(p, v);
 			if (a < 0.004) continue;
 			const [dot, reach, say] = [clamp(a * 4), ease(a, 0.1, 0.6), ease(a, 0.4, 1)];
-			const has = INKS[it.sky ? 'sky' : look === 'eve' ? 'pale' : it.round ? 'lamp' : 'dark'];
-			const ink = (much: number) => `rgba(${has.ink}, ${(0.98 * much).toFixed(3)})`;
-			ctx.shadowColor = `rgba(${has.round}, ${(has.much * say).toFixed(3)})`;
+			const has = INKS[it.sky === true ? 'sky' : look === 'eve' ? 'pale' : it.round ? 'lamp' : 'dark'];
+			const take = ({ ink, round, much: soft }: Ink, much: number) => {
+				ctx.fillStyle = ctx.strokeStyle = `rgba(${ink}, ${(0.98 * much).toFixed(3)})`;
+				ctx.shadowColor = `rgba(${round}, ${(soft * say).toFixed(3)})`;
+			};
 			ctx.shadowBlur = 9 * k;
 			if (it.goes !== 'on') {
-				ctx.fillStyle = ink(dot);
+				// (up: along the words, to the top of the name)
+				const [x1, y1] = it.goes === 'up' ? [p.x, p.top] : it.goes === 'over' ? [p.x, p.y - p.far] : [p.x + (it.goes === 'left' ? -1 : 1) * p.far, p.y];
+				const [x2, y2] = [mix(p.x, x1, reach), mix(p.y, y1, reach)];
+				/** the window's frame, and where the sky ends, if its dot may be out there */
+				const [sill, roofs] = typeof it.sky === 'object' ? px(v, it.sky[frame]) : [0, -Infinity];
+				const sky = p.y < roofs;
+				const tip = sky ? INKS.sky : has;
+				take(tip, dot);
 				ctx.beginPath();
 				ctx.arc(p.x, p.y, 2.5, 0, 7);
 				ctx.fill();
-				// (up: along the words, to the top of the name)
-				const [x1, y1] = it.goes === 'up' ? [p.x, p.top] : it.goes === 'over' ? [p.x, p.y - p.far] : [p.x + (it.goes === 'left' ? -1 : 1) * p.far, p.y];
-				ctx.strokeStyle = ink(0.8 * dot);
 				ctx.lineWidth = 1;
+				take(tip, 0.8 * dot);
 				ctx.beginPath();
 				ctx.moveTo(p.x, p.y);
-				ctx.lineTo(mix(p.x, x1, reach), mix(p.y, y1, reach));
+				if (sky) {
+					const x = Math.max(x2, sill);
+					ctx.lineTo(x, p.y);
+					ctx.stroke();
+					take(has, 0.8 * dot);
+					ctx.beginPath();
+					ctx.moveTo(x, p.y);
+				}
+				ctx.lineTo(x2, y2);
 				ctx.stroke();
 			}
-			ctx.fillStyle = ink(say);
+			take(has, say);
 			const right = it.goes === 'left';
 			const middle = it.goes === 'on' || it.goes === 'over';
 			ctx.textAlign = right ? 'right' : middle ? 'center' : 'left';
