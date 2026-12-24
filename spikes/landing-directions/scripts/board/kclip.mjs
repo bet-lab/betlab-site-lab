@@ -1,5 +1,5 @@
 // The recording of a study that the 시안 and 비교 tabs play: its page on a served build, from top to bottom.
-// Every recording has the same times (REC in src/lib/board-v6/strip.ts): still on the first scene, the whole
+// Every recording has the same times (REC in src/lib/board/strip.ts): still on the first scene, the whole
 // scroll, still at the end. So the same moment of two recordings is the same share of both pages, and a scene
 // of the list is found in the recording by its place on the page. The places of the lists are read in a 1440×900
 // window and the recording's is smaller, so it scrolls by the places of the first (pace.mjs).
@@ -55,7 +55,7 @@ function markIn(webm) {
 }
 
 run(async () => {
-	const { REC } = await load('src/lib/board-v6/strip.ts');
+	const { REC } = await load('src/lib/board/strip.ts');
 	const kind = await kindOf(projectId);
 	for (const slug of slugs) await studyOf(projectId, slug); // every slug is on the board
 	const dir = join(out, kind, projectId, 'k', 'media');

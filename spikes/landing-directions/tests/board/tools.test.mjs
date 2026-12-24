@@ -1,13 +1,14 @@
 // What can be tested without a browser: the registration tools (scripts/board/) — the pace a recording scrolls at, the
 // pictures made from it —, the words of 찾기, the days of a round, the studies' names on 참고, the lists of scenes of the
-// 비교 tab, and the layout a page is read in.
+// 비교 tab and what is copied of them, a study in words, and the layout a page is read in; and that CI runs all of the
+// board's tests, and run.mjs only those it is asked for.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { loadTogether } from '../../scripts/board/lib.mjs';
+import { loadTogether, root } from '../../scripts/board/lib.mjs';
 import { paceOf } from '../../scripts/board/pace.mjs';
 import { makeStills } from '../../scripts/board/stills.mjs';
 
@@ -38,7 +39,7 @@ test('pace: the same place of a page in two windows, though its text is longer i
 });
 
 test('찾기: a word with a particle on it, also one of a single letter, and not the words that only look like one', async () => {
-	const [{ ask, entryOf, finds }] = await loadTogether('src/lib/board-v6/find.ts');
+	const [{ ask, entryOf, finds }] = await loadTogether('src/lib/board/find.ts');
 	const found = (q, text) => finds(ask(q), entryOf({ text, names: [] }));
 	for (const [q, text] of [
 		['입자들이', '입자의 흐름'],
@@ -101,7 +102,7 @@ test('names: a reference says the study it was used in by the name of the 시안
 test('scenes: each at the place the board gives it, from the top of the page down, and the one there', async () => {
 	const [boards, { refLength }, { ownScenes, sceneAt, scenesOf, scenesOfAnother }, ...projects] = await loadTogether(
 		'src/lib/board/studies.ts',
-		'src/lib/board-v6/lengths.ts',
+		'src/lib/board/lengths.ts',
 		'src/lib/compare/scenes.ts',
 		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
 	);
@@ -150,8 +151,59 @@ test('scenes: a long stretch without one is found, also in a version that goes t
 	assert.ok(from <= 1.5 && to >= 4 && !others.length, `${from}–${to}, and ${others.length} more`);
 });
 
+test('words: a study in them has all its scenes, as they are copied, any place of its page is read from them, and the files they name are there', async () => {
+	const [boards, { studyMarkdown }, { elementNamed, sceneNamed }, { lengthOf, sceneAt, scenesOf }, { elementsOf, parsePin }, { compareGroups }, ...projects] = await loadTogether(
+		'src/lib/board/studies.ts',
+		'src/lib/board/studyMd.ts',
+		'src/lib/board/named.ts',
+		'src/lib/compare/scenes.ts',
+		'src/lib/board/flow.ts',
+		'src/lib/compare/registry.ts',
+		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
+	);
+	let n = 0;
+	let places = 0;
+	for (const module of projects) {
+		const project = Object.values(module).find((v) => v?.data?.studies);
+		boards.useProject(project, compareGroups[project.id]);
+		for (const { slug } of project.data.studies) {
+			const [head, ...told] = studyMarkdown(slug).split('\n### ');
+			assert.ok(head.includes(`/sites/${project.id}/${slug}/`), slug);
+			const scenes = scenesOf(slug).map((s) => ({ ...sceneNamed(slug, s), id: s.id }));
+			const shown = new Set(scenes.map((s) => s.id));
+			const all = [...scenes, ...elementsOf(slug).filter((e) => !shown.has(e.id)).map(elementNamed)];
+			assert.deepEqual(told.map((x) => x.split('\n')[0]), all.map((x) => `${x.name} ${x.title}`), slug);
+			for (const [i, { name, href, id }] of all.entries()) {
+				const asked = new URLSearchParams(href.slice(1));
+				const [key, value] = asked.has('at') ? ['at', asked.get('at')] : ['sel', asked.get('sel')];
+				assert.ok(told[i].split('\n')[1].startsWith(`\`${key}=${value}\``), `${slug}, ${name}`);
+				if (key === 'sel') assert.equal(boards.elementById.get(value)?.study, slug, name);
+				else {
+					// (as the board reads it, and though it is rounded)
+					const { pos } = parsePin(`${asked.get('s')}@${value}`);
+					assert.equal(sceneAt(slug, Math.min(1, pos / lengthOf(slug)))?.id, id, `${slug}, ${name}`);
+				}
+			}
+			n += all.length;
+			// Any place an address can ask for, read as the text says (the last scene begun by then), is the scene the board has there.
+			const begun = scenes.map((_, i) => Number(/ · (\d+\.\d\d)부터 · /.exec(told[i])?.[1] ?? assert.fail(told[i])));
+			const length = lengthOf(slug);
+			for (let i = 0; i <= length * 100; i++, places++) {
+				const place = i / 100;
+				assert.equal(scenes.findLast((_, k) => begun[k] <= place)?.id, sceneAt(slug, place / length)?.id, `${slug} at ${place}`);
+			}
+			// Every element has its place, and what the text names of the repository is there.
+			for (const e of elementsOf(slug)) assert.ok(told.find((x) => x.startsWith(`${e.handle} `)).includes(` · 자리 ${Math.min(e.at, length).toFixed(2)}(`), e.id);
+			const files = [...head.matchAll(/`((?:src|notes|static)\/[^`]+)`/g)].map((m) => m[1]);
+			assert.deepEqual(files.filter((f) => !fs.existsSync(path.join(root, f))), [], slug);
+			assert.equal(files.some((f) => f.endsWith('/MEDIA.md')), fs.existsSync(path.join(root, `static/${project.kind}/${project.id}/${slug}/MEDIA.md`)), slug);
+		}
+	}
+	assert.ok(n > 700 && places > 50_000, `${n} scenes, ${places} places`);
+});
+
 test('layout: a page is read by the media query of the study it was made from, however far back', async () => {
-	const [boards, { refLength }, { phoneLayout, pinsInDesktopUnits }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/board-v6/lengths.ts', 'src/lib/board-v6/flow.ts');
+	const [boards, { refLength }, { phoneLayout, pinsInDesktopUnits }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/board/lengths.ts', 'src/lib/board/flow.ts');
 	const studies = [{ slug: 'zz' }, { slug: 'zz-v2' }, { slug: 'zz-v3' }, { slug: 'zz-v10' }, { slug: 'other', basis: 'zz-v2' }, { slug: 'other-v2' }, { slug: 'plain' }];
 	boards.useProject({ id: 'test', data: { studies, studyBySlug: new Map(studies.map((s) => [s.slug, s])), rounds: [], boardElements: [], elementById: new Map() } });
 	/** Whether each study shows its phone layout in a window so wide, where only the media queries given hold. */
@@ -170,7 +222,22 @@ test('layout: a page is read by the media query of the study it was made from, h
 	assert.deepEqual(all.filter(pinsInDesktopUnits), ['zz', 'zz-v2', 'other', 'other-v2']);
 });
 
-const without = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0 ? false : 'no ffmpeg here';
+test('CI: each file of these tests is run on every change', () => {
+	const ci = fs.readFileSync(new URL('../../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	const matrix = ci.match(/^ +engine: \[(.+)\]$/m)[1].split(', ');
+	const run = [...ci.matchAll(/^ +- run: pnpm test:board (.+)$/gm)].flatMap(([, names]) => (names === '${{ matrix.engine }}' ? matrix : names.split(' ')));
+	const files = fs.readdirSync(import.meta.dirname).flatMap((f) => f.match(/^(.+)\.test\.mjs$/)?.[1] ?? []);
+	assert.deepEqual(run.sort(), files.sort());
+});
+
+test('run.mjs: a name that is none of these files is refused, and nothing is run', () => {
+	const { status, stderr } = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.mjs'), 'webkitt', 'tools'], { encoding: 'utf8', env: { ...process.env, BOARD_BUILD: 'none' } });
+	assert.equal(status, 2);
+	assert.match(stderr, /^no such tests: webkitt /);
+});
+
+// (skipped on a machine without it, but never in CI)
+const without = process.env.CI || (spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0) ? false : 'no ffmpeg here';
 test('stills: each of the twelve pictures is the middle of its part of the recording', { skip: without }, async () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-stills-'));
 	try {
@@ -186,7 +253,8 @@ test('stills: each of the twelve pictures is the middle of its part of the recor
 			assert.equal(shown.length, 12);
 			// (a picture's black is 0 and its white 255, a video's 16 and 235)
 			const times = [...shown].map((v) => (v * 219) / 255 / 18);
-			times.forEach((t, i) => assert.ok(Math.abs(t - (i + 0.5)) < 0.16, `${strip}, picture ${i + 1}: ${t.toFixed(2)} s`));
+			// (the last frame before the middle, which is the fifth of its second; the next would be the middle's own)
+			times.forEach((t, i) => assert.ok(Math.abs(t - (i + 0.4)) < 0.1, `${strip}, picture ${i + 1}: ${t.toFixed(2)} s`));
 		}
 		assert.ok(fs.existsSync(path.join(dir, 'clip.thumb.jpg')));
 		assert.deepEqual(fs.readdirSync(dir).filter((n) => n.startsWith('.')), []);

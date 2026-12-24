@@ -22,7 +22,7 @@ const call = promisify(execFile);
 
 /** Makes the pictures of one recording (its poster, <slug>.jpg, beside it) in the folder `to`. Gives its length in seconds. */
 export async function makeStills(clip, to) {
-	const { FRAMES } = await load('src/lib/board-v6/strip.ts');
+	const { FRAMES } = await load('src/lib/board/strip.ts');
 	const slug = basename(clip, '.mp4');
 	const { stdout } = await call('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', clip]);
 	const seconds = Number(stdout);

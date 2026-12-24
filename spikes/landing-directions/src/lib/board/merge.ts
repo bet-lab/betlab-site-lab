@@ -36,7 +36,9 @@ const later = (t: string | undefined, saved: ItemState | undefined): boolean =>
  * the verdict) wins over a saved entry whose bucket was chosen before `t` — whatever likes or
  * notes were added since, they are kept and the bucket is the verdict's. A bucket chosen (or
  * cleared) on the board after `t` wins, and so does any bucket chosen on the board over a seed
- * without a time. Times are `Date.prototype.toISOString()` strings, so they compare as text.
+ * without a time. Times are `Date.prototype.toISOString()` strings, so they compare as text; a verdict
+ * of which only the day is known ("2026-12-03") is weighed as of that day's first moment, and gives way
+ * to what was chosen on the board that day.
  */
 export function withSeed(seeded: ItemState | undefined, saved: ItemState | undefined): ItemState {
 	if (seeded && later(seeded.t, saved)) {
@@ -50,6 +52,10 @@ export function withSeed(seeded: ItemState | undefined, saved: ItemState | undef
 	}
 	return { ...seeded, ...saved };
 }
+
+/** Whether the bucket `withSeed` shows is the one given in conversation, not one chosen on the board. */
+export const saidBucket = (seeded: ItemState | undefined, saved: ItemState | undefined): boolean =>
+	seeded?.bucket !== undefined && (later(seeded.t, saved) || (saved?.bt === undefined && saved?.bucket === undefined));
 
 /**
  * The saved entry a change is applied to. An entry saved before `bt` existed gets one now, before

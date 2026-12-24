@@ -6,11 +6,11 @@ declare global {
 		// interface Locals {}
 		// interface PageData {}
 		interface PageState {
-			/** Board v6: this history step opened 스펙 from a card on this tab; going back returns there. */
+			/** The board: this history step opened 스펙 from a card on this tab; going back returns there. */
 			specFrom?: 'studies' | 'compare';
 			/** How many steps back that card is (1 on the card's own step, more after 스펙 ↔ 용어 사전). */
 			specDepth?: number;
-			/** Board v6: this history step is the live view, opened so; going back closes it, forward opens it again. */
+			/** The board: this history step is the live view, opened so; going back closes it, forward opens it again. */
 			viewer?: { startId: string; startAt?: number; autoplay?: boolean; study?: boolean };
 		}
 		// interface Platform {}

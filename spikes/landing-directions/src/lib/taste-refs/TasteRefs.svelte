@@ -20,7 +20,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { BoardStore, LIMIT_MS, SLOW_MS } from '#lib/board/store.svelte.js';
-	import { onePress } from '#lib/board-v6/held.js';
+	import { onePress } from '#lib/board/view/held.js';
 	import { requestKo, type BoardRequest } from '#lib/board/types.js';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
@@ -158,11 +158,11 @@
 		canvases.flatMap((c): DiscardedRow[] => {
 			const whole = tasteTarget({ canvas: c.slug });
 			const rows: DiscardedRow[] = isDropped(whole)
-				? [{ id: whole, title: c.title, sub: `${c.slug} · 캔버스 전체`, at: common.item(whole).bt }]
+				? [{ id: whole, title: c.title, sub: `${c.slug} · 캔버스 전체`, by: common.hands(whole).bucket }]
 				: [];
 			for (const p of c.pieces) {
 				const id = tasteTarget({ canvas: c.slug, piece: p.id });
-				if (isDropped(id)) rows.push({ id, title: p.name, sub: `${c.slug}/${p.id} · ${c.title}`, at: common.item(id).bt });
+				if (isDropped(id)) rows.push({ id, title: p.name, sub: `${c.slug}/${p.id} · ${c.title}`, by: common.hands(id).bucket });
 			}
 			return rows;
 		})

@@ -10,7 +10,7 @@
 //   build/          pages, scripts, styles and every other file of the builds (no pictures or films)
 //   media/          every picture and film (.jpg .jpeg .png .webp .avif .mp4 .webm), the same paths
 //                   as under static/; most are not in git, so this folder is their one copy
-//   serve/          the server (serve.mjs, board-api.mjs) as it is on the remote's main
+//   serve/          the server (serve.mjs, board-api.mjs, who.mjs, words.mjs) as it is on the remote's main
 //   deploys.jsonl   one line per deploy, newest last
 // A server installed by serve/install.sh runs <home>/serve/serve.mjs --root <home>/build
 // --media <home>/media, so a page is looked for in build/ and a picture or film in media/.
@@ -49,7 +49,9 @@ const home = realish(process.env.SPIKE_PREVIEW || path.join(os.homedir(), 'Libra
 /** The file types the server takes from --media folders (serve.mjs MEDIA): they live in <home>/media. */
 const MEDIA = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.mp4', '.webm']);
 const isMedia = (rel) => MEDIA.has(path.extname(rel).toLowerCase());
-const SERVER_FILES = ['serve.mjs', 'board-api.mjs'];
+/** The server's files, in the order they are put there: one that another imports goes before it, so a server started
+ * meanwhile finds it. */
+const SERVER_FILES = ['who.mjs', 'board-api.mjs', 'words.mjs', 'serve.mjs'];
 const RECORDS = path.join(home, 'deploys.jsonl');
 // Every file a deploy has written so far, with its change time right after the write, one line each,
 // from just before its first copy until its record is in: a deploy that stopped half way (killed,

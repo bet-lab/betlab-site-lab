@@ -185,7 +185,7 @@ export function boardTests(engine) {
 			await until('the tile is on screen', () =>
 				tile(page, 'k7-miniature:6').evaluate((t) => {
 					const r = t.getBoundingClientRect();
-					const top = document.querySelector('[data-board-v6] header').getBoundingClientRect().bottom;
+					const top = document.querySelector('[data-board] header').getBoundingClientRect().bottom;
 					return r.top >= top && r.bottom <= innerHeight;
 				})
 			);
@@ -770,14 +770,22 @@ export function boardTests(engine) {
 			const other = await go('?v=library&sel=e1-points:1');
 			await until('the other page saves it', async () => (await noteOf(server, 'e1-points:1')) === 'one');
 			const saves = async (text) => {
-				const answer = other.waitForResponse((r) => isSave(r.request()));
 				await note(other).fill(text);
 				await note(other).blur();
-				await answer;
+				// (finished on the page, not only answered: what is typed until then joins the save under way)
+				await until('it is finished there', () => other.evaluate(() => !Object.values(localStorage).some((kept) => kept.includes('"typed":'))));
 			};
 			await saves('');
 			await go('?v=library&sel=e1-points:2', other);
-			for (let i = 0; i < 66; i++) await saves(`${i}`);
+			await saves('more');
+			// More edits than are remembered. (Typed and left as the server has it, one is finished without a save: sixty
+			// that were saved took a slow machine half a minute.)
+			await note(other).evaluate((field) => {
+				for (let i = 0; i < 1000; i++) {
+					field.dispatchEvent(new Event('input', { bubbles: true }));
+					field.dispatchEvent(new FocusEvent('blur'));
+				}
+			});
 			await page.unroute(API);
 			await comeBack();
 			await until('it is gone from the page', async () => (await note(page).inputValue()) === '');

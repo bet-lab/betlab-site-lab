@@ -1,5 +1,5 @@
 // The files the preview server sends: compression, validators and lasting names, and that ranges,
-// borrowed media and the checks on links hold beside them.
+// borrowed media and the checks on links hold beside them; and a board's address answered in words.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -282,6 +282,46 @@ test('다시 짓는 동안에도 온전한 판 하나를 보낸다', async (t) =
 		const settled = await ask(base, '/live.html', { headers: { 'accept-encoding': coding } });
 		assert.equal(undo[coding](settled.body).toString(), fs.readFileSync(file, 'utf8'));
 	}
+});
+
+test('시안을 가리키는 보드의 주소는 쪽을 찾지 않는 이에게 그 시안을 글로 답한다', async (t) => {
+	const words = `# E1 v3 — 시안\n${'장면\n'.repeat(500)}`;
+	const root = folder(t, { 'sites/a/board/index.html': page, 'sites/a/board/text/e1-v3.md': words, 'sites/a/other.md': 'other', 'sites/a/e1-v3/index.html': page, 'sites/a/e1-v3/text/e1-v3.md': 'other' });
+	const base = await serve(t, '--root', root);
+	const BOTH = 'Accept, Accept-Encoding';
+	const browser = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+	const get = (target, accept, headers = {}) => ask(base, target, { headers: { ...(accept ? { accept } : {}), ...headers } });
+	for (const q of ['v=studies&s=e1-v3&at=5.65', 'v=library&sel=e1-v3:5', 'v=library&sel=e1-v3%3A5%2Ce1%3A2', 'v=compare&of=e1-v3,e1']) {
+		// curl; one that says nothing; an agent that would take a page too
+		for (const accept of ['*/*', undefined, 'text/markdown, text/html, */*']) {
+			const r = await get(`/sites/a/board/?${q}`, accept);
+			assert.equal(r.status, 200);
+			assert.equal(r.headers['content-type'], 'text/markdown; charset=utf-8', `${q}, ${accept}`);
+			assert.equal(r.headers.vary, BOTH);
+			assert.equal(r.body.toString(), words);
+		}
+		const r = await get(`/sites/a/board/?${q}`, browser);
+		assert.equal(r.headers['content-type'], 'text/html; charset=utf-8', q);
+		assert.equal(r.headers.vary, BOTH);
+		assert.equal(r.body.toString(), page);
+	}
+
+	// Packed and asked for again like any other text; the words kept by one are not taken for the page by another.
+	const address = '/sites/a/board/?v=studies&s=e1-v3';
+	const packed = await get(address, '*/*', { 'accept-encoding': 'br' });
+	assert.equal(undo.br(packed.body).toString(), words);
+	const kept = { 'accept-encoding': 'br', 'if-none-match': packed.headers.etag };
+	const again = await get(address, '*/*', kept);
+	assert.deepEqual([again.status, again.headers.vary], [304, BOTH]);
+	assert.equal((await get(address, browser, kept)).status, 200);
+
+	// The page, for one that names none, or none there is; and any other page stays what it is.
+	for (const target of ['/sites/a/board/', '/sites/a/board/?v=studies', '/sites/a/board/?s=gone', '/sites/a/board/?s=..%2F..%2Fother', '/sites/a/e1-v3/?s=e1-v3']) {
+		const r = await get(target, '*/*');
+		assert.equal(r.status, 200, target);
+		assert.equal(r.body.toString(), page, target);
+	}
+	assert.equal((await get('/sites/a/board/')).headers.vary, 'Accept-Encoding');
 });
 
 test('스타일 캔버스도 압축하고 304로 답하되 격리를 지킨다', async (t) => {

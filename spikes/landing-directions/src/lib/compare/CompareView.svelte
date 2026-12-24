@@ -15,16 +15,17 @@
 	import X from '@lucide/svelte/icons/x';
 	import { dayKo, familiesOf, pairFor, standing, whole, type Family, type Version } from '#lib/board/families.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
+	import { ROOT } from '#lib/board/data.js';
 	import { project } from '#lib/board/studies.js';
 	import { bucketKo } from '#lib/board/types.js';
-	import { ROOT } from '#lib/board-v2/model.js';
-	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
-	import DroppedLine from '#lib/board-v6/DroppedLine.svelte';
-	import { FRAMES, REC, frameStyle, middleOf } from '#lib/board-v6/strip.js';
+	import { keyBelongsElsewhere } from '#lib/board/view/keys.js';
+	import DroppedLine from '#lib/board/view/DroppedLine.svelte';
+	import { FRAMES, REC, drawn, frameAt, frameStyle, middleOf, scrolledAt, shareOf } from '#lib/board/strip.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import { cn } from '#lib/utils.js';
+	import SceneRows from './SceneRows.svelte';
 	import { sceneAt, scenesOf } from './scenes.js';
 
 	type Props = {
@@ -68,11 +69,6 @@
 	const at = (slug: string) => ats[slug] ?? 0;
 	const here = (slug: string) => (peek >= 0 ? peek : at(slug));
 	const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-	const frameAt = (share: number) => Math.min(FRAMES - 1, Math.floor(clamp(share) * FRAMES));
-
-	/** The recording stands still, then goes through the whole page: a share of the page as one of the recording, and back. */
-	const shareOf = (scrolled: number) => (REC.from + REC.scroll * scrolled) / REC.length;
-	const scrolledAt = (share: number) => clamp((share * REC.length - REC.from) / REC.scroll);
 
 	// ---- the recordings --------------------------------------------------------------------------
 	let playing = $state(false);
@@ -94,23 +90,12 @@
 		if (!v || v.error || playing) return;
 		const to = Math.min(at(slug) * lengthOf(v), lengthOf(v) - 0.05);
 		if (Math.abs(v.currentTime - to) < 0.03) {
-			// The picture follows its time by a frame or so (and by then it may be on its way elsewhere).
+			// (by then it may be on its way elsewhere)
 			if (late[slug]) drawn(v, () => (late[slug] = v.seeking));
 			return;
 		}
 		late[slug] = true;
 		if (!v.seeking) v.currentTime = to;
-	}
-	function drawn(v: HTMLVideoElement, then: () => void) {
-		let done = false;
-		const once = () => {
-			if (done) return;
-			done = true;
-			then();
-		};
-		if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(once);
-		// (no new picture comes for a place it already shows)
-		setTimeout(once, 120);
 	}
 	const hold = (slug: string) => (v: HTMLVideoElement) => {
 		videos.set(slug, v);
@@ -461,25 +446,9 @@
 		<div class="mt-1 grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]">
 			{#each shown as { v } (v.slug)}
 				{@const now = sceneAt(v.slug, scrolledAt(here(v.slug)))?.id}
-				{@const scenes = scenesOf(v.slug)}
 				<div class="@container grid min-w-0 content-start gap-2" data-about={v.slug}>
 					<p class="max-w-[62ch] text-[13px] leading-relaxed text-pretty">{whole(v.line || v.story)}</p>
-					<ol class="gap-x-4 text-[13px] leading-snug @min-[480px]:columns-2">
-						{#each scenes.length ? scenes : v.flow.map((title) => ({ title, id: '', at: -1 })) as s, i (i)}
-							<li class="grid break-inside-avoid grid-cols-[1.75em_minmax(0,1fr)]">
-								<span class={cn('py-[3px] text-xs leading-[18px] tabular-nums', s.id && s.id === now ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{i + 1}</span>
-								{#if s.id}
-									<button
-										type="button"
-										class={cn('rounded-sm py-[3px] text-left leading-[18px] outline-none hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', s.id === now ? 'font-semibold text-foreground' : 'text-muted-foreground')}
-										aria-current={s.id === now ? 'true' : undefined}
-										onclick={() => go([[v.slug, shareOf(s.at)]])}
-										data-scene={s.id}>{whole(s.title)}</button
-									>
-								{:else}<span class="py-[3px] leading-[18px] text-muted-foreground">{whole(s.title)}</span>{/if}
-							</li>
-						{/each}
-					</ol>
+					<SceneRows slug={v.slug} scenes={scenesOf(v.slug)} names={v.flow} {now} ongo={(s) => go([[v.slug, shareOf(s.at)]])} class="@min-[480px]:columns-2" />
 					{#if canFlow(v.slug) || (onspec && canSpec(v.slug))}
 						<div class="-ml-2 flex flex-wrap">
 							{#if canFlow(v.slug)}<Button variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground" onclick={() => onflow(v.slug)} data-flow-study={v.slug}><Waves />흐름 보기</Button>{/if}

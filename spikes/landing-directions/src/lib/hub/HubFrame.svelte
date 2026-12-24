@@ -52,7 +52,7 @@
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { cn } from '#lib/utils.js';
-	import appCss from '#lib/board-v6/app.css?url';
+	import appCss from '#lib/board/view/app.css?url';
 	import { hubTitle } from './registry.js';
 	import Reading from './Reading.svelte';
 	import SaveLine from './SaveLine.svelte';

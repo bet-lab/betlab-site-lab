@@ -34,7 +34,7 @@ const usage = `pnpm board:add <project> <slug> --what '<한 줄>' [<preview addr
   새 시안  --label <E4> --title <이름> --name <영어 이름> --what <무엇인지> · --round <차> · --style <계열, betlab만>
   함께     --made <YYYY-MM-DD> · --out <폴더> · --dry-run`;
 
-const LENGTHS = 'src/lib/board-v6/lengths.ts';
+const LENGTHS = 'src/lib/board/lengths.ts';
 const SCENES = 'src/lib/compare/scenes.ts';
 const STYLES = 'src/lib/board/styles.ts';
 /** A stretch of a page this long with no scene is one the 비교 tab has nothing to say about (board-check.mjs). */

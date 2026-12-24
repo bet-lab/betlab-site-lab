@@ -77,9 +77,9 @@ export async function boardProject(projectId) {
 /** The window the lists' places and lengths are read in, in screens of it (`desk`). */
 export const DESK = { width: 1440, height: 900 };
 
-/** Each study's scroll length in screens (src/lib/board-v6/lengths.ts). */
+/** Each study's scroll length in screens (src/lib/board/lengths.ts). */
 export async function refLengths() {
-	return (await load('src/lib/board-v6/lengths.ts')).refLength;
+	return (await load('src/lib/board/lengths.ts')).refLength;
 }
 
 /** A study of a project's board with its elements and measured length, or a clear error. */

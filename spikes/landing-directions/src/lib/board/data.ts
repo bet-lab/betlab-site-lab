@@ -1,6 +1,6 @@
 // What a board shows for one project: its studies (built routes only) in board order, each original
-// followed directly by its revisions, and the elements joined with their study. One board (the
-// latest, src/lib/board-v6/Board.svelte) takes a project; studies.ts holds the one on screen.
+// followed directly by its revisions, and the elements joined with their study. One board
+// (view/Board.svelte) takes a project; studies.ts holds the one on screen.
 import elsewhere from './elsewhere.json';
 import { originalOf } from './lineage.js';
 import type { TasteStatement } from './taste.js';
@@ -92,6 +92,9 @@ export type BoardProject = {
 	storage: { board: string; basket: string; prefix: string };
 };
 
+/** The project's folder (/<kind>/<project>/) seen from its board. */
+export const ROOT = '../';
+
 /** Routes built under each project, as "<kind>/<project>/<slug>". */
 const built = new Set(
 	Object.keys(import.meta.glob('/src/routes/*/*/*/+page.svelte')).map((p) => p.split('/').slice(3, 6).join('/'))
@@ -100,9 +103,11 @@ const built = new Set(
 /** Pages another branch put on the preview, as long as their route is not here (elsewhere.json): address → the pages below. */
 const served = new Map(Object.entries(elsewhere.pages).filter(([address]) => !built.has(address)));
 
+/** Whether its page is made here (and so its code is in this repository). */
+export const isRouted = (kind: string, project: string, slug: string) => built.has(`${kind}/${project}/${slug}`);
 /** Whether a page exists at /<kind>/<project>/<slug>/, in this build or put there by another branch. */
 export const isBuilt = (kind: string, project: string, slug: string) =>
-	built.has(`${kind}/${project}/${slug}`) || served.has(`${kind}/${project}/${slug}`);
+	isRouted(kind, project, slug) || served.has(`${kind}/${project}/${slug}`);
 
 /** The pages under a study's own (a study built as a whole site), as paths below it: "research", "contact/students"… */
 export function pagesUnder(kind: string, project: string, slug: string): string[] {

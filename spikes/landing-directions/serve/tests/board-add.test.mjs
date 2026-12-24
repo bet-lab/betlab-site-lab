@@ -1,5 +1,5 @@
 // board:add puts a study on its project's board: on a copy of the app, so this checkout's lists stay as they are.
-// The thumbnails and the recording are not taken here; the length is, where there is a browser (not in CI).
+// The thumbnails and the recording are not taken here; the length is, where there is a browser (always in CI).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,7 +16,7 @@ const LISTS = {
 	gr: 'src/lib/gr-cnu/directions.ts',
 	scenes: 'src/lib/compare/scenes.ts',
 	styles: 'src/lib/board/styles.ts',
-	lengths: 'src/lib/board-v6/lengths.ts'
+	lengths: 'src/lib/board/lengths.ts'
 };
 
 /**
@@ -267,7 +267,7 @@ describe('board:add', { concurrency: true }, () => {
 		assert.equal(slugsOf(read(LISTS.gr)).at(-1), 'zz-late');
 	});
 
-	test('길이는 시안마다 재어 적고, 앞 판과 다르면 그렇다고 말한다', { skip: fs.existsSync(chromium.executablePath()) ? false : 'no browser here' }, async (t) => {
+	test('길이는 시안마다 재어 적고, 앞 판과 다르면 그렇다고 말한다', { skip: process.env.CI || fs.existsSync(chromium.executablePath()) ? false : 'no browser here' }, async (t) => {
 		const { dir, read, line, add, onBoard } = copy(t, 'betlab/zz-one-v3', 'betlab/zz-one-v4', 'betlab/zz-one-v5', 'betlab/zz-new');
 		const base = await pages(t, {
 			'/sites/betlab/zz-one-v3/': [4, 5],

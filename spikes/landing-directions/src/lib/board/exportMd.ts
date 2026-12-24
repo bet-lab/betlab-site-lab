@@ -1,28 +1,37 @@
 // The board as Markdown a person (or the assistant in chat) can read: buckets with handles,
-// notes, requests and the taste verdicts.
+// whoever decided and when, notes, requests and the taste verdicts.
 import { saidOf } from './families.js';
-import { boardElements, handleForId, project, studies } from './studies.js';
-import { bucketKo, buckets, requestKo, unsortedKo, type BoardState, type ItemState } from './types.js';
+import { targetLabel } from './flow.js';
+import { byline, once } from './hands.js';
+import { boardElements, project, studies } from './studies.js';
+import { bucketKo, buckets, requestKo, unsortedKo, type BoardState, type Hand, type Hands, type ItemState } from './types.js';
 import { localStamp } from './when.js';
 
 const verdictKo = { yes: '맞음', no: '아님', edit: '고쳐 씀' } as const;
 
 const oneLine = (s: string) => s.replace(/\s*\n\s*/g, ' / ').trim();
 
-function line(handle: string, title: string, it: ItemState): string {
-	const parts = [`- **${handle}** ${title}`];
+/** " [하나 · 12월 9일]" after what they decided, or nothing where it is not known. */
+const by = (hand?: Hand) => (byline(hand) ? ` [${byline(hand)}]` : '');
+
+function line(handle: string, title: string, it: ItemState, hands: Hands): string {
+	const who = once(hands);
+	const parts = [`- **${handle}** ${title}${by(who.bucket)}`];
 	if (it.like) {
-		const r = it.reasons?.length ? `(${it.reasons.join(', ')})` : '';
-		parts.push(`${it.like > 0 ? '좋아요' : '싫어요'}${r}`);
+		// Signed before its reasons, which go on from it. (With no space between them the two brackets are a link.)
+		const signed = by(who.like);
+		const r = it.reasons?.length ? `${signed && ' '}(${it.reasons.join(', ')}${by(who.reasons)})` : '';
+		parts.push(`${it.like > 0 ? '좋아요' : '싫어요'}${signed}${r}`);
 	}
-	if (it.note?.trim()) parts.push(`메모: ${oneLine(it.note)}`);
+	if (it.note?.trim()) parts.push(`메모${by(who.note)}: ${oneLine(it.note)}`);
 	return parts.join(' — ');
 }
 
-export function boardMarkdown(state: BoardState, item: (id: string) => ItemState): string {
+export function boardMarkdown(state: BoardState, item: (id: string) => ItemState, hands: (id: string) => Hands): string {
 	const out: string[] = [];
 	const date = localStamp(new Date()).slice(0, 10);
 	out.push(`# ${project.name} 보드 (${date}, rev ${state.rev})`, '');
+	out.push('[ ] 안은 바로 앞의 것을 정한 사람과 날이다. 없으면 그 줄의 앞에 적힌 사람과 날이 그대로 이어진다(평가의 이유는 사람만 같고 날은 다를 수 있다). 이름 없이 날만 있으면 그것 하나의 날이다. 「대화에서」는 대화에서 정한 것을 옮겨 적은 것이다.', '');
 
 	const section = <T>(
 		title: string,
@@ -40,10 +49,10 @@ export function boardMarkdown(state: BoardState, item: (id: string) => ItemState
 				out.push(rows.map((x) => show(x)[0]).join(', '));
 				for (const x of rows) {
 					const it = item(idOf(x));
-					if (it.like || it.note?.trim()) out.push(line(...show(x), it));
+					if (it.like || it.note?.trim()) out.push(line(...show(x), it, hands(idOf(x))));
 				}
 			} else {
-				for (const x of rows) out.push(line(...show(x), item(idOf(x))));
+				for (const x of rows) out.push(line(...show(x), item(idOf(x)), hands(idOf(x))));
 			}
 			out.push('');
 		}
@@ -65,7 +74,7 @@ export function boardMarkdown(state: BoardState, item: (id: string) => ItemState
 	out.push('## 요청', '');
 	if (state.requests.length === 0) out.push('(없음)');
 	for (const r of state.requests) {
-		const targets = r.targets.map(handleForId).join(', ');
+		const targets = r.targets.map(targetLabel).join(', ');
 		out.push(`- [${requestKo[r.status]}] ${r.id}${targets ? ` (${targets})` : ''}: ${oneLine(r.text)}`);
 		if (r.reply?.trim()) out.push(`  - 답: ${oneLine(r.reply)}`);
 	}

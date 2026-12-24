@@ -2,7 +2,7 @@
 // that opens it, a grid that stays where it is under the hand, and a key held down that counts once.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, sleep, until } from './lib.mjs';
+import { BOARD, harness, sleep, STILL, until } from './lib.mjs';
 
 const REFS = '/sites/betlab/refs/';
 const API = '**/sites/betlab/api/board';
@@ -31,13 +31,28 @@ const clipboard = (page, works = true) =>
 		});
 		if (!works) document.execCommand = () => false;
 	}, works);
-/** Pressed, it copies just this, says so where it is, and nowhere else. */
-async function copies(page, button, text) {
+/** What it copies, pressed. */
+async function copied(page, button) {
 	await page.evaluate(() => (window.copied = undefined));
 	await button.click();
-	assert.equal(await until('something is copied', () => page.evaluate(() => window.copied)), text);
+	return until('something is copied', () => page.evaluate(() => window.copied));
+}
+/** Pressed, it copies just this, says so where it is, and nowhere else. */
+async function copies(page, button, text) {
+	assert.equal(await copied(page, button), text);
 	await page.getByRole('status').filter({ hasText: /^복사했습니다$/ }).first().waitFor({ state: 'attached' });
 	assert.equal(await page.locator('[data-sonner-toast]').count(), 0);
+}
+
+/** The study in the panel in the live view, moved from its top by these keys, each to the place it says (in screens of the layout shown). */
+async function liveAt(page, moves) {
+	await page.locator('[data-flow-study]').click();
+	const head = viewer(page).locator('[data-playhead]');
+	await viewer(page).locator('[data-moment]').waitFor();
+	for (const [key, place] of moves) {
+		await viewer(page).locator('[data-track]').press(key);
+		await until(`it stands at ${place}`, async () => Math.abs(Number(await head.getAttribute('data-pos')) - place) < 0.02);
+	}
 }
 
 /** The columns of the first group's grid, and where a tile is in the window. */
@@ -205,6 +220,39 @@ export function lookTests(engine) {
 			await page.locator('li').getByText('입자 시스템', { exact: true }).first().waitFor();
 		});
 
+		it('용어 사전: a thumbnail is a picture until it is pointed at or has the keyboard, and its recording plays while it does', async ({ context, go, record }) => {
+			const thumbs = (page) => page.getByTitle(/로 가기$/);
+			// A picture that is not on this machine leaves its plate empty, with no sign of a broken one.
+			const bare = await go('?v=terms');
+			await until('no picture is there', async () => (await thumbs(bare).locator('img').count()) === 0);
+			const page = await context.newPage();
+			await page.route('**/specs/media/**/*.jpg', (r) => r.fulfill({ path: STILL }));
+			await go('?v=terms', page);
+			// As many videos as there are thumbnails hold WebKit still for seconds when they go (at a search, or to another tab).
+			assert.ok((await thumbs(page).locator('img').count()) > 100);
+			assert.equal(await thumbs(page).locator('video').count(), 0);
+			const [one, two] = [0, 1].map((i) => thumbs(page).nth(i));
+			for (const thumb of [one, two]) record(new URL(await thumb.locator('img').getAttribute('src'), page.url()).pathname.replace(/jpg$/, 'mp4'));
+			const video = (thumb, ask) => thumb.locator('video').evaluate(ask);
+			await one.hover();
+			await until('it plays', () => video(one, (v) => !v.paused && v.currentTime > 0));
+			await two.focus();
+			await until('the one with the keyboard plays too', () => video(two, (v) => !v.paused && v.currentTime > 0));
+			await page.mouse.move(0, 0);
+			await until('the one that was left is back at its start', () => video(one, (v) => v.paused && v.currentTime === 0));
+			assert.equal(await video(two, (v) => v.paused), false);
+			await two.blur();
+			await until('so is the other', () => video(two, (v) => v.paused && v.currentTime === 0));
+			// One left before its video was there does not begin to play once it is.
+			const left = await thumbs(page).nth(2).evaluate(async (thumb) => {
+				thumb.focus();
+				thumb.blur();
+				await new Promise((done) => setTimeout(done, 200));
+				return thumb.querySelector('video').paused;
+			});
+			assert.equal(left, true);
+		});
+
 		it('찾기: on a phone the field ends with a button that empties it and gives the row back', async ({ go }) => {
 			const page = await go('?v=library');
 			await page.setViewportSize({ width: 390, height: 844 });
@@ -256,7 +304,7 @@ export function lookTests(engine) {
 		});
 
 		// --- A name and its address ---
-		it('복사: a number, a study and a term, each with the address that opens it', async ({ go, context, server }) => {
+		it('복사: a number, a study and a term, each with what it is and the address that opens it', async ({ go, context, server }) => {
 			const page = await context.newPage();
 			await clipboard(page);
 			await go('?v=library&sel=e1-points:2', page);
@@ -264,12 +312,102 @@ export function lookTests(engine) {
 			const chip = page.locator('[data-note-host] [data-handle]');
 			const name = (await chip.innerText()).trim();
 			assert.match(name, /^E1-\d+$/);
-			await copies(page, chip, `${name} — ${board}?v=library&sel=e1-points:2`);
+			const title = await page.locator('[data-note-host] h2').innerText();
+			await copies(page, chip, `${name} ${title} — ${board}?v=library&sel=e1-points:2`);
 			await go('?v=studies&s=e1-points-v2', page);
-			await copies(page, page.locator('[data-study-panel] [data-copy-link]').first(), `E1 v2 점이 하는 일 — ${board}?v=studies&s=e1-points-v2`);
+			await copies(page, page.getByRole('button', { name: /^E1 v2 .* 주소 복사$/ }), `E1 v2 점이 하는 일 — ${board}?v=studies&s=e1-points-v2`);
 			await go('?v=terms', page);
 			await copies(page, page.getByRole('button', { name: /^스크롤리텔링.* 주소 복사$/ }), `스크롤리텔링(Scrollytelling) — ${board}?v=terms&term=scrollytelling`);
 		});
+
+		it('복사: a scene wherever it is listed, by its number or its place, and the address opens the study at it', async ({ go, context, server }) => {
+			const page = await context.newPage();
+			await clipboard(page);
+			const board = server.base + BOARD;
+			await go('?v=studies&s=b3-cinematic-v9', page);
+			const panel = page.locator('[data-study-panel]');
+			// An element of its own, by its number.
+			const element = await copied(page, panel.getByRole('button', { name: 'B3v9-1 주소 복사' }));
+			assert.match(element, /^B3v9-1 \S/);
+			assert.equal(element.split(' — ').at(-1), `${board}?v=library&sel=b3-cinematic-v9:1`);
+			// Another scene, by how far down the page it is.
+			const row = panel.locator('[data-scenes] li').nth(2);
+			const title = await row.locator('[data-scene]').innerText();
+			await row.hover();
+			const scene = await copied(page, row.locator('[data-copy-link]'));
+			const place = /^B3v9@(\d+\.\d\d) /.exec(scene)?.[1];
+			assert.equal(scene, `B3v9@${place} ${title} — ${board}?v=studies&s=b3-cinematic-v9&at=${place}`);
+			// Both are the same on the 비교 tab.
+			await go('?v=compare&of=e1-points-v3,b3-cinematic-v9', page);
+			const beside = page.locator('[data-about="b3-cinematic-v9"] li');
+			for (const line of [element, scene]) {
+				const one = beside.filter({ hasText: line.slice(line.indexOf(' ') + 1, line.lastIndexOf(' — ')) });
+				await one.hover();
+				assert.equal(await copied(page, one.locator('[data-copy-link]')), line);
+			}
+			// Opened, also where the panel is under a press: the recording stands there, and the scene is named.
+			for (const [width, height] of [[1440, 900], [870, 810], [390, 844]]) {
+				const there = await context.newPage();
+				await there.setViewportSize({ width, height });
+				await go(scene.slice(scene.indexOf(BOARD)), there);
+				const shown = there.locator(`${width < 1000 ? '[role="dialog"] ' : ''}[data-scene-shown]`);
+				await until(`it is the scene shown, ${width}`, async () => (await words(shown)) === `B3v9@${place}${title}`.replace(/\s+/g, ''));
+				await until(`its recording stands there, ${width}`, () => there.locator('[data-study-panel] video').evaluate((v) => v.paused && !v.seeking && v.currentTime > 2.5));
+				assert.equal(await at(there, 'at'), place);
+				await there.close();
+			}
+		});
+
+		it('복사: several elements, a line each; and in the live view the moment it stands at', async ({ go, context, server }) => {
+			const page = await context.newPage();
+			await clipboard(page);
+			const board = server.base + BOARD;
+			await go('?v=library&sel=e1-points:2', page);
+			await tile(page, 'e1-points:4').click({ modifiers: ['Shift'] });
+			const lines = (await copied(page, page.getByRole('button', { name: '3개 주소 복사' }))).split('\n');
+			assert.deepEqual(lines.map((l) => l.replace(/ \S.* — /, ' … — ')), [2, 3, 4].map((n) => `E1-${n} … — ${board}?v=library&sel=e1-points:${n}`));
+			await tile(page, 'e1-points:3').dblclick();
+			const moment = viewer(page).locator('[data-moment]');
+			const place = await until('it stands somewhere', async () => /^\d+\.\d\d$/.exec((await moment.innerText()).trim())?.[0]);
+			const title = lines[1].slice(5, lines[1].lastIndexOf(' — '));
+			assert.equal(await copied(page, moment), `E1@${place} ${title} — ${board}?v=studies&s=e1-points&at=${place}`);
+		});
+
+		it(
+			'복사: the place the live view stands at has the name of the scene its address opens at, in a version that goes through the scenes of another too',
+			async ({ go, context }) => {
+				const page = await context.newPage();
+				await clipboard(page);
+				await go('?v=studies&s=b3-cinematic-v9', page);
+				// (its own scene, which the bar marks all the way down, begins further down)
+				await liveAt(page, [['Shift+ArrowRight', 1], ['Shift+ArrowRight', 2]]);
+				const line = await copied(page, viewer(page).locator('[data-moment]'));
+				const [, title] = /^B3v9@2\.00 (.+) — .+\?v=studies&s=b3-cinematic-v9&at=2\.00$/.exec(line) ?? assert.fail(line);
+				await go(line.slice(line.indexOf(BOARD)), page);
+				await until(`it opens at "${title}"`, async () => (await words(page.locator('[data-scene-shown] p'))) === title.replace(/\s+/g, ''));
+			},
+			{ reducedMotion: 'reduce' }
+		);
+
+		it(
+			'복사: from the live view on a phone, the place of the same scene on the desktop page',
+			async ({ go, context }) => {
+				const page = await context.newPage();
+				await clipboard(page);
+				await go('?v=studies&s=e1-points-v3&at=0.50', page);
+				// (the same number is another scene there)
+				await liveAt(page, [['End', 10.87], ['Shift+ArrowLeft', 9.87], ['Shift+ArrowLeft', 8.87]]);
+				const [name, ...title] = (await viewer(page).locator('[data-track] [data-current]').getAttribute('aria-label')).split(' ');
+				assert.equal(name, 'E1v3-7');
+				const line = await copied(page, viewer(page).locator('[data-moment]'));
+				const [, place] = /\?v=studies&s=e1-points-v3&at=(\d+\.\d\d)$/.exec(line) ?? assert.fail(line);
+				assert.ok(line.startsWith(`E1v3@${place} ${title.join(' ')} — `), line);
+				await page.setViewportSize({ width: 1440, height: 900 });
+				await go(line.slice(line.indexOf(BOARD)), page);
+				await until(`it opens at ${name}`, async () => (await page.locator('[data-scene-shown] button').innerText()).trim() === name);
+			},
+			{ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } }
+		);
 
 		it('버린 것: a study has the name of its tab, and no line is cut on a phone', async ({ go, server }) => {
 			for (const id of ['e1-points-v2', 'e2-film', 'r5-emblems-v5', 'e3-strata:1']) await put(server, id, { bucket: 'drop' });
@@ -287,19 +425,17 @@ export function lookTests(engine) {
 			const page = await context.newPage();
 			await clipboard(page);
 			await go('?v=library&sel=e1-points:2', page);
+			const title = await page.locator('[data-note-host] h2').innerText();
 			await tile(page, 'e1-points:2').dblclick();
 			const chip = viewer(page).locator('[data-handle]');
 			const name = (await chip.innerText()).trim();
-			await chip.click();
-			const line = await until('it is copied', () => page.evaluate(() => window.copied));
-			assert.ok(line.startsWith(`${name} — http`));
+			const line = await copied(page, chip);
+			assert.ok(line.startsWith(`${name} ${title} — http`), line);
 			const there = await context.newPage();
 			await go(line.slice(line.indexOf(BOARD)), there);
 			await until('the element is selected there', async () => (await tile(there, 'e1-points:2').getAttribute('aria-selected')) === 'true');
 			await go('?v=triage&sel=e1-points:2', page);
-			await page.evaluate(() => (window.copied = undefined));
-			await page.locator('[data-note-host] [data-handle]').click();
-			assert.equal(await until('it is copied', () => page.evaluate(() => window.copied)), line);
+			assert.equal(await copied(page, page.locator('[data-note-host] [data-handle]')), line);
 		});
 
 		it('복사: a site, an effect and a canvas', async ({ go, context, server }) => {
@@ -381,7 +517,7 @@ export function lookTests(engine) {
 			await page.keyboard.press('3');
 			await page.locator('[data-undo]').waitFor();
 			await sized('요소, one discarded');
-			for (const at of ['?v=studies&s=e2-film', '?v=compare&of=e1-points,e1-points-v3', '?v=specs', '?v=terms', '?v=dropped', '/sites/betlab/taste/']) {
+			for (const at of ['?v=studies&s=e2-film', '?v=studies&s=b3-cinematic-v9&at=1.60', '?v=compare&of=e1-points,e1-points-v3', '?v=specs', '?v=terms', '?v=dropped', '/sites/betlab/taste/']) {
 				await go(at, page);
 				await sized(at);
 			}
@@ -405,7 +541,8 @@ export function lookTests(engine) {
 				page.evaluate(() => {
 					const box = (x) => x.getBoundingClientRect();
 					const seen = (what) => [...document.querySelectorAll(what)].filter((x) => x.checkVisibility());
-					const numbers = seen('[data-tile]').map((t) => [t, t.querySelector('[data-number]'), t.querySelector('[data-noted]')]);
+					// (on the 시안 tab the number is a button of its own, over the tile)
+					const numbers = seen('[data-tile]').map((t) => [t, t.querySelector('[data-number]') ?? t.parentElement.querySelector(':scope > * > [data-copy-link]'), t.querySelector('[data-noted]')]);
 					const rounds = seen('[data-round]').flatMap((r) => (r.querySelector('b') ? [[r, r.querySelector('b + span')]] : []));
 					const wrong = ([place, x, note]) => {
 						if (!x?.textContent.trim() || getComputedStyle(x).fontSize !== '12px') return true;
