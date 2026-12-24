@@ -35,10 +35,7 @@
 </section>
 
 <style>
-	/* (these stand over the shared type, whichever sheet comes last) */
-	h1.h-page:lang(en) {
-		font-size: clamp(38px, 5vw, 76px);
-	}
+	/* (over the shared type, whichever sheet comes last) */
 	p.lead.lead {
 		margin-top: 14px;
 		max-width: 32ch;

@@ -350,7 +350,7 @@
 		height: 100vh;
 		height: 100svh;
 		min-height: 660px;
-		padding: calc(var(--head) + clamp(22px, 5.4svh, 64px)) 0 clamp(20px, 4svh, 48px) var(--pad);
+		padding: var(--title-top) 0 clamp(20px, 4svh, 48px) var(--pad);
 		overflow: hidden;
 		background: var(--bg);
 	}
@@ -489,7 +489,7 @@
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: auto 1fr auto;
 			min-height: 760px;
-			padding: calc(var(--head) + clamp(14px, 2.4svh, 34px)) var(--pad) clamp(14px, 2.4svh, 34px);
+			padding: var(--title-top) var(--pad) clamp(14px, 2.4svh, 34px);
 		}
 		.frame {
 			position: relative;

@@ -554,7 +554,7 @@
 		position: absolute;
 		z-index: 21;
 		left: var(--pad);
-		top: calc(var(--head) + clamp(10px, 2.4svh, 40px));
+		top: var(--title-top);
 		pointer-events: none;
 	}
 	.ink {

@@ -55,7 +55,7 @@
 	}
 	.say {
 		position: absolute;
-		inset: calc(var(--head) + clamp(18px, 3.6cqh, 44px)) var(--pad) auto;
+		inset: var(--title-top) var(--pad) auto;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
@@ -160,7 +160,7 @@
 		.stage {
 			container-type: normal;
 			height: auto;
-			padding: calc(var(--head) + 18px) var(--pad) 44px;
+			padding: var(--title-top) var(--pad) 44px;
 		}
 		.say {
 			position: static;

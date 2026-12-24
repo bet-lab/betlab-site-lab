@@ -61,6 +61,8 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	   and it grows with the window instead of closing the page into a column */
 	--pad: clamp(20px, 4.4vw, 112px);
 	--head: 64px;
+	/* where the title of a page starts: at one height on all of them, so that it stands still from one page to the next */
+	--title-top: calc(var(--head) + clamp(10px, 2.2vw, 32px));
 	/* how high over the end of the stage the words of a place stand (less of it on a low window) */
 	--foot: clamp(36px, calc(16vh - 60px), 9vh);
 	--ease: cubic-bezier(0.22, 0.61, 0.21, 1);
@@ -293,7 +295,7 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 
 /* ---- the opening of a list page ---- */
 .e1v4 .opening {
-	padding-top: calc(var(--head) + clamp(56px, 9vw, 128px));
+	padding-top: var(--title-top);
 	padding-bottom: clamp(36px, 5vw, 64px);
 }
 .e1v4 .opening .lead {

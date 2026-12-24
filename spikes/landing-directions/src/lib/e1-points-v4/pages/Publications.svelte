@@ -321,7 +321,7 @@
 		}
 		.words {
 			position: sticky;
-			top: calc(var(--head) + clamp(56px, 9vw, 128px));
+			top: var(--title-top);
 		}
 		.areas {
 			display: block;
