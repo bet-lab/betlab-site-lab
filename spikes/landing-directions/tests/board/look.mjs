@@ -2,7 +2,7 @@
 // that opens it, a grid that stays where it is under the hand, and a key held down that counts once.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, sleep, STILL, until } from './lib.mjs';
+import { BOARD, harness, sleep, STILL, timedPresses, until } from './lib.mjs';
 
 const REFS = '/sites/betlab/refs/';
 const API = '**/sites/betlab/api/board';
@@ -597,8 +597,9 @@ export function lookTests(engine) {
 
 		it(
 			'요소: where the panel comes with the pick, the one picked stays as high as it was, and a double press opens it',
-			async ({ go }) => {
-				const page = await go('?v=library');
+			async ({ context, go }) => {
+				const { page, pressedAt } = await timedPresses(context);
+				await go('?v=library', page);
 				assert.equal(await page.getByRole('complementary', { name: '고른 요소' }).count(), 0);
 				const id = (await tiles(page))[70];
 				await tile(page, id).evaluate((x) => x.scrollIntoView({ block: 'center' }));
@@ -614,6 +615,7 @@ export function lookTests(engine) {
 				await until('the columns are back', async () => (await columns(page)) === wide);
 				near((await placeOf(page, id)).top, was.top, 'its height as the panel goes');
 				const { left, top } = await placeOf(page, id);
+				await pressedAt(5000);
 				await page.mouse.dblclick(left + 20, top + 20);
 				await viewer(page).waitFor();
 				assert.equal(await at(page, 'sel'), id);

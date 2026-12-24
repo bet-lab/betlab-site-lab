@@ -726,10 +726,10 @@
 	let room = $state(0);
 	const narrow = $derived(room > 0 && room < 1000);
 	/** The press that brought it: the second one of a double press is still for the tile pressed first, whatever has come
-	 * under the hand meanwhile. */
+	 * under the hand meanwhile. (Both by their own times: the page may get to the second one late.) */
 	let came = { id: '', when: 0, x: 0, y: 0 };
 	function onAgain(e: MouseEvent) {
-		if (!came.id || !e.detail || performance.now() - came.when > 600 || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
+		if (!came.id || !e.detail || e.timeStamp - came.when > 600 || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
 		e.preventDefault();
 		e.stopPropagation();
 		if (e.type === 'click' && !viewer) openViewer(came.id);
@@ -755,7 +755,7 @@
 	});
 	function pick(id: string, e: MouseEvent) {
 		const plain = !e.shiftKey && !e.metaKey && !e.ctrlKey && !multi;
-		came = narrow && !phone && !inspecting && plain && e.detail ? { id, when: performance.now(), x: e.clientX, y: e.clientY } : { id: '', when: 0, x: 0, y: 0 };
+		came = narrow && !phone && !inspecting && plain && e.detail ? { id, when: e.timeStamp, x: e.clientX, y: e.clientY } : { id: '', when: 0, x: 0, y: 0 };
 		if (e.shiftKey && anchor) sel = range(anchor, id);
 		else if (e.metaKey || e.ctrlKey || multi) {
 			sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];

@@ -58,6 +58,25 @@ export async function keptTab(context) {
 	};
 }
 
+/**
+ * A page that takes a press for made when the test says (`pressedAt`, in ms of its own clock), however long the machine
+ * takes to bring it there: the two of a double press are as close as they are said to be, also where a second goes by
+ * between them.
+ */
+export async function timedPresses(context) {
+	const page = await context.newPage();
+	await page.addInitScript(() => {
+		const { get } = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp');
+		Object.defineProperty(Event.prototype, 'timeStamp', {
+			configurable: true,
+			get() {
+				return window.pressedAt ?? get.call(this);
+			}
+		});
+	});
+	return { page, pressedAt: (ms) => page.evaluate((ms) => void (window.pressedAt = ms), ms) };
+}
+
 const freePort = () =>
 	new Promise((done, fail) => {
 		const s = net.createServer();
