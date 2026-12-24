@@ -1099,8 +1099,8 @@ export function boardTests(engine) {
 				await page.getByRole('listbox', { name }).first().getByRole('option').first().waitFor();
 				assert.deepEqual(await amiss(page), [], at);
 			}
-			// In the live view: moved by its keys, the slider says what it has come to.
-			await go('?v=library&sel=e1-points:2', page);
+			// In the live view: moved by its keys, the slider says what it has come to (also what the list, narrowed, leaves out).
+			await go('?v=library&q=E1-2', page);
 			await tile(page, 'e1-points:2').dblclick();
 			const says = (what) => until(`the slider is at ${what}`, async () => /^\d+\.\d\d화면, (\S+) \S/.exec((await viewer(page).getByRole('slider').getAttribute('aria-valuetext').catch(() => '')) ?? '')?.[1] === what);
 			await says('E1-2');

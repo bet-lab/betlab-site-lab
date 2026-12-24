@@ -20,7 +20,7 @@
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { cn } from '#lib/utils.js';
 	import type { BoardEl } from '../studies.js';
-	import type { Flow } from '../flow.js';
+	import { currentAt, type Flow } from '../flow.js';
 	import type { Named } from '../named.js';
 
 	type Props = {
@@ -49,8 +49,8 @@
 	let { flow, pos, currentId, playing, speed, inBasket, status, onseek, onband, onplay, onrestart, onspeed, onpin, canPin = true, moment, onbasket }: Props =
 		$props();
 
-	/** The element shown now, by its cell or its chip. */
-	const shown = $derived([...flow.cells.map((c) => c.el), ...flow.chips].find((el) => el && el.id === currentId));
+	/** The element at the position now. (The panel's own, `currentId`, stays another where the list leaves this one out.) */
+	const here = $derived(currentAt(flow, pos));
 
 	const fmt = (x: number) => x.toFixed(2);
 	const fmt1 = (x: number) => x.toFixed(1);
@@ -217,7 +217,7 @@
 				aria-valuemin={0}
 				aria-valuemax={Number(flow.length.toFixed(2))}
 				aria-valuenow={Number(pos.toFixed(2))}
-				aria-valuetext="{fmt(pos)}화면{shown ? `, ${shown.handle} ${shown.title}` : ''}"
+				aria-valuetext="{fmt(pos)}화면{here ? `, ${here.handle} ${here.title}` : ''}"
 				onpointerdown={down}
 				onpointermove={move}
 				onpointerup={up}
