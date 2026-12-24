@@ -39,7 +39,7 @@ export const setType = (face: string, count: number, unit: number, halfWidth: nu
 	const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
 	if (!g) return null;
 	// the block's half width and height, and a canvas that holds it, two of its pixels to one of the page's
-	const wide = band ? Math.min(1.3, halfWidth * 0.44) : Math.min(0.84, halfWidth - 0.1), high = 0.86, z = 2;
+	const wide = band ? Math.min(1.3, halfWidth * 0.44) : Math.min(0.84, halfWidth - (tall ? 0.15 : 0.1)), high = 0.86, z = 2;
 	cv.width = Math.ceil(wide * 2.16 * unit * z);
 	cv.height = Math.ceil(high * 2 * unit * z);
 	const X = (px: number) => px / z / unit - wide * 1.08, Y = (px: number) => high - px / z / unit;

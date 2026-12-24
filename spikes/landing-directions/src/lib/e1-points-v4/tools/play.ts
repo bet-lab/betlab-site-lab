@@ -3,7 +3,7 @@
 import type { FieldSpec, Numbers, Value } from '../dots/field.js';
 import { GRAIN } from '../engine/grain.js';
 import { cycle, days, field, homes, poles, polesAt } from './numbers.js';
-import { common, PLAN, scenes, type SceneId } from './scenes.js';
+import { common, LOOP, PARTS, PLAN, ROW, scenes, shared, STEP, type Part, type SceneId } from './scenes.js';
 import { blank, type Type } from './type.js';
 
 /** how long the dots fly from one tool to the next (s) */
@@ -27,6 +27,7 @@ uniform vec4 uEye;
 uniform vec3 uFrame;
 uniform float uFade;
 ${common}
+${shared.filter((x) => ids.some((id) => id.startsWith(x.of))).map((x) => x.glsl).join('\n')}
 ${ids.map((id) => scenes[id].glsl).join('\n')}
 /** before the first tool: the water alone */
 Dot rest(float a, float b, vec3 r, float t) {
@@ -114,6 +115,8 @@ export type Look = {
 	band?: boolean;
 	/** px over which the dots come out of the dark at the left edge */
 	fade?: number;
+	/** cut close: the scene's own box (scenes.ts) fills this share of the width, and starts this far (px) from the left */
+	close?: { share: number; left: number } | null;
 };
 
 export class Play {
@@ -124,7 +127,11 @@ export class Play {
 	private clock: [number, number] = [0, 0];
 	private flown = 0;
 	private turned = false;
-	private look: Required<Look> = { w: 1, h: 1, band: false, fade: 1 };
+	private look: Required<Look> = { w: 1, h: 1, band: false, fade: 1, close: null };
+	/** how far the page's own scrolling has brought the flight (0 … 1): the dots are never behind it */
+	private reach = 0;
+	private part: number[] = [0, 0, 0, 0];
+	private asked: number[] = [0, 0, 0, 0];
 	private calm = false;
 	private eye = { x: 0, y: 0, tx: 0, ty: 0 };
 	private ask = { x: 0.3, y: 0.5, tx: 0.3, ty: 0.5, on: 0, want: 0 };
@@ -188,18 +195,51 @@ export class Play {
 		this.clock = [this.clock[1], 0];
 	}
 
+	/** How far the reader's scrolling has come toward the tool that was asked for last. */
+	hurry(reach: number) {
+		this.reach = reach;
+	}
+
+	/** Of the small loop: the places the text speaks of. */
+	light(parts: readonly Part[]) {
+		this.asked = PARTS.map((x) => (parts.includes(x) ? 1 : 0));
+	}
+
+	/** Which of its five steps `enex-analysis-engine` is at. */
+	get stage() {
+		return Math.min(4, Math.floor((this.clock[1] % LOOP) / STEP));
+	}
+	/** Where its row of five stands (px): the middle of each, the row's foot, and the foot of the ball over it. */
+	get row() {
+		const { w, h } = this.look, u = this.unitOf(this.ids.indexOf('enex-analysis-engine')), y = (v: number) => h / 2 - v * u;
+		return { x: [-2, -1, 0, 1, 2].map((i) => w / 2 + i * ROW.apart * u), foot: y(ROW.y - ROW.r), top: y(ROW.y + ROW.r), under: y(ROW.ball[1] - ROW.ball[2]) };
+	}
+
 	size(look: Look) {
 		// (`band` asks for the wide composition: a picture that has become too narrow for it keeps the other one)
-		this.look = { fade: 1, ...look, band: !!look.band && look.w > look.h * 1.7 };
+		this.look = { fade: 1, close: null, ...look, band: !!look.band && look.w > look.h * 1.7 };
 	}
 	get band() {
 		return this.look.band;
 	}
 
-	/** the world's unit and half the picture's width and height in it */
+	/** the world's unit (px), between those of the two scenes while the dots fly */
 	get unit() {
-		const { w, h, band } = this.look;
-		return band ? h / 2.08 : Math.min(w, h * 0.94) / 2;
+		const to = this.unitOf(this.to);
+		if (this.from < 0 || this.flown >= 1) return to;
+		const from = this.unitOf(this.from);
+		return from + (to - from) * this.flown * this.flown * (3 - 2 * this.flown);
+	}
+	unitOf(k: number) {
+		const { w, h, band, close } = this.look, box = scenes[this.ids[k]].box;
+		if (close && box) return Math.min((w * close.share) / (box[1] - box[0]), (h * 0.95) / (box[3] - box[2]));
+		// (upright, on a phone, a scene may come a little over the sides: it is dark there; the row of five has names)
+		return band ? h / 2.08 : Math.min(w * (h > w && this.ids[k] !== 'enex-analysis-engine' ? 1.09 : 1), h * 0.94) / 2;
+	}
+	/** the world's middle in the picture (px) */
+	private get middle(): [number, number] {
+		const { w, h, close } = this.look, box = scenes[this.ids[this.to]].box, u = this.unit;
+		return close && box ? [close.left - box[0] * u, h / 2 + ((box[2] + box[3]) / 2) * u] : [w / 2, h / 2];
 	}
 
 	type(t: Type) {
@@ -244,6 +284,7 @@ export class Play {
 
 	/** To the tool's best moment, where it stands until it is played on. */
 	settle() {
+		this.part = this.asked;
 		this.flown = 1;
 		this.clock = [0, scenes[this.ids[this.to]].rest];
 	}
@@ -255,11 +296,16 @@ export class Play {
 		if (!this.typed && this.ids[this.to] === 'reference-validator') return;
 		this.clock[0] += dt;
 		this.clock[1] += dt;
-		if (this.flown < 1) this.flown = Math.min(1, this.flown + (dt / FLIGHT) * (this.next >= 0 ? 2.6 : 1));
+		if (this.flown < 1) {
+			this.flown = Math.min(1, this.flown + (dt / FLIGHT) * (this.next >= 0 ? 2.6 : 1));
+			// (a turn of the wheel is a jump: the dots catch up with it in a few drawings)
+			if (this.next < 0 && this.from >= 0 && this.reach > this.flown) this.flown = Math.min(1, this.flown + (this.reach - this.flown) * (1 - Math.exp(-dt * 13)) + 0.002);
+		}
 		if (this.flown >= 1 && this.next >= 0) this.leave(this.next);
 		const e = this.eye, f = 1 - Math.exp(-dt * 3);
 		e.x += (e.tx - e.x) * f;
 		e.y += (e.ty - e.y) * f;
+		this.part = this.part.map((x, i) => x + (this.asked[i] - x) * (1 - Math.exp(-dt * 5)));
 		const q = this.ask, quick = 1 - Math.exp(-dt * 7);
 		q.on += (q.want - q.on) * f;
 		q.x += (q.tx - q.x) * quick;
@@ -278,9 +324,10 @@ export class Play {
 		const sway = this.calm ? 0 : Math.sin(performance.now() / 5200) * 0.030;
 		const yaw = sway + this.eye.x * 0.07, tip = TIP + this.eye.y * 0.035;
 		const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tip), Math.sin(tip)];
-		const pump = this.ids.indexOf('TMHP');
+		const pump = this.ids.findIndex((x) => x.startsWith('TMHP'));
 		const time = pump === this.to ? this.clock[1] : this.clock[0];
 		const c = cycle(12 - 24 * (0.5 - 0.5 * Math.cos((time / 12) * Math.PI * 2)));
+		const at = this.middle;
 		return {
 			uN: this.count,
 			uWho: [this.from, this.to],
@@ -290,8 +337,8 @@ export class Play {
 			uEye: [cy, sy, cp, sp],
 			// the eye itself, in the world
 			uCam: [-sy * cp * FAR, sp * FAR, cy * cp * FAR],
-			uFrame: [w / 2, h / 2, unit],
-			uBox: [w / 2 / unit, h / 2 / unit],
+			uFrame: [at[0], at[1], unit],
+			uBox: [Math.max(at[0], w - at[0]) / unit, h / 2 / unit],
 			uBand: band ? 1 : 0,
 			uFade: Math.max(1, fade),
 			uChill: this.air('chill'),
@@ -301,6 +348,8 @@ export class Play {
 			uSlip: this.slip,
 			uFine: this.fine,
 			uTip: tip,
+			uPart: this.part,
+			uAny: Math.max(...this.part),
 			uPolesAt: polesAt,
 			uAsk: [this.ask.x, this.ask.y, this.ask.on]
 		};

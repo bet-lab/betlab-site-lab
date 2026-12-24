@@ -7,7 +7,13 @@
 //
 // Colours: amber is heat and what really happened, blue is cold and what is forecast, white is what is known for sure.
 
-export type SceneId = 'TMHP' | 'DeepTimeSeries' | 'enex-analysis-engine' | 'reference-validator' | 'PPTL' | 'ceit';
+import { WORTH } from './data.js';
+
+export type SceneId = 'TMHP' | 'DeepTimeSeries' | 'enex-analysis-engine' | 'reference-validator' | 'PPTL' | 'ceit' | 'TMHP/near' | 'TMHP/ring';
+
+/** the four places of the heat pump's loop, in the refrigerant's order */
+export const PARTS = ['evaporator', 'compressor', 'condenser', 'valve'] as const;
+export type Part = (typeof PARTS)[number];
 
 export type Scene = {
 	/** its function's name in the GLSL */
@@ -18,6 +24,8 @@ export type Scene = {
 	/** where cold hangs in the air behind it, and warmth: x, y, reach, strength */
 	chill: readonly [number, number, number, number];
 	glow: readonly [number, number, number, number];
+	/** what of the world its picture takes up, seen from the front: left, right, foot, top (for a picture cut close) */
+	box?: readonly [number, number, number, number];
 };
 
 /** How the plan of `ceit` lies in the world: half its width and depth, how far to the left, how it is tipped open and
@@ -32,6 +40,12 @@ export const PLAN = {
 	z: 0.05
 } as const;
 
+/** Where the balls of `enex-analysis-engine` stand: the large one (x, y, radius), and the row of five under it: their
+ *  height, their radius and how far from one to the next. (Show.svelte sets their names there.) */
+export const ROW = { ball: [0, 0.38, 0.53], y: -0.555, r: 0.116, apart: 0.390 } as const;
+/** the moments (s) at which it comes to the next step, and how long the whole takes */
+export const STEP = 2.7, LOOP = 14.4;
+
 /** what every scene leans on */
 export const common = /* glsl */ `
 const float PI = 3.14159265, TAU = 6.2831853, FLOOR = -0.62;
@@ -44,6 +58,8 @@ uniform vec2 uBox;
 uniform vec3 uCam;
 /** 1 in a picture much wider than high (TMHP, DeepTimeSeries and reference-validator have a composition for it) */
 uniform float uBand;
+/** how far down the reader looks (rad) */
+uniform float uTip;
 float ease(float x) { x = clamp(x, 0.0, 1.0); return x * x * x * (x * (x * 6.0 - 15.0) + 10.0); }
 float step2(float a, float b, float x) { return smoothstep(a, b, x); }
 float bump(float x, float w) { return exp(-(x * x) / (w * w)); }
@@ -60,12 +76,19 @@ vec2 turn(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x -
  *  water round it is warm. The loop's light is the refrigerant's own temperature all the way round, as the model gives
  *  it: cold where it takes the wind's heat, hottest where it has just been pressed, warm in the water, and at once cold
  *  again behind the valve. The night gets colder and milder: the colder, the hotter it is pressed and the less it gives. */
-const heatPump = /* glsl */ `
+const pump = /* glsl */ `
 /** outdoor air in, air out, evaporating, into the compressor (°C) */
 uniform vec4 uCold;
 /** out of the compressor, condensing, into the valve (°C), COP over its best here */
 uniform vec4 uWarm;
 const float PUMP = 12.0;
+/** the refrigerant's temperature at q, a share of the way round: evaporating, pressed, condensing, let go */
+float tempAt(float q) {
+	return q < 0.30 ? mix(uCold.z, uCold.w, step2(0.06, 0.30, q)) : q < 0.42 ? mix(uCold.w, uWarm.x, step2(0.30, 0.42, q))
+		: q < 0.80 ? mix(uWarm.x, mix(uWarm.y, uWarm.z, step2(0.55, 0.80, q)), step2(0.42, 0.52, q)) : mix(uWarm.z, uCold.z, step2(0.80, 0.845, q));
+}
+`;
+const heatPump = /* glsl */ `
 vec3 longSide() { return mix(vec3(0.67, -0.52, 0.0), vec3(0.56 * uBox.x, -0.42, 0.10), uBand); }
 vec3 shortSide() { return mix(vec3(0.30, 0.29, -0.50), vec3(0.34, 0.42, -0.70), uBand); }
 vec3 loopAt(float th, out vec3 along) {
@@ -101,8 +124,7 @@ Dot heatPump(float a, float b, vec3 r, float t) {
 		float roll = 0.75 + 0.55 * sin(th * 2.0 + TAU * k) ;
 		vec3 across = cos(roll) * n0 + sin(roll) * side, face = cross(along, across);
 		d.w = centre + p + across * v * mix(0.098, 0.115, uBand);
-		float T = q < 0.30 ? mix(uCold.z, uCold.w, step2(0.06, 0.30, q)) : q < 0.42 ? mix(uCold.w, uWarm.x, step2(0.30, 0.42, q))
-			: q < 0.80 ? mix(uWarm.x, mix(uWarm.y, uWarm.z, step2(0.55, 0.80, q)), step2(0.42, 0.52, q)) : mix(uWarm.z, uCold.z, step2(0.80, 0.845, q));
+		float T = tempAt(q);
 		vec3 eye = normalize(uCam - d.w);
 		float sheen = abs(dot(face, eye)), edge = step2(0.80, 0.96, abs(v));
 		// broad light going round with the refrigerant
@@ -135,6 +157,124 @@ Dot heatPump(float a, float b, vec3 r, float t) {
 	d.c = mix(vec3(0.16, 0.30, 0.45), mix(heat(40.0), heat(64.0), near * near), step2(0.0, 0.35, near)) * (0.20 + 0.95 * slope * slope) * (0.42 + 0.75 * near);
 	d.c *= exp(-rad * 0.55) * 1.2;
 	d.a = 0.72 + 0.25 * near;
+	d.m = 0.0;
+	return d;
+}
+`;
+
+/** TMHP, from close by (the head of its blog post): the loop reaches from one side of the page to the other, and its dots
+ *  are the refrigerant itself. What is liquid lies low and dense, what is vapour fills the whole of the stream. On the
+ *  left, in the cold wind, it boils: dot after dot comes off the liquid. In front it is pressed into a thin white-hot
+ *  strand. On the right, in the water, it falls back into liquid, and the water round it is warm. */
+const near = /* glsl */ `
+vec3 nearLong() { return mix(vec3(0.80, -0.55, 0.0), vec3(0.77 * uBox.x, -0.33, 0.0), uBand); }
+vec3 nearShort() { return mix(vec3(0.24, 0.42, -0.66), vec3(0.30, 0.44, -0.86), uBand); }
+vec3 nearCentre() { return vec3(-0.02 * uBox.x, mix(0.02, 0.05, uBand), -0.10); }
+vec3 nearAt(float q, out vec3 along) {
+	float th = PI + TAU * (q - 0.08);
+	vec3 l = nearLong(), s = nearShort();
+	along = normalize(-sin(th) * l + cos(th) * s);
+	return nearCentre() + cos(th) * l + sin(th) * s;
+}
+/** the stream's half width at q */
+float bore(float q) {
+	float r = mix(0.135, 0.33, step2(-0.14, 0.24, q));
+	r = mix(r, 0.075, step2(0.27, 0.36, q));
+	r = mix(r, 0.27, step2(0.41, 0.50, q));
+	r = mix(r, 0.115, step2(0.52, 0.78, q));
+	r = mix(r, 0.060, bump(q - 0.815, 0.022));
+	return q > 0.86 ? mix(0.115, 0.135, step2(0.86, 0.90, q)) : r;
+}
+Dot nearScene(float a, float b, vec3 r, float t) {
+	Dot d;
+	float k = t / PUMP;
+	vec3 along;
+	float A1 = 0.17, A2 = 0.80;
+	if (a < A1) {
+		// the wind across the cold end: it gives its warmth away and leaves colder
+		vec3 cold = nearAt(0.08, along);
+		float s = a / A1, n = uBand > 0.5 ? 46.0 : 26.0, lane = (floor(b * n) + 0.5) / n, l = lane * 2.0 - 1.0;
+		float x = mix(-uBox.x - 0.4, cold.x + mix(1.1, 2.7, uBand), s), at = x - cold.x;
+		float past = step2(-0.10, 0.35, at), close = 1.0 - 0.30 * bump(at, 0.5);
+		float wave = sin(at * 2.6 - TAU * k * 2.0 + l * 2.2) + 0.5 * sin(at * 5.2 - TAU * k * 3.0 + l * 5.0);
+		d.w = vec3(x, cold.y + 0.14 + l * 0.66 * close + 0.034 * wave - 0.20 * past * step2(0.0, 1.6, at), cold.z - 0.10 + 0.55 * sin(lane * 23.0) * close);
+		float gust = 0.5 + 0.5 * sin(TAU * (at * 0.55 - k * 3.0) + l * 3.4 + 1.7 * sin(l * 4.0));
+		d.c = mix(mix(heat(uCold.x), vec3(0.72, 0.86, 0.98), 0.45), heat(uCold.y) * vec3(0.55, 0.78, 1.0), past) * (0.34 + 0.85 * gust * gust);
+		d.c *= mix(1.0, 0.62, past) * (1.0 - step2(0.5, mix(1.1, 2.5, uBand), at)) * step2(1.0, 0.65, abs(l) + 0.1 * r.y);
+		d.a = 0.60 + 0.20 * gust;
+		d.m = 0.0;
+		return d;
+	}
+	if (a < A2) {
+		// the refrigerant, every dot on its way round
+		float q = fract((a - A1) / (A2 - A1) + t / 46.0), e = q > 0.845 ? q - 1.0 : q;
+		vec3 c = nearAt(q, along), up = normalize(vec3(0.0, 1.0, 0.0) - along * along.y), side = cross(along, up);
+		float R = bore(e < 0.0 && q > 0.86 ? e : q);
+		// how much of it is vapour here; this dot boils and condenses at places of its own
+		float boils = mix(-0.155, 0.20, pow(r.x, 0.8)), falls = mix(0.50, 0.765, r.x);
+		float gas = e < 0.30 ? step2(boils, boils + 0.035, e) : 1.0 - step2(falls, falls + 0.03, q);
+		float wet = e < 0.30 ? 1.0 - 0.80 * step2(-0.155, 0.20, e) : 0.20 + 0.80 * step2(0.50, 0.765, q);
+		// liquid: the low part of the stream, up to its face
+		float h = -1.0 + 1.7 * wet * pow(b, 0.8), wide = sqrt(max(0.0, 1.0 - h * h)), slosh = 0.10 * sin(q * 160.0 - t * 1.6 + r.y * 2.0) * wet;
+		vec2 low = vec2((r.y * 2.0 - 1.0) * wide, h + slosh * step2(0.5, 1.0, b));
+		// vapour: all of it, turning slowly
+		float ang = TAU * (b * 5.0 + q * 3.0) + t * 0.35 * (r.y > 0.5 ? 1.0 : 0.7), rad = pow(r.y, 0.42);
+		vec2 all = vec2(cos(ang), sin(ang)) * rad + 0.30 * vec2(noise(vec2(q * 60.0 - t * 0.35, b * 9.0)) - 0.5, noise(vec2(q * 60.0 + 30.0 - t * 0.35, b * 9.0)) - 0.5);
+		// coming off the liquid it leaps
+		float leap = e < 0.30 ? 4.0 * gas * (1.0 - gas) : 0.0;
+		vec2 at = mix(low, all, gas) + vec2(0.0, 0.35 * leap);
+		d.w = c + (side * at.x + up * at.y) * R;
+		float T = tempAt(q), press = step2(0.29, 0.36, q) * step2(0.47, 0.41, q);
+		vec3 col = heat(T);
+		// cold, the liquid is pale and its vapour a deeper blue; hot, the other way about
+		col = T < 30.0 ? mix(mix(col, vec3(0.74, 0.88, 1.0), 0.50), col * vec3(0.62, 0.86, 1.12), gas) : mix(col * vec3(1.0, 0.86, 0.74), mix(col, vec3(1.0, 0.80, 0.56), 0.35), gas);
+		// (liquid shines, vapour is a veil; at the face of the liquid there is a line of light)
+		float face = (1.0 - gas) * bump(1.0 - b, 0.22);
+		float go = 0.5 + 0.5 * sin(TAU * (q * 5.0) - t * 1.4);
+		d.c = col * (mix(0.80, 0.56, gas) + 0.9 * face + 0.7 * leap + 0.22 * go * go);
+		d.c = mix(d.c, vec3(1.5, 1.16, 0.82) * 1.05, press * 0.85);
+		d.c *= mix(0.50, 1.0, step2(FLOOR - 0.10, FLOOR + 0.02, d.w.y));
+		// (what is on the far side of the loop stands back)
+		d.c *= mix(0.62, 1.0, step2(-1.0, 0.3, d.w.z));
+		d.a = mix(0.92, 0.74, gas) + 0.35 * leap + 0.12 * press;
+		d.m = 0.55 * step2(-0.7, 0.0, d.w.z);
+		return d;
+	}
+	// the water: warm where the stream lies in it, in rings that go out
+	float q = (a - A2) / (1.0 - A2);
+	vec3 hot = nearAt(0.555, along);
+	float n = 44.0, ring = floor(q * n), rad = 0.26 + mix(1.5, 2.8, uBand) * pow((ring + 0.5) / n, 1.15), ph = b * TAU + ring * 0.7;
+	float beat = rad * 15.0 - TAU * k * 5.0;
+	d.w = vec3(hot.x + cos(ph) * rad * 1.15, FLOOR + 0.030 * sin(beat) * exp(-rad * 0.7), hot.z + sin(ph) * rad * 0.85);
+	float warm = step2(mix(0.9, 1.7, uWarm.w), 0.1, rad), slope = 0.5 + 0.5 * cos(beat + sin(ph) * 0.8);
+	d.c = mix(vec3(0.16, 0.30, 0.45), mix(heat(38.0), heat(62.0), warm * warm), step2(0.0, 0.35, warm)) * (0.16 + 0.95 * slope * slope) * (0.40 + 0.75 * warm);
+	d.c *= exp(-rad * 0.42) * 1.2;
+	d.a = 0.74 + 0.25 * warm;
+	d.m = 0.0;
+	return d;
+}
+`;
+
+/** TMHP, small (beside the text of its post): the loop alone, and of its four places those the text speaks of. */
+const ring = /* glsl */ `
+/** how far each of the places is lit (evaporator, compressor, condenser, valve) and whether any is */
+uniform vec4 uPart;
+uniform float uAny;
+Dot ringScene(float a, float b, vec3 r, float t) {
+	Dot d;
+	float q = fract(a + t / 40.0), th = PI + TAU * (q - 0.08), v = b * 2.0 - 1.0, k = t / PUMP;
+	vec3 l = vec3(0.80, -0.30, 0.0), s = vec3(0.24, 0.46, -0.30), along = normalize(-sin(th) * l + cos(th) * s);
+	vec3 n0 = normalize(cross(l, s)), side = normalize(cross(along, n0));
+	float roll = 0.75 + 0.45 * sin(th * 2.0 + TAU * k * 0.5);
+	vec3 across = cos(roll) * n0 + sin(roll) * side;
+	// (they meet in short slopes; the compressor and the valve are short, and lit a little past their ends)
+	float evap = max(step2(0.86, 0.89, q), step2(0.30, 0.27, q)), comp = step2(0.27, 0.30, q) * step2(0.47, 0.42, q);
+	float cond = step2(0.42, 0.47, q) * step2(0.79, 0.76, q), valve = step2(0.76, 0.79, q) * step2(0.89, 0.86, q);
+	float on = dot(vec4(evap, comp, cond, valve), uPart), lit = mix(1.0, mix(0.30, 1.40, on), uAny);
+	d.w = l * cos(th) + s * sin(th) + across * v * 0.115 * (1.0 + 0.16 * on * uAny);
+	float go = 0.5 + 0.5 * sin(TAU * (q * 3.0) - t * 1.0);
+	d.c = heat(tempAt(q)) * (0.52 + 0.26 * step2(0.75, 0.95, abs(v)) + 0.20 * go * go) * lit;
+	d.a = mix(0.60, mix(0.52, 0.70, on), uAny);
 	d.m = 0.0;
 	return d;
 }
@@ -205,120 +345,86 @@ Dot daysScene(float a, float b, vec3 r, float t) {
 }
 `;
 
-/** enex-analysis-engine. One amount of energy goes down five steps: electricity, a flame, boiling water, warm water, the
- *  air of a room. Every step holds the same dots in the same room; only the light goes, and it is the exergy that the
- *  engine finds in that energy (eased for the eye: its square root). One hue, thinned to grey. */
+/** enex-analysis-engine. A ball of dots is one amount of energy, and it stays whole. The part of it that burns is its
+ *  exergy: all of it while the energy is electricity, and less with every step down to the air of a room (the engine's own
+ *  answers, as shares of the disc). What has burned out lies there as ash, not a dot fewer. Under it the five steps stand
+ *  side by side. One hue, from white fire over red to ash. */
 const worth = /* glsl */ `
-const float STEP = 5.0;
-const float[5] WORTH = float[5](1.0, 0.8749, 0.2546, 0.1118, 0.0512);
-/** the medium at step s, in a room of radius 1; lum: how the light lies in it */
-vec3 medium(int s, float u, float b, vec3 r, float t, out float lum) {
-	if (s == 0) {
-		// a discharge from pole to pole
-		float k = floor(b * 11.0), h = u, j = k * 2.399, belly = sin(PI * h);
-		float ang = j + 0.5 * sin(t * 0.9 + k), rad = belly * (0.30 + 0.62 * fract(k * 0.618));
-		float way = noise(vec2(h * 6.0 + k * 17.0, t * 1.7)) - 0.5, fine = noise(vec2(h * 27.0 + k * 31.0, t * 3.1)) - 0.5;
-		vec3 q = vec3(cos(ang) * rad, h * 2.0 - 1.0, sin(ang) * rad);
-		q.xz += belly * (0.62 * vec2(way, noise(vec2(h * 6.0 - k * 9.0, t * 1.5 + 40.0)) - 0.5) + 0.20 * fine);
-		lum = r.x < 0.8 ? 1.0 : 0.35;
-		if (r.x >= 0.8) q += (r - 0.5) * 0.22;
-		return q;
-	}
-	if (s == 1) {
-		// a flame: tongues of different heights that draw to a point and lick
-		float id = b < 0.56 ? 0.0 : b < 0.80 ? 1.0 : 2.0, h = fract(u + t * (0.42 + 0.05 * id)), tall = id < 0.5 ? 1.0 : 0.72 - 0.12 * id, side = id < 0.5 ? 0.0 : (id - 1.5) * 0.92;
-		float rad = (id < 0.5 ? 0.60 : 0.32) * sin(PI * pow(h, 0.62)) * (1.0 - 0.45 * h), rho = pow(r.y, 0.45), ang = r.x * TAU;
-		float lick = h * (0.30 * sin(t * 2.7 - h * 4.4 + id * 1.9) + 0.13 * sin(t * 5.1 - h * 9.5 + id));
-		vec3 q = vec3(side * (1.0 - 0.62 * h) + cos(ang) * rho * rad + lick, h * 2.30 * tall - 1.02 + 0.24 * abs(side), sin(ang) * rho * rad);
-		lum = mix(1.35, 0.40, step2(0.05, 0.85, h)) * mix(1.05, 0.62, rho) * step2(1.0, 0.80, h) * step2(0.0, 0.05, h);
-		return q;
-	}
-	if (s == 2 || s == 3) {
-		// water in the round, boiling or still
-		float boil = s == 2 ? 1.0 : 0.0, ang = u * TAU * 5.0 + r.y * 0.3, rho = sqrt(b), top = 0.34;
-		float wave = boil * 0.30 * (noise(vec2(cos(ang), sin(ang)) * rho * 3.4 + vec2(t * 2.1, 7.0 - t * 1.3)) - 0.42)
-			+ (1.0 - boil) * 0.018 * sin(rho * 15.0 - t * 2.1);
-		lum = 1.0;
-		if (r.x < 0.44) {
-			// the face of it
-			lum = 0.85 + (boil > 0.5 ? 2.2 * wave : 0.5 * sin(rho * 15.0 - t * 2.1));
-			return vec3(cos(ang) * rho, top + wave, sin(ang) * rho);
-		}
-		if (boil > 0.5 && r.x < 0.62) {
-			// bubbles on their way up
-			float id = floor(u * 26.0), up = fract(hash(vec2(id, 3.0)) + t * (0.45 + 0.3 * hash(vec2(id, 5.0))));
-			float w = hash(vec2(id, 9.0)) * TAU, far = 0.72 * sqrt(hash(vec2(id, 13.0))), size = 0.05 + 0.07 * up, k = b * TAU;
-			lum = 1.5;
-			return vec3(cos(w) * far * (0.5 + 0.5 * up) + cos(k) * size, mix(-0.72, top, up) + sin(k) * size, sin(w) * far);
-		}
-		if (boil > 0.5 && r.x < 0.72) {
-			float h = fract(r.z * 3.0 + t * 0.4);
-			lum = 0.55 * (1.0 - h);
-			return vec3(cos(ang) * rho * 0.7 + 0.12 * sin(h * 5.0 + u * 20.0), top + 0.1 + h * 0.7, sin(ang) * rho * 0.5);
-		}
-		// its body, a bowl of it
-		float deep = pow(r.z, 0.8), wide = sqrt(max(0.0, 1.0 - deep * deep));
-		float edge = r.y < 0.45 ? 1.0 : sqrt(r.y);
-		lum = 0.62;
-		return vec3(cos(ang) * wide * edge, top - deep * 1.18, sin(ang) * wide * edge);
-	}
-	// the air of a room: everywhere the same
-	float y = r.x * 2.0 - 1.0, ang = u * TAU * 3.0 + t * 0.12 + 0.6 * sin(y * 3.0 + t * 0.3), rad = pow(b, 0.36);
-	vec3 q = vec3(cos(ang) * sqrt(1.0 - y * y), y, sin(ang) * sqrt(1.0 - y * y)) * rad;
-	q += 0.16 * vec3(noise(q.yz * 2.0 + t * 0.20) - 0.5, noise(q.zx * 2.0 - t * 0.17) - 0.5, 0.0);
-	lum = 0.9;
-	return q;
+const float STEP = ${STEP.toFixed(2)}, LOOP = ${LOOP.toFixed(2)};
+const float[5] WORTH = float[5](${WORTH.map((x) => x.toFixed(4)).join(', ')});
+/** how hot each of them still looks */
+const float[5] BURN = float[5](1.0, 0.89, 0.62, 0.36, 0.17);
+vec3 fire(float v) {
+	vec3 c = mix(vec3(0.34, 0.035, 0.045), vec3(1.10, 0.13, 0.12), step2(0.10, 0.52, v));
+	c = mix(c, vec3(1.42, 0.62, 0.50), step2(0.52, 0.80, v));
+	return mix(c, vec3(1.34, 1.27, 1.22), step2(0.76, 1.0, v));
 }
-vec3 stepAt(float s) {
-	return vec3(mix(-0.68, 0.72, s / 4.0), mix(0.68, -0.20, s / 4.0), 0.0);
+/** One dot of a ball: q on the half of it that faces the reader (radius 1), k the share that burns, was the share that
+ *  burned a moment ago, hot how hot it is. Answers its light, and in "flare" how far it is carried by the fire. */
+vec3 burning(vec3 q, float k, float was, float hot, vec3 r, float t, out float flare) {
+	// the fire lies to the lower left; its edge is the edge of a lit ball, so that the disc holds just the share k
+	vec2 p = turn(q.xy, -0.72);
+	float w = sqrt(max(0.0, 1.0 - p.y * p.y)), lick = noise(vec2(p.y * 4.5 + 3.0, p.x * 3.0 - t * 1.1)) + 0.5 * noise(vec2(p.y * 11.0, p.x * 7.0 - t * 2.0)) - 0.75;
+	float room = min(k, 1.0 - k) * 4.0, edge = (2.0 * k - 1.0) * w + 0.20 * lick * min(1.0, room) * w;
+	float on = step2(-0.012, 0.030, edge - p.x), ember = step2(-0.03, 0.10, (2.0 * was - 1.0) * w - p.x) * (1.0 - on);
+	// hottest at the rim, cooler toward the edge of the fire
+	float deep = clamp((edge - p.x) / max(0.10, w * (2.0 * k)), 0.0, 1.0);
+	float bend = noise(q.xy * 3.0 + vec2(0.0, -t * 0.35)) * 2.6;
+	float seethe = 0.45 * noise(vec2(q.x * 9.0 + bend, q.y * 3.2 - t * 1.1)) + 0.35 * noise(vec2(q.x * 21.0 + bend * 2.0, q.y * 7.0 - t * 1.9)) + 0.20 * r.y;
+	float v = hot * mix(0.70 + 0.32 * sqrt(deep), 0.97, step2(0.90, 1.0, hot)) + mix(0.34, 0.10, step2(0.85, 1.0, hot)) * (seethe - 0.5);
+	vec3 burn = fire(v) * (0.26 + 1.05 * seethe);
+	// ash: the shape of the ball, and nothing moves in it
+	float round_ = 0.42 + 0.58 * pow(1.0 - q.z, 1.4), grain = 0.72 + 0.5 * r.z;
+	vec3 ash = vec3(0.290, 0.278, 0.288) * round_ * grain;
+	flare = on;
+	return mix(mix(ash, fire(0.30) * (0.4 + 0.9 * seethe), 0.85 * ember), burn, on);
 }
 Dot worthScene(float a, float b, vec3 r, float t) {
 	Dot d;
-	float n = floor(a * 5.0), u = fract(a * 5.0), run = t / STEP, k = floor(run), f = run - k;
-	int s = int(mod(n + k, 5.0));
-	// one step at a time, the lowest first: each falls into the place that was just left, so the others stand
-	float since = (f - 0.34 - 0.03 * r.y - 0.03 * b) / 0.11, go = s < 4 ? ease(since - 0.82 * float(4 - s)) : 0.5 * ease(since) + 0.5 * ease(since - 4.4);
-	float size = 0.265, lum, lum2;
-	vec3 q = medium(s, u, b, r, t, lum), at = stepAt(float(s));
-	float x = WORTH[s];
-	if (r.y < 0.16) {
-		// the light each of them throws on the water, long and broken like a lamp's: this is what is lost on the way
-		float to = go > 0.5 ? mod(float(s) + 1.0, 5.0) : float(s), have = abs(go - 0.5) * 2.0 * WORTH[int(to)];
-		vec3 under = stepAt(to);
-		float line = (floor(u * 64.0) + 0.5) / 64.0, z = mix(-1.25, 1.05, line), way = b * 2.0 - 1.0;
-		float wave = noise(vec2(line * 31.0 + to * 9.0, t * 0.8)), wide = (0.03 + 0.09 * line) * (0.35 + 1.1 * noise(vec2(line * 57.0 - to * 4.0, t * 1.1 + 9.0)));
-		d.w = vec3(under.x + way * wide + (wave - 0.5) * 0.09, FLOOR - 0.02, z);
-		d.c = AMBER * 1.2 * have * smoothstep(0.25, 0.65, noise(vec2(line * 41.0 + to * 3.0, t * 0.9 + 4.0))) * step2(0.0, 0.3, line) * step2(1.0, 0.55, line);
-		d.a = 0.86;
-		d.m = 0.0;
-		return d;
-	}
-	d.w = at + q * size;
-	float gone = 1.0;
-	if (go > 0.0) {
-		if (s < 4) {
-			vec3 q2 = medium(s + 1, u, b, r, t, lum2), at2 = stepAt(float(s + 1));
-			d.w = mix(d.w, at2 + q2 * size, go);
-			float hop = sin(PI * go);
-			d.w.y += hop * 0.13;
-			d.w.z += hop * (r.x - 0.5) * 0.35;
-			x = mix(x, WORTH[s + 1], go);
-			lum = mix(lum, lum2, go);
-		} else {
-			// the last goes out into the night, and new electricity arrives in its place at the top
-			vec3 q2 = medium(0, u, b, r, t, lum2);
-			bool over = go > 0.5;
-			d.w = over ? stepAt(0.0) + q2 * size * (1.0 + 1.2 * (1.0 - go) * 2.0) : d.w + q * size * go * 2.4 + vec3(0.0, go * 0.1, 0.0);
-			gone = over ? go * 2.0 - 1.0 : 1.0 - go * 2.0;
-			x = over ? 1.0 : x;
-			lum = over ? lum2 : lum;
-		}
-	}
-	float e = sqrt(x);
-	d.c = mix(GREY, AMBER, e) * (0.14 + 1.14 * e) * lum * gone * (0.82 + 0.35 * q.z);
-	// (small, the five would clot: their dots are finer there)
-	d.a = (0.70 + 0.16 * r.z) * clamp(uFrame.z / 300.0, 0.62, 1.0);
+	const float ROW = 0.24;
+	float f = mod(t, LOOP);
+	int s = int(min(f / STEP, 4.0));
+	float since = f - float(s) * STEP;
+	float k, was, hot, flare, x, ph = b * PI;
+	vec3 q;
 	d.m = 0.0;
+	if (a < ROW) {
+		// the five, side by side
+		float n = a / ROW * 5.0;
+		int i = int(n);
+		x = fract(n) * 2.0 - 1.0;
+		float w = sqrt(1.0 - x * x);
+		q = vec3(x, w * cos(ph), w * sin(ph));
+		float here = i == s ? step2(0.0, 0.5, since) * step2(LOOP, LOOP - 0.8, f) : i == s - 1 ? step2(0.5, 0.0, since) : 0.0;
+		d.c = burning(q, WORTH[i], WORTH[i], BURN[i], r, t + float(i) * 7.0, flare) * mix(0.72, 1.12, here);
+		d.w = vec3(float(i - 2) * ${ROW.apart.toFixed(3)}, ${ROW.y.toFixed(3)}, 0.0) + q * ${ROW.r.toFixed(3)};
+		d.a = 0.62 * clamp(uFrame.z / 330.0, 0.74, 1.15);
+	} else {
+		x = (a - ROW) / (1.0 - ROW) * 2.0 - 1.0;
+		float w = sqrt(1.0 - x * x);
+		q = vec3(x, w * cos(ph), w * sin(ph));
+		// it burns down from one step to the next, and what goes out glows on for a while
+		int before = max(s - 1, 0);
+		float go = ease(since / 1.1), late = ease((since - 0.75) / 1.5);
+		k = mix(WORTH[before], WORTH[s], go);
+		was = mix(WORTH[before], WORTH[s], late);
+		hot = mix(BURN[before], BURN[s], go);
+		d.c = burning(q, k, was, hot, r, t, flare);
+		// the fire carries some of its dots out over the rim
+		float out_ = flare * step2(0.90, 1.0, length(q.xy)) * step2(0.62, 1.0, r.x) * hot, up = fract(r.y * 7.0 + t * (0.35 + 0.3 * r.z));
+		vec3 p = q * (1.0 + 0.012 * sin(t * 0.8));
+		p.xy += out_ * up * (normalize(q.xy + 1e-4) * 0.10 + vec2(0.03 * sin(t * 2.0 + x * 9.0), 0.10));
+		d.c *= 1.0 - out_ * up * 0.9;
+		// at the end it goes out into the night, and new energy comes in its place
+		float leave = ease((f - LOOP + 1.1 - 0.4 * r.x) / 0.7), come = t > LOOP * 0.5 ? ease((f - 0.35 * r.x) / 0.8) : 1.0;
+		p *= 1.0 + 0.55 * leave * (0.3 + r.y) + 0.9 * (1.0 - come) * (0.3 + r.y);
+		d.c *= (1.0 - leave) * come;
+		d.w = vec3(0.0, ${ROW.ball[1].toFixed(3)}, 0.0) + p * ${ROW.ball[2].toFixed(3)};
+		// (small, its dots lie closer: they are finer there)
+		d.a = (0.66 + 0.16 * r.z) * clamp(uFrame.z / 340.0, 0.72, 1.0);
+	}
+	// it faces the reader
+	d.w.yz = turn(d.w.yz, -uTip);
 	return d;
 }
 `;
@@ -334,7 +440,6 @@ uniform sampler2D uType;
 uniform vec3 uSlip;
 /** the size of its dots (1 the usual one) */
 uniform float uFine;
-uniform float uTip;
 /** a dot of one paper, f seconds into its turn; its record stands behind it by "behind" */
 void entry(int which, int n, bool rec, float f, vec3 behind, vec3 r, out vec3 w, out vec3 c) {
 	vec4 q = texelFetch(uType, ivec2(n % 256, n / 256 + which * 128), 0);
@@ -517,7 +622,7 @@ Dot sensingScene(float a, float b, vec3 r, float t) {
 		d.w = vec3((q.x * 2.0 - 1.0) * wide, up, (0.5 - q.y) * 2.0 * long_);
 		float line = v * 22.0, on = bump(abs(fract(line) - 0.5) - 0.5, 0.13);
 		float ring = length((q - ask) * vec2(wide, long_)), pulse = bump(ring - 0.07 - 0.05 * fract(f * 0.7), 0.012) * (1.0 - fract(f * 0.7)) * step2(2.6, 3.2, f);
-		d.c = mix(vec3(0.20, 0.42, 0.66), mix(AMBER, vec3(1.15, 0.86, 0.56), step2(0.6, 1.0, v)), step2(0.25, 0.70, v)) * (0.30 + 0.80 * on * have + 0.24 * v) + pulse * 0.9;
+		d.c = mix(vec3(0.26, 0.53, 0.82), mix(AMBER, vec3(1.15, 0.86, 0.56), step2(0.6, 1.0, v)), step2(0.25, 0.70, v)) * (0.30 + 0.80 * on * have + 0.24 * v) + pulse * 0.9;
 		d.c = mix(vec3(0.09, 0.15, 0.22), d.c, have);
 		d.a = 0.72;
 	}
@@ -528,11 +633,16 @@ Dot sensingScene(float a, float b, vec3 r, float t) {
 }
 `;
 
+/** the parts of the GLSL that several scenes read, by whose they are */
+export const shared: { of: string; glsl: string }[] = [{ of: 'TMHP', glsl: pump }];
+
 export const scenes: Record<SceneId, Scene> = {
-	TMHP: { fn: 'heatPump', glsl: heatPump, rest: 2.4, chill: [-0.55, 0.45, 0.8, 1], glow: [0.42, -0.62, 0.62, 1] },
-	DeepTimeSeries: { fn: 'daysScene', glsl: days, rest: 1.7, chill: [0, 0.55, 0.9, 0.7], glow: [0, -0.3, 0.7, 0.45] },
-	'enex-analysis-engine': { fn: 'worthScene', glsl: worth, rest: 1.2, chill: [0.6, -0.3, 0.8, 0.5], glow: [-0.55, 0.62, 0.6, 0.7] },
-	'reference-validator': { fn: 'recordScene', glsl: record, rest: 2.6, chill: [0.3, 0.35, 0.9, 0.8], glow: [-0.15, 0, 0.5, 0.2] },
-	PPTL: { fn: 'veilScene', glsl: veil, rest: 2, chill: [-0.2, 0.2, 0.8, 0.8], glow: [0.75, -0.1, 0.6, 0.4] },
-	ceit: { fn: 'sensingScene', glsl: sensing, rest: 4.4, chill: [0.1, 0.35, 0.9, 0.7], glow: [0, -0.35, 0.8, 0.5] }
+	TMHP: { fn: 'heatPump', glsl: heatPump, rest: 2.4, chill: [-0.55, 0.45, 0.8, 1], glow: [0.42, -0.62, 0.62, 1], box: [-1, 1.05, -0.95, 0.72] },
+	'TMHP/near': { fn: 'nearScene', glsl: near, rest: 2.4, chill: [-1.9, 0.3, 1.3, 1], glow: [1.7, -0.6, 1.1, 1] },
+	'TMHP/ring': { fn: 'ringScene', glsl: ring, rest: 2.4, chill: [0, 0, 1, 0], glow: [0, 0, 1, 0], box: [-1.02, 1.02, -0.72, 0.72] },
+	DeepTimeSeries: { fn: 'daysScene', glsl: days, rest: 1.7, chill: [0, 0.55, 0.9, 0.7], glow: [0, -0.3, 0.7, 0.45], box: [-1.06, 1.08, -0.98, 0.42] },
+	'enex-analysis-engine': { fn: 'worthScene', glsl: worth, rest: STEP * 2 + 1.6, chill: [0.5, 0.5, 0.9, 0.5], glow: [-0.35, 0.2, 0.7, 0.5], box: [-0.9, 0.9, -0.64, 0.92] },
+	'reference-validator': { fn: 'recordScene', glsl: record, rest: 2.6, chill: [0.3, 0.35, 0.9, 0.8], glow: [-0.15, 0, 0.5, 0.2], box: [-0.82, 1.16, -0.62, 0.70] },
+	PPTL: { fn: 'veilScene', glsl: veil, rest: 2, chill: [-0.2, 0.2, 0.8, 0.8], glow: [0.75, -0.1, 0.6, 0.4], box: [-1.02, 1.05, -0.72, 0.9] },
+	ceit: { fn: 'sensingScene', glsl: sensing, rest: 4.4, chill: [0.1, 0.35, 0.9, 0.7], glow: [0, -0.35, 0.8, 0.5], box: [-0.9, 0.98, -0.78, 0.4] }
 };

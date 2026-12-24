@@ -4,8 +4,9 @@
 	import Field from '../dots/Field.svelte';
 	import type { Field as Drawn } from '../dots/field.js';
 	import { Play } from './play.js';
-	import { scenes, type SceneId } from './scenes.js';
+	import { scenes, type Part, type SceneId } from './scenes.js';
 	import { setType } from './type.js';
+	import { theme } from '../theme.svelte.js';
 
 	let {
 		tools,
@@ -13,6 +14,10 @@
 		band = false,
 		fade = 1,
 		quiet = false,
+		reach = 0,
+		parts = [],
+		close = false,
+		names,
 		failed
 	}: {
 		tools: SceneId[];
@@ -24,6 +29,14 @@
 		fade?: number;
 		/** it stands at the scene's best moment, and plays on from there only while this is false */
 		quiet?: boolean;
+		/** how far the reader's scrolling has brought the flight to this tool (0 … 1) */
+		reach?: number;
+		/** of the small loop (TMHP/ring): the places to light */
+		parts?: readonly Part[];
+		/** cut close: the scene fills nine tenths of the width, from the left edge on */
+		close?: boolean;
+		/** what is written into the picture of enex-analysis-engine */
+		names?: { steps: readonly string[]; note: string };
 		/** called where nothing can be drawn */
 		failed?: () => void;
 	} = $props();
@@ -34,6 +47,10 @@
 	/** (a canvas is black until something has been drawn in it) */
 	let begun = $state(false);
 	let wake = () => {};
+
+	/** the row of five of enex-analysis-engine in the picture (px), and which of them it is at */
+	let row = $state.raw<Play['row']>();
+	let stage = $state(0);
 
 	const rest = $derived(scenes[tools[at]]?.rest ?? 0);
 
@@ -46,6 +63,15 @@
 
 	$effect(() => {
 		if (!quiet) wake();
+	});
+
+	$effect(() => {
+		play?.hurry(reach);
+	});
+
+	$effect(() => {
+		play?.light(parts);
+		wake();
 	});
 
 	const ready = (f: Drawn | null, w: () => void) => {
@@ -62,23 +88,33 @@
 	const step = (_: number, dt: number, calm: boolean) => {
 		play?.step(quiet ? 0 : dt, calm);
 		begun = true;
+		if (names && play && tools[at] === 'enex-analysis-engine') stage = play.stage;
 	};
+
+	$effect(() => {
+		// (the ground of the page was turned)
+		void [theme.mode, fade];
+		size();
+		wake();
+	});
 
 	let told = '';
 	const size = () => {
 		if (!box || !play) return;
 		const w = box.clientWidth, h = box.clientHeight;
 		if (!w || !h) return;
-		play.size({ w, h, band, fade });
+		// (on a light page the picture's own edge is seen: there the scene stands a little in from it)
+		play.size({ w, h, band, fade, close: close ? (theme.mode === 'light' ? { share: 0.88, left: w * 0.06 } : { share: 0.92, left: 0 }) : null });
+		if (names) row = play.row;
 		if (!drawn || !tools.includes('reference-validator')) return;
-		const face = getComputedStyle(box).fontFamily, now = `${w} ${h}`;
+		const unit = play.unitOf(tools.indexOf('reference-validator')), face = getComputedStyle(box).fontFamily, now = `${w} ${h} ${unit}`;
 		if (now === told) return;
 		told = now;
 		// the type is read from a drawing, so the face has to be there first (or, where it does not come, the one that
 		// stands in for it)
 		void Promise.allSettled([400, 480].map((x) => document.fonts.load(`${x} 40px ${face}`))).then(() => {
 			if (!play || !drawn || told !== now) return;
-			const type = setType(face, play.count / (play.band ? 2 : 1), play.unit, w / 2 / play.unit, play.band, !play.band && w < 520);
+			const type = setType(face, play.count / (play.band ? 2 : 1), unit, w / 2 / unit, play.band, !play.band && w < 520);
 			if (!type) return;
 			play.type(type);
 			drawn.picture('uType', type.sheet);
@@ -89,7 +125,7 @@
 	onMount(() => {
 		if (!box) return;
 		const el = box, small = window.innerWidth < 600, wide = band && !small && tools.includes('reference-validator');
-		const p = new Play(tools, quiet ? 9000 : small ? 16000 : wide ? 56000 : 30000);
+		const p = new Play(tools, tools[0] === 'TMHP/ring' ? 2100 : tools[0] === 'TMHP/near' ? (small ? 22000 : 58000) : quiet ? (small ? 9000 : 15000) : small ? 18000 : wide ? 56000 : 30000);
 		p.jump(at, !quiet);
 		if (quiet) p.settle();
 		play = p;
@@ -115,6 +151,14 @@
 <div class="show" class:begun bind:this={box} data-at={tools[at]}>
 	{#if play}
 		<Field class="fill" spec={play.spec} live={!quiet} still={rest} {step} {ready} />
+		{#if names && row}
+			<div class="names" class:on={begun && tools[at] === 'enex-analysis-engine'} aria-hidden="true">
+				<p class="note" style:top="{(row.under + row.top) / 2}px">{names.note}</p>
+				{#each names.steps as name, i (i)}
+					<span class:here={i === stage} style:left="{row.x[i]}px" style:top="{row.foot}px">{name}</span>
+				{/each}
+			</div>
+		{/if}
 	{/if}
 </div>
 
@@ -131,5 +175,41 @@
 	.show :global(.fill) {
 		position: absolute;
 		inset: 0;
+	}
+	/* the words come when the dots have landed, and go as soon as they leave */
+	.names {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		opacity: 0;
+		font-family: var(--body);
+		transition: opacity 0.2s;
+	}
+	.names.on {
+		opacity: 1;
+		transition: opacity 0.6s 0.7s;
+	}
+	.names span,
+	.note {
+		position: absolute;
+		font-size: clamp(13px, 1vw, 16px);
+		line-height: 1.35;
+	}
+	.names span {
+		margin-top: 0.75em;
+		transform: translateX(-50%);
+		color: var(--ink-3);
+		white-space: nowrap;
+		transition: color 0.4s;
+	}
+	.names .here {
+		color: var(--ink);
+	}
+	.note {
+		inset-inline: 20px;
+		transform: translateY(-50%);
+		text-align: center;
+		text-wrap: balance;
+		color: var(--ink-2);
 	}
 </style>

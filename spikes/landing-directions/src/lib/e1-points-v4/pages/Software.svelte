@@ -10,6 +10,8 @@
 	import { getSite, toolId } from '../context.js';
 	import type { SceneId } from '../tools/scenes.js';
 	import Show from '../tools/Show.svelte';
+	import { worthNames } from '../tools/words.js';
+	import { theme } from '../theme.svelte.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -18,33 +20,52 @@
 	const names = repos.map((r) => r.name as SceneId);
 
 	let list = $state<HTMLElement>();
-	// the tool whose name has come to the middle of the window (reached by its address: that one from the start)
+	// the tool whose name has come up into the window (reached by its address: that one from the start)
 	const asked = typeof location === 'undefined' ? -1 : names.findIndex((n) => location.hash === `#${toolId(n)}`);
 	let at = $state(Math.max(0, asked));
+	/** how far the scrolling has brought it (0: its name has just come in, 1: it stands where it is read) */
+	let reach = $state(1);
 	let flat = $state(false);
 
 	onMount(() => {
 		if (!list) return;
-		const rows = [...list.children], phone = matchMedia('(max-width: 759px)');
-		let watch: IntersectionObserver | undefined;
-		// A tool is on from when its name passes a line across the window until the next one's does. Beside the picture
-		// the line lies a little under the middle; under it, in the middle of the room that is left for the words.
+		const el = list, phone = matchMedia('(max-width: 759px)');
+		let tops: number[] = [], high = 1, small = false, frame = 0, up = false;
+		// A name comes in at the foot of the window: there the dots leave for its picture, and they have landed when it
+		// has come to where it is read (going back up: when the one before it has). Beside the picture that is the upper
+		// third of the window; under it, the place right below the picture where the words stop.
 		const look = () => {
-			const line = phone.matches ? 78 : 60;
-			watch?.disconnect();
-			watch = new IntersectionObserver(
-				(seen) => {
-					for (const x of seen) if (x.isIntersecting) at = rows.indexOf(x.target);
-				},
-				{ rootMargin: `-${line}% 0px -${99.9 - line}% 0px` }
-			);
-			rows.forEach((r) => watch?.observe(r));
+			frame = 0;
+			const y = scrollY, from = high * (small ? 0.93 : 0.8), to = small ? stop : high * 0.36;
+			let k = 0;
+			for (let i = 1; i < tops.length; i++) if (tops[i] - y < from) k = i;
+			if (k !== at) {
+				up = k < at;
+				at = k;
+			}
+			const come = up && k + 1 < tops.length ? (tops[k + 1] - y - from) / (high * 0.24) : (from - (tops[k] - y)) / (from - to);
+			reach = Math.min(1, Math.max(0, come));
 		};
-		look();
-		phone.addEventListener('change', look);
+		let stop = 0;
+		const measure = () => {
+			high = innerHeight;
+			small = phone.matches;
+			tops = [...el.children].map((r) => r.getBoundingClientRect().top + scrollY);
+			const first = el.children[0]?.querySelector<HTMLElement>('.words');
+			stop = small && first ? parseFloat(getComputedStyle(first).top) || high * 0.65 : 0;
+			look();
+		};
+		const moved = () => (frame ||= requestAnimationFrame(look));
+		const size = new ResizeObserver(measure);
+		size.observe(el);
+		size.observe(document.documentElement);
+		addEventListener('scroll', moved, { passive: true });
+		addEventListener('resize', measure);
 		return () => {
-			watch?.disconnect();
-			phone.removeEventListener('change', look);
+			cancelAnimationFrame(frame);
+			size.disconnect();
+			removeEventListener('scroll', moved);
+			removeEventListener('resize', measure);
 		};
 	});
 </script>
@@ -61,7 +82,7 @@
 
 	{#if !flat}
 		<div class="stage" data-sky="night">
-			<Show tools={names} {at} fade={56} failed={() => (flat = true)} />
+			<Show tools={names} {at} {reach} fade={theme.mode === 'light' ? 1 : 56} names={worthNames[lang]} failed={() => (flat = true)} />
 			<nav aria-label="Software" lang="en">
 				{#each repos as r, i (r.name)}
 					<a href="#{toolId(r.name)}" class:on={i === at} aria-current={i === at ? 'true' : undefined}>{r.name}</a>
@@ -71,9 +92,10 @@
 	{/if}
 
 	<ul class="list rows" bind:this={list}>
-		{#each repos as r (r.name)}
+		{#each repos as r, i (r.name)}
 			{@const areas = areasOfTool(r.name)}
 			<li id={toolId(r.name)}>
+				<div class="words" class:on={i === at}>
 				<div class="what" lang="en">
 					<h2>{r.name}</h2>
 					<p><Short text={r.about} /></p>
@@ -89,6 +111,7 @@
 					{#if r.docs}<a class="link" href={r.docs} rel="external">{t.docs[lang]}</a>{/if}
 					<a class="link" href={repoUrl(r.name)} rel="external">{t.code[lang]}</a>
 				</p>
+				</div>
 			</li>
 		{/each}
 	</ul>
@@ -120,6 +143,9 @@
 		padding: 26px 0;
 		/* reached from the head line's Software panel: the tool comes to rest under the line */
 		scroll-margin-top: calc(var(--head) + 8px);
+	}
+	.words {
+		display: contents;
 	}
 	h2 {
 		font-family: var(--display);
@@ -323,32 +349,40 @@
 			.opening {
 				padding-right: var(--pad);
 			}
+			/* as high as the words under it leave it (the longest take 270px) */
 			.stage {
+				--high: clamp(240px, calc(100svh - var(--head) - 282px), 500px);
 				z-index: 1;
-				height: 45svh;
-				margin-top: 26px;
-			}
-			/* the words fade before they pass under it */
-			.stage::after {
-				content: '';
-				position: absolute;
-				inset: 100% 0 auto;
-				height: 34px;
-				background: linear-gradient(var(--page), transparent);
-				pointer-events: none;
+				height: var(--high);
+				margin-top: 18px;
 			}
 			nav {
 				display: none;
 			}
 			.list {
-				padding: 34px var(--pad) 0;
+				--high: clamp(240px, calc(100svh - var(--head) - 282px), 500px);
+				padding: 16px var(--pad) 0;
 			}
+			/* The words come up from below, stop under the picture while the reader goes on, and are gone before the
+			   next ones push them under it */
 			li {
-				min-height: 56svh;
-				scroll-margin-top: calc(var(--head) + 45svh + 34px);
+				min-height: max(430px, 58svh);
+				scroll-margin-top: calc(var(--head) + var(--high));
+			}
+			.words {
+				display: block;
+				position: sticky;
+				top: calc(var(--head) + var(--high) + 14px);
+				opacity: 0;
+				transition: opacity 0.22s;
+			}
+			.words.on,
+			.words:focus-within {
+				opacity: 1;
+				transition: opacity 0.4s 0.1s;
 			}
 			li:last-child {
-				min-height: calc(55svh - var(--head) - 34px);
+				min-height: 290px;
 			}
 			h2 {
 				font-size: clamp(30px, 8.6vw, 38px);
