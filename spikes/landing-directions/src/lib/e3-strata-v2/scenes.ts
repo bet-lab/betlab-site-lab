@@ -169,8 +169,8 @@ export type Layer = 'line' | 'field';
  * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, `?ex=` for exergy, `?env=` for the
  * indoor and urban environment, on the landing and on the areas' pages), shown side by side before one is kept. '' is the default.
  */
-/** the names a trial version may have in the address, a letter, a letter and its second version, or a film’s own number (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', '18a', '18b', '18c'] as const;
+/** the names a trial version may have in the address, a letter, a letter and its second version, a film’s own number or a word (a scene uses the ones it has drawn) */
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', '18a', '18b', '18c', 'room'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /**
@@ -180,6 +180,11 @@ export type Trial = '' | (typeof TRIAL_LETTERS)[number];
  */
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
 export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
+	exergy: {
+		// room — a kitchen seen by its heat (physics/exergy-room.ts): kept, from the boiler at the left to the heat pump outside
+		// the window; a box too low for it all keeps the wall over the shelf, where the words stand, and the first of the floor
+		room: { stem: 'exergy-room', focus: { L: [0.25, 0.4], V: [0.1, 0.4] }, keep: { L: { mid: 0.45, x: [0.07, 0.83] }, V: { mid: 0.44, x: [0.02, 0.81] } } }
+	},
 	ai: {
 		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
 		// s2 — the same two buildings (physics/ai-transfer-2.ts), the sky between them cut again
