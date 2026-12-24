@@ -20,10 +20,9 @@
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { rowOn } from '#lib/hub/row.js';
 	import { cn } from '#lib/utils.js';
-	import { commandOf } from '#lib/board-v2/model.js';
-	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
-	import { LONGEST_FIND } from '#lib/board-v6/facets.js';
-	import { ask, entryOf, finds } from '#lib/board-v6/find.js';
+	import { commandOf, keyBelongsElsewhere } from '#lib/board/view/keys.js';
+	import { LONGEST_FIND } from '#lib/board/facets.js';
+	import { ask, entryOf, finds } from '#lib/board/find.js';
 	import { titleOf as titleOnBoard } from '#lib/board/families.js';
 	import { elementById, project, studies, studyBySlug } from '#lib/board/studies.js';
 	import { handleOf } from '#lib/board/types.js';

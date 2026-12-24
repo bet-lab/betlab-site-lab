@@ -1,6 +1,6 @@
 // The glossary as the board looks a word up in it (the line over the 요소 grid). The board loads this only once something
 // is being looked for.
-import { ask, entryOf, finds, type Entry } from '../board-v6/find.js';
+import { ask, entryOf, finds, type Entry } from '../board/find.js';
 import { terms } from './terms.js';
 import { proposedTerms } from './terms-proposed.js';
 import type { Term } from './types.js';

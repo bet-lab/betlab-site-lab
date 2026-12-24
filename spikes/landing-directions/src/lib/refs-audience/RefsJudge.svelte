@@ -21,11 +21,10 @@
 	import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { commandOf } from '#lib/board-v2/model.js';
-	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
-	import NoteArea from '#lib/board-v4/NoteArea.svelte';
-	import { onePress } from '#lib/board-v6/held.js';
-	import Rating from '#lib/board-v6/Rating.svelte';
+	import { commandOf, keyBelongsElsewhere } from '#lib/board/view/keys.js';
+	import NoteArea from '#lib/board/view/NoteArea.svelte';
+	import { onePress } from '#lib/board/view/held.js';
+	import Rating from '#lib/board/view/Rating.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Kbd } from '#lib/components/ui/kbd/index.js';

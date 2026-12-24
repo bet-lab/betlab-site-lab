@@ -1,5 +1,5 @@
 // The project the board is showing, and its lists. A board page calls useProject(project) before it
-// draws; until then (and on the older boards, which never call it) the project is betlab. The lists
+// draws; until then (and on a page that never does) the project is betlab. The lists
 // below are live bindings: a module that reads them when it runs (a component drawing, a function
 // called) sees the project in use; a module-level value computed once from them does not — keep
 // those per project (flow.ts) or tied to one project (compare/concepts.ts, specs-draft/specs.ts).
@@ -40,14 +40,6 @@ export function targetGone(id: string): boolean {
 	// A style canvas of the common library is not the board's to judge.
 	if (id.startsWith('taste:')) return false;
 	return id.includes(':') ? !elementById.has(id) : !studyBySlug.has(id.split('@')[0]);
-}
-
-/** "S1v3-2" for an element id, the study label for a study id, the id itself otherwise. */
-export function handleForId(id: string): string {
-	const e = elementById.get(id);
-	if (e) return e.handle;
-	const s = studyBySlug.get(id);
-	return s ? s.label.replace(/\s+/g, '') : id;
 }
 
 /** `root` is the project root relative to the page ('../' on a board one route below it). */

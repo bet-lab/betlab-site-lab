@@ -15,12 +15,12 @@
 	import X from '@lucide/svelte/icons/x';
 	import { dayKo, familiesOf, pairFor, standing, whole, type Family, type Version } from '#lib/board/families.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
+	import { ROOT } from '#lib/board/data.js';
 	import { project } from '#lib/board/studies.js';
 	import { bucketKo } from '#lib/board/types.js';
-	import { ROOT } from '#lib/board-v2/model.js';
-	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
-	import DroppedLine from '#lib/board-v6/DroppedLine.svelte';
-	import { FRAMES, REC, drawn, frameAt, frameStyle, middleOf, scrolledAt, shareOf } from '#lib/board-v6/strip.js';
+	import { keyBelongsElsewhere } from '#lib/board/view/keys.js';
+	import DroppedLine from '#lib/board/view/DroppedLine.svelte';
+	import { FRAMES, REC, drawn, frameAt, frameStyle, middleOf, scrolledAt, shareOf } from '#lib/board/strip.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';

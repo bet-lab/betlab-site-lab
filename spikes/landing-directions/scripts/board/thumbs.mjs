@@ -10,7 +10,7 @@
 // rests on the desktop page, as fractions of the window (away from what reacts to hovering).
 //
 // The study must be on the project's board in this checkout (route + directions entry), with its
-// elements in the catalog and its length in src/lib/board-v6/lengths.ts: a phone frame is taken at
+// elements in the catalog and its length in src/lib/board/lengths.ts: a phone frame is taken at
 // the element's `phoneAt`, or at `at` scaled by phone length / desktop length. Needs `cwebp`.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -36,7 +36,7 @@ run(async () => {
 		const elements = t.elements.filter((e) => !only || only.has(e.n));
 		if (!elements.length) throw new Error(`${slug}: no element${only ? ` numbered ${values.n}` : ''} in the catalog`);
 		if (!t.length && elements.some((e) => e.phoneAt === undefined))
-			throw new Error(`${slug}: no length in src/lib/board-v6/lengths.ts (measure it with scripts/board/lengths.mjs first)`);
+			throw new Error(`${slug}: no length in src/lib/board/lengths.ts (measure it with scripts/board/lengths.mjs first)`);
 		targets.push({ ...t, elements });
 	}
 	const tmp = mkdtempSync(join(tmpdir(), 'board-thumbs-'));

@@ -4,7 +4,7 @@
 //   목록      the project's directions list (a route missing from it is not on the board at all), with the
 //            day it was made, and the study it was built on where it says one
 //   요소      at least one element in the project's catalog, each with a theme the 요소 tab can filter by
-//   길이      the study's scroll length in src/lib/board-v6/lengths.ts, a line for each
+//   길이      the study's scroll length in src/lib/board/lengths.ts, a line for each
 //   스타일    the study's style family (sorting.studyStyle), a family the project lists, with a cover
 //   이야기    what the study is, in the project's list of them (concepts.ts, by src/lib/compare/registry.ts)
 //   매니페스트 each element's thumbnails (<slug>-<n>.webp, -phone.webp) and the study's recording
@@ -201,7 +201,7 @@ for (const { kind, entry } of projects) {
 		const nameless = paths.filter((g) => !named.has(g));
 		if (nameless.length) notes.push(`${id} ${slug}: 보드에 이름이 없어 패널에 나오지 않는 쪽 — ${nameless.join(', ')} (src/lib/board/pages.ts)`);
 		const len = refLength[slug];
-		if (!(len?.desk > 0 && len.phone > 0)) miss(id, slug, 'length', `src/lib/board-v6/lengths.ts에 desk·phone 길이가 없다 — pnpm board:add ${id} ${slug} <주소>가 재어 적는다`);
+		if (!(len?.desk > 0 && len.phone > 0)) miss(id, slug, 'length', `src/lib/board/lengths.ts에 desk·phone 길이가 없다 — pnpm board:add ${id} ${slug} <주소>가 재어 적는다`);
 		else {
 			const past = els.filter((e) => e.at > len.desk + 0.05);
 			if (past.length) notes.push(`${id} ${slug}: 요소 위치가 페이지 길이(${len.desk}) 밖 — ${past.map((e) => `${e.handle} at ${e.at}`).join(', ')}`);

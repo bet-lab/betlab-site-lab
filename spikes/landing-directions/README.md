@@ -28,7 +28,7 @@ betlab · dartwork · 그린리모델링 인재양성 사업단 홈페이지의 
 |---|---|---|
 | `/`, `/sites/` | 보드로 넘긴다 — 이 브라우저가 마지막으로 있던 프로젝트의 보드(첫 페이지), 처음이면 첫 프로젝트 | `src/lib/hub/HubForward.svelte` |
 | `/sites/betlab/` | 보드로 바로 넘긴다 | `src/routes/sites/betlab/+page.svelte` |
-| `/sites/betlab/board/` | 보드(탭: 시안·요소·비교·스펙·용어 사전) | `src/lib/board-v6/Board.svelte`가 프로젝트를 받는다 |
+| `/sites/betlab/board/` | 보드(탭: 시안·요소·비교·스펙·용어 사전) | `src/lib/board/view/Board.svelte`가 프로젝트를 받는다 |
 | `/sites/betlab/<시안>/` | 시안 하나 | `src/routes/sites/betlab/<시안>/`, `src/lib/<시안>/` |
 | `/sites/<프로젝트>/brand/`, `refs/` | 브랜드(워드마크), 참고(탭: 사이트 · 효과) — 모든 프로젝트에 같은 이름으로 있는 페이지 | 허브 사이드바에서 연다 |
 | `/sites/<프로젝트>/taste/` | 스타일 참고 — 모든 프로젝트가 함께 쓰는 한 페이지 | `src/lib/taste-refs/` |

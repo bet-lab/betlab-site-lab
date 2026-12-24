@@ -23,8 +23,8 @@ const knownMedia = new Set<string>(mediaFiles);
 // Throwaway spike: four landing first-screen directions, built as static pages.
 export default defineConfig({
 	plugins: [
-		// Tailwind only transforms stylesheets that import it: src/lib/board-v4/app.css and
-		// src/lib/board-v6/app.css, which only the boards and the hub's index pages load (see those files).
+		// Tailwind only transforms stylesheets that import it: src/lib/board/view/app.css,
+		// which only the boards and the hub's other working pages load (see that file).
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

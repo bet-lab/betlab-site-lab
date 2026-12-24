@@ -1,6 +1,7 @@
-// The commands that read a board: board:read (the board as its page shows it) and
-// board:check --deployed (what the preview holds and no board leads to). They run on this checkout's
-// own lists; the studies used are picked from those, so a new study does not break them.
+// The commands that read a board: board:read (the board as its page shows it), board:check --deployed
+// (what the preview holds and no board leads to) and scripts/specs-check.mjs (the 스펙 tab's files against
+// it). They run on this checkout's own lists; the studies used are picked from those, so a new study does
+// not break them.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
@@ -47,7 +48,8 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	await post(base, { op: 'item', id: plain.slug, patch: { bucket: 'element' } }, HANA);
 	await post(base, { op: 'item', id: plain.slug, patch: { like: -1, reasons: ['과함', '산만함'] } }, as('Duri'));
 	await post(base, { op: 'item', id: 'ref-somewhere', patch: { bucket: 'drop' } });
-	await post(base, { op: 'request.add', targets: [plain.slug], text: '시험 요청' });
+	const piece = data.boardElements.find((e) => e.study === kept);
+	await post(base, { op: 'request.add', targets: [plain.slug, piece.id, `${kept}@5.65`, `${kept}@m6`, 'taste:site/hero'], text: '시험 요청' });
 
 	const [json, text] = await Promise.all([
 		script('scripts/board/read.mjs', ['betlab', '--json', '--server', `${base}/`]),
@@ -81,7 +83,8 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	assert.ok(text.stdout.includes(`- **${label(kept)}** ${saidOf(project, kept)} [대화에서 · ${dayOf(seed[kept].t)}] — 좋아요${again}(임팩트 [Hana · ${day(kept, 'reasons')}])\n`));
 	assert.ok(text.stdout.includes(`- **${label(moved)}** ${saidOf(project, moved)} [대화에서 · ${day(moved, 'bucket')}] — 메모: 시험 메모`));
 	assert.ok(text.stdout.includes(`- **${label(plain.slug)}** ${saidOf(project, plain.slug)} [Hana · ${day(plain.slug, 'bucket')}] — 싫어요 [Duri · ${day(plain.slug, 'like')}] (과함, 산만함)\n`));
-	assert.ok(text.stdout.includes(`- [대기] r7 (${label(plain.slug)}): 시험 요청`));
+	// What a request holds is called what the board calls it: a study, an element, a place of a page, one of its phone page, a style canvas.
+	assert.ok(text.stdout.includes(`- [대기] r7 (${label(plain.slug)}, ${piece.handle}, ${label(kept)}@5.65, ${label(kept)}@m6.00, 스타일 site/hero): 시험 요청\n`));
 });
 
 test('board:read는 읽지 못하면 까닭을 말하고 실패로 끝난다', async (t) => {
@@ -204,4 +207,12 @@ test('긴 보고도 끝까지 낸다', async (t) => {
 	assert.equal(r.code, 0, r.stderr);
 	for (const name of names) assert.ok(r.stdout.includes(name), name);
 	assert.match(r.stdout, /결과: 보드에 없는 쪽 0개 · 남은 이름 4000개/);
+});
+
+test('specs-check는 지금 있는 스펙을 모두 읽어 맞춰 보고, 없는 시안은 그 이름을 댄다', async () => {
+	const [all, unknown] = await Promise.all([script('scripts/specs-check.mjs', []), script('scripts/specs-check.mjs', ['nowhere'])]);
+	assert.equal(all.code, 0, all.stdout + all.stderr);
+	assert.match(all.stdout, /^ok \([1-9]\d* file\(s\)\)$/m);
+	assert.equal(unknown.code, 1);
+	assert.match(unknown.stdout, /nowhere/);
 });

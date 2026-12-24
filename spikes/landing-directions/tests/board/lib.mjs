@@ -145,7 +145,7 @@ export function harness(engine) {
 					page.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'GET'),
 					page.goto(server.base + (query.startsWith('/') ? query : BOARD + query))
 				]);
-				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *, [data-hub] [role=tabpanel] *').filter({ visible: true }).first().waitFor();
+				await page.locator('[data-study-card], [data-tile], [data-board] [role=tabpanel] *, [data-hub] [role=tabpanel] *').filter({ visible: true }).first().waitFor();
 				// (those hidden until then are there a frame later, for buttons ease whatever changes of them: later than one
 				// that is new, and before that they take no keyboard)
 				await until('its buttons are there', () =>

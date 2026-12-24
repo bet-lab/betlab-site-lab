@@ -1,6 +1,6 @@
 // What a board shows for one project: its studies (built routes only) in board order, each original
-// followed directly by its revisions, and the elements joined with their study. One board (the
-// latest, src/lib/board-v6/Board.svelte) takes a project; studies.ts holds the one on screen.
+// followed directly by its revisions, and the elements joined with their study. One board
+// (view/Board.svelte) takes a project; studies.ts holds the one on screen.
 import elsewhere from './elsewhere.json';
 import { originalOf } from './lineage.js';
 import type { TasteStatement } from './taste.js';
@@ -91,6 +91,9 @@ export type BoardProject = {
 	 */
 	storage: { board: string; basket: string; prefix: string };
 };
+
+/** The project's folder (/<kind>/<project>/) seen from its board. */
+export const ROOT = '../';
 
 /** Routes built under each project, as "<kind>/<project>/<slug>". */
 const built = new Set(

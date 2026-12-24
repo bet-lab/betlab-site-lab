@@ -32,7 +32,7 @@ betlab · dartwork · 그린리모델링 인재양성 사업단 홈페이지의 
 |---|---|
 | `src/routes/sites/<프로젝트>/<시안>/`, `src/lib/<시안>/` | 시안(dartwork와 사업단은 `src/lib/dartwork/`, `src/lib/gr-cnu/` 아래) |
 | `src/lib/board/` | 보드의 자료 · 저장 · 규칙 |
-| `src/lib/board-v6/`, `board-v2/` · `board-v3/` · `board-v4/` | 보드의 화면. 번호는 지어진 차례일 뿐 모두 지금 쓴다 |
+| `src/lib/board/view/` | 보드의 화면 |
 | `src/lib/hub/` | 사이드바와 여러 쪽이 함께 쓰는 부품. 프로젝트와 쪽의 목록은 `registry.ts` |
 | `src/lib/refs-audience/`, `refs/`, `library/`, `taste-refs/` | 참고, 스타일 참고 |
 | `serve/`, `scripts/board/` | 미리보기 서버와 배포, 보드에 올리는 명령 |
