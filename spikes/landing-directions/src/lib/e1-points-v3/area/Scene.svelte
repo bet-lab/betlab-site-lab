@@ -121,17 +121,19 @@
 		const after = () => section.nextElementSibling?.getBoundingClientRect().top ?? innerHeight;
 		// The page grows or shrinks over the head of a reader who is past the picture: what follows it stays where it was,
 		// told before the change and called after it. A browser that sees to this by itself needs something in the window
-		// that is no picture to hold on to; both at once would go twice as far. Where the reader was looking at the room of
-		// one that does not come, what follows takes its place
+		// that is no picture to hold on to; both at once would go twice as far, so only what it has left undone is made good
+		// (WebKit lets go when the reader scrolls, until the page is laid out again). Where the reader was looking at the
+		// room of one that does not come, what follows takes its place
 		const steady = () => {
 			const was = after();
 			let next = section.nextElementSibling;
 			while (next?.matches('.scene')) next = next.nextElementSibling;
-			const held = CSS.supports('overflow-anchor', 'none') && !!next && next.getBoundingClientRect().top < innerHeight;
+			const text = next?.getBoundingClientRect().top ?? innerHeight, held = CSS.supports('overflow-anchor', 'none') && text < innerHeight;
 			return () =>
 				tick().then(() => {
-					if (gone || held) return;
-					const now = after(), by = was < 0.4 * innerHeight ? now - was : missing ? Math.min(0, now - TOP) : 0;
+					if (gone) return;
+					const now = after(), off = held ? next!.getBoundingClientRect().top - text : now - was;
+					const by = was < 0.4 * innerHeight ? off : missing && !held ? Math.min(0, now - TOP) : 0;
 					if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
 				});
 		};
