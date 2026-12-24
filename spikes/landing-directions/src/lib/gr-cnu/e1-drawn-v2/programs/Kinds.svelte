@@ -29,10 +29,10 @@
 		let before = 0;
 		let done = false;
 
-		/** How far each picture has gone over, from where it stands on the screen. */
-		const goals = () => {
-			const at = pics.map((p) => p.parentElement!.getBoundingClientRect());
-			return at.map((r, i) => {
+		/** Where each picture stands on the screen, and from that how far it has gone over. */
+		const spots = () => pics.map((p) => p.parentElement!.getBoundingClientRect());
+		const goals = (at = spots()) =>
+			at.map((r, i) => {
 				const from = innerHeight * 0.8;
 				// done a little before it stands in the middle of the window
 				const till = Math.max(head + 8, (innerHeight + head - r.height) / 2 + innerHeight * 0.05);
@@ -40,18 +40,25 @@
 				const way = (from - r.top) / Math.max(1, from - till);
 				return clamp(beside ? way * (1 + (pics.length - 1) * LATER) - i * LATER : way);
 			});
+		const lay = (i: number) => {
+			there.add(i);
+			laid[i] = true;
 		};
 		const paint = (i: number) => {
 			// the light comes in from the right, where the windows are
 			const edge = (100 + SOFT) * (1 - now[i]);
 			pics[i].style.maskImage = `linear-gradient(90deg, #000 ${(edge - SOFT).toFixed(2)}%, transparent ${edge.toFixed(2)}%)`;
 		};
-		function step(at: number) {
+		function step(time: number) {
 			raf = 0;
-			const dt = before ? Math.min(50, at - before) : 16;
-			before = at;
+			const dt = before ? Math.min(50, time - before) : 16;
+			before = time;
 			let more = false;
-			goals().forEach((g, i) => {
+			const at = spots();
+			goals(at).forEach((g, i) => {
+				// a model that came too late (the page was opened again halfway down) has its turn once the picture is
+				// below the window
+				if (!there.has(i) && at[i].top >= innerHeight && pics[i].naturalWidth) lay(i);
 				if (!there.has(i) || now[i] === g) return;
 				const left = g - now[i];
 				now[i] = now[i] < 0 || Math.abs(left) < 0.002 ? g : now[i] + left * (1 - 0.82 ** (dt / 16.7));
@@ -68,8 +75,7 @@
 			const show = () => {
 				// a model that comes once its picture is in full view is not laid over it any more
 				if (done || !p.naturalWidth || goals()[i] > 0.05) return;
-				there.add(i);
-				laid[i] = true;
+				lay(i);
 				tick();
 			};
 			if (p.complete) show();
