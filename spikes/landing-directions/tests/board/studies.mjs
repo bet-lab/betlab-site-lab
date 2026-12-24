@@ -115,6 +115,18 @@ export function studiesTests(engine) {
 			assert.equal(await at(page, 's'), 'e1-points-v3');
 		});
 
+		it('under a filter kept from the last time, the panel opens on a study it shows, not on the settled one', async ({ go, server }) => {
+			await put(server, 'r2-fields', { bucket: 'undecided' });
+			const page = await go('?v=studies&only=undecided');
+			await until('it is that one', async () => (await picked(page).catch(() => '')) === 'r2-fields');
+			const settled = await page.locator('[data-study-card]').filter({ hasText: '정한 시안' }).getAttribute('data-study-card');
+			await bucket(page, 'landing').click();
+			await until('its own bucket is the one that changes', async () => (await bucketOf(server, 'r2-fields')) === 'landing');
+			assert.equal(await bucketOf(server, settled), null);
+			await go('?v=studies', page);
+			await until('without a filter it is the settled one', async () => (await picked(page).catch(() => '')) === settled);
+		});
+
 		it('grid: every study in the window', async ({ go }) => {
 			const page = await go('?v=studies');
 			await page.locator('[data-studies-grid] [data-cell]').first().waitFor();

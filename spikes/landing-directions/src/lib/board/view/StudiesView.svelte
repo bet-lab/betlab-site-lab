@@ -67,7 +67,8 @@
 	const elsOf = (slug: string) => (elsByStudy[slug] ?? []).filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at);
 
 	// One line of filters: what does not match stays in its place, faded.
-	const fits = (v: Version) => (!kind || (bucketOf(v) ?? 'none') === kind) && found(v.slug);
+	const ofKind = (v: Version) => !kind || (bucketOf(v) ?? 'none') === kind;
+	const fits = (v: Version) => ofKind(v) && found(v.slug);
 	const asked = $derived(ask(q));
 	/** What each version is found by: its names, what is said of it, and the titles of its elements. */
 	const entries = $derived(
@@ -128,7 +129,10 @@
 		// Discarded: gone from the grid, it stays in the panel (to take back) until another is picked.
 		const gone = all.find(holds(picked));
 		if (gone) return { family: { ...gone, versions: gone.versions.filter((v) => v.slug === picked || bucketOf(v) !== 'drop') }, version: gone.versions.find((v) => v.slug === picked)! };
-		const first = families.find(holds(settled)) ?? families[0];
+		// Nothing picked yet: the settled one, unless the filter (kept from the last time) leaves it out.
+		const under = families.filter((f) => f.versions.some(ofKind));
+		const from = under.length ? under : families;
+		const first = from.find(holds(settled)) ?? from[0];
 		return first && { family: first, version: shownOf(first) };
 	});
 	/** Another filter: the one in the panel gives way to one that matches, its own family's first. */
