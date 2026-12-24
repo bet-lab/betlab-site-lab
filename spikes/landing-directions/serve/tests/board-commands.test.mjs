@@ -165,10 +165,10 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	assert.match(all.stdout, /저장된 상태에만 남은 이름 2개\n {4}버림: ref-zz-gone zz-gone:3\n/);
 	assert.ok(all.stdout.includes(`\n  ${study} 아래의 후보 쪽 3개: area/people-b poc-a poc-b\n`), all.stdout);
 	assert.match(all.stdout, /\n {2}끝나지 않은 요청이 담은, 보드에 없는 이름 2개: r6 zz-mistyped · r6 zz-gone:3\n/);
-	assert.match(all.stdout, /\n결과: 보드에 없는 쪽 2개 · 후보 쪽 3개 · 남은 이름 4개 — /);
+	assert.match(all.stdout, /\n결과: 보드에 없는 쪽 2개 · 남은 이름 4개 — .*\n후보 쪽 3개는 .*알리기만 한다\n$/);
 	assert.equal(line.stdout, '보드에 없는 쪽 2개 — `pnpm board:check --deployed`\n');
 	assert.match(off.stdout, /남은 이름은 확인 못 함 — 서버에 닿지 않는다/);
-	assert.match(off.stdout, /결과: 보드에 없는 쪽 2개 · 후보 쪽 3개 · 남은 이름 0개\(읽지 못한 보드 1곳은 빼고\)/);
+	assert.match(off.stdout, /결과: 보드에 없는 쪽 2개 · 남은 이름 0개\(읽지 못한 보드 1곳은 빼고\)/);
 	assert.match(odd.stdout, /남은 이름은 확인 못 함 — .*보드의 상태가 아니다/);
 	assert.match(empty.stdout, /미리보기 빌드가 없어/);
 	assert.equal(typo.code, 2);

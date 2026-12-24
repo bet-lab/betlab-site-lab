@@ -148,6 +148,6 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 	console.log(`board-check --deployed — 미리보기에는 있는데 보드에 없는 것\n\n미리보기 빌드: ${build}\n목록: 이 체크아웃 · 저장된 상태: ${server}`);
 	console.log(lines.join('\n'));
 	console.log(
-		`\n결과: 보드에 없는 쪽 ${pages}개${candidates ? ` · 후보 쪽 ${candidates}개` : ''} · 남은 이름 ${names}개${unread ? `(읽지 못한 보드 ${unread}곳은 빼고)` : ''} — 시안이면 HUB.md 「시안 올리기」대로 올리고, 아니면 까닭과 함께 scripts/board/check-exceptions.json에 적는다. 남은 이름은 HUB.md 「버린 것」`
+		`\n결과: 보드에 없는 쪽 ${pages}개 · 남은 이름 ${names}개${unread ? `(읽지 못한 보드 ${unread}곳은 빼고)` : ''} — 시안이면 HUB.md 「시안 올리기」대로 올리고, 아니면 까닭과 함께 scripts/board/check-exceptions.json에 적는다. 남은 이름은 HUB.md 「버린 것」${candidates ? `\n후보 쪽 ${candidates}개는 어느 시안 아래에 있는지 알리기만 한다` : ''}`
 	);
 }
