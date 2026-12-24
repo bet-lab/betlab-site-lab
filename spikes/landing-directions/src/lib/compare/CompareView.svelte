@@ -327,7 +327,8 @@
 <svelte:window {onkeydown} />
 
 {#snippet named(f: Family, v: Version)}
-	<!-- (a title with no room beside its label goes under it whole) -->
+	<!-- (a title with no room beside its label goes under it whole; over a small picture, beside the two buttons, in two
+	     even lines where it is longer than one) -->
 	<b class="font-semibold tabular-nums">{v.label}</b> <span class="inline-block text-balance">{whole(f.title)}</span>
 {/snippet}
 

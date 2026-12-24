@@ -910,14 +910,16 @@
 				// (its cell is the picked one once the grid is drawn with it)
 				await tick();
 			}
+			const bucket = `[data-verdict="${CSS.escape(r.ids[0])}"] [data-bucket-choice]`;
 			const its =
-				view === 'studies'
-					? '[data-studies-grid] [data-cell][aria-pressed="true"]'
-					: view === 'compare'
-						? `[data-verdict="${CSS.escape(r.ids[0])}"] [data-bucket-choice][data-state="on"]`
-						: '';
-			const card = its ? document.querySelector<HTMLElement>(its) : null;
-			(card ?? document.querySelector<HTMLElement>('[data-board] [role="tab"][aria-selected="true"]'))?.focus();
+				view === 'studies' ? ['[data-studies-grid] [data-cell][aria-pressed="true"]']
+				// (one that was in none: the first of them)
+				: view === 'compare' ? [`${bucket}[data-state="on"]`, bucket]
+				: [];
+			for (const to of [...its, '[data-board] [role="tab"][aria-selected="true"]']) {
+				const there = document.querySelector<HTMLElement>(to);
+				if (there) return there.focus();
+			}
 		});
 	}
 	const line = $derived(discards.line);
@@ -1423,7 +1425,7 @@
 										{#snippet child({ props: tipProps })}
 											<Popover.Trigger {...tipProps}>
 												{#snippet child({ props })}
-													<Button {...props} variant="ghost" size="icon" class="size-8 shrink-0 group-not-data-tight/bar:hidden" aria-label="보기 설정: 묶기, 정렬, 크기" data-view-settings><SlidersHorizontal /></Button>
+													<Button {...props} variant="ghost" size="icon" class="size-8 shrink-0 group-not-data-tight/bar:hidden" aria-label="보기 설정: 묶기, 정렬, 크기" data-folded><SlidersHorizontal /></Button>
 												{/snippet}
 											</Popover.Trigger>
 										{/snippet}
@@ -1433,7 +1435,7 @@
 								<Popover.Content align="end" class="w-64 gap-3">{@render viewControls()}</Popover.Content>
 							</Popover.Root>
 							<Select.Root type="single" bind:value={group}>
-								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap group-data-tight/bar:hidden" aria-label="묶기"><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap group-data-tight/bar:hidden" aria-label="묶기" data-folds><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
 								<Select.Content>
 									{#each groupings as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 								</Select.Content>

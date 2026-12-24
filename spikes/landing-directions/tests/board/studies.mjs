@@ -127,22 +127,61 @@ export function studiesTests(engine) {
 			await until('without a filter it is the settled one', async () => (await picked(page).catch(() => '')) === settled);
 		});
 
-		it('grid: the versions under a picture are wide enough to be hit, and none lies over another', async ({ go }) => {
+		it('under a filter, a search that finds none of its versions leaves the panel on the one the filter shows', async ({ go, server }) => {
+			await put(server, 'e1-points', { bucket: 'undecided' });
+			const page = await go('?v=studies&only=undecided');
+			await until('it is that one', async () => (await picked(page).catch(() => '')) === 'e1-points');
+			await page.keyboard.press('/');
+			await page.keyboard.type('R2');
+			await page.locator('[data-none-found]').waitFor();
+			assert.equal(await picked(page), 'e1-points');
+		});
+
+		it('grid: the versions under a picture are wide enough to be hit, none lies over another, and all are in their cell', async ({ go, server }) => {
 			const page = await go('?v=studies');
-			for (const width of [1440, 870]) {
+			await cell(page, 'b3-cinematic-v9').waitFor();
+			// (each with a bucket, whose mark takes room too: those of the studies with the most versions)
+			const most = await page.evaluate(() => [...document.querySelectorAll('[data-study-card]')].map((c) => [...c.querySelectorAll('[data-version-pick]')].map((x) => x.dataset.versionPick)).filter((l) => l.length > 2));
+			assert.ok(most.some((l) => l.length === 4));
+			for (const slug of most.flat()) await put(server, slug, { bucket: 'element' });
+			await go('?v=studies', page);
+			await until('the marks are there', async () => (await page.locator('[data-version-pick="b3-cinematic"] [style*="clip-path"]').count()) === 1);
+			// (from the widest cells here to the smallest there are)
+			for (const width of [1440, 1280, 1260, 1040, 870, 840, 390]) {
 				await page.setViewportSize({ width, height: 900 });
-				await cell(page, 'b3-cinematic-v9').waitFor();
-				await sleep(200);
-				const wrong = await page.evaluate(() =>
-					[...document.querySelectorAll('[data-version-pick]')].flatMap((x) => {
-						const { left, right, top, bottom } = x.getBoundingClientRect();
-						// (a point is looked up at the whole pixel nearest to it: a pixel in from each end is its own)
-						const hits = (at) => x.contains(document.elementFromPoint(at, (top + bottom) / 2));
-						return right - left >= 24 && hits(left + 1) && hits(right - 1) ? [] : [`${x.dataset.versionPick}: ${(right - left).toFixed(1)}`];
-					})
-				);
-				assert.deepEqual(wrong, [], `${width}`);
+				let wrong = [];
+				const look = async () => {
+					wrong = await page.evaluate(async () => {
+						// (the grid has its columns for a width once the page is drawn at it)
+						for (let n = 0; n < 2; n++) await new Promise((done) => requestAnimationFrame(done));
+						const past = [...document.querySelectorAll('[data-version-pick]')].flatMap((x) => {
+							const { left, right, top, bottom } = x.getBoundingClientRect();
+							const words = document.createRange();
+							words.selectNodeContents(x);
+							const its = words.getBoundingClientRect();
+							const end = x.closest('[data-study-card]').getBoundingClientRect().right;
+							// (a point is looked up at the whole pixel nearest to it: a pixel in from each end is its own)
+							const hits = (at) => bottom > innerHeight || x.contains(document.elementFromPoint(at, (top + bottom) / 2));
+							// (a name in wide letters, such as "W1", takes up to 4px more with its mark: a third of the gap to the next cell)
+							return right - left >= 23.9 && hits(left + 1) && hits(right - 1) && its.right <= right + 0.1 && right <= end + 4 ? [] : [`${x.dataset.versionPick}: ${left.toFixed(1)}–${right.toFixed(1)}, its words to ${its.right.toFixed(1)}, its cell to ${end.toFixed(1)}`];
+						});
+						return document.documentElement.scrollWidth > innerWidth ? [...past, `the page is ${document.documentElement.scrollWidth} wide`] : past;
+					});
+					return !wrong.length;
+				};
+				await until(`${width}`, look).catch(() => assert.deepEqual(wrong, [], `${width}`));
 			}
+		});
+
+		it('grid: where a cell has no room for all the versions, the first, the newest and the one shown are named', async ({ go }) => {
+			const page = await go('?v=studies');
+			const named = () => page.locator('[data-family="b3-cinematic"] [data-version-pick]').evaluateAll((l) => l.map((x) => x.dataset.versionPick));
+			await cell(page, 'b3-cinematic-v9').waitFor();
+			assert.deepEqual(await named(), ['b3-cinematic', 'b3-cinematic-v2', 'b3-cinematic-v8', 'b3-cinematic-v9']);
+			await page.setViewportSize({ width: 320, height: 640 });
+			await until('three have room', async () => (await named()).join() === 'b3-cinematic,b3-cinematic-v8,b3-cinematic-v9');
+			await go('?v=studies&s=b3-cinematic-v2', page);
+			await until('the one shown is among them', async () => (await named()).join() === 'b3-cinematic,b3-cinematic-v2,b3-cinematic-v9');
 		});
 
 		it('grid: every study in the window', async ({ go }) => {
@@ -274,6 +313,29 @@ export function studiesTests(engine) {
 			await leaves(video, 150);
 			await sleep(400);
 			assert.deepEqual(await video.evaluate((v) => [v.paused, v.currentTime]), [true, t]);
+		});
+
+		it('recording: in a window of its own it plays on out of sight, and stands once that is closed', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			await page.getByRole('button', { name: /전체 스크롤 녹화 재생/ }).click();
+			const video = page.locator('[data-study-panel] video');
+			const runs = () => video.evaluate((v) => !v.paused && !v.seeking && v.currentTime > 0.2);
+			await until('it plays', runs);
+			await page.mouse.move(4, 4);
+			// (no such window opens here: the page is told that there is one, and that it is closed)
+			await video.evaluate((v) => {
+				window.apart = v;
+				Object.defineProperty(document, 'pictureInPictureElement', { configurable: true, get: () => window.apart });
+			});
+			await leaves(video, -2);
+			const t = await video.evaluate((v) => v.currentTime);
+			await sleep(500);
+			assert.ok((await runs()) && (await video.evaluate((v) => v.currentTime)) > t, 'it plays on in its window');
+			await video.evaluate((v) => {
+				window.apart = null;
+				v.dispatchEvent(new Event('leavepictureinpicture'));
+			});
+			await until('it stands', async () => !(await runs()));
 		});
 
 		it('recording: out of sight, the name of its scene let go of does not start it, and a moment pressed plays in sight', async ({ go }) => {
@@ -913,6 +975,11 @@ export function studiesTests(engine) {
 			await until('it is back where it was', async () => (await bucketOf(server, 'e1-points')) === 'landing');
 			await until('with the keyboard on that', () => page.evaluate(() => !!document.activeElement.closest('[data-verdict="e1-points"] [data-bucket-choice="landing"]')));
 			assert.equal(await page.locator('[data-discard-line], [data-dropped-line]').count(), 0);
+			// One that had none: on the first of them, not away from the verdict (there the arrows would change the tab).
+			await page.locator('[data-verdict="e1-points-v2"] [data-bucket-choice="drop"]').click();
+			await page.locator('[data-undo]').click();
+			await until('it has none again', async () => (await bucketOf(server, 'e1-points-v2')) === null);
+			await until('with the keyboard on its verdict', () => page.evaluate(() => !!document.activeElement.closest('[data-verdict="e1-points-v2"] [data-bucket-choice]')));
 			// With the keyboard, it stays on what was pressed.
 			await verdict.locator('[data-bucket-choice="drop"]').focus();
 			await page.keyboard.press('Enter');
@@ -949,7 +1016,7 @@ export function studiesTests(engine) {
 			assert.equal((await server.read()).items['e1-points-v2'].like ?? 0, 0);
 		});
 
-		for (const width of [640, 870, 1440])
+		for (const width of [640, 768, 870, 1440])
 			it(
 				`비교: four judged side by side in a window of ${width}px, with nothing cut and nothing wider than its column`,
 				async ({ go, server }) => {
@@ -971,11 +1038,20 @@ export function studiesTests(engine) {
 					const wide = await page.locator('[data-about]').evaluateAll((all) => all.flatMap((x) => (x.scrollWidth > x.clientWidth ? [`${x.dataset.about}: ${x.scrollWidth} in ${x.clientWidth}`] : [])));
 					assert.deepEqual(wide, []);
 					assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
-					// A title with no room beside its label goes under it whole, not its last word alone. (At 640 the one beside
-					// the two buttons has 55px, less than a title.)
-					const titles = page.locator(width > 640 ? ':is([data-name], [data-whose]) .inline-block' : '[data-whose] .inline-block');
-					assert.equal(await titles.count(), width > 640 ? 8 : 4);
-					const parted = await titles.evaluateAll((all) => all.flatMap((x) => (x.offsetHeight > 1.5 * parseFloat(getComputedStyle(x).lineHeight) ? [x.textContent] : [])));
+					// A title with no room beside its label goes under it whole, not its last word alone. (Beside the two buttons
+					// over a small picture there may be less than a title takes: only there is one in two lines.)
+					const titles = page.locator(':is([data-name], [data-whose]) .inline-block');
+					assert.equal(await titles.count(), 8);
+					const parted = await titles.evaluateAll((all) =>
+						all.flatMap((x) => {
+							if (x.offsetHeight < 1.5 * parseFloat(getComputedStyle(x).lineHeight)) return [];
+							const room = x.parentElement.getBoundingClientRect().width;
+							x.style.whiteSpace = 'nowrap';
+							const whole = x.offsetWidth;
+							x.style.whiteSpace = '';
+							return whole > room && x.closest('[data-name]') ? [] : [`${x.textContent}: ${whole} in ${room}`];
+						})
+					);
 					assert.deepEqual(parted, []);
 				},
 				{ viewport: { width, height: 900 } }

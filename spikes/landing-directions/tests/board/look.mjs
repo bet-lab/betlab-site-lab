@@ -706,6 +706,40 @@ export function lookTests(engine) {
 			}
 		});
 
+		it('요소: a choice that folds the bar leaves the keyboard on what stands for it; what was folded is used to its end, and unfolds after', async ({ go }) => {
+			const page = await go('?v=library');
+			await page.locator('[data-result]').waitFor();
+			// (as wide as the bar needs with nothing chosen: a longer order is too much for it)
+			await page.setViewportSize({ width: 1250, height: 900 });
+			const folded = page.locator('[data-folded]');
+			const order = (box) => box.locator('[data-slot="select-trigger"][aria-label="정렬"]');
+			const has = (l) => l.evaluate((x) => x === document.activeElement);
+			await until('it is not folded', () => folded.isHidden());
+			const bar = page.locator('div:has(> [data-result])');
+			const choose = async (key) => {
+				for (const k of ['Enter', key, 'Enter']) {
+					await page.keyboard.press(k);
+					await sleep(200);
+				}
+			};
+			await order(bar).focus();
+			await choose('End');
+			await until('it has folded', () => folded.isVisible());
+			await until('the keyboard is on the button that holds it', () => has(folded));
+			// From that button, a shorter one again.
+			await page.keyboard.press('Enter');
+			const settings = page.locator('[data-slot="popover-content"]');
+			await settings.waitFor();
+			await order(settings).focus();
+			await choose('Home');
+			await sleep(300);
+			assert.ok(await settings.isVisible(), 'they stay open');
+			assert.ok(await has(order(settings)), 'with the keyboard where it was');
+			await page.keyboard.press('Escape');
+			await until('it unfolds as they close', () => folded.isHidden());
+			await until('and the keyboard is on the first that came out', () => has(bar.locator('[data-slot="select-trigger"]').first()));
+		});
+
 		it('요소: what the keyboard comes to is not under the bar over the tiles', async ({ go }) => {
 			const page = await go('?v=library');
 			const row = page.locator('[data-study-row]').nth(3);

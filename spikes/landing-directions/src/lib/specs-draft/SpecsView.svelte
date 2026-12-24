@@ -125,7 +125,7 @@
 
 	let cur = $state(specs[0].study);
 	let lit = $state('');
-	/** A term the address asks for that the glossary does not have: said at its top until one is opened or the tab is left. */
+	/** A term the address asks for that the glossary does not have: said at its top until one is opened, or the specs are. */
 	let unknown = $state('');
 	let group = $state<'all' | TermGroup>('all');
 	let usedOnly = $state(false);

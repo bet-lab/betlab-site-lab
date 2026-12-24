@@ -70,13 +70,22 @@
 		const v = video as (HTMLVideoElement & { webkitPresentationMode?: string }) | undefined;
 		if (!v) return;
 		const apart = () => document.fullscreenElement === v || document.pictureInPictureElement === v || (v.webkitPresentationMode ?? 'inline') !== 'inline';
-		const io = new IntersectionObserver((seen) => {
-			unseen = !seen.at(-1)!.isIntersecting && !apart();
+		let inside = true;
+		const look = () => {
+			unseen = !inside && !apart();
 			if (unseen) v.pause();
+		};
+		const io = new IntersectionObserver((seen) => {
+			inside = seen.at(-1)!.isIntersecting;
+			look();
 		});
 		io.observe(v);
+		// (its own window closed: it is as far out of the panel as before, and nothing else says so)
+		const closed = ['leavepictureinpicture', 'webkitpresentationmodechanged'];
+		for (const e of closed) v.addEventListener(e, look);
 		return () => {
 			io.disconnect();
+			for (const e of closed) v.removeEventListener(e, look);
 			unseen = false;
 		};
 	});
