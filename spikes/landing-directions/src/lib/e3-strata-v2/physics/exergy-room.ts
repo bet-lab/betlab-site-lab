@@ -182,7 +182,7 @@ type Text = Record<Lang, string>;
 /** A share of use, at the thing that has it: a dot on the thing, a line from there, and at its end the name and the figure. */
 type Label = {
 	says: Text;
-	/** on two lines, in a narrow box; `always`, in any */
+	/** on two lines, or in fewer words, in a narrow box; `always`, in any */
 	short?: Record<Lang, string[]> & { always?: true };
 	figure: string;
 	/** where the dot is, in the photograph */
@@ -266,12 +266,13 @@ const LABELS: Label[] = [
 	},
 	{
 		says: { en: 'Boiling water', ko: '끓는 물' },
+		short: { en: ['Water'], ko: ['끓는 물'] },
 		figure: '15%',
 		at: { L: [0.2985, 0.4695], V: [0.344, 0.416] },
 		goes: 'right',
 		far: { L: 66, V: 68 },
 		// (short of the tap)
-		until: { L: 0.436, V: 0.525 },
+		until: { L: 0.436, V: 0.488 },
 		when: [1.82, OFF],
 		least: 560
 	},
@@ -537,6 +538,12 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 	const saying = (_: Label, i: number) => ease(said?.[i] ?? 0, 0, 1);
 
 	// ---- its pictures
+	/** what is drawn goes, or has gone: the photograph stands, and the snow and the steam come up in it anew when there is the
+	 *  room again */
+	const bare = () => {
+		mixed = false;
+		if (!whole()) live.awake = 0;
+	};
 	const wipe = () => {
 		mixed = false;
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -585,7 +592,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 		const here = photo();
 		const all = whole();
 		const bad = !calm && plain();
-		const to = bad && since ? [at, dawn, here, all, left(), said].join() : '';
+		const to = bad && since ? [at, dawn, here, all, use.lost(), left(), said].join() : '';
 		if (to && to === drawn) return;
 		drawn = to;
 		if (since && all && !calm && !bad) {
@@ -599,8 +606,8 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 				return stand(v, was, left());
 			}
 		}
-		// the browser took the drawing away: what was drawn last stands until it can go on, or its picture has come
-		if (mixed && !calm && !(bad && all)) return;
+		// the browser took the drawing away: what was drawn last stands until it can go on, or its picture has come (or will not)
+		if (mixed && !calm && !(bad && (all || use.lost()))) return;
 		wipe();
 		if (here) keep();
 		if (!since) return stand(v, was, 1);
@@ -632,6 +639,13 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 		return here;
 	};
 	const use = makePlate(frame, STEM, look === 'eve' ? 'still-eve' : 'still', active, () => calm && draw());
+	/** its picture is asked for once for a box: one that is not to be had, in the next again */
+	let sought: View | undefined;
+	const seek = (v: View) => {
+		if (v === sought) return;
+		sought = v;
+		use.want(v, scaleOf(canvas, v));
+	};
 	const begin = (v: View) => {
 		const taken = !!light?.gone();
 		if (!asked || (taken && again > 0)) {
@@ -675,12 +689,12 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			view = v;
 			drawn = '';
 			// (a canvas of another size is an empty one)
-			mixed = false;
+			bare();
 			words = set(v);
 			were = undefined;
 			// (the highest of its words, seen from far)
 			room = Math.max(0, Math.min(Infinity, ...words.map((s) => place(s, v)).filter((p) => p.top > 8).map((p) => p.top - 3)));
-			if (calm || plain()) use.want(v, scaleOf(canvas, v));
+			if (calm || plain()) seek(v);
 			else if (asked) begin(v);
 			draw();
 		},
@@ -694,7 +708,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			if (!v) return;
 			begin(v);
 			const bad = plain();
-			if (bad) use.want(v, scaleOf(canvas, v));
+			if (bad) seek(v);
 			const here = photo();
 			const all = since > 0 && whole();
 			const goes = () => {
@@ -715,13 +729,16 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			if (eye.step(dt) !== 'on') {
 				[at, dawn, clock] = [begins, 0, 0];
 				said = undefined;
+				// (it begins again, and the photograph is its beginning: nobody finds it where it was left)
+				if (!all) bare();
 				if (!idle) draw();
 				idle = all && (here || !bad) && !left();
 				return;
 			}
 			idle = false;
 			if (since) {
-				clock = all ? (clock + dt) % round : mixed ? clock : Math.min(WAITS * PACE, clock + dt);
+				// (where its pictures are not in, or have been taken from it, it waits: near its beginning, or where it is)
+				clock = all ? (clock + dt) % round : Math.max(clock, Math.min(WAITS * PACE, clock + dt));
 				[at, dawn] = [begins + Math.min(long, clock / PACE), ease(clock - long * PACE - STANDS, 0, DAWN)];
 			}
 			goes();
@@ -735,7 +752,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			light?.drop();
 			light = undefined;
 			asked = false;
-			if (view) use.want(view, scaleOf(canvas, view));
+			if (view) seek(view);
 			draw();
 		},
 		dispose() {
