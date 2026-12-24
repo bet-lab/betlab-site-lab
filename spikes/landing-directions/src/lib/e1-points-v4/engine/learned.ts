@@ -14,22 +14,22 @@ export const DAYS = 10000;
 export const learned: Learned = {
 	practiceDays: DAYS,
 	floors: [
-		{ day: 1, comfort: 0.143 },
-		{ day: 2, comfort: 0.148 },
-		{ day: 3, comfort: 0.183 },
-		{ day: 6, comfort: 0.183 },
-		{ day: 13, comfort: 0.313 },
-		{ day: 20, comfort: 0.579 },
-		{ day: 40, comfort: 0.737 },
-		{ day: 79, comfort: 0.902 },
-		{ day: 126, comfort: 0.972 },
-		{ day: 251, comfort: 0.975 },
-		{ day: 480, comfort: 0.993 },
-		{ day: 840, comfort: 0.995 },
-		{ day: 1585, comfort: 0.994 },
-		{ day: 2929, comfort: 0.994 },
-		{ day: 5412, comfort: 0.994 },
-		{ day: 10000, comfort: 0.994 }
+		{ day: 1, comfort: 0.476 },
+		{ day: 2, comfort: 0.476 },
+		{ day: 3, comfort: 0.476 },
+		{ day: 6, comfort: 0.476 },
+		{ day: 13, comfort: 0.534 },
+		{ day: 20, comfort: 0.638 },
+		{ day: 40, comfort: 0.689 },
+		{ day: 79, comfort: 0.85 },
+		{ day: 126, comfort: 0.918 },
+		{ day: 251, comfort: 0.951 },
+		{ day: 501, comfort: 0.984 },
+		{ day: 794, comfort: 0.992 },
+		{ day: 1585, comfort: 0.996 },
+		{ day: 3162, comfort: 0.999 },
+		{ day: 5012, comfort: 0.998 },
+		{ day: 10000, comfort: 0.997 }
 	]
 };
 
