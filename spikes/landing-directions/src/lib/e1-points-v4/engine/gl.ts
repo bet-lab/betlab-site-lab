@@ -14,6 +14,7 @@ import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, 
 import { FINE, fineField, glowFrag, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { BEAT as FIRE, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { groundFrag, groundVert, HOUSES, strokesOf, strokeVert, townVert, type LayersState, type Lay as LayersLay, type Stir } from './layers.js';
+import { BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
 import { Post } from './post.js';
 import { HUSH, type Hush } from './water.js';
 
@@ -208,6 +209,11 @@ export type FallsDraw = {
 };
 /** (the computed sky is `tex`, its velocity `pane`, the building's front `front`) */
 export type LayersGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; front: WebGLTexture; stir: Stir; state?: LayersState };
+export type SunsGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; days: WebGLTexture; none: WebGLVertexArrayObject; inst: WebGLBuffer; many: number; state: SunsState };
+export type SunsDraw = SkylineDraw & {
+	/** how much of the swarms of dots is drawn */
+	share: number;
+};
 export type AirGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; steps: number; trail: number; period: number; gap: number; all: number };
 
 type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
@@ -268,6 +274,9 @@ export class DotsGL {
 	private strokeP: Prog | null = null;
 	private townP: Prog | null = null;
 	private windP: Prog | null = null;
+	private paneP: Prog | null = null;
+	private silkP: Prog | null = null;
+	private moteP: Prog | null = null;
 	/** the light of the picture; null where the browser has no buffer brighter than white */
 	private post: Post | null;
 	private owned = new Set<GPU>();
@@ -1135,6 +1144,179 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 	}
 
+	/** The nights of practice: the picture its walls and windows are read from, a table for the lines of the network, one for the
+	 *  days, and a buffer the windows are written to for each frame. */
+	uploadSuns(picture: ImageBitmap, many: number): SunsGPU {
+		const gl = this.gl;
+		this.paneP ??= compile(gl, paneVert, dotFrag);
+		this.wallP ??= compile(gl, wallVert, wallFrag);
+		this.silkP ??= compile(gl, silkVert, silkFrag);
+		this.moteP ??= compile(gl, moteVert, dotFrag);
+		const vao = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture(), pane = gl.createTexture(), days = gl.createTexture();
+		if (!vao || !none || !tex || !pane || !days) throw new Error('vao');
+		const set = (min: number, mag: number) => {
+			for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+		};
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+		gl.generateMipmap(gl.TEXTURE_2D);
+		set(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+		gl.bindTexture(gl.TEXTURE_2D, pane);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, WIDE, DEEP, 0, gl.RGBA, gl.FLOAT, null);
+		set(gl.NEAREST, gl.NEAREST);
+		gl.bindTexture(gl.TEXTURE_2D, days);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, many, 2, 0, gl.RGBA, gl.FLOAT, daysFor(many));
+		set(gl.NEAREST, gl.NEAREST);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		gl.bindVertexArray(vao);
+		const inst = this.attr(new Float32Array(PANES * PANE), gl.DYNAMIC_DRAW);
+		for (let i = 0; i < PANE / 4; i++) {
+			gl.enableVertexAttribArray(i);
+			gl.vertexAttribPointer(i, 4, gl.FLOAT, false, PANE * 4, i * 16);
+			gl.vertexAttribDivisor(i, 1);
+		}
+		gl.bindVertexArray(null);
+		const g: SunsGPU = { vao, none, bufs: [inst], count: 0, tex, pane, days, inst, many, state: newSuns() };
+		this.owned.add(g);
+		return g;
+	}
+
+	drawSuns(g: SunsGPU, l: SunsLay, net: SunsNet, pieces: number, d: SunsDraw) {
+		const pp = this.paneP, wp = this.wallP, sp = this.silkP, mp = this.moteP;
+		if (!pp || !wp || !sp || !mp || d.alpha <= 0.002) return;
+		const gl = this.gl, s = g.state, t = d.work, real = realAt(l, t), day = dayAt(t), crowd = crowdAt(s.at), slim = l.kind !== 'wide';
+		gl.activeTexture(gl.TEXTURE2);
+		gl.bindTexture(gl.TEXTURE_2D, g.days);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, g.pane);
+		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, WIDE, DEEP, gl.RGBA, gl.FLOAT, net.table);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, g.tex);
+		gl.bindBuffer(gl.ARRAY_BUFFER, g.inst);
+		gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.pieces, 0, pieces * PANE);
+		for (const pr of [pp, wp, sp, mp]) {
+			gl.useProgram(pr.p);
+			gl.uniform1f(this.loc(pr, 'uWater'), l.water);
+			gl.uniform1f(this.loc(pr, 'uK'), l.k);
+			gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
+			this.hush(pr, d.tell);
+			gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
+			gl.uniform1f(this.loc(pr, 'uAdd'), 1);
+			gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+			gl.uniform1i(this.loc(pr, 'uNet'), 1);
+			gl.uniform1i(this.loc(pr, 'uDays'), 2);
+			gl.uniform1f(this.loc(pr, 'uWork'), t);
+			gl.uniform1f(this.loc(pr, 'uCrowd'), crowd);
+			gl.uniform1f(this.loc(pr, 'uDay'), day);
+			gl.uniform1f(this.loc(pr, 'uAsk'), s.asked === undefined ? -1 : s.at + 0.013);
+			gl.uniform4f(this.loc(pr, 'uDome'), l.mid, l.round, l.off, yawAt(t));
+			gl.uniform4fv(this.loc(pr, 'uReal'), real);
+		}
+		const mirror = (pr: Prog, m: number) => gl.uniform1f(this.loc(pr, 'uMirror'), m);
+		/** dots found from their number alone, in the water (1) or over it (0) */
+		const motes = (kind: number, many: number, m = 0, across = 0, down = 0) => {
+			gl.uniform1f(this.loc(mp, 'uKind'), kind);
+			gl.uniform2f(this.loc(mp, 'uGrid'), across, down);
+			mirror(mp, m);
+			gl.drawArrays(gl.POINTS, 0, Math.round(many));
+		};
+		const ribbons = (kind: number, many: number, along: number, wide: number, halo: number) => {
+			gl.uniform1f(this.loc(sp, 'uKind'), kind);
+			gl.uniform1f(this.loc(sp, 'uMany'), along);
+			gl.uniform1f(this.loc(sp, 'uWide'), wide);
+			gl.uniform1f(this.loc(sp, 'uHalo'), halo);
+			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, along * 2, many);
+		};
+		const houses = (m: number) => {
+			gl.useProgram(wp.p);
+			gl.uniform4f(this.loc(wp, 'uInk'), BG[0], BG[1], BG[2], 1);
+			gl.bindVertexArray(g.vao);
+			mirror(wp, m);
+			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces);
+		};
+		const across = Math.ceil(l.w / d.cell) + 2, down = Math.ceil(l.water / d.cell), flown = t > NIGHTS.first, left = settled(t);
+		gl.useProgram(sp.p);
+		gl.uniform1f(this.loc(sp, 'uEach'), eachAt(s.at, g.many) * (slim ? 1.15 : 1) * Math.sqrt(Math.min(1, l.round / 420)));
+		gl.useProgram(mp.p);
+		gl.uniform1f(this.loc(mp, 'uCell'), d.cell);
+		gl.uniform1f(this.loc(mp, 'uAll'), g.many);
+		gl.uniform1f(this.loc(mp, 'uShow'), left);
+		gl.uniform1f(this.loc(mp, 'uGo'), Math.min(1, Math.max(0, (t - NIGHTS.fade) / 0.9)));
+		gl.uniform4f(this.loc(mp, 'uTower'), l.tower.x, l.tower.y, l.tower.w, l.tower.h);
+		gl.bindVertexArray(g.none);
+		// what the water has of the sky, and the dark of the houses in it
+		motes(0, across * down, 1, across, down);
+		if (flown) {
+			motes(2, 40000 * d.share, 1);
+			if (t < NIGHTS.last + 1.2) motes(4, g.many * 2, 1);
+		}
+		houses(1);
+		gl.useProgram(mp.p);
+		gl.bindVertexArray(g.none);
+		if (real[2] > 0) motes(6, 1500 * d.share, 1);
+		if (flown && t < NIGHTS.last) motes(6, 9600 * d.share, 1, 12);
+		// the sky, and what the houses hide of it
+		gl.enable(gl.DEPTH_TEST);
+		gl.depthFunc(gl.LEQUAL);
+		houses(0);
+		gl.depthMask(false);
+		gl.useProgram(mp.p);
+		gl.bindVertexArray(g.none);
+		motes(0, across * down, 0, across, down);
+		if (flown) {
+			gl.useProgram(sp.p);
+			gl.uniform1f(this.loc(sp, 'uShow'), left);
+			if (crowd < 0.98) ribbons(0, Math.min(g.many, 80), 72, 26 * l.k, 1);
+			ribbons(0, g.many, 72, slim ? 1.0 : 1.15, 0);
+			if (real[2] > 0) {
+				ribbons(1, 1, 72, 34 * l.k, 1);
+				ribbons(1, 1, 72, 2.2, 0);
+			}
+			gl.useProgram(mp.p);
+			motes(3, g.many * 13);
+			if (t < NIGHTS.last + 1.2) motes(4, g.many * 2);
+			if (real[2] > 0) motes(5, 4);
+		}
+		// the town
+		gl.useProgram(pp.p);
+		gl.uniform1i(this.loc(pp, 'uFace'), 0);
+		gl.uniform2f(this.loc(pp, 'uGlass'), face.ww, face.wh);
+		gl.uniform1f(this.loc(pp, 'uDot'), d.dot * d.fine);
+		gl.uniform1f(this.loc(pp, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(pp, 'uDark'), d.dark);
+		gl.uniform1f(this.loc(pp, 'uShine'), crowd * left);
+		gl.uniform1f(this.loc(pp, 'uMid'), l.mid);
+		gl.uniform4f(this.loc(pp, 'uTower'), l.tower.x, l.tower.y, l.tower.w, l.tower.h);
+		gl.bindVertexArray(g.vao);
+		let most = 0;
+		for (let i = 0; i < pieces; i++) most = Math.max(most, s.pieces[i * PANE + 24] * s.pieces[i * PANE + 25]);
+		for (const m of [1, 0]) {
+			mirror(pp, m);
+			gl.drawArraysInstanced(gl.POINTS, 0, most, pieces);
+		}
+		gl.disable(gl.DEPTH_TEST);
+		gl.depthMask(true);
+		// the network, and what runs through it
+		const shown = netShown(t);
+		gl.bindVertexArray(g.none);
+		gl.useProgram(mp.p);
+		gl.uniform1f(this.loc(mp, 'uShow'), shown);
+		motes(1, l.w / (d.cell * 0.62), 0, l.w / (d.cell * 0.62));
+		if (t > NIGHTS.give - 0.6) {
+			gl.useProgram(sp.p);
+			gl.uniform1f(this.loc(sp, 'uShow'), shown);
+			ribbons(2, net.lines, 40, 20 * l.k, 1);
+			ribbons(2, net.lines, 40, 1.1, 0);
+			gl.useProgram(mp.p);
+			motes(7, net.nodes * 3);
+			const swarm = 21000 * d.share;
+			if (t > NIGHTS.give && t < NIGHTS.taken + 0.4) for (const m of [1, 0]) motes(8, swarm, m);
+			if (t > NIGHTS.high) for (const m of [1, 0]) motes(9, swarm * 0.07, m);
+		}
+		gl.bindVertexArray(null);
+	}
+
 	release(g: GPU) {
 		if (!this.owned.has(g)) return;
 		this.owned.delete(g);
@@ -1143,6 +1325,7 @@ export class DotsGL {
 		g.bufs.forEach((b) => gl.deleteBuffer(b));
 		if ('tex' in g) gl.deleteTexture((g as AirGPU).tex);
 		if ('pane' in g) gl.deleteTexture((g as AirGPU).pane);
+		if ('days' in g) gl.deleteTexture((g as SunsGPU).days);
 		if ('box' in g) gl.deleteVertexArray((g as BuildingGPU).box);
 		if ('none' in g) gl.deleteVertexArray((g as SkiesGPU).none);
 		if ('strings' in g) gl.deleteVertexArray((g as MindGPU).strings);
@@ -1273,7 +1456,7 @@ export class DotsGL {
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.veilP, this.dropP, this.houseP, this.groundP, this.strokeP, this.townP, this.windP]) {
+		for (const pr of [this.cloudP, this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.veilP, this.dropP, this.houseP, this.groundP, this.strokeP, this.townP, this.windP, this.paneP, this.silkP, this.moteP]) {
 			if (!pr) continue;
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
@@ -1371,7 +1554,7 @@ export class DotsGL {
 		if (gl.isContextLost()) return;
 		if (!this.taken) {
 			gl.deleteProgram(this.cloudP.p);
-			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.veilP, this.dropP, this.houseP, this.groundP, this.strokeP, this.townP, this.windP]) if (pr) gl.deleteProgram(pr.p);
+			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.veilP, this.dropP, this.houseP, this.groundP, this.strokeP, this.townP, this.windP, this.paneP, this.silkP, this.moteP]) if (pr) gl.deleteProgram(pr.p);
 			this.post?.dispose();
 		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();

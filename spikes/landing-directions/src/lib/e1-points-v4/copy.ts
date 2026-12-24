@@ -219,6 +219,38 @@ export const say = {
 			how: '하루 전에 세운 계획입니다'
 		}
 	},
+	/** the second place where a new building practises: the line under its name, what its picture shows, and what is written into it. The day of practice, how
+	 *  long all of it was (`span`), and how much energy that saves (%) */
+	suns: {
+		en: {
+			line: 'Ten thousand days of practice, before day one',
+			scene: 'A new, dark building at the edge of the water, with lit neighbours on either side. The light of their windows runs through a neural network overhead and into the roof of the new one. Then a silver sun rises over it, crosses the sky and leaves its path there. Another follows, on another day of the year, then hundreds at a time, until their paths close into a dome over the building. Each is a day it practises, and storey by storey its windows light up. After ten thousand of them, 27 years, one golden sun rises: the first real day.',
+			fresh: ['A new building', 'with no days of its own yet'],
+			old: ['Its neighbours', 'have years of them'],
+			arc: ['One ', 'silver', ' arc', 'is one day it practises'],
+			gold: ['The ', 'gold', ' one', 'is its first real day'],
+			practice: (n: number) => `practice day ${n.toLocaleString('en')}`,
+			day: (n: number) => `day ${n.toLocaleString('en')}`,
+			slider: 'Days of practice',
+			span: (n: number) => (n < 45 ? `${n} ${n === 1 ? 'day' : 'days'}` : n < 548 ? `${Math.round(n / 30.4)} months` : `${Math.round(n / 365.25)} years`),
+			mean: 'of practice in its first night,',
+			then: (n: number) => `then comfortable ${n}% of the time from day one`
+		},
+		ko: {
+			line: '첫날이 오기 전에, 만 번의 하루를 연습합니다',
+			scene: '물가에 새로 선 어두운 건물과 양옆의 불 켜진 이웃들. 이웃 창의 빛이 머리 위 신경망을 지나 새 건물의 지붕으로 들어갑니다. 이어 은빛 해가 떠올라 하늘을 건너며 길을 남깁니다. 다른 계절의 하루가 뒤따르고, 곧 수백 개가 함께 흘러 그 길들이 건물 위에 돔을 이룹니다. 하나하나가 이 건물이 연습한 하루이고, 그때마다 창이 아래층부터 켜집니다. 그렇게 만 날, 27년을 연습한 뒤 금빛 해 하나가 떠오릅니다. 진짜 첫날입니다.',
+			fresh: ['새로 문을 연 건물', '아직 겪은 날이 없습니다'],
+			old: ['이웃 건물들', '여러 해를 겪었습니다'],
+			arc: ['', '은빛', ' 호 하나가', '연습한 하루입니다'],
+			gold: ['', '금빛', ' 호가', '진짜 첫날입니다'],
+			practice: (n: number) => `연습 ${n.toLocaleString('en')}일째`,
+			day: (n: number) => `${n.toLocaleString('en')}일째`,
+			slider: '연습한 날 수',
+			span: (n: number) => (n < 45 ? `${n}일 치` : n < 548 ? `${Math.round(n / 30.4)}개월 치` : `${Math.round(n / 365.25)}년 치`),
+			mean: '연습을 첫날 밤에 마치고,',
+			then: (n: number) => `첫날부터 머무는 시간의 ${n}%가 쾌적합니다`
+		}
+	},
 	/** what is written into the fourth place: the sun in the sky and the one in the ground, the month, and how much later it warms */
 	ground: {
 		en: {

@@ -7,13 +7,13 @@
 	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
 	import { arrived, getSite, media, PHONE, SQUARE, still } from './context.js';
-	import { sceneOf } from './results.js';
 	import { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { around, linesOf } from './engine/lines.js';
 	import { placeOf, type Pose } from './engine/places.js';
 	import { watchRatio } from './engine/ratio.js';
+	import { sceneOf } from './results.js';
 
 	let { topic }: { topic: Topic } = $props();
 

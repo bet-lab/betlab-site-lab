@@ -25,6 +25,7 @@
 	import { lineOf, resultOf, sceneOf } from './results.js';
 	import Short from './Short.svelte';
 	import Skyline from './Skyline.svelte';
+	import Suns from './Suns.svelte';
 	import { DRAWN, frameOf, IDLE, Points, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
@@ -46,7 +47,7 @@
 	/** what is written into the pictures of the places, and shown with them */
 	/** (`name`: where the lines of the place's name and its words stand) */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind, name?: Rect): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').layers ? Layers : placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: placeOf('ai').suns ? Suns : Skyline, exergy: placeOf('exergy').layers ? Layers : placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 
@@ -734,7 +735,7 @@
 				{#each topics as topic (topic.id)}
 					{@const Telling = tellings[topic.id]}
 					<!-- (a branch of their own: the page is written ahead with the first telling of a place, and an address that asks for another must not take its marks for its own) -->
-					{#if Telling === Layers}<Layers bind:this={tellers[topic.id]} />{:else if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
+					{#if Telling === Suns}<Suns bind:this={tellers[topic.id]} />{:else if Telling === Layers}<Layers bind:this={tellers[topic.id]} />{:else if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
 				{/each}
 				<ol class="rail" aria-hidden="true">
 					{#each topics as topic (topic.id)}<li></li>{/each}

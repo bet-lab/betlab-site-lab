@@ -3,7 +3,7 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { airAt, closer, readReadings, readWays, SHARE, type AirTold, type Readings } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type MorningsGPU, type SkiesGPU, type SkylineGPU, type EarthGPU, type FallsGPU, type LayersGPU } from './gl.js';
+import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type MorningsGPU, type SkiesGPU, type SkylineGPU, type SunsGPU, type EarthGPU, type FallsGPU, type LayersGPU } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 import { buildBuilding } from './building.js';
@@ -16,6 +16,7 @@ import { buildSkies, nearer, shotAt, slatsAt, TURNS } from './skies.js';
 import { layOf, morningsAt, piecesAt, plateAt } from './mornings.js';
 import type { Hush } from './water.js';
 import { cityOf, netOf, leftAt, skylineAt, towersAt } from './skyline.js';
+import { layOf as sunsLayOf, leftAt as sunsLeftAt, netOf as sunsNetOf, sunsAt, townAt } from './suns.js';
 
 /** the least alpha a view is drawn at (below it a place's clock may run, but nothing of it shows) */
 export const DRAWN = 0.002;
@@ -54,7 +55,7 @@ export type View = {
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; layers?: LayersGPU; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; layers?: LayersGPU; clock: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -149,7 +150,7 @@ export class Points {
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
 						def.face && def.avenue ? loadGrid(this.media(`${def.face}.webp`), signal) : undefined,
 						def.air ? fetch(this.media(def.air.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
-						def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : (def.mornings || def.skyline || def.falls || def.layers) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
+						def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : (def.mornings || def.skyline || def.suns || def.falls || def.layers) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
 						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined,
 						!this.head && def.air ? fetch(this.media(def.air.read), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
 						def.layers ? fetch(this.media(def.layers), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined
@@ -192,6 +193,7 @@ export class Points {
 				const skies = sky ? this.glx.uploadSkies(sky, buildSkies(sky, plate, grid, depth, 61), picture, plate.horizon) : undefined;
 				const mornings = picture && def.mornings ? this.glx.uploadMornings(picture) : undefined;
 				const skyline = picture && def.skyline ? this.glx.uploadSkyline(picture) : undefined;
+				const suns = picture && def.suns ? this.glx.uploadSuns(picture, this.phone ? 420 : 640) : undefined;
 				const falls = picture && def.falls ? this.glx.uploadFalls(picture) : undefined;
 				const layers = picture && stir ? this.glx.uploadLayers(picture, readStir(stir)) : undefined;
 				picture?.close();
@@ -215,6 +217,7 @@ export class Points {
 					skies,
 					mornings,
 					skyline,
+					suns,
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
 					earth: under && this.glx.uploadEarth(buildEarth(under, plate, depth, this.phone ? 26000 : 52000, 97)),
 					falls,
@@ -248,7 +251,7 @@ export class Points {
 	 *  the second, the falls of the third, the year of the fourth, the air of the fifth */
 	get told() {
 		const of = (id: TopicId) => this.loaded.get(id);
-		return { nights: of('probabilistic')?.mornings?.state, day: of('ai')?.skyline?.state, falls: of('exergy')?.falls?.state, layers: of('exergy')?.layers?.state, year: of('renewable')?.earth?.state, air: of('environment')?.air?.told };
+		return { nights: of('probabilistic')?.mornings?.state, day: of('ai')?.skyline?.state, suns: of('ai')?.suns?.state, falls: of('exergy')?.falls?.state, layers: of('exergy')?.layers?.state, year: of('renewable')?.earth?.state, air: of('environment')?.air?.told };
 	}
 
 	get lost() {
@@ -323,7 +326,7 @@ export class Points {
 			// only as many as it can show, or the picture goes white
 			const thin = v.kind === 'door' ? Math.min(1, (cell / 0.6) ** 2) : 1;
 			const g = this.grain;
-			const stands = street ? photoAt(p.clock) : p.mornings && (v.kind === 'door' ? { building: 0, around: 0, sky: 0 } : plateAt(p.clock)), shot = p.skies && shotAt(p.clock), gone = p.skyline && (v.kind === 'door' ? [2, 0.1] : leftAt(p.clock));
+			const stands = street ? photoAt(p.clock) : p.mornings && (v.kind === 'door' ? { building: 0, around: 0, sky: 0 } : plateAt(p.clock)), shot = p.skies && shotAt(p.clock), gone = (p.skyline || p.suns) && (v.kind === 'door' ? [2, 0.1] : p.suns ? sunsLeftAt(p.clock) : leftAt(p.clock));
 			// (the finer cut stays where the person is; the door has none)
 			const first = p.fine && air && v.kind !== 'door' && p.def.air ? p.def.air.first : undefined, seat = p.def.air?.seat ?? [0, 0, 0, 0], hide = air && air.near > 0 && p.def.air ? p.def.air.hides : undefined;
 			const draw: CloudDraw = {
@@ -375,6 +378,10 @@ export class Points {
 				const net = netOf(city, (a, b) => [photo.x + a * photo.w, photo.y + b * photo.h], p.clock, s.table);
 				// (houses this far off are drawn finer than the photograph)
 				this.glx.drawSkyline(p.skyline, city, net, towersAt(s, city, p.clock, grain * 0.72), { fine: 0.72, dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, dark: g.dark, tell: v.tell });
+			}
+			if (p.suns) {
+				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]), lay = sunsLayOf(v.rect.w, v.rect.h, v.kind, this.head), s = sunsAt(p.suns.state, p.clock);
+				this.glx.drawSuns(p.suns, lay, sunsNetOf(lay, p.clock, s.table), townAt(s, lay, p.clock, grain * 0.72), { fine: 0.72, dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, dark: g.dark, tell: v.tell, share: door ? 0.2 : this.phone ? 0.5 : 1 });
 			}
 			if (p.skies) {
 				const { sky } = p.skies, { aspect, horizon } = p.plate;
