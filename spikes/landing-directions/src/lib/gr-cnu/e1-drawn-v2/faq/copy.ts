@@ -113,6 +113,33 @@ export const GROUPS: { name: string; of: Asked[] }[] = [
 	}
 ];
 
+/** Words said in one breath: no line ends inside them, and none begins with the dot between two names. */
+const BREATHS = [
+	'두 전공',
+	'매일 머무는',
+	'함께 쓰는',
+	'쓰임을 살리면서',
+	'허물고 새로 지을 때',
+	'덜 쓰는 건물로',
+	'다시 그리고',
+	'고친 만큼',
+	'확인하는 일을',
+	'서로의 과목을',
+	'교과목 쪽에 있습니다',
+	'이번 학기에 여는',
+	'지원할 수 있습니다',
+	'평점 기준은',
+	'서류를 보고',
+	'진로 계획과',
+	'참여 의지를 듣습니다',
+	'이를 때마다',
+	'학회 발표처럼',
+	'운영진이 씁니다',
+	'신청한 활동',
+	'리뷰 같은 활동을'
+];
+export const said = (s: string) => BREATHS.reduce((t, b) => t.replaceAll(b, b.replaceAll(' ', '\u00a0')), s.replaceAll(' · ', '\u00a0· '));
+
 /** What the picture shows, for one who does not see it: as the pencil leaves it, and with everything there. */
 export const ALT = {
 	drawn: '설계실 한 칸을 정면에서 본 그림. 창밖의 동네, 탁자 위의 건물 모형과 스탠드 · 노트북 · 서류철, 벽에 붙은 도면과 포스터 · 시간표 · 사진, 걸상에 놓인 도구, 책이 쌓인 디딤대, 벽 앞에 선 한 사람이 연필로 그려져 있다.',

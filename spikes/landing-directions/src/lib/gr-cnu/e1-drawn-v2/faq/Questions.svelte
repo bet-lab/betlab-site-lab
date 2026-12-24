@@ -5,7 +5,7 @@
 	import { tick } from 'svelte';
 	import { LOCATION } from '../pages.js';
 	import { to } from '../site.js';
-	import { GROUPS } from './copy.js';
+	import { GROUPS, said } from './copy.js';
 	import type { Thing } from './space.js';
 
 	let {
@@ -39,8 +39,6 @@
 		for (const { of } of GROUPS) for (const { thing } of of) if (rows[thing].open) onask(thing, true);
 	});
 
-	/** A dot between two names stays with the first: no line begins with it. */
-	const dots = (s: string) => s.replaceAll(' · ', '\u00a0· ');
 	const near = (t: Thing | null) => (e: PointerEvent) => e.pointerType !== 'touch' && onpoint(t);
 </script>
 
@@ -61,7 +59,7 @@
 							<span class="q">{q.q}</span><span class="mark" aria-hidden="true"></span>
 						</summary>
 						<div class="a">
-							{#each q.a as a (a)}<p>{dots(a)}</p>{/each}
+							{#each q.a as a (a)}<p>{said(a)}</p>{/each}
 							<div class="actions">
 								{#each q.actions as action (action.path)}
 									<a class="under" href={to(action.path)}>{action.label}</a>
