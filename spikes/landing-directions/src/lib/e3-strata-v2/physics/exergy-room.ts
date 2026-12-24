@@ -248,7 +248,8 @@ const LABELS: Label[] = [
 		figure: '66%',
 		at: { L: [0.1328, 0.302], V: [0.1278, 0.265] },
 		goes: 'right',
-		far: { L: 30, V: 36 },
+		// (its words begin beside the boiler, on the wall)
+		far: { L: 46, V: 57 },
 		until: { L: 0.243, V: 0.26 },
 		when: [1.64, OFF],
 		least: 572
@@ -269,7 +270,8 @@ const LABELS: Label[] = [
 		at: { L: [0.2985, 0.4695], V: [0.344, 0.416] },
 		goes: 'right',
 		far: { L: 66, V: 68 },
-		until: { L: 0.48, V: 0.525 },
+		// (short of the tap)
+		until: { L: 0.436, V: 0.525 },
 		when: [1.82, OFF],
 		least: 560
 	},
@@ -526,7 +528,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 	const say = (now: number, dt: number) => {
 		if (!view) return;
 		const last = now - saidAt < 0.3 ? said : undefined;
-		const { at: places, yes } = placed(plain() ? view : nearer(view, nearAt(at)), at, last && were, (it) => !dawn && (!it.awaits || plain() || !!light?.steams()));
+		const { at: places, yes } = placed(plain() ? view : nearer(view, nearAt(at)), plain() ? Math.min(at, STILL_AT) : at, last && were, (it) => !dawn && (!it.awaits || plain() || !!light?.steams()));
 		/** one comes when those that go have left its place */
 		const waits = (i: number) => !!last && !last[i] && last.some((a, j) => a > 0.1 && !yes[j] && !clear(places[i], places[j], true));
 		said = yes.map((there, i) => (last ? clamp(last[i] + (!there ? -dt / GOES : waits(i) ? 0 : dt / COMES)) : Number(there)));
@@ -536,6 +538,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 
 	// ---- its pictures
 	const wipe = () => {
+		mixed = false;
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.globalAlpha = 1;
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -574,15 +577,30 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 
 	/** what was drawn last where its picture has to do: that is not laid over the photograph again while nothing changes */
 	let drawn = '';
+	/** the room itself is on the canvas */
+	let mixed = false;
 	const draw = () => {
 		const v = view;
 		if (!v || !active()) return;
 		const here = photo();
 		const all = whole();
 		const bad = !calm && plain();
-		const to = bad && since ? [at, here, all, left(), said].join() : '';
+		const to = bad && since ? [at, dawn, here, all, left(), said].join() : '';
 		if (to && to === drawn) return;
 		drawn = to;
+		if (since && all && !calm && !bad) {
+			const from = nearer(v, nearAt(at));
+			const m = momentAt(at, frame, look, live);
+			// (it has the whole of the canvas, or leaves that as it is)
+			if (light?.draw(ctx, from, dawn ? dawning(m, dawn, live.awake) : m)) {
+				mixed = true;
+				if (here) keep();
+				write(from, saying);
+				return stand(v, was, left());
+			}
+		}
+		// the browser took the drawing away: what was drawn last stands until it can go on, or its picture has come
+		if (mixed && !calm && !(bad && all)) return;
 		wipe();
 		if (here) keep();
 		if (!since) return stand(v, was, 1);
@@ -596,13 +614,9 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			return write(v, (_, i) => Number(yes[i]));
 		}
 		if (bad && all) {
-			plate(v, ease(at, 0.46, 0.72) * (1 - ease(at, 2.96, 3.16)));
-			write(v, (it, i) => (it.when[0] > 3 ? 0 : saying(it, i)));
-		} else if (all) {
-			const from = nearer(v, nearAt(at));
-			const m = momentAt(at, frame, look, live);
-			light?.draw(ctx, from, dawn ? dawning(m, dawn, live.awake) : m);
-			write(from, saying);
+			// (its picture has everything on: the story is told so far, and stands there)
+			plate(v, ease(at, 0.46, 0.72) * (1 - dawn));
+			write(v, saying);
 		}
 		stand(v, was, left());
 	};
@@ -626,7 +640,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 				modest ||= !light?.ready() || !again;
 			}
 			asked = true;
-			live.awake = 0;
+			if (!mixed) live.awake = 0;
 			light?.drop();
 			const rest: Live = { awake: 0, air: 0, fan: 0, turns: 0 };
 			light = makeRoom(frame, STEM, look, [begins, STILL_AT, GONE.from + 0.1].map((w) => momentAt(w, frame, look, rest)), modest);
@@ -660,6 +674,8 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 		resize(v) {
 			view = v;
 			drawn = '';
+			// (a canvas of another size is an empty one)
+			mixed = false;
 			words = set(v);
 			were = undefined;
 			// (the highest of its words, seen from far)
@@ -705,7 +721,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			}
 			idle = false;
 			if (since) {
-				clock = all ? (clock + dt) % round : Math.min(WAITS * PACE, clock + dt);
+				clock = all ? (clock + dt) % round : mixed ? clock : Math.min(WAITS * PACE, clock + dt);
 				[at, dawn] = [begins + Math.min(long, clock / PACE), ease(clock - long * PACE - STANDS, 0, DAWN)];
 			}
 			goes();

@@ -62,11 +62,11 @@ const PLACES = {
 /** by day, where things have the hue as paint; in the evening, where they shine with it */
 export type Look = 'day' | 'eve';
 type RGB = [number, number, number];
-/** The one hue, as the screen shows it: with no use, and with all of it. (`more`: a flame and the wire shine; and a pipe that
- *  lies in the shade gets so much more light, or its shade would tell of more use than it has.) */
+/** The one hue, as the screen shows it: with no use, and with all of it. (`more`: a flame and the wire shine; and the
+ *  gas's pipe lies in the shade, which would tell of more use than it has, but for so much more light.) */
 const LOOKS: Record<Look, { none: RGB; all: RGB; more: Partial<Record<Use, number>> }> = {
-	day: { none: [0.9, 0.865, 0.845], all: [0.83, 0.125, 0.065], more: { gas: 1.2, light: 1.12, wire: 1.4, flame: 1.5, heating: 1.8 } },
-	eve: { none: [0.42, 0.36, 0.33], all: [0.93, 0.2, 0.1], more: { electricity: 1.12, gas: 1.1, light: 0.85, wire: 1.15, flame: 1.25, heating: 1.25 } }
+	day: { none: [0.9, 0.865, 0.845], all: [0.83, 0.125, 0.065], more: { gas: 1.2, light: 1.12, wire: 1.4, flame: 1.5 } },
+	eve: { none: [0.42, 0.36, 0.33], all: [0.93, 0.2, 0.1], more: { electricity: 1.12, gas: 1.1, light: 0.85, wire: 1.15, flame: 1.25 } }
 };
 /** What has it, and how useful its energy is, of 1 (exergy-room.ts says where these come from). The shaders know them by their
  *  places here. */
@@ -137,7 +137,7 @@ void useful(vec2 p, vec4 a, vec4 k, out vec4 lines, out vec3 low, out vec3 own, 
  float y = min(plane.x * 1.62 / max(p.y * size.y - plane.z, 1.), 4.3), x = (p.x * size.x - plane.y) * y / plane.x, lane = (2.9 - x) / .2;
  float n = floor(lane + .5); n = mix(abs(n - floor_.z), n, floor_.y);
  float along = clamp((y - 2.2) / 1.9, 0., 1.); along = mix(1. - along, along, floor_.y); float at = n + mix(along, 1. - along, mod(n, 2.)), gone = floor_.x - at;
- low.z = k.g * smoothstep(0., .8, gone) * left_.w * (1. + .3 * exp(-max(gone - .8, 0.) * .55) + .06 * stir(at, 1.6, .5));
+ low.z = k.g * smoothstep(0., .8, gone) * left_.w * (1. + .1 * exp(-max(gone - .8, 0.) * .55) + .06 * stir(at, 1.6, .5));
 }`;
 
 /** what goes out into the room is made from this, small: what shines now, and all that there was (but for the heat pump's wire) */
@@ -207,10 +207,13 @@ void main(){
  out_ = mix(out_, out_ * ${ROSE}, out2) + ${GLOW} * (g.x * .35 + out2 * .5) * shows.x;
  // (the loops are seen through the floor, and the water through its kettle, which thin their colour: it is the deeper by as much)
  float l = dot(out_, ${LUMA}); vec3 loop = hue[8] / dot(hue[8], ${LUMA}), wet = hue[6] / dot(hue[6], ${LUMA});
- out_ = mix(out_, (1.39 * loop - .39) * l * 1.03, min(.72 * low.z, 1.)) + hue[8] * .5 * low.z * shows.x;
- out_ = mix(out_, out_ * .42 + mix((1.22 * wet - .42) * l, hue[6] * .75, shows.x), low.y);
- out_ = mix(out_, hue[7] * body * (1. + wave.w) + gloss, low.x);
- out_ = mix(out_, hue[7] * body * (1. + wave.z) + gloss, lines.w);
+ out_ = mix(out_, mix((1.22 * loop - .22) * l * 1.03, hue[8] * .85, shows.x), min(mix(.62, .8, shows.x) * low.z, 1.));
+ out_ = mix(out_, out_ * .42 + mix((1.36 * wet - .56) * l, hue[6] * .8, shows.x), low.y);
+ // (the heating's pipes come out of the shade under the boiler and go down to the light by the floor: little of either is left on
+ // them, or the same water would seem of more use above than below)
+ float warm = mix(.95 * pow(paint, .24), .73 + .15 * paint, shows.x);
+ out_ = mix(out_, hue[7] * warm * (1. + wave.w) + gloss, low.x);
+ out_ = mix(out_, hue[7] * warm * (1. + wave.z) + gloss, lines.w);
  out_ = mix(out_, hue[1] * body * (1. + wave.y) + gloss, lines.y);
  out_ = mix(out_, hue[0] * body * (1. + wave.x) + gloss, lines.x);
  float ball = dot(bright + sky_ * vec3(1.32, 1.18, 1.07), ${LUMA}); ball = mix(.52 + .62 * ball, .50 + .62 * ball, shows.x);
@@ -220,8 +223,8 @@ void main(){
   float m = t * 12., j = mod(floor(m), 48.), n = mod(j + 1., 48.); m = fract(m); vec2 g = vec2(8., 6.); v = clamp(v, .01, .99);
   float puff = mix(texture(steam, (v + vec2(mod(j, 8.), floor(j / 8.))) / g).r, texture(steam, (v + vec2(mod(n, 8.), floor(n / 8.))) / g).r, m);
   // (it stood against the side of its box, to the left; and it is thin: with its colour it shows where it is thinnest, too)
-  puff *= smoothstep(.06, .10 + .32 * (1. - v.y), v.x); puff = min(mix(puff, 1. - exp(-3.4 * puff), more.w), 1.);
-  vec3 fume = mix(1.8 * hue[5] - .8 * dot(hue[5], ${LUMA}), 1.5 * hue[5], shows.x);
+  puff *= smoothstep(.06, .10 + .32 * (1. - v.y), v.x); puff = min(mix(puff, 1. - exp(-4.2 * puff), more.w), 1.);
+  vec3 fume = mix(2.1 * hue[5] - 1.1 * dot(hue[5], ${LUMA}), 1.5 * hue[5], shows.x);
   out_ = mix(out_, mix(vec3(.91, .75, .56) * lights.x + vec3(.19, .26, .37) * sky.y + vec3(.04, .12, .35) * lights.y, max(fume, 0.), more.w), puff * more.z);
  }
  o = vec4(tone(out_), 1.);
@@ -248,7 +251,7 @@ export type Room = {
 	gone(): boolean;
 	/** the kettle's steam is in, too: the room does not wait for it */
 	steams(): boolean;
-	/** the room at a moment over the whole of a canvas; nothing, if there is no drawing it now */
+	/** the room at a moment over the whole of a canvas; which is left as it is, if there is no drawing it now */
 	draw(to: CanvasRenderingContext2D, view: View, m: Moment): boolean;
 	drop(): void;
 };
@@ -634,6 +637,7 @@ export const makeRoom = (frame: FrameId, stem: string, look: Look, tried: Moment
 			if (!board || !have || board.taken()) return false;
 			const { width, height } = to.canvas;
 			const from = board.paint(have, view, width, height, m);
+			if (board.taken()) return false;
 			to.save();
 			to.setTransform(1, 0, 0, 1, 0, 0);
 			to.globalAlpha = 1;
