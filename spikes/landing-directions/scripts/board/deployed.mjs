@@ -4,8 +4,11 @@
 //     a card on the project's board nor an exception (check-exceptions.json), with when and from which
 //     branch each was last put up (deploys.jsonl) and how many pages stand under it. The hub's own
 //     pages and addresses that moved are not studies and are left out.
+//   - below a study that has its card, the candidates of a choice (by how such pages are named: poc-a, people-b).
+//     The board does not lead to them either; here they are found again.
 //   - names in the project's saved board that its lists no longer have (a study, element or reference
 //     renamed or removed). A discarded one would hide a new one of the same name, see HUB.md, 「버린 것」.
+//   - names that a request not yet done holds and the lists do not have: mistyped by whoever wrote it down, or gone since.
 // Both are compared with this checkout's lists. It only reads, a board as its page does (GET).
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,6 +30,17 @@ function deploys(home) {
 			return [];
 		}
 	});
+}
+
+/** The candidates below a study's page, as paths below it, each once (not its own pages, nor its other language's). */
+function candidatesIn(build, page) {
+	const found = pagesIn(build, page).flatMap(({ file }) => {
+		const below = file.split('/').slice(page.split('/').length, -1);
+		if (below[0] === 'ko') below.shift();
+		const at = below.findIndex((name) => /^poc-|-[a-z]$/.test(name));
+		return at < 0 ? [] : [below.slice(0, at + 1).join('/')];
+	});
+	return [...new Set(found)].sort();
 }
 
 /** The page at a path of the build and those below it: each one's file (a path in the build) and when it came there. */
@@ -66,9 +80,11 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 	const { moveOf } = await load('src/lib/hub/moved.ts');
 	const { bucketKo } = await load('src/lib/board/types.ts');
 	const { itemsOf, markKey } = await load('src/lib/library/index.ts');
+	const { targetGone } = await load('src/lib/board/studies.ts');
 	const records = oneLine ? [] : deploys(home);
 	const lines = [];
 	let pages = 0;
+	let candidates = 0;
 	let names = 0;
 	let unread = 0;
 	for (const { kind, entry } of projects) {
@@ -93,9 +109,16 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 			lines.push(`  ${slug} — ${when}${all.length > 1 ? ` · 속 쪽 ${all.length - 1}개` : ''}`);
 		}
 
+		for (const slug of [...cards].sort()) {
+			const own = candidatesIn(build, `${kind}/${id}/${slug}`);
+			candidates += own.length;
+			if (own.length) lines.push(`  ${slug} 아래의 후보 쪽 ${own.length}개: ${own.join(' ')}`);
+		}
+
 		let items;
+		let requests;
 		try {
-			items = (await savedBoard(server, kind, id)).items;
+			({ items, requests } = await savedBoard(server, kind, id));
 		} catch (e) {
 			unread++;
 			lines.push(`  남은 이름은 확인 못 함 — ${e.message}`);
@@ -114,6 +137,9 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 			for (const what of new Set(left.map(([, it]) => said(it))))
 				lines.push(`    ${what}: ${left.filter(([, it]) => said(it) === what).map(([name]) => name).sort().join(' ')}`);
 		}
+		const lost = data ? requests.filter((r) => r.status !== 'done').flatMap((r) => r.targets.filter((name) => targetGone(name, data)).map((name) => `${r.id} ${name}`)) : [];
+		names += lost.length;
+		if (lost.length) lines.push(`  끝나지 않은 요청이 담은, 보드에 없는 이름 ${lost.length}개: ${lost.join(' · ')}`);
 	}
 	if (oneLine) {
 		if (pages) console.log(`보드에 없는 쪽 ${pages}개 — \`pnpm board:check --deployed\``);
@@ -122,6 +148,6 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 	console.log(`board-check --deployed — 미리보기에는 있는데 보드에 없는 것\n\n미리보기 빌드: ${build}\n목록: 이 체크아웃 · 저장된 상태: ${server}`);
 	console.log(lines.join('\n'));
 	console.log(
-		`\n결과: 보드에 없는 쪽 ${pages}개 · 남은 이름 ${names}개${unread ? `(읽지 못한 보드 ${unread}곳은 빼고)` : ''} — 시안이면 HUB.md 「시안 올리기」대로 올리고, 아니면 까닭과 함께 scripts/board/check-exceptions.json에 적는다. 남은 이름은 HUB.md 「버린 것」`
+		`\n결과: 보드에 없는 쪽 ${pages}개 · 남은 이름 ${names}개${unread ? `(읽지 못한 보드 ${unread}곳은 빼고)` : ''} — 시안이면 HUB.md 「시안 올리기」대로 올리고, 아니면 까닭과 함께 scripts/board/check-exceptions.json에 적는다. 남은 이름은 HUB.md 「버린 것」${candidates ? `\n후보 쪽 ${candidates}개는 어느 시안 아래에 있는지 알리기만 한다` : ''}`
 	);
 }

@@ -9,6 +9,7 @@ import { draftsRead, draftText, keepDrafts, type Target } from './drafts.svelte.
 import { handsOf, once, partsOf } from './hands.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
+import { headersOfChange } from './sending.js';
 import type { BoardState, Hand, Hands, ItemState } from './types.js';
 import { basketSnapshot, clearBasket, request, requestSent } from './ui.svelte.js';
 
@@ -695,7 +696,7 @@ export class BoardStore {
 			const r = await fetch(this.#api, {
 				method: 'POST',
 				keepalive: true,
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				headers: headersOfChange(),
 				body: JSON.stringify(p.over ? { ...p.op, was: p.over() } : p.op),
 				signal: AbortSignal.timeout(LIMIT_MS)
 			});

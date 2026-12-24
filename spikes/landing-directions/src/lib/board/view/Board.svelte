@@ -726,10 +726,10 @@
 	let room = $state(0);
 	const narrow = $derived(room > 0 && room < 1000);
 	/** The press that brought it: the second one of a double press is still for the tile pressed first, whatever has come
-	 * under the hand meanwhile. */
+	 * under the hand meanwhile. (Both by their own times: the page may get to the second one late.) */
 	let came = { id: '', when: 0, x: 0, y: 0 };
 	function onAgain(e: MouseEvent) {
-		if (!came.id || !e.detail || performance.now() - came.when > 600 || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
+		if (!came.id || !e.detail || e.timeStamp - came.when > 600 || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
 		e.preventDefault();
 		e.stopPropagation();
 		if (e.type === 'click' && !viewer) openViewer(came.id);
@@ -755,7 +755,7 @@
 	});
 	function pick(id: string, e: MouseEvent) {
 		const plain = !e.shiftKey && !e.metaKey && !e.ctrlKey && !multi;
-		came = narrow && !phone && !inspecting && plain && e.detail ? { id, when: performance.now(), x: e.clientX, y: e.clientY } : { id: '', when: 0, x: 0, y: 0 };
+		came = narrow && !phone && !inspecting && plain && e.detail ? { id, when: e.timeStamp, x: e.clientX, y: e.clientY } : { id: '', when: 0, x: 0, y: 0 };
 		if (e.shiftKey && anchor) sel = range(anchor, id);
 		else if (e.metaKey || e.ctrlKey || multi) {
 			sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
@@ -1506,10 +1506,12 @@
 							<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={clearAll}>조건 지우기</Button>
 						</div>
 					{/if}
-					<div bind:this={gridEl} role="listbox" aria-label="요소" aria-multiselectable="true" data-grid onfocusin={onGridFocus}>
+					<!-- (each run of tiles is a list of its own: a list holds nothing but what is picked in it, and between the runs
+					     stand headings and buttons. The arrow keys go through them all.) -->
+					<div bind:this={gridEl} data-grid onfocusin={onGridFocus}>
 						{#each groups as g (g.key)}
 							{@const shut = isCollapsed(g.key)}
-							<section role="group" aria-label={g.option?.title ?? '모든 요소'} class="mb-2">
+							<section role={g.option && 'group'} aria-label={g.option?.title} class="mb-2">
 								{#if g.option}
 									<h2 class="sticky z-10 -mx-4 bg-background px-4 max-md:-mx-2 max-md:px-2" style="top: var(--top-h)">
 										<button
@@ -1555,7 +1557,13 @@
 													>
 												</div>
 											{/if}
-											<div class="grid gap-2 py-1 max-md:gap-1.5" style="grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr))">
+											<div
+												role="listbox"
+												aria-label="{(run.study ? studyBySlug.get(run.study)?.label : g.option?.title) ?? '모든'} 요소"
+												aria-multiselectable="true"
+												class="grid gap-2 py-1 max-md:gap-1.5"
+												style="grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr))"
+											>
 												{#each run.items as el (el.id)}
 													{@const eff = effective(board, el)}
 													<Tile

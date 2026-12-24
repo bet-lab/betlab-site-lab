@@ -3,7 +3,7 @@
 // name is cut before its day.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { harness, until } from './lib.mjs';
+import { harness, TOGETHER, until } from './lib.mjs';
 
 const API = '/sites/betlab/api/board';
 const COMMON = '/shared/common/api/board';
@@ -72,7 +72,7 @@ export function whoTests(engine) {
 	const h = harness(engine);
 	const it = (name, run, options) => test(name, { timeout: 40_000 }, h.with(run, options));
 
-	describe(`${engine}: 누가 · 언제`, { concurrency: 3 }, () => {
+	describe(`${engine}: 누가 · 언제`, { concurrency: TOGETHER }, () => {
 		before(h.open);
 		after(h.close);
 

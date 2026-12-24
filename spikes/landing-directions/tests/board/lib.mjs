@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import playwright from 'playwright';
@@ -17,6 +18,9 @@ export const BOARD = '/sites/betlab/board/';
 const API = '/sites/betlab/api/board';
 /** Studies with a recording in the tests (of B3 v9, one scene is an element of its own and the others are another version's). */
 export const RECORDED = ['b3-cinematic-v9', 'e1-points', 'e1-points-v2', 'e1-points-v3'];
+
+/** How many tests of a suite run at the same time: as many as leave a core to the browser they share, and never more than three. */
+export const TOGETHER = Math.max(1, Math.min(3, os.availableParallelism() - 1));
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -56,6 +60,25 @@ export async function keptTab(context) {
 		leave: () => goes(true).then(() => hide(page)),
 		comeBack: () => turn(page, 'visible').then(() => goes(false))
 	};
+}
+
+/**
+ * A page that takes a press for made when the test says (`pressedAt`, in ms of its own clock), however long the machine
+ * takes to bring it there: the two of a double press are as close as they are said to be, also where a second goes by
+ * between them.
+ */
+export async function timedPresses(context) {
+	const page = await context.newPage();
+	await page.addInitScript(() => {
+		const { get } = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp');
+		Object.defineProperty(Event.prototype, 'timeStamp', {
+			configurable: true,
+			get() {
+				return window.pressedAt ?? get.call(this);
+			}
+		});
+	});
+	return { page, pressedAt: (ms) => page.evaluate((ms) => void (window.pressedAt = ms), ms) };
 }
 
 const freePort = () =>

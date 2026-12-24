@@ -2,7 +2,7 @@
 // that opens it, a grid that stays where it is under the hand, and a key held down that counts once.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, sleep, STILL, until } from './lib.mjs';
+import { BOARD, harness, sleep, STILL, timedPresses, TOGETHER, until } from './lib.mjs';
 
 const REFS = '/sites/betlab/refs/';
 const API = '**/sites/betlab/api/board';
@@ -102,7 +102,7 @@ export function lookTests(engine) {
 	const h = harness(engine);
 	const it = (name, run, options) => test(name, { timeout: 40_000 }, h.with(run, options));
 
-	describe(`${engine}: 찾기 · 복사 · 자리`, { concurrency: 3 }, () => {
+	describe(`${engine}: 찾기 · 복사 · 자리`, { concurrency: TOGETHER }, () => {
 		before(h.open);
 		after(h.close);
 
@@ -253,6 +253,14 @@ export function lookTests(engine) {
 			assert.equal(left, true);
 		});
 
+		it('용어 사전: the long list scrolls in its own box, and the page is as long as the window', async ({ go }) => {
+			const page = await go('?v=terms');
+			await until('the list is longer than its box', () =>
+				page.evaluate(() => [...document.querySelectorAll('[role=tabpanel] *')].some((x) => x.checkVisibility() && getComputedStyle(x).overflowY === 'auto' && x.scrollHeight > 3 * x.clientHeight))
+			);
+			assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0);
+		});
+
 		it('찾기: on a phone the field ends with a button that empties it and gives the row back', async ({ go }) => {
 			const page = await go('?v=library');
 			await page.setViewportSize({ width: 390, height: 844 });
@@ -397,11 +405,11 @@ export function lookTests(engine) {
 				await go('?v=studies&s=e1-points-v3&at=0.50', page);
 				// (the same number is another scene there)
 				await liveAt(page, [['End', 10.87], ['Shift+ArrowLeft', 9.87], ['Shift+ArrowLeft', 8.87]]);
-				const [name, ...title] = (await viewer(page).locator('[data-track] [data-current]').getAttribute('aria-label')).split(' ');
-				assert.equal(name, 'E1v3-7');
+				const slider = viewer(page).getByRole('slider');
+				const [, name, title] = await until('it says which scene it is at', async () => /^\d+\.\d\d화면, (E1v3-7) (.+)$/.exec(await slider.getAttribute('aria-valuetext')));
 				const line = await copied(page, viewer(page).locator('[data-moment]'));
 				const [, place] = /\?v=studies&s=e1-points-v3&at=(\d+\.\d\d)$/.exec(line) ?? assert.fail(line);
-				assert.ok(line.startsWith(`E1v3@${place} ${title.join(' ')} — `), line);
+				assert.ok(line.startsWith(`E1v3@${place} ${title} — `), line);
 				await page.setViewportSize({ width: 1440, height: 900 });
 				await go(line.slice(line.indexOf(BOARD)), page);
 				await until(`it opens at ${name}`, async () => (await page.locator('[data-scene-shown] button').innerText()).trim() === name);
@@ -589,8 +597,9 @@ export function lookTests(engine) {
 
 		it(
 			'요소: where the panel comes with the pick, the one picked stays as high as it was, and a double press opens it',
-			async ({ go }) => {
-				const page = await go('?v=library');
+			async ({ context, go }) => {
+				const { page, pressedAt } = await timedPresses(context);
+				await go('?v=library', page);
 				assert.equal(await page.getByRole('complementary', { name: '고른 요소' }).count(), 0);
 				const id = (await tiles(page))[70];
 				await tile(page, id).evaluate((x) => x.scrollIntoView({ block: 'center' }));
@@ -606,7 +615,12 @@ export function lookTests(engine) {
 				await until('the columns are back', async () => (await columns(page)) === wide);
 				near((await placeOf(page, id)).top, was.top, 'its height as the panel goes');
 				const { left, top } = await placeOf(page, id);
-				await page.mouse.dblclick(left + 20, top + 20);
+				for (const ms of [5000, 5150]) {
+					await pressedAt(ms);
+					await page.mouse.click(left + 20, top + 20);
+					// (a slow device gets to the second one only once the panel is there)
+					await sleep(700);
+				}
 				await viewer(page).waitFor();
 				assert.equal(await at(page, 'sel'), id);
 				const handle = (await tile(page, id).textContent()).match(/[A-Z]\d*(?: ?v\d+)?-\d+/)[0];
