@@ -89,8 +89,8 @@ export function planOf(paper: Paper): [Plan, Plan, Plan, Plan] {
 		thin(floors((f) => count(24, (i) => 0.42 + i * 0.3).map((y) => round(y, f - 0.1, 0.045, 5)))),
 		add([1.7, 4].flatMap((y) => [go(y - 0.81, 7.79, y + 0.81, 8.31, 0.03), go(y - 0.79, 7.71, y + 0.83, 8.23, 0.03)])),
 		thin([1.7, 4].flatMap((y) => [stand(y + 0.66, 7.6, 8.2, 0), stand(y - 0.6, 7.6, 7.78, 0)])),
-		add(path([4.9, 8.55], [4.9, 8.95], [1.45, 8.95], [1.45, 8.12])),
-		thin(count(3, (i) => 8.83 - i * 0.13).map((z) => level(z, 4.9, 1.45, 0)))
+		add(path([4.9, 7.62], [4.9, 8.95], [1.45, 8.95], [1.45, 8.06])),
+		thin(count(7, (i) => 8.79 - i * 0.17).map((z) => level(z, 4.9, z < 8 ? 1.75 : 1.45, 0)))
 	];
 
 	// ── lived in: people, tables and shelves, the playhouse in the yard ───────────────────
