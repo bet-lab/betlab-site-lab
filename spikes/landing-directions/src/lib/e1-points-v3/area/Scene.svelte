@@ -133,7 +133,8 @@
 		const steady = async () => {
 			const parts = () => [...section.parentElement!.children].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect().top] as const);
 			if (!spot) {
-				const all = parts(), line = 0.4 * innerHeight, i = Math.max(0, all.findLastIndex(([, top]) => top < line)), [at, top] = all[i], next = all[i + 1];
+				// (in a frame that is not shown no part has a place)
+				const all = parts(), line = 0.4 * innerHeight, i = Math.max(0, all.findLastIndex(([, top]) => top < line)), [at, top] = all[i] ?? [section, 0], next = all[i + 1];
 				spot = top < 0 && next && next[1] - line < line - top ? [at, ...next] : [at, at, top];
 			}
 			const [at, by, was] = spot, place = heldPlace();
