@@ -118,6 +118,20 @@ export function whoTests(engine) {
 			await says(at, [`Duri · ${TODAY}`]);
 		}, HANA);
 
+		it('비교: the verdicts side by side are there without whose they are', async ({ go, ...on }) => {
+			await press(on, 'Duri', ONE, { bucket: 'landing', like: 1, note: '둘의 글' });
+			const page = await go(`?v=compare&of=${ONE},e1-points`);
+			const at = page.locator(`[data-about="${ONE}"]`);
+			await until('it has the verdict', async () => (await at.locator('textarea').inputValue()) === '둘의 글');
+			assert.equal(await like(at).getAttribute('aria-pressed'), 'true');
+			await says(page, []);
+			await bucket(at, 'element').click();
+			await until('it is saved', async () => (await on.server.read()).who[ONE].bucket.name === 'Hana');
+			await says(page, []);
+			await go(`?v=studies&s=${ONE}`, page);
+			await says(panel(page), [`Hana · ${TODAY}`, `평가 Duri · ${TODAY}`, `메모 Duri · ${TODAY}`]);
+		}, HANA);
+
 		it('a rating nobody can be named for is not left under somebody else’s name', async ({ go, server }) => {
 			const page = await go(`?v=studies&s=${ONE}`);
 			const at = panel(page);

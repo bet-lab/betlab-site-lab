@@ -871,5 +871,114 @@ export function studiesTests(engine) {
 				await until('the next has the keyboard', async () => (left > 1 ? /비교에서 빼기$/ : /^재생$/).test(await focused(page)));
 			}
 		});
+
+		// --- Judged side by side ---
+		it('비교: each is judged under its own recording, and it is the verdict it has on the 시안 tab', async ({ go, server }) => {
+			const page = await go('?v=compare&of=e1-points,e1-points-v2');
+			await loaded(page);
+			await page.locator('[data-play]').click();
+			const [one, two] = ['e1-points', 'e1-points-v2'].map((slug) => page.locator(`[data-about="${slug}"]`));
+			for (const [side, name] of [[one, /^E1 (?!v)/], [two, /^E1 v2 /]]) assert.match((await side.locator('[data-whose]').innerText()).replace(/\s/g, ' '), name);
+			await one.getByRole('radio', { name: '랜딩' }).click();
+			await two.getByRole('button', { name: '싫어요' }).click();
+			await two.getByRole('button', { name: '밋밋함' }).click();
+			await two.locator('[data-note]').fill('too dark');
+			await until('each has its own', async () => {
+				const { 'e1-points': a, 'e1-points-v2': b } = (await server.read()).items;
+				return a?.bucket === 'landing' && !a.like && !a.note && b?.like === -1 && b.reasons?.join() === '밋밋함' && b.note === 'too dark' && !b.bucket;
+			});
+			// (and they have played on meanwhile)
+			assert.ok((await clips(page)).every((c) => c.runs && c.t > 0.2));
+			assert.deepEqual(await sides(page), ['e1-points', 'e1-points-v2']);
+			await go('?v=studies&s=e1-points-v2', page);
+			const panel = page.locator('[data-study-panel="e1-points-v2"]');
+			assert.equal(await panel.locator('[data-note]').inputValue(), 'too dark');
+			for (const name of ['싫어요', '밋밋함']) assert.equal(await panel.getByRole('button', { name }).getAttribute('aria-pressed'), 'true', name);
+		});
+
+		it('비교: one discarded there stays beside the other, is said to be, and comes back to the bucket it had', async ({ go, server }) => {
+			await put(server, 'e1-points', { bucket: 'landing' });
+			const page = await go('?v=compare&of=e1-points,e1-points-v2');
+			await loaded(page);
+			const verdict = page.locator('[data-verdict="e1-points"]');
+			await verdict.locator('[data-bucket-choice="drop"]').click();
+			await page.locator('[data-discard-line]').waitFor();
+			assert.match((await page.locator('[data-discard-line]').innerText()).replace(/\s+/g, ' '), /^버렸습니다: E1 \S.*\S · 요소 \d+개가 함께 빠졌습니다 되돌리기/);
+			assert.equal(await bucketOf(server, 'e1-points'), 'drop');
+			// (once more, over its picture)
+			assert.equal(await page.locator('[data-dropped-line]').count(), 1);
+			await page.locator('[data-compare="e1-points"] [data-dropped-line]').waitFor();
+			assert.deepEqual(await sides(page), ['e1-points', 'e1-points-v2']);
+			await page.locator('[data-undo]').click();
+			await until('it is back where it was', async () => (await bucketOf(server, 'e1-points')) === 'landing');
+			await until('with the keyboard on that', () => page.evaluate(() => !!document.activeElement.closest('[data-verdict="e1-points"] [data-bucket-choice="landing"]')));
+			assert.equal(await page.locator('[data-discard-line], [data-dropped-line]').count(), 0);
+			// With the keyboard, it stays on what was pressed.
+			await verdict.locator('[data-bucket-choice="drop"]').focus();
+			await page.keyboard.press('Enter');
+			await page.locator('[data-undo]').waitFor();
+			assert.equal(await focused(page), '버림');
+			// The line is for the tab it was pressed on.
+			await openTab(page, /^시안/);
+			await page.locator('[data-studies-grid]').waitFor();
+			assert.equal(await page.locator('[data-discard-line]').count(), 0);
+		});
+
+		it('비교: in a note the keys write; left with Esc, they are the recordings’ again', async ({ go, server }) => {
+			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
+			await loaded(page);
+			const side = page.locator('[data-about="e1-points-v2"]');
+			await side.locator('[data-note]').click();
+			await page.keyboard.type('a b');
+			await page.keyboard.press('ArrowLeft');
+			await page.keyboard.press('ArrowRight');
+			assert.deepEqual([(await clips(page)).some((c) => c.runs), await place(page)], [false, 0]);
+			await page.keyboard.press('Escape');
+			await until('it is saved', async () => (await server.read()).items['e1-points-v2']?.note === 'a b');
+			await page.keyboard.press('ArrowRight');
+			const next = await until('they step on', () => place(page));
+			// Along the buckets the arrows move the keyboard, and choose nothing.
+			await side.getByRole('radio', { name: '랜딩' }).focus();
+			await page.keyboard.press('ArrowRight');
+			await until('the bucket beside it has the keyboard', async () => (await focused(page)) === '부품');
+			assert.equal(await place(page), next);
+			assert.equal(await bucketOf(server, 'e1-points-v2'), null);
+			await side.getByRole('button', { name: '좋아요' }).focus();
+			await page.keyboard.press('ArrowRight');
+			await until('from 좋아요 they step on', async () => (await place(page)) > next);
+			assert.equal((await server.read()).items['e1-points-v2'].like ?? 0, 0);
+		});
+
+		for (const width of [640, 870, 1440])
+			it(
+				`비교: four judged side by side in a window of ${width}px, with nothing cut and nothing wider than its column`,
+				async ({ go, server }) => {
+					const four = ['e1-points', 'e1-points-v2', 'e1-points-v3', 'r1-films'];
+					// (with what else a verdict may show: the reasons, and what is discarded)
+					for (const slug of four) await put(server, slug, { like: -1 });
+					await put(server, 'e1-points-v2', { bucket: 'drop' });
+					const page = await go(`?v=compare&of=${four}`);
+					await until('each has its reasons', async () => (await page.locator('[data-verdict] [data-reasons]').count()) === 4);
+					const cut = await page.locator('[data-verdict] button').evaluateAll((all) =>
+						all.flatMap((x) => {
+							const words = document.createRange();
+							words.selectNodeContents(x);
+							const [box, its] = [x.getBoundingClientRect(), words.getBoundingClientRect()];
+							return its.left < box.left + 1 || its.right > box.right - 1 || its.height > box.height ? [x.textContent.trim()] : [];
+						})
+					);
+					assert.deepEqual(cut, []);
+					const wide = await page.locator('[data-about]').evaluateAll((all) => all.flatMap((x) => (x.scrollWidth > x.clientWidth ? [`${x.dataset.about}: ${x.scrollWidth} in ${x.clientWidth}`] : [])));
+					assert.deepEqual(wide, []);
+					assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+					// A title with no room beside its label goes under it whole, not its last word alone. (At 640 the one beside
+					// the two buttons has 55px, less than a title.)
+					const titles = page.locator(width > 640 ? ':is([data-name], [data-whose]) .inline-block' : '[data-whose] .inline-block');
+					assert.equal(await titles.count(), width > 640 ? 8 : 4);
+					const parted = await titles.evaluateAll((all) => all.flatMap((x) => (x.offsetHeight > 1.5 * parseFloat(getComputedStyle(x).lineHeight) ? [x.textContent] : [])));
+					assert.deepEqual(parted, []);
+				},
+				{ viewport: { width, height: 900 } }
+			);
 	});
 }

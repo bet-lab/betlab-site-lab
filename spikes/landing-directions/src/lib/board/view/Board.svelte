@@ -890,7 +890,7 @@
 		for (const id of tookOut(ids)) if (!stillSaving(id)) moves.delete(id);
 	};
 
-	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card), since the line goes with it. */
+	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card, its verdict on 비교), since the line goes with it. */
 	function undoDiscard() {
 		const r = discards.undo();
 		if (!r) return;
@@ -910,7 +910,13 @@
 				// (its cell is the picked one once the grid is drawn with it)
 				await tick();
 			}
-			const card = view === 'studies' ? document.querySelector<HTMLElement>('[data-studies-grid] [data-cell][aria-pressed="true"]') : null;
+			const its =
+				view === 'studies'
+					? '[data-studies-grid] [data-cell][aria-pressed="true"]'
+					: view === 'compare'
+						? `[data-verdict="${CSS.escape(r.ids[0])}"] [data-bucket-choice][data-state="on"]`
+						: '';
+			const card = its ? document.querySelector<HTMLElement>(its) : null;
 			(card ?? document.querySelector<HTMLElement>('[data-board] [role="tab"][aria-selected="true"]'))?.focus();
 		});
 	}
@@ -1460,9 +1466,9 @@
 						{#if missing.dropped}<button type="button" class="inline-block leading-6 text-foreground underline underline-offset-4" onclick={showDropped} data-named-dropped>「버린 것」에서 보기</button>{/if}
 					</p>
 				{/if}
-				{#if line && (view === 'studies' || view === 'library' || view === 'triage')}
+				{#if line && (view === 'studies' || view === 'library' || view === 'triage' || view === 'compare')}
 					<p class="border-t px-4 py-0.5 text-xs leading-6 break-keep text-muted-foreground max-md:px-2" data-discard-line>
-						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span> · {line.detail}</span>{/if}
+						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span>{' · '}{line.detail}</span>{/if}
 						{#key line.n}<button
 								type="button"
 								data-undo

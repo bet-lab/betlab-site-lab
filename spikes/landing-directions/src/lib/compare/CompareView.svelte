@@ -3,6 +3,7 @@
 	// takes them all to the place pointed at; a scene in a version's own list moves that one alone, and from there
 	// they play and step on together, as far apart as they were set. What moves is the recording of the page from top to
 	// bottom (/k/media/); a strip of its twelve moments answers at once while the recording gets there.
+	// Under the pictures each version has the same verdict as on the 시안 tab, so one is decided on beside the others.
 	// What was set here stays while another tab is open: a study comes here from the 시안 tab with its 「나란히」.
 	import { tick, untrack } from 'svelte';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
@@ -20,6 +21,7 @@
 	import { bucketKo } from '#lib/board/types.js';
 	import { keyBelongsElsewhere } from '#lib/board/view/keys.js';
 	import DroppedLine from '#lib/board/view/DroppedLine.svelte';
+	import Verdict from '#lib/board/view/Verdict.svelte';
 	import { FRAMES, REC, drawn, frameAt, frameStyle, middleOf, scrolledAt, shareOf } from '#lib/board/strip.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Command from '#lib/components/ui/command/index.js';
@@ -324,6 +326,11 @@
 
 <svelte:window {onkeydown} />
 
+{#snippet named(f: Family, v: Version)}
+	<!-- (a title with no room beside its label goes under it whole) -->
+	<b class="font-semibold tabular-nums">{v.label}</b> <span class="inline-block text-balance">{whole(f.title)}</span>
+{/snippet}
+
 {#snippet choices(into: string)}
 	{@const own = known.get(into)?.f}
 	{@const versions = own?.versions.filter((v) => kept(v.slug) || of.includes(v.slug)) ?? []}
@@ -352,7 +359,7 @@
 	<Command.Item value="{part}:{v.slug}" keywords={wordsOf(f, v)} onSelect={() => put(v.slug, into)} data-checked={v.slug === into || (into === '+' && on)} disabled={into === '+' && on} data-put={v.slug}>
 		<img src="{ROOT}k/media/{v.slug}.thumb.jpg" alt="" loading="lazy" class="h-8 w-[57px] shrink-0 rounded-[3px] bg-muted object-cover" />
 		<span class="grid min-w-0 leading-tight">
-			<span><b class="font-semibold tabular-nums">{v.label}</b> {whole(f.title)}</span>
+			<span>{@render named(f, v)}</span>
 			<span class="text-xs text-muted-foreground">{dayKo(v.made)}{v.slug === settled?.slug ? ' · 정한 시안' : ''}</span>
 		</span>
 	</Command.Item>
@@ -368,7 +375,7 @@
 					<div class="min-w-0 flex-1">
 						<Popover.Root bind:open={() => listOf === v.slug, (o) => (listOf = o ? v.slug : '')}>
 							<Popover.Trigger class="-ml-1.5 flex w-fit max-w-[calc(100%+6px)] items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-foreground data-[state=open]:bg-muted" aria-label="{v.label} {f.title}: 다른 시안으로 바꾸기" data-name>
-								<span><b class="mr-1 font-semibold tabular-nums">{v.label}</b>{whole(f.title)}</span>
+								<span>{@render named(f, v)}</span>
 								<ChevronsUpDown class="size-3.5 shrink-0 text-muted-foreground" />
 							</Popover.Trigger>
 							<Popover.Content class="w-[min(380px,calc(100vw-24px))] p-0" align="start">{@render choices(v.slug)}</Popover.Content>
@@ -444,9 +451,12 @@
 		</div>
 
 		<div class="mt-1 grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]">
-			{#each shown as { v } (v.slug)}
+			{#each shown as { f, v } (v.slug)}
 				{@const now = sceneAt(v.slug, scrolledAt(here(v.slug)))?.id}
-				<div class="@container grid min-w-0 content-start gap-2" data-about={v.slug}>
+				<div class="@container grid min-w-0 content-start gap-3" data-about={v.slug}>
+					<!-- (the strips stand between this and the pictures: it says again whose it is) -->
+					<p class="-mb-1 text-sm" data-whose>{@render named(f, v)}</p>
+					<Verdict {board} id={v.slug} name={v.label} kind="study" hints={false} beside />
 					<p class="max-w-[62ch] text-[13px] leading-relaxed text-pretty">{whole(v.line || v.story)}</p>
 					<SceneRows slug={v.slug} scenes={scenesOf(v.slug)} names={v.flow} {now} ongo={(s) => go([[v.slug, shareOf(s.at)]])} class="@min-[480px]:columns-2" />
 					{#if canFlow(v.slug) || (onspec && canSpec(v.slug))}
