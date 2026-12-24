@@ -224,7 +224,7 @@ export class Points {
 					suns,
 					city,
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
-					earth: under && this.glx.uploadEarth(buildEarth(under, plate, colour, depth, this.phone ? 26000 : 52000, this.phone ? 0.0034 : 0.0021, 97)),
+					earth: under && this.glx.uploadEarth(buildEarth(under, plate, colour, depth, this.phone ? 26000 : 52000, this.phone ? 0.0034 : 0.0021, this.phone ? 58 : 30, 97)),
 					falls,
 					layers,
 					air: air && Object.assign(this.glx.uploadAir(air), { read: cells && readReadings(cells) }),

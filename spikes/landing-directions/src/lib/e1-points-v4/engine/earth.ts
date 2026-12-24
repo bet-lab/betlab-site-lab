@@ -146,8 +146,9 @@ export type EarthData = {
 	drops: number;
 };
 
-/** `dots`: dots of the ground; `fine`: how far apart those of the houses are (of the height of the plate). */
-export function buildEarth(e: Earth, plate: { aspect: number; horizon: number }, colour: Grid, depth: Grid, dots: number, fine: number, seed: number): EarthData {
+/** `dots`: dots of the ground; `fine`: how far apart those of the houses are (of the height of the plate); `down`: how deep the
+ *  ground goes on (m), where a view is so high that it is seen under the store. */
+export function buildEarth(e: Earth, plate: { aspect: number; horizon: number }, colour: Grid, depth: Grid, dots: number, fine: number, down: number, seed: number): EarthData {
 	const rand = mulberry32(seed), pos: number[] = [], own: number[] = [];
 	const put = (x: number, y: number, z: number, bright: number, size: number, what: number) => {
 		pos.push(x, y, z, rand());
@@ -156,8 +157,9 @@ export function buildEarth(e: Earth, plate: { aspect: number; horizon: number },
 	// the ground: as many dots on every part of the view, each somewhere between the front of the store and its back
 	// (fewer where nothing ever gets warm)
 	const all = 46, deep = 30, side = Math.sqrt((2 * 26 * deep) / dots);
-	for (let y = side / 2; y < deep; y += side)
+	for (let y = side / 2; y < Math.max(deep, down); y += side)
 		for (let x = -all + side / 2; x < all; x += side) {
+			if (y > deep && (Math.abs(x) > 26 || rand() > 0.5)) continue;
 			const off = Math.hypot(x / (RIM + 2), y / (DEPTH + 3));
 			if (rand() > mix(1, 0.34, smooth(0.95, 1.5, off)) && !(y < 2.6 && Math.abs(x) < 40)) continue;
 			const s = rand();
@@ -477,7 +479,7 @@ ${water}
 ${lit}
 
 void main() {
-	float what = aOwn.w, r = aOwn.z, al, core;
+	float what = aOwn.w, r = aOwn.z, al, core, near = 0.0;
 	if (what < 2.5 && aPos.w > (what < 0.5 ? uShare * uEven : uShare)) { cull(); return; }
 	vec3 col;
 	vec2 scr;
@@ -490,6 +492,12 @@ void main() {
 		float heave = 0.5 + 0.5 * sin(aPos.x * 0.21 + aPos.y * 0.17 - uTime * 0.55 + 1.3 * sin(aPos.z * 0.3 + uTime * 0.21));
 		float ember = mix(0.84, 1.1, heave) * (0.86 + 0.14 * sin(uTime * (0.5 + r) + r * 60.0));
 		vec3 rock = vec3(0.060, 0.062, 0.072) * aOwn.x * (1.0 - 0.7 * smoothstep(14.0, 33.0, aPos.y));
+		// far down it comes nearer to the eye, larger and out of focus, in the light of the store: on a phone the words stand over it
+		near = smoothstep(20.0, 46.0, aPos.y);
+		if (near > 0.0) {
+			float mid = warmth(2.5, COVER + 0.5 * DEPTH), under = exp(-aPos.x * aPos.x / 260.0);
+			rock = rock * (1.0 - 0.5 * near) + inkAt(mid) * glowAt(mid) * uEye * (0.035 + 0.13 * under) * near * aOwn.x * mix(0.7, 1.2, heave);
+		}
 		col = rock + inkAt(c) * g * aOwn.x * ember * 0.86 * smoothstep(0.0, 0.7, aPos.y);
 		// the houses at the sides have theirs through the ground right under the lawn, out from the store in winter and in to it in summer
 		float side = abs(aPos.x) - RIM + 3.0;
@@ -499,7 +507,7 @@ void main() {
 			col += inkAt(warm) * glowAt(warm) * come * smoothstep(0.0, 4.0, side) * exp(-deep * deep) * aOwn.x * 0.8;
 		}
 		al = uOpen * smoothstep(0.0, 0.5, aPos.y) * (1.0 - smoothstep(34.0, 45.0, abs(aPos.x)));
-		core = uDot * aOwn.y * (0.72 + 0.42 * min(g, 1.0));
+		core = uDot * aOwn.y * (0.72 + 0.42 * min(g, 1.0)) * (1.0 + near * (1.2 + 2.6 * r * r));
 	} else if (what < 2.5) {
 		vec3 q = aPos.xyz - uCam;
 		if (q.z < 0.5) { cull(); return; }
@@ -527,7 +535,7 @@ void main() {
 	}
 	al *= uAlpha * quiet(scr);
 	if (al <= 0.002) { cull(); return; }
-	finish(scr, max(core, 0.8), 0.0, col * uGain, al, 1.0);
+	finish(scr, max(core, 0.8), near, col * uGain, al, 1.0);
 }
 `;
 

@@ -19,13 +19,15 @@
 	/** of a hundred parts, how many are there: as heat, as usefulness (all of it is reckoned from the air outside) */
 	const PARTS = Object.fromEntries(parts.map((name) => [name, name === 'outside' ? [0, 0] : [Math.round(heatOf(LEVEL[name])), Math.round(useOf(LEVEL[name]))]])) as Record<Part, [number, number]>;
 
-	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), ways = $state<HTMLElement>();
+	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), end = $state<HTMLElement>(), ways = $state<HTMLElement>();
 	const at: Partial<Record<Name, HTMLElement>> = $state({}), kinds: HTMLElement[] = $state([]);
 	const counts: Partial<Record<Part, HTMLElement>> = $state({});
 	let left = $state(90), chosen = $state<0 | 1>(1), key = '';
 	/** which look the writing beside the water stands for, and how far each piece of it is there: all of it goes before any for
 	 *  the other look comes, for no two that count different things ever to stand in one column */
 	let turned = $state<0 | 1>(0);
+	/** (on its way down the look counts what is left so far down; what reaches the room it knows once it is there) */
+	let ending = $state<0 | 1>(0);
 	const cue = cues(), quick = cues(0.2);
 	let stage: Points | undefined;
 	/** (the state of the place is a new one in every frame: it is asked of the one that stands) */
@@ -79,11 +81,13 @@
 		if (chosen !== way) chosen = way;
 		cue.tick(s.run);
 		quick.tick(s.run);
-		const stays = turned === s.way, to = (name: Part | 'words', there: boolean) => quick.of(name, stays && there);
+		const stays = turned === s.way, to = (name: Part | 'words' | 'end', there: boolean) => quick.of(name, stays && there);
 		// (all of the gas is there either way: its number stays)
 		const seen = parts.map((name) => (name === 'gas' ? (fade(counts.gas, 1), 0) : fade(counts[name], to(name, name === 'outside' ? s.way > 0 && seenAt(1.5, s) > 0.5 : seenAt(LEVEL[name], s) > 0.5))));
 		const clear = to('words', true);
 		if (!stays && clear <= 0 && seen.every((a) => a <= 0)) turned = s.way;
+		const last = turned && s.front > LEVEL.room + 0.5 ? 1 : 0;
+		if (fade(end, to('end', ending === last)) <= 0) ending = last;
 		// (each name as the head of the water passes it, and what is lost as the look does)
 		const here = (name: string, from: number) => cue.of(name, t >= from);
 		fade(at.head, here('head', BEAT.pour + 0.2) * clear);
@@ -127,7 +131,7 @@
 		<strong bind:this={number}>{words.count[0]}<b>{left}</b>{words.count[1]}</strong>
 		<div class="lines" bind:this={lines}>
 			{#each words.of as line, i (i)}<span class="of" bind:this={kinds[i]}>{line}</span>{/each}
-			<span>{words.reaches}</span>
+			<span bind:this={end}>{words.ends[ending]}</span>
 		</div>
 		<div class="ways" role="group" aria-label={words.look} bind:this={ways}>
 			{#each words.ways as way, i (i)}

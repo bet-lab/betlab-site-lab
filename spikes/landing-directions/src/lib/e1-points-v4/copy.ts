@@ -76,9 +76,9 @@ export const say = {
 			means: 'the work it could still do',
 			loss: 'most of it is destroyed\nin the boiler',
 			count: ['', '%'],
-			/** what the large number counts: as heat, as usefulness, and of either */
+			/** what the large number counts: as heat, as usefulness; that it is there, or how much there is so far down */
 			of: ['of the gas’s heat', 'of the gas’s usefulness'],
-			reaches: 'reaches the room',
+			ends: ['reaches the room', 'is left'],
 			/** (where the picture stands still, under it) */
 			still: ['of the gas’s usefulness', 'reaches the warm room,', 'though 90% of its heat does'],
 			/** the two ways to look at it */
@@ -97,7 +97,7 @@ export const say = {
 			loss: '대부분이 보일러에서\n파괴됩니다',
 			count: ['', '%'],
 			of: ['가스의 열 가운데', '가스의 쓸모 가운데'],
-			reaches: '방에 도착한 몫입니다',
+			ends: ['방에 도착한 몫입니다', '남은 몫입니다'],
 			still: ['가스의 쓸모 가운데', '따뜻한 방에 도착한 몫입니다', '열은 90%\u2060가 도착했습니다'],
 			look: '물을 보는 눈',
 			ways: ['열', '쓸모']
@@ -286,7 +286,8 @@ export const say = {
 		en: {
 			sun: 'summer sun',
 			core: 'the ground',
-			up: ['a heat pump', (c: number) => `lifts it to ${c} °C`] as const,
+			/** (over two lines, the degrees between the last two) */
+			up: ['a heat pump', 'lifts it to ', ''],
 			slider: 'Month of the year',
 			months: ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'],
 			count: (n: number) => `${n} months`,
@@ -296,7 +297,7 @@ export const say = {
 		ko: {
 			sun: '여름의 해',
 			core: '땅속',
-			up: ['히트펌프가', (c: number) => `${c} °C로 올립니다`] as const,
+			up: ['히트펌프가', '', '로 올립니다'],
 			slider: '한 해의 달',
 			months: ['4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월', '1월', '2월', '3월'],
 			count: (n: number) => `${n}개월`,

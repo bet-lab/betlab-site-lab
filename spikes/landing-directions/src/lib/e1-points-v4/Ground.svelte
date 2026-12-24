@@ -53,8 +53,10 @@
 			// phone in the corner under its round)
 			const wide = (el?: HTMLElement) => el?.firstElementChild?.getBoundingClientRect().width ?? 0;
 			put(at.core, phone ? w - 20 : Math.max(l.x - (rim + 0.9) * l.px, 40 + wide(at.core)), yOf(l, phone ? DEPTH - 1.5 : 6.2));
-			// (by the foot of the last column of the house to the right, clear of the months)
-			put(at.up, Math.min(l.x + (rim - 0.6) * l.px, w - 64 - wide(at.up)), l.y + 92);
+			// (by the foot of the last column of the house to the right: over the snow, where there is air enough before the next
+			// house, or under the lawn, clear of the months)
+			const foot = l.x + (GAP * RINGS + 0.4) * l.px + 24, air = Math.min(l.x + 0.34 * l.f, w - 20) - foot > wide(at.up) + 24;
+			put(at.up, air ? foot : Math.min(l.x + (rim - 0.6) * l.px, w - 64 - wide(at.up)), air ? l.y - 44 : l.y + 92);
 			put(at.now, l.x, l.y);
 			put(at.from, ends[0], l.y);
 			put(at.to, ends[1], l.y);
@@ -114,7 +116,7 @@
 <div class="written" bind:this={box}>
 	<p class="at sun" bind:this={at.sun}><span>{words.sun}</span></p>
 	<p class="at core" bind:this={at.core}><span>{words.core} <b>{core} °C</b></span></p>
-	<p class="at up" bind:this={at.up}><span>{words.up[0]} <br />{words.up[1](LIFTED)}</span></p>
+	<p class="at up" bind:this={at.up}><span>{words.up[0]} <br />{words.up[1]}<b>{LIFTED} °C</b>{words.up[2]}</span></p>
 	<p class="at end" bind:this={at.from}><small>{words.months[0]}</small></p>
 	<p class="at end" bind:this={at.to}><small>{words.months[YEAR - 1]}</small></p>
 	<p class="at now" bind:this={at.now}><span>{name}</span></p>
@@ -150,6 +152,10 @@
 	}
 	.up span {
 		transform: translateY(-50%);
+	}
+	.up b {
+		font-weight: 600;
+		color: #ffcf92;
 	}
 	/* to the left of the store */
 	.core span {
