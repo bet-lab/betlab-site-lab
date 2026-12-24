@@ -770,10 +770,10 @@ export function boardTests(engine) {
 			const other = await go('?v=library&sel=e1-points:1');
 			await until('the other page saves it', async () => (await noteOf(server, 'e1-points:1')) === 'one');
 			const saves = async (text) => {
-				const answer = other.waitForResponse((r) => isSave(r.request()));
 				await note(other).fill(text);
 				await note(other).blur();
-				await answer;
+				// (finished on the page, not only answered: what is typed until then joins the save under way)
+				await until('it is finished there', () => other.evaluate(() => !Object.values(localStorage).some((kept) => kept.includes('"typed":'))));
 			};
 			await saves('');
 			await go('?v=library&sel=e1-points:2', other);
