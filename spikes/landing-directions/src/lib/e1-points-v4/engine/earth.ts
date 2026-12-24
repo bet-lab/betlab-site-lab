@@ -19,6 +19,7 @@ import { mix, smooth, smoother } from './ease.js';
 import type { Kind } from './places.js';
 import { common, wind } from './shaders.js';
 import { ACROSS, BOWL, COVER, DEEP, DEPTH, FIELD, GAP, LIFTED, POWER, RANGE, RINGS, SNAPS, STEP, WATER } from './store.js';
+import { Turns } from './turns.js';
 import { water } from './water.js';
 
 const GROUND = -EYE;
@@ -96,16 +97,18 @@ export const outsideAt = (m: number) => 10.5 + 15.5 * Math.cos((2 * Math.PI * (m
 
 /** The field, finer: a smooth surface through its points, for the picture to be read from. 0…1 of RANGE, r · depth · snapshot. */
 export const FINE = [64, 72] as const;
-export function fineField(): Float32Array {
+async function fineField(turns: Turns): Promise<Float32Array> {
 	const [w, h] = FINE, out = new Float32Array(w * h * SNAPS);
 	const cubic = (p: number[], t: number) => p[1] + 0.5 * t * (p[2] - p[0] + t * (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3] + t * (3 * (p[1] - p[2]) + p[3] - p[0])));
 	for (let s = 0; s < SNAPS; s++) {
 		const at = (i: number, j: number) => bytes[(s * DEEP + Math.min(DEEP - 1, Math.max(0, j))) * ACROSS + Math.min(ACROSS - 1, Math.abs(i))] / 255;
-		for (let y = 0; y < h; y++)
+		for (let y = 0; y < h; y++) {
+			if (turns.due()) await turns.rest();
 			for (let x = 0; x < w; x++) {
 				const u = (x / (w - 1)) * (ACROSS - 1), v = (y / (h - 1)) * (DEEP - 1), i = Math.floor(u), j = Math.floor(v);
 				out[(s * h + y) * w + x] = cubic([-1, 0, 1, 2].map((b) => cubic([-1, 0, 1, 2].map((a) => at(i + a, j + b)), u - i)), v - j);
 			}
+		}
 	}
 	return out;
 }
@@ -148,11 +151,13 @@ export type EarthData = {
 	/** where a drop of sun or a flake comes down: x, y, z · 1 on a roof */
 	falls: Float32Array;
 	drops: number;
+	/** how warm the ground is (see FINE) */
+	field: Float32Array;
 };
 
 /** `dots`: dots of the ground; `fine`: how far apart those of the houses are (of the height of the plate); `down`: how deep the
  *  ground goes on (m), where a view is so high that it is seen under the store. */
-export function buildEarth(e: Earth, plate: { aspect: number; horizon: number }, colour: Grid, depth: Grid, dots: number, fine: number, down: number, seed: number): EarthData {
+export async function buildEarth(e: Earth, plate: { aspect: number; horizon: number }, colour: Grid, depth: Grid, dots: number, fine: number, down: number, seed: number, turns = new Turns()): Promise<EarthData> {
 	const rand = mulberry32(seed), pos: number[] = [], own: number[] = [];
 	const put = (x: number, y: number, z: number, bright: number, size: number, what: number) => {
 		pos.push(x, y, z, rand());
@@ -161,7 +166,8 @@ export function buildEarth(e: Earth, plate: { aspect: number; horizon: number },
 	// the ground: as many dots on every part of the view, each somewhere between the front of the store and its back
 	// (fewer where nothing ever gets warm)
 	const all = 46, deep = 30, side = Math.sqrt((2 * 26 * deep) / dots);
-	for (let y = side / 2; y < Math.max(deep, down); y += side)
+	for (let y = side / 2; y < Math.max(deep, down); y += side) {
+		if (turns.due()) await turns.rest();
 		for (let x = -all + side / 2; x < all; x += side) {
 			if (y > deep && (Math.abs(x) > 26 || rand() > 0.5)) continue;
 			const off = Math.hypot(x / (RIM + 2), y / (DEPTH + 3));
@@ -169,6 +175,7 @@ export function buildEarth(e: Earth, plate: { aspect: number; horizon: number },
 			const s = rand();
 			put(x + (rand() - 0.5) * side, y + (rand() - 0.5) * side, (rand() * 2 - 1) * RIM, 0.35 + 1.3 * s * s, 0.6 + 0.5 * rand(), 0);
 		}
+	}
 	for (let i = 0; i < dots * 0.12; i++) {
 		const z = 1.3 + 5 * rand();
 		put((rand() * 2 - 1) * (0.62 * z + 0.3), GROUND + 0.002 + 0.005 * rand(), z, 0.4 + 0.6 * rand(), 0.6 + 0.4 * rand(), 1);
@@ -210,7 +217,8 @@ export function buildEarth(e: Earth, plate: { aspect: number; horizon: number },
 	for (const [n, f] of e.fronts.entries()) {
 		const [ax, az, bx, bz] = f.line, dx = (bx - ax) / f.bays, dz = (bz - az) / f.bays, pitch = Math.hypot(dx, dz), y = f.levels;
 		const corner = (s: number) => [ax + dx * s, az + dz * s], us = [-f.ends[0], f.bays + f.ends[1]].map((s) => corner(s)[0] / corner(s)[1] / ratio + 0.5);
-		for (let v = 0.3; v < 0.72; v += fine)
+		for (let v = 0.3; v < 0.72; v += fine) {
+			if (turns.due()) await turns.rest();
 			for (let u = Math.max(0.001, Math.min(...us)); u < Math.min(0.999, Math.max(...us)); u += fine / plate.aspect) {
 				const pu = u + ((rand() - 0.5) * 0.8 * fine) / plate.aspect, pv = v + (rand() - 0.5) * 0.8 * fine, tan = (pu - 0.5) * ratio;
 				// where the ray of the dot meets the wall
@@ -232,6 +240,7 @@ export function buildEarth(e: Earth, plate: { aspect: number; horizon: number },
 				way.push(far, off, b, t);
 				kind.push(0, rand(), light, n + 0.1 * over);
 			}
+		}
 		// the rooms, in rows like a printed tint
 		for (let i = 0; i < f.bays; i++)
 			for (let over = 0; over < 3; over++) {
@@ -270,7 +279,8 @@ export function buildEarth(e: Earth, plate: { aspect: number; horizon: number },
 		pipes: Float32Array.from(pipes),
 		many: pipes.length / 4,
 		falls: Float32Array.from(order.flatMap((i) => falls.slice(i * 4, i * 4 + 4))),
-		drops: order.length
+		drops: order.length,
+		field: await fineField(turns)
 	};
 }
 

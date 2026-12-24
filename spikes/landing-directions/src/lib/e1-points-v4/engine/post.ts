@@ -77,7 +77,7 @@ void main() {
 `;
 
 type Level = { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number };
-type Prog = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+type Prog = { p: WebGLProgram; at: (name: string) => WebGLUniformLocation | null; ask: () => void };
 
 const LEVELS = 6;
 
@@ -112,13 +112,18 @@ export class Post {
 		const vao = gl.createVertexArray();
 		if (!vao) throw new Error('vao');
 		this.vao = vao;
-		const mk = (fs: string, ...names: string[]): Prog => {
-			const p = build(quad, fs);
-			return { p, u: Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)])) };
+		// (where its numbers go is not asked of a program that may still be in the making)
+		const mk = (fs: string): Prog => {
+			const p = build(quad, fs), known = new Map<string, WebGLUniformLocation | null>();
+			const at = (name: string) => {
+				if (!known.has(name)) known.set(name, gl.getUniformLocation(p, name));
+				return known.get(name) ?? null;
+			};
+			return { p, at, ask: () => [...fs.matchAll(/^uniform \w+ (\w+)/gm)].forEach(([, name]) => at(name)) };
 		};
-		this.pDown = mk(down, 'uSrc', 'uPx', 'uKnee');
-		this.pUp = mk(up, 'uSrc', 'uPx', 'uK');
-		this.pEnd = mk(finish, 'uSrc', 'uGlow', 'uBloom', 'uTone');
+		this.pDown = mk(down);
+		this.pUp = mk(up);
+		this.pEnd = mk(finish);
 	}
 
 	private level(w: number, h: number): Level {
@@ -134,6 +139,11 @@ export class Post {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
 		return { tex, fb, w, h };
+	}
+
+	/** Its programs are made: asks them where their numbers go. */
+	ask() {
+		for (const pr of [this.pDown, this.pUp, this.pEnd]) pr.ask();
 	}
 
 	/** Buffers of the canvas's size; false where they cannot be drawn to. */
@@ -181,23 +191,23 @@ export class Post {
 		};
 		if (bloom > 0) {
 			gl.useProgram(this.pDown.p);
-			gl.uniform1i(this.pDown.u.uSrc, 0);
+			gl.uniform1i(this.pDown.at('uSrc'), 0);
 			this.levels.forEach((to, i) => {
 				const from = i ? this.levels[i - 1] : s;
 				pass(to, from);
-				gl.uniform2f(this.pDown.u.uPx, 1 / from.w, 1 / from.h);
-				gl.uniform1f(this.pDown.u.uKnee, i ? 0 : knee);
+				gl.uniform2f(this.pDown.at('uPx'), 1 / from.w, 1 / from.h);
+				gl.uniform1f(this.pDown.at('uKnee'), i ? 0 : knee);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
 			});
 			gl.enable(gl.BLEND);
 			gl.blendFunc(gl.ONE, gl.ONE);
 			gl.useProgram(this.pUp.p);
-			gl.uniform1i(this.pUp.u.uSrc, 0);
+			gl.uniform1i(this.pUp.at('uSrc'), 0);
 			for (let i = LEVELS - 1; i > 0; i--) {
 				const from = this.levels[i];
 				pass(this.levels[i - 1], from);
-				gl.uniform2f(this.pUp.u.uPx, 1 / from.w, 1 / from.h);
-				gl.uniform1f(this.pUp.u.uK, 0.9);
+				gl.uniform2f(this.pUp.at('uPx'), 1 / from.w, 1 / from.h);
+				gl.uniform1f(this.pUp.at('uK'), 0.9);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
 			}
 			gl.disable(gl.BLEND);
@@ -206,10 +216,10 @@ export class Post {
 		gl.useProgram(this.pEnd.p);
 		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, this.levels[0].tex);
-		gl.uniform1i(this.pEnd.u.uSrc, 0);
-		gl.uniform1i(this.pEnd.u.uGlow, 1);
-		gl.uniform1f(this.pEnd.u.uBloom, bloom);
-		gl.uniform1f(this.pEnd.u.uTone, tone);
+		gl.uniform1i(this.pEnd.at('uSrc'), 0);
+		gl.uniform1i(this.pEnd.at('uGlow'), 1);
+		gl.uniform1f(this.pEnd.at('uBloom'), bloom);
+		gl.uniform1f(this.pEnd.at('uTone'), tone);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 		gl.activeTexture(gl.TEXTURE0);

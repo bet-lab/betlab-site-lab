@@ -15,6 +15,7 @@
 // At hand in both: uRes (the picture's size, CSS px), uTime (s), uCell (a cell's side, CSS px), hash(vec2), noise(vec2).
 import { GRAIN } from '../engine/grain.js';
 import { Post } from '../engine/post.js';
+import { beat, fineness } from '../engine/ratio.js';
 
 /** one to four numbers: float … vec4; more: an array of floats */
 export type Value = number | readonly number[] | Float32Array;
@@ -202,13 +203,15 @@ export class Field {
 		gl.bindTexture(gl.TEXTURE_2D, null);
 	}
 
+	/** (the dots of a phone are finer than its pixels at 2: it draws at up to 2.5) */
+	private fine(w: number, h: number) {
+		return fineness(w, h, window.innerWidth < 600 ? 2.5 : 2);
+	}
+
 	/** The picture's size (CSS px). The canvas itself is sized by the page's styles. */
 	size(w: number, h: number) {
 		if (w < 1 || h < 1) return;
-		let dpr = Math.min(window.devicePixelRatio || 1, 2);
-		// the dots of a phone are finer than its pixels at 2: it draws at up to 2.5
-		if (window.innerWidth < 600) dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-		if (w * h * dpr * dpr > 8.3e6) dpr = Math.sqrt(8.3e6 / (w * h));
+		const dpr = this.fine(w, h);
 		this.w = w;
 		this.h = h;
 		this.dpr = dpr;
@@ -253,6 +256,8 @@ export class Field {
 	draw(time: number) {
 		const { gl, spec, w, h, side } = this;
 		if (!w || gl.isContextLost()) return;
+		beat();
+		if (this.fine(w, h) !== this.dpr) this.size(w, h);
 		const given = Object.entries(spec.values?.() ?? {});
 		const [r, g, b] = spec.ground ?? NIGHT;
 		this.post?.begin();

@@ -2,18 +2,19 @@
 // where and how (a view); this keeps what is loaded, each place's working clock, and the lenses.
 import type { TopicId } from '#lib/site/topics.js';
 import { airAt, closer, readReadings, readWays, SHARE, type AirTold, type Readings } from './air.js';
-import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type MorningsGPU, type SkylineGPU, type SunsGPU, type CityGPU, type EarthGPU, type FallsGPU } from './gl.js';
+import { buildCloud, coarser, LENS_K, loadGrid, loadPicture, type Cloud } from './cloud.js';
+import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type AirGPU, type Rect, type MorningsGPU, type SkylineGPU, type SunsGPU, type CityGPU, type EarthGPU, type FallsGPU, type SetName } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 import { taughtAt } from './city.js';
 import { buildEarth, earthAt } from './earth.js';
 import { fallsAt, layOf as fallsLayOf, plateAt as roofAt } from './falls.js';
-import { buildMind, leftOf, mindAt } from './mind.js';
 import { layOf, morningsAt, piecesAt, plateAt } from './mornings.js';
 import type { Hush } from './water.js';
 import { cityOf, netOf, leftAt, skylineAt, towersAt } from './skyline.js';
 import { layOf as sunsLayOf, leftAt as sunsLeftAt, netOf as sunsNetOf, sunsAt, townAt } from './suns.js';
+import { beat, fineness } from './ratio.js';
+import { Turns } from './turns.js';
 
 /** the least alpha a view is drawn at (below it a place's clock may run, but nothing of it shows) */
 export const DRAWN = 0.002;
@@ -54,12 +55,15 @@ export type View = {
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; city?: CityGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; clock: number; run: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; city?: CityGPU; earth?: EarthGPU; falls?: FallsGPU; clock: number; run: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 	return t * t * (3 - 2 * t);
 };
+
+/** what a place is drawn with beside its own dots */
+const setsOf = (def: Place) => (['air', 'mornings', 'earth', 'falls', 'skyline', 'suns', 'city'] as const satisfies SetName[]).filter((s) => def[s]);
 
 /** Where a plate lands in a view, and the lens that puts it there. `rows`: the rows of dots it was built with. */
 export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: Pose, rows = plate.rows) {
@@ -92,6 +96,8 @@ export class Points {
 	readonly kind: 'wide' | 'phone';
 	w = 1;
 	h = 1;
+	/** pixels drawn for one of CSS */
+	private fine = 1;
 
 	constructor(
 		readonly canvas: HTMLCanvasElement,
@@ -114,7 +120,7 @@ export class Points {
 		const known = this.pending.get(id);
 		if (known) return known;
 		const run = (async () => {
-			const def = placeOf(id), plate = this.plateOf(id);
+			const def = placeOf(id), plate = this.plateOf(id), turns = new Turns(() => !!signal?.aborted);
 			let kept = false;
 			// an engine let go of keeps nothing; a load called off fails at once (a picture still being decoded is
 			// not waited for), so that it can be asked for again
@@ -124,18 +130,21 @@ export class Points {
 				return this.gone;
 			};
 			// (its listener goes when the load ends, so that what was loaded is not held by the signal)
-			let quit: (() => void) | undefined;
-			// the file of the air's ways: called off with the load, and when the rest fails before it has come
-			const ways = new AbortController();
+			let quit: (() => void) | undefined, picture: ImageBitmap | undefined;
+			// the files of the air: called off with the load, and when the rest fails before they have come
+			const files = new AbortController();
+			// what it is drawn with is made while its picture is on the way
+			const programs = this.glx.ready(setsOf(def));
+			programs.catch(() => {});
 			const called = new Promise<never>((_, no) => {
 				if (signal?.aborted) {
-					ways.abort();
+					files.abort();
 					no(off());
 				} else if (signal)
 					signal.addEventListener(
 						'abort',
 						(quit = () => {
-							ways.abort();
+							files.abort();
 							no(off());
 						}),
 						{ once: true }
@@ -146,27 +155,25 @@ export class Points {
 					Promise.all([
 						loadGrid(this.media(`${plate.file}-c.webp`), signal),
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
-						def.air ? fetch(this.media(def.air.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
+						def.air ? fetch(this.media(def.air.ways), { signal: files.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
 						(def.mornings || def.skyline || def.suns || def.city || def.falls) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
 						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined,
-						!this.head && def.air ? fetch(this.media(def.air.read), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined
+						!this.head && def.air ? fetch(this.media(def.air.read), { signal: files.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined
 					]),
 					called
 				]);
-				const [colour, depth, paths, picture, close, cells] = got;
+				const [colour, depth, paths, face, close, cells] = got;
+				picture = face;
 				if (over()) return;
-				const tall = plate.aspect < 1;
-				const mind = def.mind;
-				const [m0, m1, m2, m3] = mind?.wall ?? [0, 0, 0, 0];
-				const zone = mind ? (u: number, v: number) => (u > m0 && u < m1 && v > m2 - 0.03 && v < m3 ? 2 : 1) : def.zone;
+				const tall = plate.aspect < 1, { zone } = def;
 				// the grain: as many rows of dots as give a cell of the asked size in the main view (the door keeps the
 				// same grain); the head of an area's page is its main view where the place sets one there
 				const want = this.grain.cell[this.phone ? 1 : 0];
 				const pose = (this.head && def.head?.[this.kind]) || def.work[this.kind];
 				const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, pose).photo.h;
 				const rows = want > 0 && this.h > 1 ? Math.min(plate.rows, Math.max(120, Math.round(main / want))) : plate.rows;
-				const grid = rows < plate.rows ? coarser(colour, Math.round(rows * plate.aspect), rows) : colour;
-				const cloud = buildCloud(
+				const grid = rows < plate.rows ? await coarser(colour, Math.round(rows * plate.aspect), rows, turns) : colour;
+				const cloud = await buildCloud(
 					{
 						aspect: plate.aspect,
 						horizon: plate.horizon,
@@ -180,26 +187,27 @@ export class Points {
 						foot: def.foot?.[this.kind]
 					},
 					grid,
-					depth
+					depth,
+					turns
 				);
-				const under = def.earth;
+				const under = def.earth && (await buildEarth(def.earth, plate, colour, depth, this.phone ? 26000 : 52000, this.phone ? 0.0034 : 0.0021, this.phone ? 58 : 30, 97, turns));
+				const ways = paths && def.air ? await readWays(paths, this.kind, this.glx.maxTex, def.air, colour, turns) : undefined;
+				// where a place opens close to a part of its picture, that part is cut finer: the same grain, seen from there
+				let near: Cloud | undefined, full = 0;
+				if (close && def.air) {
+					const { first: { part, within }, seat } = def.air, [u0, u1, v0, v1] = part;
+					const n = Math.min(close.h, Math.round(rows * closer(def.air, this.kind) * (v1 - v0)));
+					full = n / (v1 - v0);
+					const cut = await coarser(close, Math.round(full * plate.aspect * (u1 - u0)), n, turns);
+					near = await buildCloud({ aspect: plate.aspect, horizon: plate.horizon, density: 1, dark: this.grain.dark, seed: 23, zone: zone ? (u, v) => zone(u, v, tall) : undefined, part, within, level: def.level, first: (u, v) => ((u - seat[0]) / seat[2]) ** 2 + ((v - seat[1]) / seat[3]) ** 2 < 1.4 }, cut, depth, turns);
+				}
+				await programs;
+				if (over()) return;
 				const mornings = picture && def.mornings ? this.glx.uploadMornings(picture) : undefined;
 				const skyline = picture && def.skyline ? this.glx.uploadSkyline(picture) : undefined;
 				const suns = picture && def.suns ? this.glx.uploadSuns(picture, this.phone ? 420 : 640) : undefined;
 				const city = picture && def.city ? this.glx.uploadCity(picture) : undefined;
 				const falls = picture && def.falls ? this.glx.uploadFalls(picture) : undefined;
-				picture?.close();
-				const air = paths && def.air ? readWays(paths, this.kind, this.glx.maxTex, def.air, colour) : undefined;
-				// where a place opens close to a part of its picture, that part is cut finer: the same grain, seen from there
-				let fine: (CloudGPU & { rows: number }) | undefined;
-				if (close && def.air) {
-					const { first: { part, within }, seat } = def.air, [u0, u1, v0, v1] = part;
-					const n = Math.min(close.h, Math.round(rows * closer(def.air, this.kind) * (v1 - v0))), full = n / (v1 - v0);
-					const cut = coarser(close, Math.round(full * plate.aspect * (u1 - u0)), n);
-					const near = buildCloud({ aspect: plate.aspect, horizon: plate.horizon, density: 1, dark: this.grain.dark, seed: 23, zone: zone ? (u, v) => zone(u, v, tall) : undefined, part, within, level: def.level, first: (u, v) => ((u - seat[0]) / seat[2]) ** 2 + ((v - seat[1]) / seat[3]) ** 2 < 1.4 }, cut, depth);
-					fine = { ...this.glx.uploadCloud(near), rows: full };
-				}
-				if (over()) return;
 				this.loaded.set(id, {
 					def,
 					plate,
@@ -209,11 +217,10 @@ export class Points {
 					skyline,
 					suns,
 					city,
-					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
-					earth: under && this.glx.uploadEarth(buildEarth(under, plate, colour, depth, this.phone ? 26000 : 52000, this.phone ? 0.0034 : 0.0021, this.phone ? 58 : 30, 97)),
+					earth: under && this.glx.uploadEarth(under),
 					falls,
-					air: air && Object.assign(this.glx.uploadAir(air), { read: cells && readReadings(cells) }),
-					fine,
+					air: ways && Object.assign(this.glx.uploadAir(ways), { read: cells && readReadings(cells) }),
+					fine: near && { ...this.glx.uploadCloud(near), rows: full },
 					clock: 0,
 					run: 0,
 					idle: -1
@@ -221,7 +228,8 @@ export class Points {
 				kept = true;
 			} finally {
 				if (quit) signal?.removeEventListener('abort', quit);
-				if (!kept) ways.abort();
+				if (!kept) files.abort();
+				picture?.close();
 			}
 		})();
 		this.pending.set(id, run);
@@ -229,13 +237,11 @@ export class Points {
 		return run;
 	}
 
-	/** Size of the canvas in CSS px. The backing store stays under about 8 megapixels. */
+	/** Size of the canvas in CSS px. */
 	resize(w: number, h: number) {
 		this.w = w;
 		this.h = h;
-		let dpr = Math.min(window.devicePixelRatio || 1, 2);
-		if (w * h * dpr * dpr > 8.3e6) dpr = Math.sqrt(8.3e6 / (w * h));
-		this.glx.setSize(w, h, dpr);
+		this.glx.setSize(w, h, (this.fine = fineness(w, h)));
 	}
 
 	/** what the places have come to whose pictures are written into (once they are in): the nights of the first, the day of
@@ -250,7 +256,10 @@ export class Points {
 	}
 
 	render(views: View[], dt: number) {
-		if (this.gone || this.lost) return;
+		// (nothing is asked of the browser before there is something to draw)
+		if (this.gone || !this.loaded.size || this.lost) return;
+		beat();
+		if (fineness(this.w, this.h) !== this.fine) this.resize(this.w, this.h);
 		this.time += dt;
 		// clocks: a place's dots work while some view shows them, and start over once none does
 		for (const [id, p] of this.loaded) {
@@ -280,13 +289,6 @@ export class Points {
 			const p = this.loaded.get(v.id);
 			if (!p || v.alpha <= DRAWN || v.rect.w < 2 || v.rect.h < 2) continue;
 			const { lens, cell, photo } = frameOf(p.def, p.plate, v.kind, v.rect, v.pose, p.rows);
-			const mind = p.mind && (p.mind.state = mindAt(p.mind.data, p.clock, v.kind, v.rect.w, v.rect.h, p.def.work[v.kind].cam, p.mind.state)), left = mind && leftOf(p.clock);
-			if (mind) {
-				// from the photograph's frame to the one that shows the whole
-				const go = (a: number, b: number) => a + (b - a) * mind.loose;
-				lens.f = go(lens.f, mind.f);
-				lens.shift = [go(lens.shift[0], mind.shift[0]), go(lens.shift[1], mind.shift[1])];
-			}
 			const earth = p.earth && (p.earth.state = earthAt(p.earth.state, p.clock, p.run, this.head, v.kind, v.rect.w, v.rect.h, lens.cam));
 			if (earth) {
 				const go = (a: number, b: number) => a + (b - a) * earth.down;
@@ -313,7 +315,7 @@ export class Points {
 				if (p.air?.read && p.def.air && v.kind !== 'door') p.air.told = { clock: p.clock, run: p.run, read: p.air.read, lens, w: v.rect.w, h: v.rect.h, plate: p.plate, near: p.def.air.near };
 			}
 			const t = v.text;
-			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, v.gust);
+			this.glx.view(v.rect, lens, setsOf(p.def), t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, v.gust);
 			const workA = v.work;
 			const dots = smooth(0.12, 0.7, v.morph);
 			const share = v.share ?? 1;
@@ -332,9 +334,8 @@ export class Points {
 				alpha: v.alpha / Math.sqrt(share),
 				edge: dots,
 				foot: p.def.foot?.[this.kind],
-				spin: mind,
 				hearth: roof ? [roof.lamps, roof.lamps, 0, 0] : earth && [...earth.hearth, earth.down * 0.9],
-				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0.88 * earth.open, 0.6 * earth.open] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0.96 * workA * air.loose] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
+				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0.88 * earth.open, 0.6 * earth.open] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0.96 * workA * air.loose] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				fade: stands && 'left' in stands ? [...(p.plate.aspect < 1 ? [0, 0.06, 0.24] : [0.17, 0.283, 0.385]), stands.left] as [number, number, number, number] : undefined,
 				leave: gone && [(gone[0] * v.rect.w - photo.x) / photo.w, (gone[1] * v.rect.w) / photo.w],
 				add: dots,
@@ -376,10 +377,6 @@ export class Points {
 			if (p.suns) {
 				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]), lay = sunsLayOf(v.rect.w, v.rect.h, v.kind, this.head), s = sunsAt(p.suns.state, p.clock, p.run);
 				this.glx.drawSuns(p.suns, lay, sunsNetOf(lay, p.run, s.table), townAt(s, lay, p.clock, grain * 0.72), { fine: 0.72, dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, dark: g.dark, tell: v.tell, share: door ? 0.2 : this.phone ? 0.5 : 1 });
-			}
-			if (p.mind && mind && left) {
-				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
-				this.glx.drawMind(p.mind, mind, { dot: grain * g.fill, cell: grain, f: lens.f, gain: v.gain ?? g.gain, alpha: v.alpha * (1 - left.building), rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.75 : 1 });
 			}
 			if (p.earth && earth) {
 				// (the words of its own page stand right under the light in the ground)

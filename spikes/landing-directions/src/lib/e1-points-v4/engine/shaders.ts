@@ -3,7 +3,7 @@
 //
 // Every kind of dot shares one camera and one lens (`common`). The dots of a place (a photograph and its depth: the
 // program below) never move by themselves: only the camera does. What happens in the places has programs of its own:
-// mind.ts, falls.ts, earth.ts, air.ts.
+// falls.ts, earth.ts, air.ts.
 //
 // Blending is premultiplied "over" with the alpha written as a·(1 − add): add = 0 lays dots like
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
@@ -168,11 +168,7 @@ uniform float uFoot;      // v of its lower rim (more than 1 where its ground go
 uniform vec3 uZone;       // dimming of zones 1, 2, 3
 uniform vec4 uFade;       // zone 2 goes dark from u = x to u = y of the plate, and toward its upper rim at v = z, by w
 uniform vec2 uLeave;      // the place goes dot by dot, from the left: u of the front, and how wide that is (0: it stays)
-uniform vec4 uSpin;       // a turn about an upright axis: cos, sin, z of the axis · 1 where there is one
-uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sinks
 uniform vec4 uHearth;     // the amber lights: how bright over the front of the warmth, and under it · y of that front · how far zone 1 has sunk away
-uniform vec4 uGlow;       // and how much brighter in each of the four buildings, from left to right
-uniform vec4 uLamp;       // a red light that stands in the place: x, y, z · how strong
 uniform vec4 uPart;       // the part of the plate that has a finer grain too: u from, to, v from, to
 uniform vec3 uPartK;      // 1 these are the plain dots, -1 the finer ones, 0 there is only one grain · how far the finer ones have it · for what stands nearer than this
 uniform vec4 uSeat;       // a round part of it keeps the finer grain whatever the rest does: its middle u, v, how far it reaches (0: none)
@@ -187,10 +183,6 @@ ${hushed}
 
 void main() {
 	vec3 q = aPos.xyz;
-	if (uSpin.w > 0.5) {
-		float d = q.z - uSpin.z;
-		q = vec3(uSpinTo.x + uSpin.x * q.x - uSpin.y * d, q.y + uSpinTo.z, uSpinTo.y + uSpin.y * q.x + uSpin.x * d);
-	}
 	if (uHearth.w > 0.0 && aAux.y > 0.5 && aAux.y < 1.5) q.y -= uHearth.w * (0.04 + 1.3 * aUvr.z * aUvr.z);
 	if (uPartK.x != 0.0) {
 		vec2 rim = min(aUvr.xy - uPart.xz, uPart.yw - aUvr.xy);
@@ -248,8 +240,7 @@ void main() {
 		// a few lit dots breathe; nothing else moves
 		shine = aCol.a > 0.5 ? 0.88 + 0.12 * sin(uTime * (0.7 + aUvr.z * 1.6) + aUvr.z * 50.0) : 1.0;
 	}
-	float glow = aPos.x < -1.5 ? uGlow.x : aPos.x < 0.0 ? uGlow.y : aPos.x < 1.5 ? uGlow.z : uGlow.w;
-	shine *= mix(1.0, glow * mix(uHearth.y, uHearth.x, smoothstep(-0.16, 0.16, aPos.y - uHearth.z)), smoothstep(0.12, 0.34, lum) * smoothstep(-0.02, 0.08, tint.r - tint.b));
+	shine *= mix(1.0, mix(uHearth.y, uHearth.x, smoothstep(-0.16, 0.16, aPos.y - uHearth.z)), smoothstep(0.12, 0.34, lum) * smoothstep(-0.02, 0.08, tint.r - tint.b));
 	float zone = aAux.y;
 	float dim = zone > 2.5 ? uZone.z : zone > 1.5 ? 1.0 - (1.0 - uZone.y) * (1.0 - uFade.w * max(smoothstep(uFade.x, uFade.y, aUvr.x), 1.0 - smoothstep(uFade.z, uFade.z + 0.13, aUvr.y))) : zone > 0.5 ? uZone.x : 0.0;
 	if (uPaned > 0.0) {
@@ -278,11 +269,6 @@ void main() {
 	aloft = 1.0 - 0.72 * uClose;
 	// as dots the place covers less of the screen than its photograph did: lift the shadows a little
 	vec3 col = mix(tint, pow(tint, vec3(0.8)) * uGain, m);
-	if (uLamp.w > 0.0) {
-		vec3 to = uLamp.xyz - aPos.xyz;
-		float k = m * uLamp.w / (1.0 + dot(to, to) * 26.0);
-		col = mix(col, vec3(1.0, 0.15, 0.07) * (0.10 + 1.5 * lum), min(k, 0.94));
-	}
 	finish(scr, size, mix(0.0, soft, m), col, a * quiet(scr), mask);
 }
 `;

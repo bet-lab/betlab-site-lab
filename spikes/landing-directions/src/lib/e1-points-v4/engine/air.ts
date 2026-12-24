@@ -18,6 +18,7 @@ import { LENS_K, type Grid } from './cloud.js';
 import { smooth } from './ease.js';
 import type { Kind } from './places.js';
 import { common } from './shaders.js';
+import { Turns } from './turns.js';
 import { hushed } from './water.js';
 
 export type Air = {
@@ -147,7 +148,7 @@ export const SHARE: Record<Kind, number> = { wide: 1, phone: 0.6, door: 0.42 };
 const TRAIL: Record<Kind, number> = { wide: 18, phone: 12, door: 12 };
 
 /** Reads a file of ways. `most`: the most rows a texture can hold here. */
-export function readWays(buf: ArrayBuffer, kind: Kind, most: number, air: Air, picture: Grid): AirData {
+export async function readWays(buf: ArrayBuffer, kind: Kind, most: number, air: Air, picture: Grid, turns = new Turns()): Promise<AirData> {
 	if (buf.byteLength < 16) throw new Error('ways: too short');
 	const head = new Float32Array(buf, 0, 4), trail = TRAIL[kind];
 	const all = head[0], steps = head[1], period = head[2], gap = head[3];
@@ -169,6 +170,7 @@ export function readWays(buf: ArrayBuffer, kind: Kind, most: number, air: Air, p
 	const rows = Math.min(most, Math.round(all * SHARE[kind]));
 	const tex = new Float32Array(rows * steps * 4);
 	for (let i = 0; i < rows * steps; i++) {
+		if (i % 4096 === 0 && turns.due()) await turns.rest();
 		const c = qs[i * 2 + 1];
 		tex[i * 4] = U0 + (uv[i * 2] / 65535) * (U1 - U0);
 		tex[i * 4 + 1] = V0 + (uv[i * 2 + 1] / 65535) * (V1 - V0);
@@ -177,6 +179,7 @@ export function readWays(buf: ArrayBuffer, kind: Kind, most: number, air: Air, p
 	}
 	const a = new Float32Array(rows * trail * 4), b = new Float32Array(rows * trail * 4);
 	for (let r = 0; r < rows; r++) {
+		if (turns.due()) await turns.rest();
 		for (let j = 0; j < trail; j++) {
 			const k = (r * trail + j) * 4;
 			a[k] = r;

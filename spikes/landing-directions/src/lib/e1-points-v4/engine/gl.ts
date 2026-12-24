@@ -1,5 +1,5 @@
-// Small WebGL2 renderer: one program for the dots of a place, and the programs of what happens in it, made when a
-// place that needs them comes in. A frame can hold several views (the row of doors draws five places side by side);
+// Small WebGL2 renderer: one program for the dots of a place, and the programs of what happens in it, made while the
+// place that needs them is on its way. A frame can hold several views (the row of doors draws five places side by side);
 // each view has its own lens.
 import { windVert, type AirData } from './air.js';
 import type { Cloud } from './cloud.js';
@@ -7,10 +7,9 @@ import { cloudVert, dotFrag } from './shaders.js';
 import { face } from './building.js';
 import { BEAT as NIGHT, EDGE, grainVert, hourAt, newMornings, PIECE, PIECES, pieceVert, SAID, slabFrag, slabVert, threadFrag, threadVert, type Lay, type MorningsState } from './mornings.js';
 import { HOURS, MANY, STEPS } from './nights.js';
-import { linkFrag, linkVert, mindVert, NODES, SEGS, type MindData, type MindState } from './mind.js';
 import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, WIRES, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { ALL, BEAT as LESSON, HOUSE, KNOTS, netVert, riverVert, ROWS as WAYS, townVert as cityVert, townWallFrag, townWallVert, type TaughtState } from './city.js';
-import { concreteVert, FINE, fineField, glowFrag, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
+import { concreteVert, FINE, glowFrag, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { BEAT as FIRE, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { byHand, BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
 import { Post } from './post.js';
@@ -50,14 +49,8 @@ export type CloudDraw = {
 	depth: number;
 	/** width of a dot's soft rim (device px) */
 	rim: number;
-	/** the place turns about an upright axis with what stands in it (mind.ts) */
-	spin?: MindState;
 	/** its amber lights: how bright over the front of the warmth, and under it, y of that front · how far its lawn has sunk (earth.ts) */
 	hearth?: [number, number, number, number];
-	/** and how much brighter they are in each of its four buildings, from left to right */
-	glow?: [number, number, number, number];
-	/** a red light that stands in the place: where, and how strong */
-	lamp?: [number, number, number, number];
 	/** a part of the plate has a finer grain too: where, 1 these are the plain dots and -1 the finer ones, how far the finer
 	 *  ones have it, and for what stands nearer than this */
 	part?: { at: [number, number, number, number]; k: [number, number, number]; seat: [number, number, number, number] };
@@ -127,19 +120,6 @@ export type SkylineDraw = Pick<MorningsDraw, 'dot' | 'cell' | 'gain' | 'alpha' |
 };
 export type CityGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; none: WebGLVertexArrayObject; inst: WebGLBuffer; key: string; state?: TaughtState };
 export type CityDraw = Pick<MorningsDraw, 'dot' | 'alpha' | 'rim' | 'work' | 'tell'>;
-export type MindGPU = GPU & { tex: WebGLTexture; strings: WebGLVertexArrayObject; links: number; data: MindData; state?: MindState };
-export type MindDraw = {
-	/** a dot's diameter and the size of a cell of the picture's grain (CSS px) */
-	dot: number;
-	cell: number;
-	/** the lens (CSS px) */
-	f: number;
-	gain: number;
-	alpha: number;
-	rim: number;
-	/** width of a link (CSS px) */
-	thread: number;
-};
 export type EarthGPU = GPU & { walls: { vao: WebGLVertexArrayObject; count: number }; strings: WebGLVertexArrayObject; none: WebGLVertexArrayObject; tex: WebGLTexture; many: number; drops: number; state?: EarthState };
 export type EarthDraw = {
 	/** a dot's diameter, and that of the finer ones of the houses (CSS px) */
@@ -177,66 +157,71 @@ export type SunsDraw = SkylineDraw & {
 };
 export type AirGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; steps: number; trail: number; period: number; gap: number; all: number };
 
+/** The programs that draw what stands in a place beside its own dots: a vertex and a fragment shader each. */
+const SETS = {
+	air: { wind: [windVert, dotFrag] },
+	mornings: { piece: [pieceVert, dotFrag], slab: [slabVert, slabFrag], thread: [threadVert, threadFrag], grain: [grainVert, dotFrag] },
+	earth: { soil: [soilVert, dotFrag], pipe: [pipeVert, pipeFrag], glow: [veilVert, glowFrag], rain: [rainVert, rainFrag], concrete: [concreteVert, dotFrag] },
+	falls: { veil: [veilVert, veilFrag], drop: [dropVert, dotFrag], house: [houseVert, dotFrag] },
+	skyline: { tower: [towerVert, dotFrag], wall: [wallVert, wallFrag], line: [lineVert, dotFrag] },
+	suns: { pane: [paneVert, dotFrag], wall: [wallVert, wallFrag], silk: [silkVert, silkFrag], mote: [moteVert, dotFrag] },
+	city: { river: [riverVert, dotFrag], net: [netVert, dotFrag], town: [cityVert, dotFrag], townWall: [townWallVert, townWallFrag] }
+} as const satisfies Record<string, Record<string, readonly [string, string]>>;
+export type SetName = keyof typeof SETS;
+type Name = 'cloud' | { [S in SetName]: keyof (typeof SETS)[S] }[SetName];
 type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
+/** the programs that draw surfaces; the others draw dots */
+const SOLID = new Set(Object.values(SETS).flatMap((set) => Object.entries(set as Record<string, readonly [string, string]>)).filter(([, [, frag]]) => frag !== dotFrag).map(([name]) => name as Name));
 
 /** Background of the stage: the darkest sky of the plates (see the notes). */
 export const BG: [number, number, number] = [6 / 255, 13 / 255, 22 / 255];
 
-function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Prog {
-	const mk = (type: number, src: string) => {
+/** Has a program made. Nothing is asked of it here: a browser that is asked holds up the page until it has made it. */
+function begin(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
+	const p = gl.createProgram();
+	if (!p) throw new Error('program');
+	for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
 		const s = gl.createShader(type);
 		if (!s) throw new Error('shader');
 		gl.shaderSource(s, src);
 		gl.compileShader(s);
-		if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? 'compile');
-		return s;
-	};
-	const p = gl.createProgram();
-	if (!p) throw new Error('program');
-	const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
-	gl.attachShader(p, v);
-	gl.attachShader(p, f);
+		gl.attachShader(p, s);
+		// (it goes with the program)
+		gl.deleteShader(s);
+	}
 	gl.linkProgram(p);
-	if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
-	gl.deleteShader(v);
-	gl.deleteShader(f);
-	return { p, u: new Map() };
+	return p;
 }
+
+/** Waits until programs are made, with a look now and then, and fails with what the browser says of one that cannot be. */
+async function made(gl: WebGL2RenderingContext, ps: WebGLProgram[]) {
+	const side = gl.getExtension('KHR_parallel_shader_compile'), pause = () => new Promise((go) => setTimeout(go, 8));
+	for (const p of ps) {
+		// (one that does not say when they are done has its turn between two of them)
+		do await pause();
+		while (side && !gl.isContextLost() && !gl.getProgramParameter(p, side.COMPLETION_STATUS_KHR));
+		if (gl.isContextLost()) return;
+		if (gl.getProgramParameter(p, gl.LINK_STATUS)) continue;
+		const why = gl.getAttachedShaders(p)?.map((s) => gl.getShaderInfoLog(s)).find(Boolean);
+		throw new Error(why || gl.getProgramInfoLog(p) || 'link');
+	}
+}
+
+/** Where the numbers go that a program is given. */
+const numbers = (gl: WebGL2RenderingContext, p: WebGLProgram, says: string) => new Map([...says.matchAll(/^uniform (?:highp )?\w+ (\w+)/gm)].map(([, name]) => [name, gl.getUniformLocation(p, name)]));
 
 export class DotsGL {
 	readonly gl: WebGL2RenderingContext;
 	readonly maxPt: number;
 	/** the most rows a texture can hold */
 	readonly maxTex: number;
-	private cloudP: Prog;
-	private pieceP: Prog | null = null;
-	private slabP: Prog | null = null;
-	private threadP: Prog | null = null;
-	private grainP: Prog | null = null;
-	private towerP: Prog | null = null;
-	private wallP: Prog | null = null;
-	private lineP: Prog | null = null;
-	private riverP: Prog | null = null;
-	private netP: Prog | null = null;
-	private cityP: Prog | null = null;
-	private cityWallP: Prog | null = null;
-	private mindP: Prog | null = null;
-	private linkP: Prog | null = null;
-	private soilP: Prog | null = null;
-	private pipeP: Prog | null = null;
-	private glowP: Prog | null = null;
-	private rainP: Prog | null = null;
-	private concreteP: Prog | null = null;
-	private veilP: Prog | null = null;
-	private dropP: Prog | null = null;
-	private houseP: Prog | null = null;
-	private windP: Prog | null = null;
-	private paneP: Prog | null = null;
-	private silkP: Prog | null = null;
-	private moteP: Prog | null = null;
+	private progs: Partial<Record<Name, Prog>> = {};
+	private asked: Partial<Record<SetName | 'all', Promise<void>>> = {};
 	/** the light of the picture; null where the browser has no buffer brighter than white */
 	private post: Post | null;
 	private owned = new Set<GPU>();
+	/** what waits for its first draw (`prime`) */
+	private unseen: { g: GPU & { tex: WebGLTexture }; name: Name; from: WebGLVertexArrayObject | null }[] = [];
 	/** the browser has taken the context away at least once: what was made before is gone with it */
 	private taken = false;
 	private dpr = 1;
@@ -259,14 +244,63 @@ export class DotsGL {
 			() => {
 				this.taken = true;
 				this.owned.clear();
+				this.unseen = [];
 			},
 			{ once: true }
 		);
 		const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null;
 		this.maxPt = range ? range[1] : 64;
 		this.maxTex = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
-		this.cloudP = compile(gl, cloudVert, dotFrag);
-		this.post = Post.make(gl, (vs, fs) => compile(gl, vs, fs).p);
+		const cloud = begin(gl, cloudVert, dotFrag), all = [cloud];
+		this.post = Post.make(gl, (vs, fs) => {
+			const p = begin(gl, vs, fs);
+			all.push(p);
+			return p;
+		});
+		this.asked.all = made(gl, all).then(() => {
+			if (gl.isContextLost()) return;
+			this.post?.ask();
+			this.progs.cloud = { p: cloud, u: numbers(gl, cloud, cloudVert + dotFrag) };
+		});
+	}
+
+	/** Has the programs made that a place is drawn with, and waits for them (they may be asked for long before its picture is in). */
+	async ready(sets: SetName[]) {
+		const { gl } = this;
+		await Promise.all([
+			this.asked.all,
+			...sets.map(
+				(set) =>
+					(this.asked[set] ??= (async () => {
+						const own = Object.entries(SETS[set]).map(([name, [vs, fs]]) => ({ name: name as Name, p: begin(gl, vs, fs), says: vs + fs }));
+						await made(gl, own.map((x) => x.p));
+						// (where its numbers go is asked now: asked at the first draw, it waits for all that has just been sent to the chip)
+						for (const { name, p, says } of own) this.progs[name] = { p, u: numbers(gl, p, says) };
+					})())
+			)
+		]);
+	}
+
+	/** The programs that something is drawn with, and what each draws it from. A browser makes the graphics chip's own part of a
+	 *  program when it is first drawn with, and holds up the page while it does. These are drawn once each before they are
+	 *  needed, one in a frame, so that a place does not have to wait for all of its own when it comes into sight. */
+	private prime(g: GPU & { tex: WebGLTexture }, by: Partial<Record<Name, WebGLVertexArrayObject | null>>) {
+		for (const [name, from] of Object.entries(by)) this.unseen.push({ g, name: name as Name, from });
+	}
+
+	/** Draws the next of them: next to nothing, and into a picture that is cleared right after. */
+	private firstDraw() {
+		const next = this.unseen.shift(), pr = next && this.progs[next.name];
+		if (!pr || !this.owned.has(next.g)) return;
+		const { gl } = this, { g, name, from } = next, kind = 'strings' in g ? gl.TEXTURE_3D : gl.TEXTURE_2D;
+		gl.useProgram(pr.p);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(kind, g.tex);
+		gl.bindVertexArray(from);
+		if (SOLID.has(name)) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
+		else gl.drawArraysInstanced(gl.POINTS, 0, 1, 1);
+		gl.bindVertexArray(null);
+		gl.bindTexture(kind, null);
 	}
 
 	private loc(pr: Prog, name: string) {
@@ -331,7 +365,6 @@ export class DotsGL {
 	 *  photograph is behind the glass of the room. */
 	uploadAir(d: AirData): AirGPU {
 		const gl = this.gl;
-		this.windP ??= compile(gl, windVert, dotFrag);
 		const texture = (filter: number) => {
 			const tex = gl.createTexture();
 			if (!tex) throw new Error('texture');
@@ -362,6 +395,7 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 		const g: AirGPU = { vao, bufs, count: d.count, tex, pane, steps: d.steps, trail: d.trail, period: d.period, gap: d.gap, all: d.all };
 		this.owned.add(g);
+		this.prime(g, { wind: vao });
 		return g;
 	}
 
@@ -369,10 +403,6 @@ export class DotsGL {
 	 *  temperatures of the nights, and a buffer its pieces are written to for each frame. */
 	uploadMornings(picture: ImageBitmap): MorningsGPU {
 		const gl = this.gl;
-		this.pieceP ??= compile(gl, pieceVert, dotFrag);
-		this.slabP ??= compile(gl, slabVert, slabFrag);
-		this.threadP ??= compile(gl, threadVert, threadFrag);
-		this.grainP ??= compile(gl, grainVert, dotFrag);
 		const vao = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture(), pane = gl.createTexture();
 		if (!vao || !none || !tex || !pane) throw new Error('vao');
 		const set = (min: number, mag: number) => {
@@ -397,11 +427,12 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 		const g: MorningsGPU = { vao, none, bufs: [inst], count: 0, tex, pane, inst, state: newMornings() };
 		this.owned.add(g);
+		this.prime(g, { piece: vao, slab: vao, thread: none, grain: none });
 		return g;
 	}
 
 	drawMornings(g: MorningsGPU, l: Lay, pieces: number, d: MorningsDraw) {
-		const pp = this.pieceP, sp = this.slabP, tp = this.threadP, np = this.grainP;
+		const pp = this.progs.piece, sp = this.progs.slab, tp = this.progs.thread, np = this.progs.grain;
 		if (!pp || !sp || !tp || !np || d.alpha <= 0.002) return;
 		const gl = this.gl, s = g.state, t = d.work;
 		const over = (a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -517,86 +548,9 @@ export class DotsGL {
 		gl.bindTexture(gl.TEXTURE_2D, null);
 	}
 
-	/** The building that thinks ahead: its dots, its links, and a texture that says what each node holds. */
-	uploadMind(d: MindData): MindGPU {
-		const gl = this.gl;
-		this.mindP ??= compile(gl, mindVert, dotFrag);
-		this.linkP ??= compile(gl, linkVert, linkFrag);
-		const vao = gl.createVertexArray(), strings = gl.createVertexArray(), tex = gl.createTexture();
-		if (!vao || !strings || !tex) throw new Error('vao');
-		const put = (data: ArrayBufferView, loc: number, bytes: boolean, each: number) => {
-			const b = this.attr(data, gl.STATIC_DRAW);
-			gl.enableVertexAttribArray(loc);
-			gl.vertexAttribPointer(loc, 4, bytes ? gl.UNSIGNED_BYTE : gl.FLOAT, bytes, 0, 0);
-			gl.vertexAttribDivisor(loc, each);
-			return b;
-		};
-		gl.bindVertexArray(vao);
-		const bufs = [put(d.pos, 0, false, 0), put(d.aux, 1, false, 0), put(d.lit, 2, true, 0), put(d.dark, 3, true, 0)];
-		gl.bindVertexArray(strings);
-		bufs.push(put(d.a, 0, false, 1), put(d.b, 1, false, 1));
-		gl.bindVertexArray(null);
-		gl.bindTexture(gl.TEXTURE_2D, tex);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, NODES, 1, 0, gl.RGBA, gl.FLOAT, null);
-		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-		const g: MindGPU = { vao, strings, bufs, tex, count: d.count, links: d.links, data: d };
-		this.owned.add(g);
-		return g;
-	}
-
-	drawMind(g: MindGPU, s: MindState, d: MindDraw) {
-		const mp = this.mindP, lp = this.linkP;
-		if (!mp || !lp || d.alpha <= 0.002) return;
-		const gl = this.gl;
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, g.tex);
-		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NODES, 1, gl.RGBA, gl.FLOAT, s.nodes);
-		for (const pr of [mp, lp]) {
-			gl.useProgram(pr.p);
-			gl.uniform1i(this.loc(pr, 'uNodes'), 0);
-			gl.uniform4fv(this.loc(pr, 'uPlate[0]'), s.plates);
-			gl.uniform4fv(this.loc(pr, 'uLean[0]'), s.leans);
-			gl.uniform1f(this.loc(pr, 'uMid'), (g.data.size[1] + g.data.size[2]) / 2);
-			gl.uniform1f(this.loc(pr, 'uSink'), s.sink);
-			gl.uniform1f(this.loc(pr, 'uOpen'), s.open);
-			gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
-		}
-		gl.uniform1f(this.loc(lp, 'uWave'), s.wave);
-		gl.uniform1f(this.loc(lp, 'uTrail'), s.trail);
-		gl.uniform1f(this.loc(lp, 'uWide'), d.thread);
-		gl.useProgram(mp.p);
-		gl.uniform1fv(this.loc(mp, 'uLight[0]'), s.light);
-		gl.uniform1f(this.loc(mp, 'uDot'), d.dot);
-		gl.uniform1f(this.loc(mp, 'uZr'), (d.f * g.data.step) / d.cell);
-		gl.uniform1f(this.loc(mp, 'uGain'), d.gain);
-		gl.uniform1f(this.loc(mp, 'uLoose'), s.loose);
-		gl.uniform1f(this.loc(mp, 'uFocus'), s.plates[3]);
-		gl.uniform1f(this.loc(mp, 'uAperture'), 0.004);
-		gl.uniform1f(this.loc(mp, 'uAdd'), 1);
-		gl.uniform1f(this.loc(mp, 'uRim'), d.rim);
-		for (const m of [1, 0]) {
-			gl.useProgram(mp.p);
-			gl.uniform1f(this.loc(mp, 'uMirror'), m);
-			gl.bindVertexArray(g.vao);
-			gl.drawArrays(gl.POINTS, 0, g.count);
-			gl.useProgram(lp.p);
-			gl.uniform1f(this.loc(lp, 'uMirror'), m);
-			gl.bindVertexArray(g.strings);
-			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEGS + 1) * 2, g.links);
-		}
-		gl.bindVertexArray(null);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-	}
-
 	/** The ground under a place: its dots, the pipes that run through it, what comes down on it, and its warmth through the year. */
 	uploadEarth(d: EarthData): EarthGPU {
 		const gl = this.gl;
-		this.soilP ??= compile(gl, soilVert, dotFrag);
-		this.pipeP ??= compile(gl, pipeVert, pipeFrag);
-		this.glowP ??= compile(gl, veilVert, glowFrag);
-		this.rainP ??= compile(gl, rainVert, rainFrag);
-		this.concreteP ??= compile(gl, concreteVert, dotFrag);
 		const vao = gl.createVertexArray(), walls = gl.createVertexArray(), strings = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture();
 		if (!vao || !walls || !strings || !none || !tex) throw new Error('vao');
 		const put = (data: Float32Array, loc: number, each: number) => {
@@ -615,7 +569,7 @@ export class DotsGL {
 		gl.bindVertexArray(walls);
 		bufs.push(put(d.wall, 0, 0), put(d.way, 1, 0), put(d.kind, 2, 0));
 		gl.bindVertexArray(null);
-		const field = fineField(), [wide, high] = FINE;
+		const { field } = d, [wide, high] = FINE;
 		gl.bindTexture(gl.TEXTURE_3D, tex);
 		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
 		gl.texImage3D(gl.TEXTURE_3D, 0, gl.R16F, wide, high, field.length / (wide * high), 0, gl.RED, gl.FLOAT, field);
@@ -623,11 +577,12 @@ export class DotsGL {
 		gl.bindTexture(gl.TEXTURE_3D, null);
 		const g: EarthGPU = { vao, walls: { vao: walls, count: d.walls }, strings, none, bufs, tex, count: d.count, many: d.many, drops: d.drops };
 		this.owned.add(g);
+		this.prime(g, { soil: vao, pipe: strings, glow: null, rain: none, concrete: walls });
 		return g;
 	}
 
 	drawEarth(g: EarthGPU, s: EarthState, d: EarthDraw) {
-		const sp = this.soilP, cp = this.concreteP, pp = this.pipeP, gp = this.glowP, rp = this.rainP;
+		const sp = this.progs.soil, cp = this.progs.concrete, pp = this.progs.pipe, gp = this.progs.glow, rp = this.progs.rain;
 		if (!sp || !cp || !pp || !gp || !rp || d.alpha <= 0.002 || s.open <= 0) return;
 		const gl = this.gl, l = s.lay;
 		gl.activeTexture(gl.TEXTURE0);
@@ -690,9 +645,6 @@ export class DotsGL {
 	/** The falls: everything in them is found from its number; only the building's front is read from a picture. */
 	uploadFalls(picture: ImageBitmap): FallsGPU {
 		const gl = this.gl;
-		this.veilP ??= compile(gl, veilVert, veilFrag);
-		this.dropP ??= compile(gl, dropVert, dotFrag);
-		this.houseP ??= compile(gl, houseVert, dotFrag);
 		const vao = gl.createVertexArray(), tex = gl.createTexture();
 		if (!vao || !tex) throw new Error('vao');
 		gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -702,11 +654,12 @@ export class DotsGL {
 		gl.bindTexture(gl.TEXTURE_2D, null);
 		const g: FallsGPU = { vao, bufs: [], count: 0, tex };
 		this.owned.add(g);
+		this.prime(g, { veil: vao, drop: vao, house: vao });
 		return g;
 	}
 
 	drawFalls(g: FallsGPU, l: FallsLay, s: FallsState, d: FallsDraw) {
-		const sp = this.veilP, dp = this.dropP, hp = this.houseP;
+		const sp = this.progs.veil, dp = this.progs.drop, hp = this.progs.house;
 		if (!sp || !dp || !hp || d.alpha <= 0.002) return;
 		const gl = this.gl;
 		for (const pr of [sp, dp, hp]) {
@@ -775,9 +728,6 @@ export class DotsGL {
 	 *  the windows are written to for each frame. */
 	uploadSkyline(picture: ImageBitmap): SkylineGPU {
 		const gl = this.gl;
-		this.towerP ??= compile(gl, towerVert, dotFrag);
-		this.wallP ??= compile(gl, wallVert, wallFrag);
-		this.lineP ??= compile(gl, lineVert, dotFrag);
 		const vao = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture(), pane = gl.createTexture();
 		if (!vao || !none || !tex || !pane) throw new Error('vao');
 		const set = (min: number, mag: number) => {
@@ -802,11 +752,12 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 		const g: SkylineGPU = { vao, none, bufs: [inst], count: 0, tex, pane, inst, state: newSkyline() };
 		this.owned.add(g);
+		this.prime(g, { tower: vao, wall: vao, line: none });
 		return g;
 	}
 
 	drawSkyline(g: SkylineGPU, c: City, net: Net, pieces: number, d: SkylineDraw) {
-		const tp = this.towerP, wp = this.wallP, lp = this.lineP;
+		const tp = this.progs.tower, wp = this.progs.wall, lp = this.progs.line;
 		if (!tp || !wp || !lp || d.alpha <= 0.002) return;
 		const gl = this.gl, s = g.state, t = d.work, over = (a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 		gl.activeTexture(gl.TEXTURE1);
@@ -906,10 +857,6 @@ export class DotsGL {
 	 *  days, and a buffer the windows are written to for each frame. */
 	uploadSuns(picture: ImageBitmap, many: number): SunsGPU {
 		const gl = this.gl;
-		this.paneP ??= compile(gl, paneVert, dotFrag);
-		this.wallP ??= compile(gl, wallVert, wallFrag);
-		this.silkP ??= compile(gl, silkVert, silkFrag);
-		this.moteP ??= compile(gl, moteVert, dotFrag);
 		const vao = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture(), pane = gl.createTexture(), days = gl.createTexture();
 		if (!vao || !none || !tex || !pane || !days) throw new Error('vao');
 		const set = (min: number, mag: number) => {
@@ -937,11 +884,12 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 		const g: SunsGPU = { vao, none, bufs: [inst], count: 0, tex, pane, days, inst, many, state: newSuns() };
 		this.owned.add(g);
+		this.prime(g, { pane: vao, wall: vao, silk: none, mote: none });
 		return g;
 	}
 
 	drawSuns(g: SunsGPU, l: SunsLay, net: SunsNet, pieces: number, d: SunsDraw) {
-		const pp = this.paneP, wp = this.wallP, sp = this.silkP, mp = this.moteP;
+		const pp = this.progs.pane, wp = this.progs.wall, sp = this.progs.silk, mp = this.progs.mote;
 		if (!pp || !wp || !sp || !mp || d.alpha <= 0.002) return;
 		const gl = this.gl, s = g.state, t = d.work, real = realAt(l, t, s.rest), day = dayAt(t), crowd = crowdAt(s.at), slim = l.kind !== 'wide';
 		gl.activeTexture(gl.TEXTURE2);
@@ -1079,10 +1027,6 @@ export class DotsGL {
 	 *  threads between the roofs, and a buffer the houses are written to for each frame. */
 	uploadCity(picture: ImageBitmap): CityGPU {
 		const gl = this.gl;
-		this.riverP ??= compile(gl, riverVert, dotFrag);
-		this.netP ??= compile(gl, netVert, dotFrag);
-		this.cityP ??= compile(gl, cityVert, dotFrag);
-		this.cityWallP ??= compile(gl, townWallVert, townWallFrag);
 		const vao = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture(), pane = gl.createTexture();
 		if (!vao || !none || !tex || !pane) throw new Error('vao');
 		const set = (min: number, mag: number) => {
@@ -1106,12 +1050,13 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 		const g: CityGPU = { vao, none, bufs: [inst], count: 0, tex, pane, inst, key: '' };
 		this.owned.add(g);
+		this.prime(g, { river: none, net: none, town: vao, townWall: vao });
 		return g;
 	}
 
 	/** The houses behind the plaza, before the plaza itself is drawn over them. */
 	drawTown(g: CityGPU, s: TaughtState, d: CityDraw) {
-		const tp = this.cityP, wp = this.cityWallP, houses = s.ways.town.length;
+		const tp = this.progs.town, wp = this.progs.townWall, houses = s.ways.town.length;
 		if (!tp || !wp || d.alpha <= 0.002) return;
 		/** how many dots a house is drawn with (none before it stands) */
 		const dots = (i: number) => (s.houses[i * HOUSE + 9] > 0.002 ? (s.houses[i * HOUSE + 12] + s.houses[i * HOUSE + 14]) * s.houses[i * HOUSE + 13] : 0);
@@ -1158,7 +1103,7 @@ export class DotsGL {
 
 	/** What goes from one building to the next: the river, the network it runs through, the threads from roof to roof. */
 	drawLesson(g: CityGPU, s: TaughtState, d: CityDraw) {
-		const rp = this.riverP, np = this.netP, w = s.ways;
+		const rp = this.progs.river, np = this.progs.net, w = s.ways;
 		if (!rp || !np || d.alpha <= 0.002) return;
 		const gl = this.gl, all = w.lanes[0] + w.lanes[1] + w.lanes[2] + w.lanes[3], lessons = [LESSON.one, LESSON.two, LESSON.all, LESSON.home], pace = lessons.map((r) => r.way), runs = lessons.map((r, i) => (s.door ? [i ? 1e6 : r.from, 1e6, r.comes, 0] : [r.from, r.to, r.comes, r.wane]));
 		gl.activeTexture(gl.TEXTURE0);
@@ -1231,7 +1176,7 @@ export class DotsGL {
 		if ('pane' in g) gl.deleteTexture((g as AirGPU).pane);
 		if ('days' in g) gl.deleteTexture((g as SunsGPU).days);
 		if ('none' in g) gl.deleteVertexArray((g as MorningsGPU).none);
-		if ('strings' in g) gl.deleteVertexArray((g as MindGPU).strings);
+		if ('strings' in g) gl.deleteVertexArray((g as EarthGPU).strings);
 		if ('walls' in g) gl.deleteVertexArray((g as EarthGPU).walls.vao);
 	}
 
@@ -1245,10 +1190,11 @@ export class DotsGL {
 		this.post?.begin();
 		gl.disable(gl.SCISSOR_TEST);
 		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-		gl.clearColor(BG[0], BG[1], BG[2], 1);
-		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+		if (this.unseen.length) this.firstDraw();
+		gl.clearColor(BG[0], BG[1], BG[2], 1);
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 	}
 
 	/** The picture is done: it goes to the canvas, its lights with a glow this strong. */
@@ -1256,15 +1202,17 @@ export class DotsGL {
 		this.post?.end(bloom, knee);
 	}
 
-	/** Everything drawn after this lands inside `r` (CSS px from the canvas's top-left corner). */
-	view(r: Rect, lens: Lens, text: [number, number, number, number], textA: number, nav: number, gust: [number, number, number] = [0, 0, 0]) {
+	/** Everything drawn after this lands inside `r` (CSS px from the canvas's top-left corner); `sets`: what is drawn there beside
+	 *  the dots of a place. */
+	view(r: Rect, lens: Lens, sets: SetName[], text: [number, number, number, number], textA: number, nav: number, gust: [number, number, number] = [0, 0, 0]) {
 		const gl = this.gl, d = this.dpr;
 		const x = Math.round(r.x * d), w = Math.round(r.w * d), h = Math.round(r.h * d);
 		const y = this.canvas.height - Math.round(r.y * d) - h;
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.concreteP, this.veilP, this.dropP, this.houseP, this.windP, this.paneP, this.silkP, this.moteP, this.riverP, this.netP, this.cityP, this.cityWallP]) {
+		for (const name of ['cloud', ...sets.flatMap((s) => Object.keys(SETS[s]))] as Name[]) {
+			const pr = this.progs[name];
 			if (!pr) continue;
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
@@ -1285,7 +1233,8 @@ export class DotsGL {
 
 	drawCloud(c: CloudGPU, d: CloudDraw) {
 		if (d.alpha <= 0.002) return;
-		const gl = this.gl, pr = this.cloudP;
+		const gl = this.gl, pr = this.progs.cloud;
+		if (!pr) return;
 		gl.useProgram(pr.p);
 		gl.uniform2f(this.loc(pr, 'uZ'), c.zRange[0], c.zRange[1]);
 		gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
@@ -1301,14 +1250,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
 		gl.uniform1f(this.loc(pr, 'uDepth'), d.depth);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
-		if (d.spin) {
-			const [cos, sin, x, z] = d.spin.plates;
-			gl.uniform4f(this.loc(pr, 'uSpin'), cos, sin, d.spin.face, 1);
-			gl.uniform3f(this.loc(pr, 'uSpinTo'), x, z, d.spin.sink);
-		} else gl.uniform4f(this.loc(pr, 'uSpin'), 1, 0, 0, 0);
 		gl.uniform4fv(this.loc(pr, 'uHearth'), d.hearth ?? [1, 1, 0, 0]);
-		gl.uniform4fv(this.loc(pr, 'uGlow'), d.glow ?? [1, 1, 1, 1]);
-		gl.uniform4fv(this.loc(pr, 'uLamp'), d.lamp ?? [0, 0, 0, 0]);
 		gl.uniform4fv(this.loc(pr, 'uPart'), d.part?.at ?? [0, 0, 0, 0]);
 		gl.uniform3fv(this.loc(pr, 'uPartK'), d.part?.k ?? [0, 0, 0]);
 		gl.uniform4fv(this.loc(pr, 'uSeat'), d.part?.seat ?? [0, 0, 0, 0]);
@@ -1328,7 +1270,7 @@ export class DotsGL {
 
 	drawAir(f: AirGPU, d: AirDraw) {
 		if (d.alpha <= 0.002 || !f.count) return;
-		const gl = this.gl, pr = this.windP;
+		const gl = this.gl, pr = this.progs.wind;
 		if (!pr) return;
 		gl.useProgram(pr.p);
 		gl.activeTexture(gl.TEXTURE1);
@@ -1366,8 +1308,7 @@ export class DotsGL {
 		const gl = this.gl;
 		if (gl.isContextLost()) return;
 		if (!this.taken) {
-			gl.deleteProgram(this.cloudP.p);
-			for (const pr of [this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.concreteP, this.veilP, this.dropP, this.houseP, this.windP, this.paneP, this.silkP, this.moteP, this.riverP, this.netP, this.cityP, this.cityWallP]) if (pr) gl.deleteProgram(pr.p);
+			for (const pr of Object.values(this.progs)) gl.deleteProgram(pr.p);
 			this.post?.dispose();
 		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();

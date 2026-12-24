@@ -5,11 +5,14 @@
 // Very dark cells (night sky, black water) keep a thin sprinkle so the dark still has a grain.
 // Cells inside a window keep every dot, and an unlit window holds the light of a lit one, so that a scene can
 // switch its windows on.
+import { Turns } from './turns.js';
 
 /** Plate height ÷ distance at the place's own viewpoint. */
 export const LENS_K = 0.6;
 /** Camera height above the ground of every plate, in scene units. */
 export const EYE = 0.16;
+/** so many dots between one look at the clock and the next */
+const MANY = 4096;
 const Z_UNIT = 0.5;
 const Z_FAR = 13;
 
@@ -103,10 +106,11 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /** The same picture on a coarser grid: every cell is the mean of the cells it covers. */
-export function coarser(g: Grid, w: number, h: number): Grid {
+export async function coarser(g: Grid, w: number, h: number, turns = new Turns()): Promise<Grid> {
 	if (w >= g.w && h >= g.h) return g;
 	const out = new Uint8ClampedArray(w * h * 4);
 	for (let j = 0; j < h; j++) {
+		if (turns.due()) await turns.rest();
 		const y0 = Math.floor((j * g.h) / h), y1 = Math.max(y0 + 1, Math.floor(((j + 1) * g.h) / h));
 		for (let i = 0; i < w; i++) {
 			const x0 = Math.floor((i * g.w) / w), x1 = Math.max(x0 + 1, Math.floor(((i + 1) * g.w) / w));
@@ -129,7 +133,7 @@ export function coarser(g: Grid, w: number, h: number): Grid {
 	return { w, h, data: out };
 }
 
-export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
+export async function buildCloud(spec: CloudSpec, color: Grid, depth: Grid, turns = new Turns()): Promise<Cloud> {
 	const { w, h } = color;
 	const { aspect, horizon } = spec;
 	const rand = mulberry32(spec.seed);
@@ -168,6 +172,7 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 
 	let k = 0;
 	for (let j = 0; j < h; j++) {
+		if (turns.due()) await turns.rest();
 		for (let i = 0; i < w; i++) {
 			const id = owner[j * w + i];
 			let o = (j * w + i) * 4;
@@ -226,6 +231,7 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 	// The ground below the plate is made of what lies along its lower edge: the same grain, light and dark mixed anew (so
 	// that nothing repeats), on the same floor, which comes nearer from row to row.
 	for (let j = 0; j < under; j++) {
+		if (turns.due()) await turns.rest();
 		for (let i = 0; i < w; i++) {
 			const si = Math.min(w - 1, Math.max(0, i + Math.round((rand() - 0.5) * 5))), sj = h - 1 - Math.floor(rand() * h * 0.07);
 			const o = (sj * w + si) * 4, r = color.data[o], g = color.data[o + 1], b = color.data[o + 2];
@@ -257,6 +263,7 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 	const order = new Uint32Array(k);
 	for (let i = 0; i < k; i++) order[i] = i;
 	for (let i = k - 1; i > 0; i--) {
+		if (i % MANY === 0 && turns.due()) await turns.rest();
 		const j = Math.floor(rand() * (i + 1));
 		const t = order[i];
 		order[i] = order[j];
@@ -271,17 +278,20 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 		lead = some.length;
 	}
 	/** the first k of them in that order, n numbers each */
-	const take = <T extends Float32Array | Uint8Array>(src: T, out: T, n = 4) => {
-		for (let i = 0; i < k; i++) for (let c = 0; c < n; c++) out[i * n + c] = src[order[i] * n + c];
+	const take = async <T extends Float32Array | Uint8Array>(src: T, out: T, n = 4) => {
+		for (let i = 0; i < k; i++) {
+			if (i % MANY === 0 && turns.due()) await turns.rest();
+			for (let c = 0; c < n; c++) out[i * n + c] = src[order[i] * n + c];
+		}
 		return out;
 	};
 	return {
 		count: k,
 		lead,
-		pos: take(pos, new Float32Array(k * 4)),
-		uvr: take(uvr, new Float32Array(k * 4)),
-		col: take(col, new Uint8Array(k * 4)),
-		aux: take(aux, new Float32Array(k * 2), 2),
+		pos: await take(pos, new Float32Array(k * 4)),
+		uvr: await take(uvr, new Float32Array(k * 4)),
+		col: await take(col, new Uint8Array(k * 4)),
+		aux: await take(aux, new Float32Array(k * 2), 2),
 		zRange: [zMin, Math.min(zMax, 12)]
 	};
 }

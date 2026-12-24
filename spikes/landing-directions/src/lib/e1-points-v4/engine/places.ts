@@ -6,7 +6,6 @@ import { facade, facadeTall, type Lattice } from './windows.js';
 import type { Air } from './air.js';
 import { panes, zoneOf } from './city.js';
 import type { Earth } from './earth.js';
-import type { Mind } from './mind.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -66,8 +65,6 @@ export type Place = {
 	suns?: true;
 	/** its buildings teach one another, each faster than the one before (city.ts) */
 	city?: true;
-	/** a building of the place comes loose and opens into a network of layers (mind.ts) */
-	mind?: Mind;
 	/** the ground under the place opens, with the pipes that keep its buildings warm (earth.ts) */
 	earth?: Earth;
 	/** fire falls as water where its roof was, down to a pool at the foot of a building (falls.ts) */
