@@ -67,6 +67,7 @@
 	import ShortcutsDialog from '#lib/board/view/ShortcutsDialog.svelte';
 	import FacetButton from '#lib/board/view/FacetButton.svelte';
 	import FindField from '#lib/board/view/FindField.svelte';
+	import { foldsWhenTight } from '#lib/board/view/fold.js';
 	import { onePress } from '#lib/board/view/held.js';
 	import Inspector from '#lib/board/view/Inspector.svelte';
 	import LiveViewer from '#lib/board/view/LiveViewer.svelte';
@@ -1357,7 +1358,7 @@
 
 			<!-- Toolbar: search · facet filters · result · grouping, sort, size -->
 			{#if view === 'library' || view === 'triage'}
-				<div class={cn('flex h-11 min-w-0 items-center gap-1.5 overflow-x-auto border-t px-4 [scrollbar-width:none] max-md:px-2', reading && 'invisible')}>
+				<div class={cn('group/bar flex h-11 min-w-0 items-center gap-1.5 overflow-x-auto border-t px-4 [scrollbar-width:none] max-md:px-2', reading && 'invisible')} {@attach foldsWhenTight}>
 					{@render viewToggle()}
 					{#if phone}
 						{#if searching}
@@ -1398,7 +1399,7 @@
 							{/if}
 						{/if}
 					{:else}
-						<FindField bind:q bind:el={searchEl} label="요소 찾기" />
+						<FindField bind:q bind:el={searchEl} label="요소 찾기" class="min-w-40 group-data-tight/bar:min-w-24" />
 						{#each primary as f (f.id)}
 							<FacetButton label={f.title} facets={[f]} {choice} {counts} ontoggle={toggle} width={f.look === 'cover' ? 'w-72' : 'w-60'} />
 						{/each}
@@ -1415,7 +1416,7 @@
 										{#snippet child({ props: tipProps })}
 											<Popover.Trigger {...tipProps}>
 												{#snippet child({ props })}
-													<Button {...props} variant="ghost" size="icon" class="size-8 shrink-0 min-[1100px]:hidden" aria-label="보기 설정: 묶기, 정렬, 크기" data-view-settings><SlidersHorizontal /></Button>
+													<Button {...props} variant="ghost" size="icon" class="size-8 shrink-0 group-not-data-tight/bar:hidden" aria-label="보기 설정: 묶기, 정렬, 크기" data-view-settings><SlidersHorizontal /></Button>
 												{/snippet}
 											</Popover.Trigger>
 										{/snippet}
@@ -1425,13 +1426,13 @@
 								<Popover.Content align="end" class="w-64 gap-3">{@render viewControls()}</Popover.Content>
 							</Popover.Root>
 							<Select.Root type="single" bind:value={group}>
-								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="묶기"><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap group-data-tight/bar:hidden" aria-label="묶기"><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
 								<Select.Content>
 									{#each groupings as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 								</Select.Content>
 							</Select.Root>
 							<Select.Root type="single" bind:value={() => sort, (v) => (sort = v as SortId)}>
-								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="정렬"><span class="text-muted-foreground">정렬</span>{sortLabel}</Select.Trigger>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap group-data-tight/bar:hidden" aria-label="정렬"><span class="text-muted-foreground">정렬</span>{sortLabel}</Select.Trigger>
 								<Select.Content>
 									{#each sorts as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 								</Select.Content>
@@ -1439,7 +1440,7 @@
 							<Tooltip.Root>
 								<Tooltip.Trigger>
 									{#snippet child({ props })}
-										<div {...props} class="w-24 shrink-0 px-1 max-[1099px]:hidden">
+										<div {...props} class="w-24 shrink-0 px-1 group-data-tight/bar:hidden">
 											<Slider type="single" min={sizeMin} max={360} step={2} value={size} onValueChange={setSize} aria-label="썸네일 크기" />
 										</div>
 									{/snippet}

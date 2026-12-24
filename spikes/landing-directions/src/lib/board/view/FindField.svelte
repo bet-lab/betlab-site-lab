@@ -28,7 +28,7 @@
 		aria-label={label}
 		aria-keyshortcuts="/"
 		maxlength={LONGEST_FIND}
-		class={cn('h-8 pl-7 text-[13px] md:text-[13px]', onclose ? 'pr-9 [&::-webkit-search-cancel-button]:hidden' : 'w-40 transition-[width] focus:w-64')}
+		class={cn('h-8 pl-7 text-[13px] md:text-[13px]', onclose ? 'pr-9 [&::-webkit-search-cancel-button]:hidden' : 'w-40 max-w-full transition-[width] focus:w-64')}
 	/>
 	{#if onclose}
 		<!-- (the press leaves the keyboard in the field: gone from it, an empty one would take the button with it) -->

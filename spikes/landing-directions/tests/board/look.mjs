@@ -653,6 +653,59 @@ export function lookTests(engine) {
 			await on('undecided');
 		});
 
+		// --- Between a phone and a wide window ---
+		it('at the widths between, nothing is cut away: the words of a spec, and what is over the tiles', async ({ go }) => {
+			const page = await go('?v=specs');
+			await page.locator('[data-specs-view] article li p').first().waitFor();
+			for (const width of [870, 910, 960, 1024, 1100, 1157, 1240, 1300]) {
+				await page.setViewportSize({ width, height: 900 });
+				await sleep(100);
+				const cut = await page.evaluate(() => {
+					const box = document.querySelector('[data-specs-view] article').parentElement;
+					const end = box.getBoundingClientRect().left + box.clientWidth;
+					return [box.scrollWidth - box.clientWidth, [...box.querySelectorAll('article li p')].filter((p) => p.getBoundingClientRect().right > end || p.getBoundingClientRect().width < 200).length];
+				});
+				assert.deepEqual(cut, [0, 0], `스펙 ${width}`);
+			}
+			// (with nothing chosen; with a filter, and with two and a word, each of which adds to what is in the bar)
+			for (const chosen of ['', '&bucket=landing', '&bucket=landing&style=photo-dots&q=e']) {
+				await go(`?v=library${chosen}`, page);
+				await page.locator('[data-result]').waitFor();
+				for (const width of [870, 1060, 1100, 1249, 1250, 1280, 1340, 1440]) {
+					await page.setViewportSize({ width, height: 900 });
+					await sleep(100);
+					const [past, folded, each] = await find(page, '요소').evaluate((x) => {
+						let bar = x.parentElement;
+						while (getComputedStyle(bar).overflowX !== 'auto') bar = bar.parentElement;
+						const seen = (name) => !!bar.querySelector(`[aria-label^="${name}"]`)?.getClientRects().length;
+						return [bar.scrollWidth - bar.clientWidth, seen('보기 설정'), ['묶기', '정렬'].map(seen)];
+					});
+					// (two filters and a word are more than the narrowest of these hold, folded or not)
+					if (width >= 1100 || !chosen.includes('style')) assert.equal(past, 0, `요소 ${width} ${chosen}`);
+					assert.deepEqual(each, [!folded, !folded], `요소 ${width} ${chosen}: one way to them`);
+				}
+			}
+		});
+
+		it('요소: writing in 찾기 takes the room there is, and pushes nothing out of the bar', async ({ go }) => {
+			const page = await go('?v=library');
+			await page.locator('[data-result]').waitFor();
+			for (const width of [1440, 1280, 870]) {
+				await page.setViewportSize({ width, height: 900 });
+				await find(page, '요소').focus();
+				await page.keyboard.type('입자');
+				await sleep(400);
+				const past = await find(page, '요소').evaluate((x) => {
+					let bar = x.parentElement;
+					while (getComputedStyle(bar).overflowX !== 'auto') bar = bar.parentElement;
+					return [bar.scrollWidth - bar.clientWidth, x.getBoundingClientRect().width >= 96];
+				});
+				assert.deepEqual(past, [0, true], `${width}`);
+				await find(page, '요소').fill('');
+				await page.evaluate(() => document.activeElement.blur());
+			}
+		});
+
 		// --- 효과 ---
 		it('효과: the address of a discarded one says so, and brings it back', async ({ go, server }) => {
 			const page = await go(`${REFS}?v=effects`);

@@ -495,7 +495,7 @@
 								<li
 									id={key}
 									class={cn(
-										'grid grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-5 rounded-md p-2 transition-colors max-[860px]:grid-cols-1',
+										'grid grid-cols-[minmax(0,400px)_minmax(14rem,1fr)] gap-5 rounded-md p-2 transition-colors max-[860px]:grid-cols-1',
 										lit === key && 'bg-brand-soft'
 									)}
 								>
@@ -527,7 +527,7 @@
 								<li
 									id={key}
 									class={cn(
-										'grid grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-5 rounded-md p-2 transition-colors max-[860px]:grid-cols-1',
+										'grid grid-cols-[minmax(0,400px)_minmax(14rem,1fr)] gap-5 rounded-md p-2 transition-colors max-[860px]:grid-cols-1',
 										lit === key && 'bg-brand-soft'
 									)}
 								>
