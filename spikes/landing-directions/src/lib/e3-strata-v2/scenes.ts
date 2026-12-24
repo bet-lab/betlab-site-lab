@@ -226,7 +226,7 @@ export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
 	prob: { a: 2.4 },
 	ai: { t2: 1.8, s2: 2 },
 	exergy: { room: 3.2 },
-	renew: { '': 2.2 },
+	renew: { '': 2.6 },
 	env: { a: 1.8 }
 };
 

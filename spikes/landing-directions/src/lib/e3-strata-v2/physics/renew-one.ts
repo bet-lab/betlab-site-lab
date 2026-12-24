@@ -17,6 +17,10 @@
 // their places in the building, the water by that map (lit-cells.ts), and the ground's temperature from the heat its
 // boreholes give and take (a line source each, summed). The year begins only when all of its plates are in: one
 // missing would leave the others telling another season.
+//
+// It is told by a clock, year after year; or by the reader's scroll (scenes.ts `tells`), and then once: opened, a winter, a
+// summer, forward and back. Every moment is the clock's own either way (`momentOf`); only the swell in the pipes, which
+// goes on while the reader stands still, has a time of its own there.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
@@ -221,6 +225,35 @@ const PER_Q = 0.83;
 const CLEAR = [0.3, 0.16, 0] as const;
 const BLUE = '74, 138, 204';
 
+// ---- told by the scroll: the clock's moment for each share of the story. The cut follows the reader's hand, as far across the
+// picture for every px of theirs. Then the two seasons: outdoors, and the water on its way up; from the heat pump to the
+// lowest rooms; floor by floor; and the ground, which the clock takes its time over, in less. All of it stays in the clock's
+// own order. It ends just before the summer does, while the water still runs.
+/** s into a season, and how far through its share of the story that is */
+const SEASON: readonly Pair[] = [[0, 0], [2.5, 0.3], [3.45, 0.41], [5.6, 0.7], [HALF, 1]];
+const ENDS = 2 * HALF - 0.1;
+/** the shares at which the cut sets out and has passed, the readings are up, the summer begins and it is all there */
+const [SETS_OUT, PASSED, READ, TURNS, DONE] = [0.03, 0.33, 0.35, 0.68, 0.98];
+/** the cut at `p` of its time is so far across, nearly even, so that the building itself takes its time; and the other way round */
+const across = (p: number) => (p < 0.5 ? 0.5 * (2 * p) ** 1.25 : 1 - 0.5 * (2 - 2 * p) ** 1.25);
+const timeOf = (go: number) => (go < 0.5 ? 0.5 * (2 * go) ** 0.8 : 1 - 0.5 * (2 - 2 * go) ** 0.8);
+const season = (share: number) => {
+	const i = Math.max(1, SEASON.findIndex(([, b]) => share <= b));
+	const [[t0, a], [t1, b]] = [SEASON[i - 1], SEASON[i]];
+	return t0 + (t1 - t0) * span(share, a, b);
+};
+const momentOf = (tell: number) => {
+	if (tell <= PASSED) return WAIT + OPEN * timeOf(span(tell, SETS_OUT, PASSED));
+	if (tell <= READ) return WAIT + OPEN + REST * span(tell, PASSED, READ);
+	return OPENED + (tell < TURNS ? season(span(tell, READ, TURNS)) : Math.min(ENDS, HALF + season(span(tell, TURNS, DONE))));
+};
+/** what was waited for is caught up with at so many stories a second */
+const CATCHES = 1.6;
+/** of the picture's three parts so many are brought up to date in a frame */
+const PARTS = 2;
+/** s the water has run in the pipes, whichever painter has them */
+let ran = 0;
+
 type State = {
 	/** 0 winter, 1 summer */
 	d: 0 | 1;
@@ -382,8 +415,8 @@ type Shot = { im: HTMLImageElement; win: (typeof WIN)[FrameId] };
 /** What a painter leaves for the one that goes on from there (on a turned screen, on the page its link leads to, or back from
  *  it), to stand until that one's own is in: the scene's last picture, if it was in the middle of a year; and, from when the
  *  cut set out, the building cut open and the closed one, in the window they were seen in. Left by one and taken by none for
- *  so long, s, it is given back. */
-type Left = { kit?: Kit; open?: Shot; shut?: Shot };
+ *  so long, s, it is given back. `told`: how far the story was, told by the scroll. */
+type Left = { kit?: Kit; open?: Shot; shut?: Shot; told?: number };
 const HELD_FOR = 5;
 let left: (Left & { off: ReturnType<typeof setTimeout> }) | undefined;
 const takeLeft = (): Left | undefined => {
@@ -483,13 +516,18 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	/** s since the scene came in whole */
 	let clock = story.from ?? 0;
 	let calm = false;
+	/** told by the scroll: how far, 0–1; whether the reader is ahead of it, something having been waited for; and the frames
+	 *  since a piece was last made while the cut was moving */
+	let told: number | undefined;
+	let behind = false;
+	let since = 0;
 	/** what the canvas shows; and, of a year on its way, the box it was last painted for as a whole (since then only where it changed) */
 	let drawn = '';
 	let kept = '';
 	/** 0–1: how far a year's picture has come in over what stood there while it was waited for: all at once, when all it is
 	 *  made of is there. The building opens at once. */
 	let glow = clock > OPENED ? 0 : 1;
-	/** s it has stood in the middle of a year without that year's plates; and, still, whether it has given up on them */
+	/** s it has stood in the middle of a year without that year's plates; and, still or told by the scroll, whether it has given up on them */
 	let waited = 0;
 	let bare = false;
 	let late: ReturnType<typeof setTimeout> | undefined;
@@ -880,8 +918,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		}
 	};
 	/** The picture without the water in the pipes brought up to t: the first time all of it; then, a frame, one of its parts at
-	 *  most, the one that has waited longest, and of that only the places where it is another. Where on the canvas that was;
-	 *  nothing, where the browser has no canvas for it. */
+	 *  most (`PARTS`, told by the scroll), the one that has waited longest, and of that only the places where it is another.
+	 *  Where on the canvas that was; nothing, where the browser has no canvas for it. */
 	const compose = (n: Kit, y: State, t: number): Box[] | undefined => {
 		const { whole, lawn, turn } = n;
 		const held = (n.held ??= sheetOf(whole.w, whole.h));
@@ -893,6 +931,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const frost = y.frost < 0.004 ? 0 : y.frost > 0.996 ? 1 : y.frost;
 		const sky = ease(span(y.air, MILD, HOT));
 		const step = Math.round(t * 12);
+		// (by the scroll a moment is come to from either side, and is the same)
+		const soil = told === undefined ? t : step / 12;
 		const each = INDOORS.map((_, i) => {
 			const [k, j] = ROOM_OF[i] ?? [];
 			const s = k === undefined ? (i === ROOM_OF.length ? y.plant : y.store) : y.rooms[k][j!];
@@ -901,40 +941,49 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const was = n.shows;
 		if (!was || calm) {
 			turnTo(turn, frost);
-			n.shows = { rooms: y, each, soil: t, step, frost, sky, at: t, wait: [0, 0, 0] };
+			n.shows = { rooms: y, each, soil, step, frost, sky, at: t, wait: [0, 0, 0] };
 			paint(n, held, mask, n.shows, [whole]);
 			return [{ x: 0, y: 0, w: canvas.width, h: canvas.height }];
 		}
 		was.at = t;
-		const due = [frost !== was.frost || sky !== was.sky, each.some((s, i) => s !== was.each[i]), step !== was.step && switched(t).length > 0];
+		// (back to before the ground was asked for anything, what it shows of that goes too)
+		const asked = switched(t).length > 0 || (told !== undefined && switched(was.soil).length > 0);
+		const due = [frost !== was.frost || sky !== was.sky, each.some((s, i) => s !== was.each[i]), step !== was.step && asked];
 		due.forEach((d, i) => (was.wait[i] = d ? was.wait[i] + 1 : 0));
-		const next = was.wait.indexOf(Math.max(...was.wait));
-		if (!was.wait[next]) return [];
-		was.wait[next] = 0;
-		if (next === 0) {
-			// out of doors: the pieces in which something has turned (a px of the order's sheet is laid half over the next)
-			const [u, v] = [lawn.w / turn.sheet.c.width, lawn.h / turn.sheet.c.height];
-			const places = turnTo(turn, frost).map((q): Box => {
-				const [x0, y0] = [Math.max(0, Math.floor((q.x - 1) * u)), Math.max(0, Math.floor((q.y - 1) * v))];
-				const [x1, y1] = [Math.min(lawn.w, Math.ceil((q.x + q.w + 1) * u)), Math.min(lawn.h, Math.ceil((q.y + q.h + 1) * v))];
-				return { x: lawn.x + x0, y: lawn.y + y0, w: x1 - x0, h: y1 - y0 };
-			});
-			was.frost = frost;
+		const bring = (next: number): Box[] => {
+			was.wait[next] = 0;
+			if (next === 0) {
+				// out of doors: the pieces in which something has turned (a px of the order's sheet is laid half over the next)
+				const [u, v] = [lawn.w / turn.sheet.c.width, lawn.h / turn.sheet.c.height];
+				const places = turnTo(turn, frost).map((q): Box => {
+					const [x0, y0] = [Math.max(0, Math.floor((q.x - 1) * u)), Math.max(0, Math.floor((q.y - 1) * v))];
+					const [x1, y1] = [Math.min(lawn.w, Math.ceil((q.x + q.w + 1) * u)), Math.min(lawn.h, Math.ceil((q.y + q.h + 1) * v))];
+					return { x: lawn.x + x0, y: lawn.y + y0, w: x1 - x0, h: y1 - y0 };
+				});
+				was.frost = frost;
+				if (places.length) paint(n, held, mask, was, places);
+				if (sky !== was.sky) places.push({ x: 0, y: 0, w: canvas.width, h: Math.max(0, Math.ceil(n.oy + ROOF * n.k)) });
+				was.sky = sky;
+				return places;
+			}
+			if (next === 1) {
+				const places = n.rooms.filter((b, i) => each[i] !== was.each[i] && b.w > 0 && b.h > 0);
+				[was.rooms, was.each] = [y, each];
+				if (places.length) paint(n, held, mask, was, places, places.filter((b) => n.sides.includes(b)));
+				return places;
+			}
+			const places = n.earth.filter((b) => b.w > 0 && b.h > 0);
+			[was.soil, was.step] = [soil, step];
 			if (places.length) paint(n, held, mask, was, places);
-			if (sky !== was.sky) places.push({ x: 0, y: 0, w: canvas.width, h: Math.max(0, Math.ceil(n.oy + ROOF * n.k)) });
-			was.sky = sky;
 			return places;
+		};
+		const out: Box[] = [];
+		for (let k = told === undefined ? 1 : PARTS; k > 0; k--) {
+			const next = was.wait.indexOf(Math.max(...was.wait));
+			if (!was.wait[next]) break;
+			out.push(...bring(next));
 		}
-		if (next === 1) {
-			const places = n.rooms.filter((b, i) => each[i] !== was.each[i] && b.w > 0 && b.h > 0);
-			[was.rooms, was.each] = [y, each];
-			if (places.length) paint(n, held, mask, was, places, places.filter((b) => n.sides.includes(b)));
-			return places;
-		}
-		const places = n.earth.filter((b) => b.w > 0 && b.h > 0);
-		[was.soil, was.step] = [t, step];
-		if (places.length) paint(n, held, mask, was, places);
-		return places;
+		return out;
 	};
 
 	// this frame's tables: how much of the warm picture a px of a pipe has, and how much of the cool one, by what it
@@ -943,7 +992,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const strong = [new Float32Array(256 * ROLES), new Float32Array(256 * ROLES)];
 	const swellAt = new Float32Array(256);
 	const gleams = new Float32Array(256 * ROLES);
-	const water = (all: Water, t: number) => {
+	/** at t s of the year, the swell `run` s on its way */
+	const water = (all: Water, t: number, run: number) => {
 		const n = Math.floor(t / HALF);
 		const a = t - n * HALF;
 		const d = n % 2;
@@ -962,7 +1012,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				strong[own][256 * role + i] = rise(u);
 				strong[1 - own][256 * role + i] = old;
 			}
-			const x = frac(t / SWELL - i / 256);
+			const x = frac(run / SWELL - i / 256);
 			const s = x < HEAD ? ease(x / HEAD) : 1 - ease((x - HEAD) / (1 - HEAD));
 			swellAt[i] = STAYS + (1 - STAYS) * s;
 			for (let role = 1; role < ROLES; role++) gleams[256 * role + i] = 1 + (2 * s - 1) * (GLEAM.other + (GLEAM.heat - GLEAM.other) * heavy(role));
@@ -1166,9 +1216,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const [xr, xl, yb] = [(canvas.width - ox) / k, -ox / k, (canvas.height - oy) / k];
 		const far = PX - (F * S) / C;
 		const end = Math.min(700, far + ((xl - far) * 735) / Math.max(735, yb - PY)) - 110;
-		// nearly even, so that the building itself takes its time
-		const go = p < 0.5 ? 0.5 * (2 * p) ** 1.25 : 1 - 0.5 * (2 - 2 * p) ** 1.25;
-		const { edge, wall, lawn } = edgeAt(along(xr + 40 + (end - xr - 40) * go));
+		const { edge, wall, lawn } = edgeAt(along(xr + 40 + (end - xr - 40) * across(p)));
 		ctx.save();
 		ctx.setTransform(k, 0, 0, k, ox, oy);
 		ctx.beginPath();
@@ -1296,7 +1344,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		if (!changed) return base(n);
 		const { sky } = n.shows!;
 		const lit = n.lit!;
-		water(lit, t);
+		water(lit, t, told === undefined ? t : ran);
 		if (kept === n.of && glow >= 1 && !under) {
 			for (const b of changed) patch(n, sky, b);
 			for (const { lit: { runs }, top } of lit) for (const [, , w, h, x, at] of runs) patch(n, sky, { x, y: top + at, w, h });
@@ -1428,9 +1476,48 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	};
 	faces();
 
+	/** A frame told by the scroll. The cut passes as soon as there is something to open on; what the year is made of is waited
+	 *  for in the open building, or, where another box's picture stands in for it, in that; and then the reader is caught up
+	 *  with. */
+	const follow = (tell: number, dt: number) => {
+		const ready = turns();
+		const stood = told;
+		if (ready || bare) {
+			const way = tell - (told ?? tell);
+			behind &&= Math.abs(way) > CATCHES * dt;
+			told = behind ? told! + Math.sign(way) * CATCHES * dt : tell;
+		} else {
+			behind = true;
+			if (tell <= READ) told = tell;
+			else if (was) told ??= before?.told ?? tell;
+			else told = READ;
+		}
+		clock = momentOf(told);
+		// (what stood in for the year stood at this very moment of it)
+		if (ready && was && !bare) glow = 1;
+		if (ready && bare) [bare, glow] = [false, 0];
+		if (clock > OPENED ? ready || bare : opens()) glow = Math.min(1, glow + dt / 0.5);
+		waited = !ready && !bare && tell > READ && settle <= 0 ? waited + dt : 0;
+		if (waited > PATIENCE) {
+			[bare, glow, waited] = [true, was ? 0 : 1, 0];
+			drawn = kept = '';
+		}
+		ran = (ran + dt) % (1000 * SWELL);
+		settle -= dt;
+		// while the cut is moving a piece is made now and then, so that the year is there when it has passed
+		const cutting = told !== stood && clock > WAIT && clock < WAIT + OPEN && !!kit?.from[0];
+		since = cutting && since < 2 ? since + 1 : 0;
+		if (settle <= 0 && !since) step();
+		// and the year's first picture stands ready behind it, coming and going
+		if (kit && ready && clock <= OPENED) compose(kit, yearAt(0), 0);
+	};
+
 	return {
 		get room() {
 			return view && words ? room : Infinity;
+		},
+		get waits() {
+			return !opens();
 		},
 		resize(v) {
 			view = v;
@@ -1440,8 +1527,19 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			flow.want(v, 0);
 			again();
 		},
-		frame(_, dt) {
+		frame(_, dt, tell) {
 			if (!view) return;
+			if (tell !== undefined) {
+				if (calm) patient();
+				calm = false;
+				fair = photo() ? fair + dt : 0;
+				follow(tell, dt);
+				story.keep(clock);
+				draw();
+				if (fair >= FAIR) spare();
+				return;
+			}
+			told = undefined;
 			calm = false;
 			patient();
 			const s = shown();
@@ -1470,6 +1568,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		},
 		still() {
 			calm = true;
+			told = undefined;
 			clock = OPENED + STILL_T;
 			glow = 1;
 			story.keep(clock);
@@ -1500,7 +1599,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				const open = openOne();
 				const own = photo() && shut ? { im: shut, win: WIN[frame] } : before?.shut;
 				free(takeLeft()?.kit);
-				left = { kit: last, open, shut: own, off: setTimeout(() => free(takeLeft()?.kit), HELD_FOR * 1000) };
+				left = { kit: last, open, shut: own, told, off: setTimeout(() => free(takeLeft()?.kit), HELD_FOR * 1000) };
 			}
 			before = undefined;
 			drop(plain);
