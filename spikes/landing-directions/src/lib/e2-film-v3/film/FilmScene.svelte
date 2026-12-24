@@ -176,6 +176,12 @@
 		let stale = false;
 		/** The frame is in view and nothing in it moves: no more of it is drawn until something about it changes. */
 		let resting = false;
+		/** Meanwhile it looks at the pixel ratio now and then: not every change of that is told. */
+		let glance = 0;
+		const rests = () => {
+			clearTimeout(glance);
+			glance = resting ? window.setTimeout(() => (dense() !== ratio ? resized() : rests()), 500) : 0;
+		};
 		/** Where the page had it told when the frame came into view: at its start from above, on its way from below or where
 		 *  a page is loaded again. */
 		let entered = 0;
@@ -222,6 +228,10 @@
 		/** The scene's model run without a canvas, for the reading that stands before one draws. */
 		let paper: Run | null = null;
 		let told = '';
+		/** Whether the still stands in the canvas's place, rather than the photograph its story begins with (`shows`); and
+		 *  whether it did when the reading was given. */
+		const byStill = () => failed || (standing && (!long || still_.matches || untrack(() => read) >= 0.99));
+		let toldStill = false;
 		const say = () => {
 			if (!paper) {
 				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true, undefined, !untrack(() => bare));
@@ -229,12 +239,13 @@
 			}
 			// (where the still stands it is the still's moment; where the photograph does, before the canvas draws, the
 			// photograph's, which is the story's beginning, wherever the page is: both go to their place with the first frame)
-			if (long) paper.frame(6, 0, 0, false, 1, still_.matches || failed || standing ? undefined : 0);
+			toldStill = byStill();
+			if (long) paper.frame(6, 0, 0, false, 1, still_.matches || toldStill ? undefined : 0);
 			const lang = untrack(() => site.lang);
 			told = lang;
 			held = still_.matches && !!paper.stillReading;
 			// where the still stands in the canvas's place, a run may have words of its own for it
-			reading = ((failed || standing) && paper.stillReading?.(lang)) || paper.reading(lang);
+			reading = (toldStill && paper.stillReading?.(lang)) || paper.reading(lang);
 		};
 
 		/** How far the page has the picture stand lower than it would (px): `--fall`, set where a frame's subject would
@@ -361,6 +372,7 @@
 				// goes with the time is the same picture until something about it changes, and `kick` is called)
 				resting = point !== undefined && point === (untrack(() => tell) ?? 1) && shown === want && saidAt === point && told === untrack(() => site.lang) && !!run.rests?.();
 				if (!raf && !resting) raf = requestAnimationFrame(draw);
+				rests();
 			} else video?.pause();
 		};
 		const kick = () => {
@@ -429,6 +441,7 @@
 			// (a frame at rest has been in view until now, whenever it was last drawn)
 			if (resting && at !== undefined) leave(untrack(() => scene), at);
 			resting = false;
+			rests();
 			marks = [];
 			// the first frame of the next run gives its values with its picture
 			if (long) said = 0;
@@ -700,9 +713,13 @@
 				void look.tone;
 				// Only the seven above wake this; what settling reads and writes is its own business.
 				untrack(() => {
-					if (live && !wasLive) entered = tell ?? 0;
+					if (live && !wasLive) {
+						entered = tell ?? 0;
+						// (it may have been drawn while the page was elsewhere in its story, and not since)
+						stale ||= sparing && drawn;
+					}
 					wasLive = live;
-					if (!run && told !== site.lang) say();
+					if (!run && (told !== site.lang || (long && toldStill !== byStill()))) say();
 					settle();
 				});
 			});
