@@ -91,7 +91,7 @@ test('화면이 아닌 곳에서 적은 것은 대화에서 정한 것으로 알
 	assert.deepEqual(unnamed.who.unnamed.bucket, { t: unnamed.items.unnamed.bt });
 });
 
-test('실제 보드에는 이 기기에서 바로 보낸 것과 자동으로 움직이는 브라우저가 바꾼 것을 저장하지 않는다', async (t) => {
+test('실제 보드에는 사람이 화면에서 누른 것과 세션이 적는다고 한 것만 저장한다', async (t) => {
 	const home = folder(t);
 	// where the installer puts the boards people decide on (serve/install.sh), and a link that leads there
 	const state = path.join(home, 'Library/Application Support/betlab-site');
@@ -110,6 +110,7 @@ test('실제 보드에는 이 기기에서 바로 보낸 것과 자동으로 움
 		['a command', () => post(base, drop), /x-board-by: session/],
 		['a command, by a link', () => post(linked, drop), /x-board-by: session/],
 		['a command, on the shared board', () => common(), /x-board-by: session/],
+		['a command from the tailnet', () => post(base, drop, one), /x-board-by: session/],
 		['a page on this machine’s own address', () => post(base, drop, page), /사설망 주소로/],
 		['a program’s browser there', () => post(base, drop, { ...page, ...automation }), /자동으로 움직이는 브라우저/],
 		['a program’s browser on the tailnet', () => post(base, drop, { ...one, ...page, ...automation }), /자동으로 움직이는 브라우저/]
@@ -126,8 +127,10 @@ test('실제 보드에는 이 기기에서 바로 보낸 것과 자동으로 움
 	assert.equal((await saved(base, drop, { ...one, ...page })).who.one.bucket.name, 'One Person');
 	const said = await saved(base, choose('said', { bucket: 'drop' }), session);
 	assert.deepEqual(said.who.said.bucket, { said: true, t: said.items.said.bt });
+	const theirs = await saved(base, choose('theirs', { bucket: 'drop' }), { ...one, ...session });
+	assert.deepEqual(theirs.who.theirs.bucket, { name: 'One Person', said: true, t: theirs.items.theirs.bt });
 	assert.equal((await common(session)).status, 200);
-	assert.deepEqual(await revs(), [2, 1]);
+	assert.deepEqual(await revs(), [3, 1]);
 
 	// A server with a state folder of its own (a test, a candidate) takes them all.
 	const own = await serveFrom(t, home, '--root', root, '--state', folder(t));

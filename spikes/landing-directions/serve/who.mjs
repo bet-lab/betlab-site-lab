@@ -64,19 +64,20 @@ export function senderOf(headers, from) {
 
 /**
  * Why a change is not taken on the boards people decide on, or undefined where it is. What is kept off them is what no
- * person pressed and no session meant to write down: a test's or a script's change sent to the wrong address. So one
- * made on this machine itself, past the proxy, has to say that a session writes it down (`x-board-by: session`, see
- * HUB.md), and a page in a browser that a program drives says so of itself (`x-board-by: automation`, see
- * src/lib/board/sending.ts). This holds back a mistake, not somebody who means to.
+ * person pressed and no session meant to write down: a test's or a script's change sent to the wrong address. So a
+ * command has to say that a session writes it down (`x-board-by: session`, see HUB.md), wherever it is sent from; a
+ * page has to have been opened through the proxy, not at this machine's own address; and one in a browser that a
+ * program drives says so of itself (`x-board-by: automation`, see src/lib/board/sending.ts). This holds back a
+ * mistake, not somebody who means to.
  */
 export function strayOf(headers, from) {
 	const by = headers['x-board-by'];
 	const tests = '시험은 --state를 따로 둔 서버에서 합니다.';
 	if (by === 'automation') return `자동으로 움직이는 브라우저에서 바꾼 것은 실제 보드에 저장하지 않습니다. ${tests}`;
-	if (by === 'session' || !HERE.has(from)) return undefined;
-	return headers.origin === undefined
-		? `이 기기에서 바로 보낸 것은 실제 보드에 저장하지 않습니다. 대화에서 정한 것이나 요청의 상태를 적는 것이면 머리말 x-board-by: session을 붙입니다(HUB.md). ${tests}`
-		: `이 기기의 주소로 연 쪽에서 바꾼 것은 실제 보드에 저장하지 않습니다. 사설망 주소로 열어 주세요. ${tests}`;
+	if (by === 'session') return undefined;
+	// (a browser names the page a change is sent from; a command does not)
+	if (headers.origin === undefined) return `명령으로 보낸 것은 표시가 있어야 실제 보드에 저장합니다. 대화에서 정한 것이나 요청의 상태를 적는 것이면 머리말 x-board-by: session을 붙입니다(HUB.md). ${tests}`;
+	return HERE.has(from) ? `이 기기의 주소로 연 쪽에서 바꾼 것은 실제 보드에 저장하지 않습니다. 사설망 주소로 열어 주세요. ${tests}` : undefined;
 }
 
 /** What `make` makes of a file's text (undefined where there is no such file, or it cannot be read), made
