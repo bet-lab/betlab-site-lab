@@ -125,6 +125,8 @@
 
 	let cur = $state(specs[0].study);
 	let lit = $state('');
+	/** A term the address asks for that the glossary does not have: said at its top until one is opened or the tab is left. */
+	let unknown = $state('');
 	let group = $state<'all' | TermGroup>('all');
 	let usedOnly = $state(false);
 	let q = $state('');
@@ -172,6 +174,7 @@
 	// ── navigation ──
 	async function flash(id: string) {
 		lit = id;
+		unknown = '';
 		await tick();
 		document.getElementById(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 	}
@@ -211,14 +214,16 @@
 		if (tab === 'terms') {
 			const t = place?.term;
 			if (t && termById.has(t)) void flash(t);
+			else unknown = t ?? '';
 		} else {
 			// The list is long, so the chosen study can sit far down: bring it into view.
 			void tick().then(() => document.querySelector('nav [data-cur]')?.scrollIntoView({ block: 'center' }));
 		}
 	});
-	// Report the place (a lit study spot is not a term, so it reports none).
+	// Report the place (a lit study spot is not a term, so it reports none; one that is not there, the address goes on
+	// asking for).
 	$effect(() => {
-		const p = { s: cur, term: lit && termById.has(lit) ? lit : '' };
+		const p = { s: cur, term: lit && termById.has(lit) ? lit : unknown };
 		if (mounted) untrack(() => onplace?.(p));
 	});
 	// Back and forward move the board's place while this view stays open: follow it. A place this view
@@ -238,10 +243,13 @@
 				lit = '';
 				mainEl?.scrollTo({ top: 0 });
 			}
-			if (!onTerms) return;
+			if (!onTerms) return void (unknown = '');
 			if (term && termById.has(term)) {
 				if (term !== lit || entered) openTerm(term);
-			} else if (termById.has(lit)) lit = '';
+				return;
+			}
+			unknown = term;
+			if (termById.has(lit)) lit = '';
 		});
 	});
 
@@ -652,6 +660,9 @@
 				<!-- Built only while open: its demos and clips stay out of the page on the other tab. -->
 				{#if tab === 'terms'}
 				<div class="mx-auto grid max-w-[1400px] gap-14 px-6 pt-7 pb-24 max-[600px]:px-4">
+					<div class="contents" role="status">
+						{#if unknown}<p class="-mt-3 -mb-9 text-xs leading-6 text-muted-foreground" data-named-line>용어 사전에 없는 용어입니다: <span class="text-foreground [overflow-wrap:anywhere]">{unknown}</span></p>{/if}
+					</div>
 					{#each groups.filter((g) => shownTerms.some((t) => t.group === g)) as g (g)}
 						<section class="grid gap-5">
 							{@render secHead(`g-${g}`, groupKo[g])}

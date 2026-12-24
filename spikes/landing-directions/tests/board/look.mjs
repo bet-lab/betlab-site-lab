@@ -728,6 +728,14 @@ export function lookTests(engine) {
 		});
 
 		// --- 효과 ---
+		it('효과: the address of one that is not there says so, until it asks for another', async ({ go }) => {
+			const page = await go(`${REFS}?v=effects#e999`);
+			const line = page.locator('[data-named-line]');
+			await until('it is said', async () => (await line.innerText().catch(() => '')) === '이 목록에 없는 효과입니다: 999');
+			await page.evaluate(() => (location.hash = '#e13'));
+			await line.waitFor({ state: 'detached' });
+		});
+
 		it('효과: the address of a discarded one says so, and brings it back', async ({ go, server }) => {
 			const page = await go(`${REFS}?v=effects`);
 			const id = await page.locator('#e13').getAttribute('data-effect');

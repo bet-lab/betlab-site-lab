@@ -117,7 +117,9 @@ export function savingTests(engine) {
 			['an element', '?v=library&sel=none:3', '이 보드에 없는 요소입니다: none:3', (page) => tile(page, ONE).click()],
 			['an element, in 하나씩 보기,', '?v=triage&sel=none:3', '이 보드에 없는 요소입니다: none:3', (page) => page.keyboard.press('ArrowRight')],
 			['one of those compared', '?v=compare&of=e1-points,none,e1-points-v2', '이 보드에 없는 시안입니다: none', (page) => page.locator('[data-take-out]').first().click()],
-			['a study without a spec', '?v=specs&s=e1-points', '스펙이 없는 시안입니다: E1 ', (page) => page.getByRole('tab', { name: /^요소/ }).click()]
+			['a study without a spec', '?v=specs&s=e1-points', '스펙이 없는 시안입니다: E1 ', (page) => page.getByRole('tab', { name: /^요소/ }).click()],
+			['a term', '?v=terms&term=none', '용어 사전에 없는 용어입니다: none', (page) => page.getByText('헷갈리기 쉬운 것').first().getByRole('button').first().click()],
+			['a term, the tab left for another,', '?v=terms&term=none', '용어 사전에 없는 용어입니다: none', (page) => page.getByRole('tab', { name: /^스펙/ }).click()]
 		])
 			it(`address: ${what} it has not is named, until something else is picked`, async ({ go }) => {
 				const page = await go(at);
