@@ -144,8 +144,12 @@ export const px = (view: View, p: Pt): [number, number] => [view.ox + p[0] * vie
 export type Painter = {
 	/** the box changed (or the frame did); the canvases are already sized */
 	resize(view: View): void;
-	/** one frame of the motion; dt in seconds (capped) */
-	frame(t: number, dt: number): void;
+	/** One frame of the motion; dt in seconds (capped). `tell`: how far its story is told, 0–1, where that goes with the
+	 *  reader's scroll (`tells`): what happens in the picture is then that moment's, forward and back, and only what moves
+	 *  about it (the wind, the water, a flame) goes on by time. Without it the painter tells the story by a clock of its own. */
+	frame(t: number, dt: number, tell?: number): void;
+	/** what the story is told with is not in yet: one that goes with the scroll waits at its beginning, and then catches up */
+	readonly waits?: boolean;
 	/** a still composition, for readers who ask for less motion */
 	still(): void;
 	/** px the buildings can go up (and grow, Stage) before words drawn on them meet the frame's edge */
@@ -212,6 +216,18 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		m: { stem: 'ai-warm', focus: { L: [0.55, 0.6], V: [0.55, 0.6] }, keep: { L: { y: [0.4, 0.86], x: [0.25, 0.96] }, V: { y: [0.3, 0.96], x: [0.35, 0.98] } } },
 		l: { stem: 'ai-depth', focus: { L: [0.4, 0.55], V: [0.45, 0.6] }, keep: { L: { y: [0.14, 0.64], x: [0.1, 0.85] }, V: { y: [0.4, 0.66], x: [0.05, 0.9] } } }
 	}
+};
+
+/**
+ * How long a scene's story is where it is told by scrolling (`?by=scroll`, context.ts), in window heights of the landing. A
+ * scene that is not here has no story, only its motion: it holds as long as it does without.
+ */
+export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
+	prob: { a: 2.4 },
+	ai: { t2: 1.8, s2: 2 },
+	exergy: { room: 3.2 },
+	renew: { '': 2.2 },
+	env: { a: 1.8 }
 };
 
 export type PainterSetup = {

@@ -11,7 +11,7 @@
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { EARLY_BOX, dropBox, readBox } from './box.svelte.js';
-	import { read, setSite, startFrom, trialsOf, withTrials } from './context.js';
+	import { byOf, read, setSite, startFrom, trialsOf, withTrials } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -32,6 +32,7 @@
 	});
 	$effect(() => dropBox);
 	const trials = $derived(trialsOf(search));
+	const by = $derived(byOf(search));
 	$effect(() => {
 		document.documentElement.lang = at.lang;
 		return () => {
@@ -93,6 +94,9 @@
 		},
 		get trials() {
 			return trials;
+		},
+		get by() {
+			return by;
 		},
 		to: (path = '') => withTrials(at.lang, path, search),
 		toArea: (slug) => withTrials(at.lang, `research/${slug}/`, search)

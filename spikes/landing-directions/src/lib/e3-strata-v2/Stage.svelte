@@ -11,6 +11,15 @@
 		waiting.push(draw);
 		going ||= requestAnimationFrame(next);
 	};
+
+	// A story that goes with the scroll (scenes.ts `tells`).
+	/** it is this far behind the reader, s, so that a wheel's steps run into one another; and goes no faster than this, in
+	 *  stories a second, where it has to catch up (its pictures came in late) */
+	const [BEHIND, FASTEST] = [0.13, 1.6];
+	/** where nothing is scrolled (the head of an area's own page) it goes on by itself, once, to its end: s to a window height
+	 *  of it. It starts where the landing left it, no longer than so many s ago */
+	const [PACE, SINCE] = [2.8, 5];
+	const left = new Map<string, { told: number; when: number }>();
 </script>
 
 <script lang="ts">
@@ -21,7 +30,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
 	import { rest } from './physics/sight.js';
-	import { FRAMES, fit, focus, keep, media, ownMedia, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
+	import { FRAMES, fit, focus, keep, media, ownMedia, tells, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -36,6 +45,7 @@
 		at,
 		layer = 'field',
 		trial = '',
+		tell,
 		class: cls = ''
 	}: {
 		id: SceneId;
@@ -58,6 +68,8 @@
 		layer?: Layer;
 		/** a trial version of the computed layer (scenes.ts `Trial`) */
 		trial?: Trial;
+		/** how far the reader's scroll has come through its story, 0–1 (scenes.ts `tells`) */
+		tell?: number;
 		class?: string;
 	} = $props();
 
@@ -111,6 +123,8 @@
 		let last = 0;
 		let W = 0;
 		let H = 0;
+		/** how far its story is told, where it goes with the scroll */
+		let told: number | undefined;
 
 		// whole px, never less than the stage: on a box of 390 × 491.48 the canvases would end a row of the screen's
 		// px above the photograph's foot
@@ -155,7 +169,26 @@
 			if (calm.matches) {
 				painter.still();
 				room = painter.room ?? Infinity;
+			} else if (told !== undefined && madeAs === as) painter.frame(performance.now() / 1000, 0, told);
+		};
+
+		/** how far the story is told now */
+		const follow = (dt: number, fresh: boolean) => {
+			const long = site.by && tells[id]?.[trial];
+			if (!long) return (told = undefined);
+			const name = `${id}${trial}`;
+			const held = painter?.waits;
+			if (tell === undefined) {
+				const it = left.get(name);
+				if (told === undefined) told = it && performance.now() - it.when < SINCE * 1000 ? it.told : 0;
+				else if (!held) told = Math.min(1, told + dt / (PACE * long));
+			} else if (told === undefined || fresh) told = held ? 0 : tell;
+			else if (!held) {
+				const way = (tell - told) * (1 - Math.exp(-dt / BEHIND));
+				told = Math.abs(tell - told) < 2e-5 ? tell : told + Math.max(-FASTEST * dt, Math.min(FASTEST * dt, way));
 			}
+			left.set(name, { told, when: performance.now() });
+			return told;
 		};
 
 		const tick = (t: number) => {
@@ -170,8 +203,9 @@
 				return;
 			}
 			const dt = Math.min(0.05, last ? (t - last) / 1000 : 1 / 60);
+			const now = follow(dt, !last);
 			last = t;
-			painter.frame(t / 1000, dt);
+			painter.frame(t / 1000, dt, now);
 			room = painter.room ?? Infinity;
 			loop();
 		};

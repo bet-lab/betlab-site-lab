@@ -24,13 +24,16 @@ export type Site = {
 	readonly search: string;
 	/** The trial version of each scene the open address asks for. */
 	readonly trials: Partial<Record<SceneId, Trial>>;
+	/** What the scenes' stories go by: each by a clock of its own, or (`?by=scroll`) with the reader's scroll. */
+	readonly by: By;
 };
+export type By = '' | 'scroll';
 
 /** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?ex=` exergy, `?env=` the
  *  indoor and urban environment; scenes.ts `Trial`), read on the landing and on the areas' pages */
 const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', exergy: 'ex', env: 'env' };
-/** what the site's own links carry on: those, and how the shell is dressed (`?box=`, box.svelte.ts) */
-const KEYS = [...Object.values(TRIALS), 'box'];
+/** what the site's own links carry on: those, how the shell is dressed (`?box=`, box.svelte.ts), and what the stories go by */
+const KEYS = [...Object.values(TRIALS), 'box', 'by'];
 
 const query = (q: URLSearchParams) => {
 	const s = q.toString();
@@ -46,6 +49,8 @@ export const trialsOf = (search: string) => {
 	}
 	return out;
 };
+/** what a query has the scenes' stories go by */
+export const byOf = (search: string): By => (new URLSearchParams(search).get('by') === 'scroll' ? 'scroll' : '');
 /** The language and the page of an address inside the study. */
 export const read = (pathname: string): { lang: Lang; path: string } => {
 	const at = pathname.indexOf(ROOT);

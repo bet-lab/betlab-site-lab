@@ -400,7 +400,10 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			else if (asked) begin(v);
 			draw();
 		},
-		frame(_, dt) {
+		get waits() {
+			return !since || !there(plain());
+		},
+		frame(_, dt, tell) {
 			const v = view;
 			calm = false;
 			if (!v) return;
@@ -408,6 +411,16 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			const bad = plain();
 			if (bad) heat.want(v, scaleOf(canvas, v));
 			const here = photo();
+			if (tell !== undefined) {
+				idle = false;
+				if (since) {
+					if (there(bad)) awake = Math.min(1, awake + dt / 1.2);
+					air = (air + dt) % 3600;
+				}
+				clock = tell * (bad ? 9 : 19.9);
+				draw();
+				return;
+			}
 			if (eye.step(dt) !== 'on') {
 				clock = 0;
 				if (!idle) draw();

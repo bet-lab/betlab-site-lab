@@ -10,7 +10,7 @@
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
 	import { NARROW, say } from '../lines.js';
-	import { FRAME_SIZES, sceneOf } from '../scenes.js';
+	import { FRAME_SIZES, sceneOf, tells } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -29,14 +29,29 @@
 	const HOLD = 0.4; // the opening, full window
 	const DRAWN = 1.15; // the opening has drawn in to the frame
 	const START = 1.5; // the first area begins to come in
-	const STEP = 1.1; // each area: its bands come in, then it holds
-	const WIPE = 0.5;
-	const END = START + topics.length * STEP;
+	const WIPE = 0.5; // each area: its bands come in,
+	const HOLDS = 0.6; // then it holds;
+	// or, where its story goes with the scroll (scenes.ts `tells`), it is told so long: from a little before the last band
+	// is in to a little before the next area
+	const [EARLY, RESTS] = [0.08, 0.16];
 	const BANDS = 6;
+	type Script = { at: number[]; end: number };
+	/** where each area begins to come in, and where the last one ends, for how long they hold */
+	const scriptOf = (holds: number[]): Script => {
+		const at = [START];
+		for (const h of holds) at.push(at[at.length - 1] + WIPE + h);
+		return { at, end: at[at.length - 1] };
+	};
+	const long = $derived(topics.map((x) => (site.by && tells[sceneOf[x.id]]?.[site.trials[sceneOf[x.id]] ?? '']) || 0));
+	const told = $derived(scriptOf(long.map((n) => (n ? n - EARLY + RESTS : HOLDS))));
+	// (nothing is told where less motion is asked for)
+	const still = scriptOf(topics.map(() => HOLDS));
 
 	/** how far down the pinned stage, in window heights */
 	let s = $state(0);
 	let calm = $state(false);
+	const script = $derived(calm ? still : told);
+	const at = $derived(script.at);
 
 	const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 	const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
@@ -49,7 +64,7 @@
 	const drawn = $derived(calm ? cut(HOLD, DRAWN) : smooth(HOLD, DRAWN, s));
 	/** for each area, 0 → 1 while its bands come in */
 	const into = $derived(
-		topics.map((_, k) => (calm ? cut(START + k * STEP, START + k * STEP + WIPE) : clamp((s - (START + k * STEP)) / WIPE)))
+		topics.map((_, k) => (calm ? cut(at[k], at[k] + WIPE) : clamp((s - at[k]) / WIPE)))
 	);
 	/** the area whose picture has the frame (-1: the opening's) */
 	const current = $derived.by(() => {
@@ -75,8 +90,15 @@
 		const timer = setTimeout(() => (said = next), GONE);
 		return () => clearTimeout(timer);
 	});
+	/** how far past its coming in an area is, in window heights, and how long it then holds */
+	const since = (k: number) => s - (at[k] + WIPE);
+	const holds = (k: number) => at[k + 1] - at[k] - WIPE;
 	/** how far into its hold the current area is (for the line under its name) */
-	const held = $derived(current < 0 ? 0 : clamp((s - (START + current * STEP + WIPE)) / (STEP - WIPE)));
+	const held = $derived(current < 0 ? 0 : clamp(since(current) / holds(current)));
+	/** how far its story is told, where it goes with the scroll */
+	const tell = (k: number) => (long[k] ? clamp((since(k) + EARLY) / long[k]) : undefined);
+	/** px the sky moves apart from the buildings, over its hold and before it */
+	const slid = (k: number) => since(k) * 34 * (since(k) > 0 ? HOLDS / holds(k) : 1);
 
 	/** The incoming scene's outline: bands from the ground up, each sliding in from the right. */
 	const LAG = 0.16;
@@ -104,7 +126,16 @@
 	const shown = (k: number) => (k < 0 || showing(into[k])) && !covering(into[k + 1] ?? 0);
 
 	/** a scene is drawn while it can be seen (and a moment before, so it is ready) */
-	const liveArea = (k: number) => s > START + k * STEP - 0.4 && (k === topics.length - 1 || into[k + 1] < 1);
+	const liveArea = (k: number) => s > at[k] - 0.4 && (k === topics.length - 1 || into[k + 1] < 1);
+
+	/** the same place in another script: as far into the same area's hold */
+	const placeIn = (to: Script, from: Script, s: number) => {
+		const k = Math.min(topics.length, from.at.filter((x) => s >= x).length) - 1;
+		if (k < 0 || k >= topics.length) return s;
+		const d = s - from.at[k];
+		const [a, b] = [from, to].map((x) => x.at[k + 1] - x.at[k] - WIPE);
+		return to.at[k] + (d <= WIPE ? d : WIPE + ((d - WIPE) * b) / a);
+	};
 
 	/** px the pinned stage has gone up past the window's top, once its scroll has run out */
 	let up = $state(0);
@@ -122,9 +153,14 @@
 		let room = 0;
 		let gone = 0;
 		let past = 0;
+		/** the script it was measured by */
+		let was = untrack(() => script);
 		const line = readingLine(node);
 		const measure = () => {
 			raf = 0;
+			calm = reduce.matches;
+			if (script !== was) s = placeIn(script, was, s);
+			was = script;
 			const r = node.getBoundingClientRect();
 			let top = r.top;
 			const now = Math.max(0, r.height - (pin?.clientHeight ?? innerHeight));
@@ -134,12 +170,12 @@
 			const longer = Math.abs(now - room) > 0.5;
 			if (room && now && top < 0 && (longer || wideNow() !== wide)) {
 				if (!line.back() && longer)
-					scrollBy({ top: top + (s / END) * now + gone * (r.height - now) + past, behavior: 'instant' });
+					scrollBy({ top: top + (s / script.end) * now + gone * (r.height - now) + past, behavior: 'instant' });
 				top = node.getBoundingClientRect().top;
 			}
 			wide = wideNow();
 			room = now;
-			s = room > 0 ? clamp(-top / room) * END : 0;
+			s = room > 0 ? clamp(-top / room) * script.end : 0;
 			up = Math.max(0, -top - room);
 			gone = clamp(up / Math.max(1, r.height - now));
 			past = Math.max(0, -top - r.height);
@@ -149,20 +185,19 @@
 		const onScroll = () => {
 			if (!raf) raf = requestAnimationFrame(measure);
 		};
-		const onCalm = () => (calm = reduce.matches);
 		addEventListener('scroll', onScroll, { passive: true });
 		addEventListener('resize', onScroll);
 		// (the stage can take its new length after the window has told of its own)
 		const longer = new ResizeObserver(onScroll);
 		longer.observe(node);
-		reduce.addEventListener('change', onCalm);
+		reduce.addEventListener('change', measure);
 		// (it reads what it sets: this must not run again, with nothing kept, each time the page is scrolled)
 		untrack(measure);
 		return () => {
 			removeEventListener('scroll', onScroll);
 			removeEventListener('resize', onScroll);
 			longer.disconnect();
-			reduce.removeEventListener('change', onCalm);
+			reduce.removeEventListener('change', measure);
 			if (raf) cancelAnimationFrame(raf);
 		};
 	};
@@ -229,7 +264,7 @@
 	const go = (k: number) => {
 		if (!section || !pin) return;
 		const room = section.offsetHeight - pin.clientHeight;
-		const top = section.getBoundingClientRect().top + scrollY + ((START + k * STEP + WIPE + 0.12) / END) * room;
+		const top = section.getBoundingClientRect().top + scrollY + ((at[k] + WIPE + (long[k] ? 0 : 0.12)) / script.end) * room;
 		scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
 	};
 </script>
@@ -239,7 +274,7 @@
 </svelte:head>
 
 <!-- `bare`: the opening's picture still stands under the head line, which then has no ground of its own -->
-<section class="scroll" class:bare={drawn < 1} bind:this={section} style:--end={END + 1} {@attach track}>
+<section class="scroll" class:bare={drawn < 1} bind:this={section} style:--end={told.end + 1} style:--still={still.end + 1} {@attach track}>
 	<div class="pin" bind:this={pin}>
 		<!-- the opening: the whole window, then a frame on the right -->
 		<div class="open" style:--q={drawn} style:--under={covering(into[0]) ? '2px' : '0px'}>
@@ -275,7 +310,8 @@
 					live={liveArea(k)}
 					sizes={FRAME_SIZES}
 					trial={site.trials[sceneOf[topic.id]]}
-					drift={calm ? 0 : (s - (START + k * STEP + WIPE)) * 34 + next * 30}
+					tell={tell(k)}
+					drift={calm ? 0 : slid(k) + next * 30}
 					lift={calm ? 0 : -next * 18}
 					class="fill"
 					vt={current === k ? 'e3-scene' : undefined}
@@ -391,6 +427,11 @@
 		--wt: var(--ft);
 		/* the words' foot, kept off the window's edge when the frame runs to it */
 		--sb: max(var(--fb), 28px);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.scroll {
+			height: calc(var(--still) * 100svh);
+		}
 	}
 	.pin {
 		position: sticky;
