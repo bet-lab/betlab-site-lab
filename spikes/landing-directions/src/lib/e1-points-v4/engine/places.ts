@@ -4,11 +4,9 @@ import type { TopicId } from '#lib/site/topics.js';
 import type { Win } from './cloud.js';
 import { facade, facadeTall, type Lattice } from './windows.js';
 import type { Air } from './air.js';
-import { avenue, avenueTall, type Avenue } from './avenue.js';
 import { panes, zoneOf } from './city.js';
 import type { Earth } from './earth.js';
 import type { Mind } from './mind.js';
-import type { Skies } from './skies.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -57,14 +55,11 @@ export type Place = {
 	air?: Air;
 	/** the distance of a point of the plate, put right where its depth map leans (cloud.ts) */
 	level?: (u: number, v: number, z: number) => number;
-	/** the place opens into a street of its own building (avenue.ts); the picture its facade is made of */
-	avenue?: (tall: boolean) => Avenue & { pond: [number, number, number, number] };
+	/** the picture of a facade, cut from the photograph, that the place makes its buildings from (laid out in building.ts) */
 	face?: string;
 	/** its building has a window for every way the night may go (mornings.ts): the photographed windows on the plate, and
 	 *  how far off they stand */
 	mornings?: (tall: boolean) => { lattice: Lattice; z: number };
-	/** the place comes apart into slats, each under another sky (skies.ts) */
-	skies?: (tall: boolean) => Skies;
 	/** the windows of the place give their light to a network, and what comes out of it is a day to come (skyline.ts) */
 	skyline?: true;
 	/** its buildings teach a new one, which practises ten thousand days before its first morning (suns.ts) */
@@ -101,13 +96,10 @@ function telling<T extends string>(name: string, all: readonly [T, ...T[]]): T {
 		return asked ?? all[0];
 	}
 }
-/** of the first place: the hundred mornings, the skies of tomorrow or the street of futures (`?scene=…`) */
-export const SCENE = telling('scene', ['mornings', 'skies', 'street']);
 /** of the second place: the skyline of tomorrow, the ten thousand suns or the city that teaches itself (`?ai=…`) */
 export const MIND = telling('ai', ['skyline', 'suns', 'city']);
 /** of the third place: the falls of fire, or the layers of heat that are stirred (`?exergy=…`) */
 export const LOSS = telling('exergy', ['falls', 'layers']);
-const SKIES = SCENE === 'skies';
 
 /** the person in the lit room of the last place: where on its plate, and how far the light around them reaches (u, v) */
 const SEAT: [number, number, number, number] = [0.392, 0.728, 0.034, 0.05];
@@ -117,8 +109,8 @@ export const places: Place[] = [
 		id: 'probabilistic',
 		plate: { file: 's1', aspect: 16 / 9, horizon: 0.645, rows: 540 },
 		tall: { file: 's1p', aspect: 9 / 16, horizon: 0.552, rows: 960 },
-		fill: SCENE === 'mornings' ? 10.4 : 8.4,
-		moment: SCENE === 'mornings' ? 11.4 : 9,
+		fill: 10.4,
+		moment: 11.4,
 		dim: [0, 0, 0],
 		// 1 the building and its mirror image (whose edges on the water are ragged), 2 what stands around it, 3 the sky
 		zone: (u, v, tall) => {
@@ -127,32 +119,13 @@ export const places: Place[] = [
 			const own = tall ? u > 0.06 + e && u < 0.94 - e && v > 0.245 && v < 0.798 + u * 0.064 : u > 0.286 + e && u < 0.712 - e && v > 0.166 && v < 0.846 + (u - 0.25) * 0.178;
 			return own ? 1 : v < (tall ? 0.24 : 0.385) ? 3 : 2;
 		},
-		skies: SKIES
-			? (tall) => ({
-					body: tall ? [0.0636, 0.942, 0.2733] : [0.29, 0.709, 0.1985],
-					pent: tall ? [0.243, 0.765, 0.2512] : [0.3755, 0.6245, 0.1725],
-					z: 5.73,
-					inset: tall ? 0.014 : 0.007,
-					pond: tall ? { far: [0.642, 0.642], from: 0, to: 1, quay: [0.8, 0.8657], off: [1.5, 1.19], deep: 1.02, things: [[0.885, 0.965, 0.76], [-1, 0.055, 0.7]] } : { far: [0.692, 0.748], from: 0.28, to: 0.72, quay: [0.802, 0.9813], off: [2.11, 1.02], deep: 1, things: [[0.826, 0.878, 0.795], [0.915, 0.968, 0.765]] },
-
-					file: tall ? 'v4/s1p-skies' : 'v4/s1-skies',
-					across: tall,
-					mirror: tall ? 0.637 : 0.6865,
-					wet: tall ? 0.642 : 0.692,
-					low: tall ? [0.606, 0.02] : [0.6467, 0.026],
-					lattice: tall ? facadeTall : facade,
-					first: [6, 2],
-					above: tall ? 0.46 : 0
-				})
-			: undefined,
-		mornings: SCENE === 'mornings' ? (tall) => ({ lattice: tall ? facadeTall : facade, z: 5.73 }) : undefined,
-		avenue: SCENE !== 'street' ? undefined : (tall) => ({ ...(tall ? avenueTall : avenue), pond: tall ? [-0.293, 1.756, 5.5, -0.682] : [-0.15, 1.03, 5.5, -0.685] }),
+		mornings: (tall) => ({ lattice: tall ? facadeTall : facade, z: 5.73 }),
 		face: 'v4/s1-face',
 		arrive: still,
 		work: {
 			wide: { cam: [0, 0, 0], shift: [0.0, 0.02], focus: 5.3, aperture: 0.006, zoom: 1 },
 			phone: { cam: [0, 0, 0.3], shift: [0, -0.048], focus: 4.9, aperture: 0.008 },
-			door: SCENE !== 'street' ? { cam: [0, 0, 0], shift: [0.235, 0.012], focus: 5.3, aperture: 0.004, zoom: 1.02 } : { cam: [0, 0, 0], shift: [0, 0.1], focus: 5.3, aperture: 0.004, zoom: 0.4 }
+			door: { cam: [0, 0, 0], shift: [0.235, 0.012], focus: 5.3, aperture: 0.004, zoom: 1.02 }
 		},
 		// (the head of the area's page is lower than the stage: the building stands higher in it, clear of the words)
 		head: { wide: { cam: [0, 0, 0], shift: [0, -0.012], focus: 5.3, aperture: 0.005, zoom: 0.96 } },

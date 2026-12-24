@@ -17,9 +17,7 @@ export type Result = { count: [before: string, number: string, after: string]; l
 
 const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 	probabilistic(lang) {
-		const def = placeOf('probabilistic'), words = say.mornings[lang];
-		if (!def.mornings) return;
-		const s = morningsAt(newMornings(), def.moment, 0, 10);
+		const words = say.mornings[lang], s = morningsAt(newMornings(), placeOf('probabilistic').moment, 0, 10);
 		return { count: [words.count[0], String(s.count), words.count[1]], lines: [words.mean, words.up(warmWith(USUAL), '6:30')] };
 	},
 	ai(lang) {

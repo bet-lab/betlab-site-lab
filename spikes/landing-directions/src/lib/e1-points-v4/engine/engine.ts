@@ -3,17 +3,14 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { airAt, closer, readReadings, readWays, SHARE, type AirTold, type Readings } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type MorningsGPU, type SkiesGPU, type SkylineGPU, type SunsGPU, type CityGPU, type EarthGPU, type FallsGPU, type LayersGPU } from './gl.js';
+import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type MorningsGPU, type SkylineGPU, type SunsGPU, type CityGPU, type EarthGPU, type FallsGPU, type LayersGPU } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
-import { buildBuilding } from './building.js';
-import { copiesAt, endAt, photoAt, streetOf, walk, type Copies } from './avenue.js';
 import { taughtAt } from './city.js';
 import { buildEarth, earthAt } from './earth.js';
 import { fallsAt, layOf as fallsLayOf, plateAt as roofAt } from './falls.js';
 import { layersAt, layOf as layersLayOf, plateAt as skyAt, readStir } from './layers.js';
 import { buildMind, leftOf, mindAt } from './mind.js';
-import { buildSkies, nearer, shotAt, slatsAt, TURNS } from './skies.js';
 import { layOf, morningsAt, piecesAt, plateAt } from './mornings.js';
 import type { Hush } from './water.js';
 import { cityOf, netOf, leftAt, skylineAt, towersAt } from './skyline.js';
@@ -58,7 +55,7 @@ export type View = {
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; city?: CityGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; layers?: LayersGPU; clock: number; run: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; city?: CityGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; layers?: LayersGPU; clock: number; run: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -91,7 +88,6 @@ export class Points {
 	private pending = new Map<TopicId, Promise<void>>();
 	private gone = false;
 	private time = 0;
-	private copies: Copies = { data: new Float32Array(0), near: new Float32Array(0), aside: new Float32Array(0), count: 0 };
 	/** how strongly the lights glow */
 	bloom = 0.3;
 	readonly kind: 'wide' | 'phone';
@@ -151,16 +147,15 @@ export class Points {
 					Promise.all([
 						loadGrid(this.media(`${plate.file}-c.webp`), signal),
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
-						def.face && def.avenue ? loadGrid(this.media(`${def.face}.webp`), signal) : undefined,
 						def.air ? fetch(this.media(def.air.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
-						def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : (def.mornings || def.skyline || def.suns || def.city || def.falls || def.layers) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
+						(def.mornings || def.skyline || def.suns || def.city || def.falls || def.layers) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
 						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined,
 						!this.head && def.air ? fetch(this.media(def.air.read), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
 						def.layers ? fetch(this.media(def.layers), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined
 					]),
 					called
 				]);
-				const [colour, depth, face, paths, picture, close, cells, stir] = got;
+				const [colour, depth, paths, picture, close, cells, stir] = got;
 				if (over()) return;
 				const tall = plate.aspect < 1;
 				const mind = def.mind;
@@ -190,10 +185,6 @@ export class Points {
 					depth
 				);
 				const under = def.earth;
-				const street = def.avenue?.(tall);
-				const house = street && face ? this.glx.uploadBuilding(buildBuilding(face, street.size, this.phone ? 220 : 280, 29), street.many * 2 + 2) : undefined;
-				const sky = picture && def.skies?.(tall);
-				const skies = sky ? this.glx.uploadSkies(sky, buildSkies(sky, plate, grid, depth, 61), picture, plate.horizon) : undefined;
 				const mornings = picture && def.mornings ? this.glx.uploadMornings(picture) : undefined;
 				const skyline = picture && def.skyline ? this.glx.uploadSkyline(picture) : undefined;
 				const suns = picture && def.suns ? this.glx.uploadSuns(picture, this.phone ? 420 : 640) : undefined;
@@ -217,8 +208,6 @@ export class Points {
 					plate,
 					rows,
 					cloud: this.glx.uploadCloud(cloud),
-					house,
-					skies,
 					mornings,
 					skyline,
 					suns,
@@ -294,9 +283,7 @@ export class Points {
 		for (const v of views) {
 			const p = this.loaded.get(v.id);
 			if (!p || v.alpha <= DRAWN || v.rect.w < 2 || v.rect.h < 2) continue;
-			const own = p.house && p.def.avenue?.(p.plate.aspect < 1), street = own && streetOf(own, v.kind);
-			const pose = street ? walk(street, v.pose, p.clock, v.kind, p.plate.horizon) : p.skies ? nearer(v.pose, p.clock, v.kind) : v.pose;
-			const { lens, cell, photo } = frameOf(p.def, p.plate, v.kind, v.rect, pose, p.rows);
+			const { lens, cell, photo } = frameOf(p.def, p.plate, v.kind, v.rect, v.pose, p.rows);
 			const mind = p.mind && (p.mind.state = mindAt(p.mind.data, p.clock, v.kind, v.rect.w, v.rect.h, p.def.work[v.kind].cam, p.mind.state)), left = mind && leftOf(p.clock);
 			if (mind) {
 				// from the photograph's frame to the one that shows the whole
@@ -339,7 +326,7 @@ export class Points {
 			// only as many as it can show, or the picture goes white
 			const thin = v.kind === 'door' ? Math.min(1, (cell / 0.6) ** 2) : 1;
 			const g = this.grain;
-			const stands = street ? photoAt(p.clock) : p.mornings && (v.kind === 'door' ? { building: 0, around: 0, sky: 0 } : plateAt(p.clock)), shot = p.skies && shotAt(p.clock), gone = (p.skyline || p.suns) && (v.kind === 'door' ? [2, 0.1] : p.suns ? sunsLeftAt(p.clock) : leftAt(p.clock));
+			const stands = p.mornings && (v.kind === 'door' ? { building: 0, around: 0, sky: 0 } : plateAt(p.clock)), gone = (p.skyline || p.suns) && (v.kind === 'door' ? [2, 0.1] : p.suns ? sunsLeftAt(p.clock) : leftAt(p.clock));
 			// (the finer cut stays where the person is; the door has none)
 			const first = p.fine && air && v.kind !== 'door' && p.def.air ? p.def.air.first : undefined, seat = p.def.air?.seat ?? [0, 0, 0, 0], hide = air && air.near > 0 && p.def.air ? p.def.air.hides : undefined;
 			const draw: CloudDraw = {
@@ -352,7 +339,7 @@ export class Points {
 				foot: p.def.foot?.[this.kind],
 				spin: mind,
 				hearth: roof ? [roof.lamps, roof.lamps, 0, 0] : earth && [...earth.hearth, earth.down * 0.9],
-				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0.88 * earth.open, 0.6 * earth.open] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0.96 * workA * air.loose] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
+				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0.88 * earth.open, 0.6 * earth.open] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0.96 * workA * air.loose] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				fade: stands && 'left' in stands ? [...(p.plate.aspect < 1 ? [0, 0.06, 0.24] : [0.17, 0.283, 0.385]), stands.left] as [number, number, number, number] : undefined,
 				leave: gone && [(gone[0] * v.rect.w - photo.x) / photo.w, (gone[1] * v.rect.w) / photo.w],
 				add: dots,
@@ -378,11 +365,6 @@ export class Points {
 				// what the wet paving mirrors of it: fewer dots, each a little larger (the paving's own mirror nothing and stay out)
 				if (air.fine > 0 && p.def.air) this.glx.drawCloud(p.fine, { ...cut, dot: cut.dot * 1.25, share: cut.share * 0.6, zone: [1, cut.zone[1], cut.zone[2]], wet: [p.def.air.wet[0], p.def.air.wet[1][this.kind] * air.fine] });
 			}
-			if (p.house && street) {
-				this.copies = copiesAt(street, p.clock, lens.cam, this.copies);
-				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
-				this.glx.drawBuildings(p.house, this.copies, { dot: grain * g.fill, cell: grain, f: lens.f, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, fog: [4, 0.04], pond: street.pond, air: 0.26, half: v.rect.w / 2, shift: lens.shift[0], end: endAt(street, p.clock, lens.cam) });
-			}
 			if (p.mornings && p.def.mornings) {
 				const { lattice, z } = p.def.mornings(p.plate.aspect < 1), { aspect, horizon } = p.plate, door = v.kind === 'door';
 				const k = (LENS_K * z * lens.f) / Math.max(0.02, z - lens.cam[2]);
@@ -399,27 +381,6 @@ export class Points {
 			if (p.suns) {
 				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]), lay = sunsLayOf(v.rect.w, v.rect.h, v.kind, this.head), s = sunsAt(p.suns.state, p.clock, p.run);
 				this.glx.drawSuns(p.suns, lay, sunsNetOf(lay, p.run, s.table), townAt(s, lay, p.clock, grain * 0.72), { fine: 0.72, dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, dark: g.dark, tell: v.tell, share: door ? 0.2 : this.phone ? 0.5 : 1 });
-			}
-			if (p.skies) {
-				const { sky } = p.skies, { aspect, horizon } = p.plate;
-				/** where a point of the plate, `off` away, stands on the view */
-				const at = (u: number, s: number, off: number): [number, number] => {
-					const z = Math.max(0.02, off - lens.cam[2]), k = (LENS_K * off * lens.f) / z;
-					return [v.rect.w / 2 + lens.shift[0] + (u - 0.5) * aspect * k - (lens.cam[0] * lens.f) / z, v.rect.h / 2 + lens.shift[1] + (s - horizon) * k + (lens.cam[1] * lens.f) / z];
-				};
-				/** a box of the building there: x from, x to, y from, y to */
-				const boxOf = ([u0, u1, v0]: [number, number, number]): [number, number, number, number] => {
-					const a = at(u0, v0, sky.z), b = at(u1, sky.mirror, sky.z);
-					return [a[0], b[0], a[1], b[1]];
-				};
-				const { quay, off } = sky.pond;
-				this.glx.drawSkies(
-					p.skies,
-					slatsAt(p.clock, v.rect.w, v.kind === 'door'),
-					{ body: boxOf(sky.body), pent: boxOf(sky.pent), quay: [...at(0, quay[0], off[0]), ...at(1, quay[1], off[1])], dot: Math.max(cell * g.fill, 0.5), rim: g.rim, depth: g.depth, gain: v.gain ?? g.gain, alpha: v.alpha, work: p.clock, horizon: v.rect.h / 2 + lens.shift[1], spark: TURNS.spark, spread: TURNS.spread },
-					v.rect.w,
-					v.rect.h
-				);
 			}
 			if (p.mind && mind && left) {
 				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);

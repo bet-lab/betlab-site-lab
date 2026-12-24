@@ -3,7 +3,7 @@
 //
 // Every kind of dot shares one camera and one lens (`common`). The dots of a place (a photograph and its depth: the
 // program below) never move by themselves: only the camera does. What happens in the places has programs of its own:
-// skies.ts, building.ts, mind.ts, falls.ts, earth.ts, air.ts.
+// mind.ts, falls.ts, earth.ts, air.ts.
 //
 // Blending is premultiplied "over" with the alpha written as a·(1 − add): add = 0 lays dots like
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha

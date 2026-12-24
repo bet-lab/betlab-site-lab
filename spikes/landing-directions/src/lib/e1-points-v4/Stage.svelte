@@ -50,7 +50,7 @@
 	/** what is written into the pictures of the places, and shown with them */
 	/** (`name`: where the lines of the place's name and its words stand) */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind, name?: Rect): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: placeOf('ai').suns ? Suns : placeOf('ai').city ? City : Skyline, exergy: placeOf('exergy').layers ? Layers : placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: Mornings, ai: placeOf('ai').suns ? Suns : placeOf('ai').city ? City : Skyline, exergy: placeOf('exergy').layers ? Layers : placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 
