@@ -264,17 +264,12 @@ export class Points {
 		return this.glx.gl.isContextLost();
 	}
 
-	/** how long (s) a place has been at work by now */
-	runOf(id: TopicId) {
-		return this.loaded.get(id)?.run ?? 0;
-	}
-
 	render(views: View[], dt: number) {
 		if (this.gone || this.lost) return;
 		this.time += dt;
-		// clocks: a place's dots work while some view asks for them, and start over once none does
+		// clocks: a place's dots work while some view shows them, and start over once none does
 		for (const [id, p] of this.loaded) {
-			const asked = views.filter((v) => v.id === id && v.work > 0.001 && v.alpha > 0.001);
+			const asked = views.filter((v) => v.id === id && v.alpha > 0.001);
 			if (asked.length) {
 				p.idle = -1;
 				p.run += dt;

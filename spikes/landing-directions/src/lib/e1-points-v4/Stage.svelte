@@ -34,6 +34,7 @@
 	import { around, linesOf } from './engine/lines.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
 	import { watchRatio } from './engine/ratio.js';
+	import { cues } from './written.js';
 
 	let { children }: { children?: Snippet } = $props();
 
@@ -61,7 +62,7 @@
 	/** how long each place stays: each has something to tell, and the first the most */
 	const HOLD = topics.map((_, i) => (i === 0 ? 1.8 : i === N - 1 ? 1.4 : 1.6));
 	/** where in its stretch a place's story begins, and where all of it has been told */
-	const TALE: [number, number] = [0.02, 0.86];
+	const TALE: [number, number] = [0.02, 0.8];
 	/** the story comes so long (s) after the reader, so that the steps of a wheel run into one another, and goes no faster
 	 *  than so much of it a second */
 	const BEHIND = 0.14, FASTEST = 1.2;
@@ -70,9 +71,11 @@
 	/** the next place's dots come on the wind this much later in the move than the last one's go with it (on a phone
 	 *  the wind is soon over the view, and the next ones follow at once) */
 	const AFTER = { wide: 0.14, phone: 0.02 };
-	/** where in a place's stretch its words come in (from, full), and by when its view has come from the
-	 *  photograph's into its own */
-	const WORDS: [number, number] = [0.08, 0.18], ARRIVE = 0.34;
+	/** where in a place's stretch its words come in (as its dots have all but come together), and where they go again with all
+	 *  that is written into its picture: over a third of a second, however fast the reader scrolls */
+	const WORDS: [number, number] = [-0.04, 0.97];
+	/** by when a place's view has come from the photograph's into its own */
+	const ARRIVE = 0.34;
 	/** px the words rise through as they come in */
 	const RISE = 12;
 	const starts = HOLD.map((_, i) => OPEN + HOLD.slice(0, i).reduce((a, b) => a + b + MOVE, 0));
@@ -438,6 +441,8 @@
 		let raf = 0, last = -1, at = -1, qa = 0;
 		/** how far each place's story has got (s of its clock; -1 while the place is not on the stage) */
 		const told = ids.map(() => -1);
+		/** what is said on the stage comes and goes by time (`said`: how far each place's words are in) */
+		const cue = cues(), said = ids.map(() => 0);
 		const show = (el: HTMLElement, a: number) => {
 			el.style.opacity = a.toFixed(3);
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
@@ -511,21 +516,26 @@
 			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
 			const eq = q * q * (3 - 2 * q);
 
-			const openA = 1 - smooth(0.1, 0.32, p), climb = -p * 70;
+			// (on the way back up the first place's words go first: both stand in the same corner)
+			const openA = (1 - smooth(0.1, 0.32, p)) * (1 - said[0]), climb = -p * 70;
 			show(open, openA);
 			open.style.transform = `translate3d(0, ${climb.toFixed(1)}px, 0)`;
 			// the photograph gives way to the first place's dots; while they have not come, to its still
 			show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(GONE, OPEN, p));
 
 			const views: View[] = [];
+			cue.tick(now / 1000);
 			for (let i = 0; i < N; i++) {
 				const def = placeOf(ids[i]);
 				const s0 = start(i), hold = HOLD[i], u = (p - s0) / hold;
 				const into = i === 0 ? 1 : clamp01((p - (s0 - MOVE)) / MOVE);
 				const out = i === N - 1 ? 0 : clamp01((p - (s0 + hold)) / MOVE);
-				// (who stops just where the place has come together is told as well what it is)
-				const lingers = smooth(0, 0.03, u) * smooth(1.1, 1.9, eng?.runOf(ids[i]) ?? 0);
-				const wa = Math.max(smooth(WORDS[0], WORDS[1], u), lingers) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
+				// (no two names stand there at once)
+				const speaks = u >= WORDS[0] && u < WORDS[1] && !said.some((a, j) => j !== i && a > 0.1);
+				// the last place's go under the sheet
+				const under = i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1;
+				said[i] = cue.of(ids[i], speaks || (i === N - 1 && u >= WORDS[1]));
+				const wa = said[i] * under;
 				const shown = wa * clear(wordRects[i]?.y ?? full.h);
 				speak(words[i], shown);
 				if (into <= 0 || out >= 1) {
@@ -544,14 +554,16 @@
 					morph: i === 0 ? smooth(0.05, 0.42, p) : 1,
 					alpha: 1,
 					gust: out > 0 ? [out, 1, i] : into < 1 ? [into - AFTER[kind], -1, i - 1] : undefined,
-					work: smooth(0, 0.06, u),
+					// (a story that is still running back keeps its air and its lights until it has)
+					work: Math.max(smooth(0, 0.06, u), smooth(0, 0.05, told[i] / def.fill)),
 					story: told[i],
 					// the boxes are measured where the texts rest: the ground under them moves with them
 					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					// the ground under the words goes as they do, also where the stage leaves and they go before the head line
 					textA: i === 0 && openA > 0.01 ? openA * 0.8 : shown,
 					nav: headH + gone,
-					tell: tellers[ids[i]]?.show(got[ids[i]] === undefined ? undefined : eng, 1 - smooth(0.9, 1.02, u), full.w, full.h, kind, wordRects[i])
+					// (on a phone it stands under the head line, and goes when the stage starts to leave)
+					tell: tellers[ids[i]]?.show(got[ids[i]] === undefined ? undefined : eng, under * cue.of(`${ids[i]} told`, i === N - 1 ? gone <= 0 : u < WORDS[1]), full.w, full.h, kind, wordRects[i])
 				};
 				if (i === N - 1 && q > 0 && doorRects[i]) {
 					// the last place draws back into its door
@@ -631,7 +643,7 @@
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 
-			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
+			for (const v of views) if (v.alpha > 0.001) fresh[v.id] = false;
 			eng.render(views, dt);
 			if (pressed >= 0) take(pressed);
 			if (any) track.classList.add('live');
