@@ -10,11 +10,13 @@
 	import { say } from '../copy.js';
 	import Field from '../dots/Field.svelte';
 	import type { Field as Dots, FieldSpec } from '../dots/field.js';
+	import { smooth } from '../engine/ease.js';
 	import { GRAIN } from '../engine/grain.js';
 	import Short from '../Short.svelte';
 	import { back, DOTS, ink, OPENING, ROOTS } from './drawn.js';
 	import { Lights } from './lights.js';
 	import { roomAt, roomMap, SHEET, VIEWS, WHOLE, type View } from './plan.js';
+	import { Tomorrow } from './tomorrow.js';
 	import { NO_WAYS, readWays } from './ways.js';
 
 	let { words }: { words: Snippet } = $props();
@@ -23,7 +25,7 @@
 	const lang = $derived(site.lang);
 
 	/** s an area stays lit when nobody points at one, and the whole building between the last and the first */
-	const STAY: Record<TopicId, number> = { probabilistic: 8.8, ai: 8.4, exergy: 6.8, renewable: 6.8, environment: 6.8 };
+	const STAY: Record<TopicId, number> = { probabilistic: 12.2, ai: 8.4, exergy: 6.8, renewable: 6.8, environment: 6.8 };
 	const REST = 4;
 	/** how far each is drawn while none is lit, and what is left of it while another one is */
 	const HOME: Record<TopicId, number> = { probabilistic: 0, ai: 0, exergy: 0.6, renewable: 0.62, environment: 0.3 };
@@ -36,6 +38,9 @@
 	let shot = $state<HTMLImageElement>();
 	let text = $state<HTMLElement>();
 	let list = $state<HTMLElement>();
+	let hour = $state<HTMLElement>();
+	/** what the clock beside the plant says, and whether the heating is on */
+	let clock = $state(''), heated = $state(false);
 	/** the photographs the dots are drawn from, once they are in */
 	let pictures = $state.raw<{ shot: HTMLImageElement; wall: HTMLImageElement } | null>(null);
 	let on = $state(false), bare = $state(false);
@@ -44,7 +49,7 @@
 	/** the area asked for by the pointer or the keyboard */
 	let asked: TopicId | null = null;
 
-	const lights = new Lights();
+	const lights = new Lights(), tomorrow = new Tomorrow();
 	const pick: Record<TopicId, number> = { ...HOME };
 	const view = { x: WHOLE.at[0], y: WHOLE.at[1], k: 1, vx: 0, vy: 0, vk: 0 };
 	const lean = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -56,22 +61,13 @@
 	const air = { up: 0 };
 
 	const ease = (from: number, to: number, dt: number, rate: number) => from + (to - from) * (1 - Math.exp(-dt * rate));
-	const smooth = (a: number, b: number, x: number) => {
-		const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
-		return u * u * (3 - 2 * u);
-	};
-	/** all weathers find the same rooms lit, after a while in which each found others */
-	const agreed = () => {
-		const s = go.since % 10.5;
-		return smooth(3.6, 5.2, s) * (1 - smooth(9.9, 10.5, s));
-	};
 	/** units of the picture a dot of the front wall takes: a cell of the grid, and no finer than their number allows */
 	const grain = () => Math.max((at.phone ? GRAIN.cell[1] : GRAIN.cell[0]) / (at.s * view.k), 3.95);
 	/** where the dots of one thing end and those of the next begin, and what share of them a smaller window draws */
 	const ends = () => {
 		const k = at.share, roots = ROOTS.out * (Math.floor(ROOTS.dots[0] * k) + 2 * Math.floor(ROOTS.dots[1] * k));
 		let n = 0;
-		return [...[DOTS.heat * k, roots, DOTS.word * k, DOTS.air * Math.max(k, 0.7), DOTS.sky * k].map((x) => (n += Math.round(x))), k];
+		return [...[DOTS.heat * k, roots, DOTS.word * k, DOTS.air * Math.max(k, 0.7), DOTS.snow * k].map((x) => (n += Math.round(x))), k];
 	};
 
 	const spec = (img: HTMLImageElement, wall: HTMLImageElement): FieldSpec => ({
@@ -100,7 +96,9 @@
 				uOpen: go.open,
 				uDawn: go.dawn,
 				uMind: lights.mind,
-				uAgree: agreed(),
+				uDay: tomorrow.day,
+				uFire: tomorrow.fire,
+				uHours: [tomorrow.hour, tomorrow.gone],
 				uWalls: go.walls,
 				uLean: [lean.x, lean.y],
 				uSide: at.side,
@@ -165,6 +163,18 @@
 		wake();
 	};
 
+	/** the hour stands beside the machine that makes the heat, and stays at the one its heating comes on */
+	const tell = () => {
+		if (!hour) return;
+		const a = smooth(0.4, 0.95, pick.probabilistic);
+		hour.style.opacity = a.toFixed(3);
+		if (a <= 0) return;
+		const s = at.s * view.k, m = Math.round(((tomorrow.clock + 22) % 24) * 12) * 5;
+		clock = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+		heated = tomorrow.fire > 0;
+		hour.style.transform = `translate(${(at.x + WHOLE.at[0] * at.s + (926 - view.x) * s).toFixed(1)}px, ${(at.y + WHOLE.at[1] * at.s + (958 - view.y) * s).toFixed(1)}px) translate(-100%, -50%)`;
+	};
+
 	const step = (_time: number, dt: number, calm: boolean) => {
 		go.open = calm ? 60 : go.open + dt;
 		go.dawn = calm ? 1 : Math.min(1, go.dawn + dt / 0.7);
@@ -181,8 +191,8 @@
 		}
 		if (calm && lit === 'ai') lights.mind = 3.5;
 		for (const { id } of topics) {
-			// (nothing else is warm or cold beside the air)
-			const want = !lit ? HOME[id] : id === lit ? 1 : lit === 'environment' && id === 'exergy' ? 0 : ASIDE[id];
+			// (nothing else is warm or cold beside the air, or beside tomorrow's rooms)
+			const want = !lit ? HOME[id] : id === lit ? 1 : lit === 'probabilistic' || (lit === 'environment' && id === 'exergy') ? 0 : ASIDE[id];
 			pick[id] = calm ? want : ease(pick[id], want, dt, want > pick[id] ? 2.6 : 3.4);
 		}
 		go.dim = calm ? (lit ? DIM[lit] : 0.1) : ease(go.dim, lit ? DIM[lit] : 0.1, dt, 2.6);
@@ -205,6 +215,9 @@
 			lean.y = ease(lean.y, lean.ty + 0.7 * Math.sin(go.open * 0.41 + 1), dt, 3);
 		}
 		lights.step(dt, 1130 - go.open * (1050 / OPENING.over), pick, go.dim, go.touched, calm);
+		if (lit === 'probabilistic') tomorrow.step(go.since, dt, go.touched, calm);
+		lights.sheet.data.set(tomorrow.rows, tomorrow.rows.length);
+		tell();
 		field?.picture('uRooms', lights.sheet);
 		list?.style.setProperty('--p', asked || calm ? '1' : lit ? (1 - Math.max(0, go.left) / STAY[lit]).toFixed(3) : '0');
 	};
@@ -304,6 +317,7 @@
 				}}
 			/>
 		</div>
+		<p class="hour" class:on={heated} aria-hidden="true" bind:this={hour}>{clock}</p>
 	{/if}
 	<div class="words" bind:this={text}>{@render words()}</div>
 	<nav class="names" aria-label={t.areas[lang]} bind:this={list}>
@@ -369,6 +383,24 @@
 	/* where there is a script the dots are on their way: they open the building, and the photograph does not run ahead */
 	:global(html[data-e1v4-theme]) .opened:not(.bare) .shot {
 		visibility: hidden;
+	}
+	.hour {
+		position: absolute;
+		left: 0;
+		top: 0;
+		margin: 0;
+		font-family: var(--display);
+		font-size: clamp(15px, 1.4vw, 22px);
+		line-height: 1;
+		font-weight: 420;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-3);
+		opacity: 0;
+		pointer-events: none;
+		transition: color 0.35s;
+	}
+	.hour.on {
+		color: var(--amber);
 	}
 	.words,
 	.names {

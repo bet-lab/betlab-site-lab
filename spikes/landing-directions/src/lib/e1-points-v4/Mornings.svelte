@@ -6,7 +6,8 @@
 	import { say } from './copy.js';
 	import type { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
-	import { BEAT, CHOSEN, endOf, ENOUGH, hourAt, hourFrom, layOf, MANY, REACH, rangeOf, SPREAD, USUAL, warmWith, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
+	import { BEAT, hourAt, hourFrom, layOf, rangeOf, SPREAD, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
+	import { CHOSEN, endOf, ENOUGH, MANY, REACH, USUAL, warmWith } from './engine/nights.js';
 	import type { Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
 	import { boxOf, cues, fade, onFaces, put, unmarked } from './written.js';

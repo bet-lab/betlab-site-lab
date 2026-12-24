@@ -17,9 +17,9 @@ const far = ROOMS.map(([f, l, r]) => Math.abs((l + r) / 2 - 1015) + Math.abs(STO
 const FAR = Math.max(...far);
 
 export class Lights {
-	/** two rows of a texel a room: left, top, right, bottom · light (0 dark … 1 lit), the cold light of what is to come,
-	 *  whether it speaks to the office in this round, whether the office speaks to it */
-	readonly sheet: Numbers = { w: N, h: 2, data: new Float32Array(N * 8), per: 4 };
+	/** four rows of a texel a room: left, top, right, bottom · light (0 dark … 1 lit), the cold light of what is to come,
+	 *  whether it speaks to the office in this round, whether the office speaks to it · and two of its morning (tomorrow.ts) */
+	readonly sheet: Numbers = { w: N, h: 4, data: new Float32Array(N * 16), per: 4 };
 	/** s into the round of the mind */
 	mind = 0;
 	private light = new Float32Array(N);
