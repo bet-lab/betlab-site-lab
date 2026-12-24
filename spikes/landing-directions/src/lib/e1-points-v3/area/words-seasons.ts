@@ -31,7 +31,15 @@ export const words: SceneWords = {
 		out: { en: 'giving heat back', ko: '열을 꺼내는 중' },
 		ground: (n) => same(deg(n.ground)),
 		lasts: (n) => ({ en: `enough for ${n.days} cold ${n.days === 1 ? 'day' : 'days'}`, ko: `한겨울 ${n.days}일치 남음` }),
-		groundW: (n) => (n.flow > 0 ? { en: 'taking heat in', ko: '열을 담는 중' } : n.flow < 0 ? { en: 'giving heat back', ko: '열을 꺼내는 중' } : { en: 'full of summer', ko: '여름의 열로 가득' }),
+		// what goes in and what comes out are equal twice a year: at its warmest and at its coldest
+		groundW: (n) =>
+			n.flow > 0
+				? { en: 'taking heat in', ko: '열을 담는 중' }
+				: n.flow < 0
+					? { en: 'giving heat back', ko: '열을 꺼내는 중' }
+					: 2 * n.ground > n.warmest + n.coldest
+						? { en: 'full of summer', ko: '여름의 열로 가득' }
+						: { en: 'at its coldest', ko: '한 해 중 가장 식은 때' },
 		put: { en: 'Heat put into the ground', ko: '땅에 담은 열' },
 		took: { en: 'Heat brought back up', ko: '땅에서 꺼낸 열' },
 		warmest: (n) => ({ en: `Ground ${n.warmest} °C`, ko: `땅속 온도 ${n.warmest} °C` }),

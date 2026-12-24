@@ -1,14 +1,15 @@
 <script module lang="ts">
 	import { PHONE } from '../context.js';
 
-	/** How high each stood at a size of the window. The page of a reader who comes back is as long as they left it even
-	 *  before the pictures are there, and so they are where they were. A page that is loaded anew has it from the session */
+	/** How high each last stood at a width of the window, none where it could not be had. The page of a reader who comes
+	 *  back is as long as they left it even before the pictures are there, and so they are where they were (whatever the
+	 *  bars of the browser have made of its height since). A page that is loaded anew has it from the session */
 	const stood = new Map<string, number>();
 	const KEPT = 'e1v3-area';
-	/** the size of the window; on a phone its height comes and goes with the bars */
-	const size = () => `${innerWidth}x${matchMedia(PHONE).matches ? '' : innerHeight}`;
 	/** where the page was when it was left */
 	let left: number | undefined;
+	/** where a page that is loaded anew stands, before any of its pictures has taken its room */
+	let put: number | undefined;
 	if (typeof window !== 'undefined') {
 		const [how] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
 		// one that comes to a place in the page by its address goes there, not where they once were
@@ -22,7 +23,7 @@
 			}
 		addEventListener('pagehide', () => {
 			try {
-				sessionStorage.setItem(KEPT, JSON.stringify([location.pathname, scrollY, [...stood].filter(([k]) => k.endsWith(` ${size()}`))]));
+				sessionStorage.setItem(KEPT, JSON.stringify([location.pathname, scrollY, [...stood].filter(([k]) => k.endsWith(` ${innerWidth}`))]));
 			} catch {
 				// the same
 			}
@@ -75,17 +76,22 @@
 	let above = $state(0);
 	let room = $state(0);
 	let ready = $state(false);
-	/** its code cannot be had: the page goes on without it */
-	let missing = $state(false);
 	let told = $state('');
 	let set: ((v: number) => void) | undefined;
 	let toggle: (() => void) | undefined;
 	let fit: (() => void) | undefined;
-	const here = () => `${name} ${lang} ${size()}`;
+	const here = () => `${name} ${lang} ${innerWidth}`;
 	const before = typeof window === 'undefined' ? undefined : untrack(() => stood.get(here()));
+	/** its code cannot be had: the page goes on without it, and so it does for a reader who comes back, until it can */
+	let missing = $state(before === 0);
 	// A page that is loaded anew has been put where it was before this runs, while the rooms were still those the server
 	// wrote down: once more, as soon as they are as high as they were. (Its title is there already: it is the server's.)
-	const back = before && scrollY && document.getElementById(`${id}-head`) ? (left ?? scrollY) : undefined;
+	// Where the page was too short for it then, it stands at its end: only there is the place it was left at asked for,
+	// which may be that of another entry of the history
+	const back =
+		before !== undefined && scrollY && document.getElementById(`${id}-head`)
+			? (put ??= Math.max(scrollY, scrollY + 1.5 * innerHeight > document.documentElement.scrollHeight ? (left ?? 0) : 0))
+			: undefined;
 	onMount(() => {
 		if (back !== undefined) scrollTo({ top: back, behavior: 'instant' });
 	});
@@ -113,14 +119,22 @@
 		const brush = painter(box.querySelector('canvas')!, () => paint()), { canvas } = brush;
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
 		const after = () => section.nextElementSibling?.getBoundingClientRect().top ?? innerHeight;
-		// The page grows or shrinks over the head of a reader who is past the picture: what follows it stays where it `was`.
-		// Where they were looking at the room of one that does not come, what follows takes its place
-		const steady = (was: number) =>
-			tick().then(() => {
-				if (gone) return;
-				const now = after(), by = was < 0.4 * innerHeight ? now - was : missing ? Math.min(0, now - TOP) : 0;
-				if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
-			});
+		// The page grows or shrinks over the head of a reader who is past the picture: what follows it stays where it was,
+		// told before the change and called after it. A browser that sees to this by itself needs something in the window
+		// that is no picture to hold on to; both at once would go twice as far. Where the reader was looking at the room of
+		// one that does not come, what follows takes its place
+		const steady = () => {
+			const was = after();
+			let next = section.nextElementSibling;
+			while (next?.matches('.scene')) next = next.nextElementSibling;
+			const held = CSS.supports('overflow-anchor', 'none') && !!next && next.getBoundingClientRect().top < innerHeight;
+			return () =>
+				tick().then(() => {
+					if (gone || held) return;
+					const now = after(), by = was < 0.4 * innerHeight ? now - was : missing ? Math.min(0, now - TOP) : 0;
+					if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
+				});
+		};
 		// how high the title and the longest of the sentences are in a place of the picture, or over it: `room` the
 		// sentences alone, `all` from the title on
 		const measure = (at: Scene['heading']) => {
@@ -184,7 +198,7 @@
 		const lay = () => {
 			const w = box.clientWidth;
 			if (!fig || !w) return;
-			const was = after();
+			const stay = steady();
 			ratio = Math.min(2, devicePixelRatio || 1);
 			high = innerHeight;
 			fig.measure = (at) => measure({ x: 0, y: 0, ...at }).all;
@@ -208,7 +222,7 @@
 			tell();
 			keep();
 			paint();
-			void steady(was).then(() => gone || stood.set(here(), section.offsetHeight));
+			void stay().then(() => gone || stood.set(here(), section.offsetHeight));
 		};
 		const frame = (now: number) => {
 			raf = 0;
@@ -316,12 +330,16 @@
 				console.error(e);
 				return null;
 			});
-		void fetched(2).then((f) => {
+		void fetched(2).then(async (f) => {
 			if (gone) return;
+			if (missing === !!f) {
+				const stay = steady();
+				missing = !f;
+				await stay();
+				if (gone) return;
+			}
 			if (!f) {
-				const was = after();
-				missing = true;
-				void steady(was);
+				stood.set(here(), 0);
 				return;
 			}
 			fig = f;

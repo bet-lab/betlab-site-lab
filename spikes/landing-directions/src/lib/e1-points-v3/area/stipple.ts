@@ -457,15 +457,15 @@ function plain(canvas: HTMLCanvasElement): Painter {
 				c.globalCompositeOperation = glow ? 'lighter' : 'source-over';
 				c.strokeStyle = `rgb(${l.c.join()})`;
 				c.lineWidth = l.w;
-				// a run of the line for every strength it has
-				const end = Math.floor(l.upto * (l.n - 1));
+				// a run of the line for every strength it has: between two points it has what is between theirs
+				const end = Math.floor(l.upto * (l.n - 1)), has = (i: number) => (l.a[i - 1] + l.a[i]) / 2;
 				for (let i = 1, from = 0; i <= end; i++) {
 					if (l.cut && i % l.cut === 0) {
 						from = i;
 						continue;
 					}
-					if (i < end && !(l.cut && (i + 1) % l.cut === 0) && Math.abs(l.a[i + 1] - l.a[from + 1]) < 0.06) continue;
-					const on = k * l.on * Math.min(l.a[from], l.a[from + 1]);
+					if (i < end && !(l.cut && (i + 1) % l.cut === 0) && Math.abs(has(i + 1) - has(from + 1)) < 0.06) continue;
+					const on = k * l.on * has(from + 1);
 					if (on > (glow ? 0.002 : 0.01)) {
 						c.globalAlpha = clamp(on);
 						c.beginPath();
