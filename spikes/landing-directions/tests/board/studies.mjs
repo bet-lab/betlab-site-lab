@@ -178,9 +178,9 @@ export function studiesTests(engine) {
 						const past = [...document.querySelectorAll('[data-study-card]')].flatMap((card) => {
 							const cell = card.getBoundingClientRect();
 							const names = [...card.querySelectorAll('[data-version-pick]')].map((x) => ({ x, box: x.getBoundingClientRect(), end: wordsEnd(x) }));
-							// 6px from the words of one to the next, and where the cell has no room for that, 1.5 at the least.
-							const all = names.reduce((sum, { box, end }) => sum + Math.max(24, end - box.left + 6), 0);
-							const apart = all <= cell.width ? 6 : 1.5;
+							// 10px from the words of one to the next, and where the cell has no room for that, 1.5 at the least.
+							const all = names.reduce((sum, { box, end }) => sum + Math.max(24, end - box.left + 10), 0);
+							const apart = all <= cell.width ? 10 : 1.5;
 							return names.flatMap(({ x, box: { left, right, top, bottom }, end }) => {
 								// (a point is looked up at the whole pixel nearest to it: a pixel in from each end is its own)
 								const hits = (at) => bottom > innerHeight || x.contains(document.elementFromPoint(at, (top + bottom) / 2));

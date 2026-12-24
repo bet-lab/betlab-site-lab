@@ -472,8 +472,8 @@
 									{@const own = bucketOf(x)}
 									{@const marked = !!own && !!corner[own] && x.slug !== v.slug}
 									<!-- (from the keyboard: Shift with ← →, or the panel's list; to the hand it is as tall as the room around it, and
-									     wide enough to be hit. The 6px after its words: where the row has no room for them, all but 1.5 wrap out
-									     of sight) -->
+									     wide enough to be hit. The 10px after its words keep the names of a row evenly apart, for a short one without
+									     a mark has that many in its 24; where the row has no room for them, all but 1.5 wrap out of sight) -->
 									<button
 										type="button"
 										tabindex={-1}
@@ -482,7 +482,7 @@
 										aria-label="{x.label}{own ? `, ${bucketKo[own]}` : ''}"
 										onclick={(e) => pick(x.slug, e)}
 										data-version-pick={x.slug}
-										><span class="block h-4 min-w-6 overflow-hidden whitespace-normal after:inline-block after:w-[4.5px] after:content-['']"><span class="pr-[1.5px] whitespace-nowrap">{#if marked}<span class={cn('mr-px mb-[2.5px] inline-block size-1.5', corner[own!])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</span></span></button
+										><span class="block h-4 min-w-6 overflow-hidden whitespace-normal after:inline-block after:w-[8.5px] after:content-['']"><span class="pr-[1.5px] whitespace-nowrap">{#if marked}<span class={cn('mr-px mb-[2.5px] inline-block size-1.5', corner[own!])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</span></span></button
 									>
 								{/each}
 								<!-- (where there is room for it too; the panel says it) -->
