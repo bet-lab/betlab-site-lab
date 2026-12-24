@@ -21,7 +21,6 @@
 	import City from './City.svelte';
 	import Doors from './Doors.svelte';
 	import Falls from './Falls.svelte';
-	import Layers from './Layers.svelte';
 	import Ground from './Ground.svelte';
 	import Mornings from './Mornings.svelte';
 	import { lineOf, resultOf, sceneOf } from './results.js';
@@ -50,7 +49,7 @@
 	/** what is written into the pictures of the places, and shown with them */
 	/** (`name`: where the lines of the place's name and its words stand) */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind, name?: Rect): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: Mornings, ai: placeOf('ai').suns ? Suns : placeOf('ai').city ? City : Skyline, exergy: placeOf('exergy').layers ? Layers : placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: Mornings, ai: placeOf('ai').suns ? Suns : placeOf('ai').city ? City : Skyline, exergy: Falls, renewable: Ground, environment: Air };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 
@@ -792,7 +791,7 @@
 					<!-- (right after its name, for the keyboard to come to what can be moved in a place before the next place's name) -->
 					{@const Telling = tellings[topic.id]}
 					<!-- (a branch of their own: the page is written ahead with the first telling of a place, and an address that asks for another must not take its marks for its own) -->
-					{#if Telling === City}<City bind:this={tellers[topic.id]} />{:else if Telling === Suns}<Suns bind:this={tellers[topic.id]} />{:else if Telling === Layers}<Layers bind:this={tellers[topic.id]} />{:else if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
+					{#if Telling === City}<City bind:this={tellers[topic.id]} />{:else if Telling === Suns}<Suns bind:this={tellers[topic.id]} />{:else if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
 				{/each}
 				<ol class="rail" aria-hidden="true">
 					{#each topics as topic (topic.id)}<li></li>{/each}

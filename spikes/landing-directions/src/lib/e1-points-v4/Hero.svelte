@@ -241,8 +241,7 @@
 		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={sceneOf(topic.id, lang)} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
-	<!-- (where the sky is full of its layers the words stand on the water, as the others' do) -->
-	<div class="words {placeOf(topic.id).layers ? 'low' : topic.id}" {@attach thin}>
+	<div class="words {topic.id}" {@attach thin}>
 		<div class="ink">
 			<h1 class="h-page" lang="en">{topic.name}</h1>
 			<p class="lead">{topic.lead[lang]}</p>

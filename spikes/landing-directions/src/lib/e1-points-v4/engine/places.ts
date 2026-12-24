@@ -71,10 +71,7 @@ export type Place = {
 	/** the ground under the place opens, with the pipes that keep its buildings warm (earth.ts) */
 	earth?: Earth;
 	/** fire falls as water where its roof was, down to a pool at the foot of a building (falls.ts) */
-	falls?: boolean;
-	/** heat stands over its city in layers, and is stirred until it is all one ash: the computed sky it is read from
-	 *  (layers.ts) */
-	layers?: string;
+	falls?: true;
 };
 
 const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
@@ -98,8 +95,6 @@ function telling<T extends string>(name: string, all: readonly [T, ...T[]]): T {
 }
 /** of the second place: the skyline of tomorrow, the ten thousand suns or the city that teaches itself (`?ai=…`) */
 export const MIND = telling('ai', ['skyline', 'suns', 'city']);
-/** of the third place: the falls of fire, or the layers of heat that are stirred (`?exergy=…`) */
-export const LOSS = telling('exergy', ['falls', 'layers']);
 
 /** the person in the lit room of the last place: where on its plate, and how far the light around them reaches (u, v) */
 const SEAT: [number, number, number, number] = [0.392, 0.728, 0.034, 0.05];
@@ -156,14 +151,13 @@ export const places: Place[] = [
 	{
 		id: 'exergy',
 		plate: { file: 's3', aspect: 16 / 9, horizon: 0.585, rows: 540 },
-		fill: LOSS === 'layers' ? 8.4 : 8.3,
-		moment: LOSS === 'layers' ? 3.5 : 10,
+		fill: 8.3,
+		moment: 10,
 		dim: [0, 0, 0],
 		far: [5.5, 0.34, 0.13],
 		// 1 the roof and all that stands on it, 2 the city beyond, 3 what the building of the falls stands before
 		zone: (u, v) => (v > 0.612 || (u > 0.465 && u < 0.535) || (u > 0.12 && u < 0.352 && v > 0.48) ? 1 : u > 0.6 ? 3 : 2),
-		falls: LOSS === 'falls' ? true : undefined,
-		layers: LOSS === 'layers' ? 'v4/s3-stir.bin' : undefined,
+		falls: true,
 		face: 'v4/s1-face',
 		arrive: { ...still, focus: 1.9, aperture: 0.007 },
 		work: {

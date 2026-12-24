@@ -6,7 +6,6 @@ import { roomful } from './engine/air.js';
 import { ALL, daysAfter } from './engine/city.js';
 import { JANUARY, JULY } from './engine/earth.js';
 import { LEVEL, useOf } from './engine/falls.js';
-import { WORTH } from './engine/layers.js';
 import { comfortAfter, DAYS, hundredths } from './engine/learned.js';
 import { morningsAt, newMornings } from './engine/mornings.js';
 import { USUAL, warmWith } from './engine/nights.js';
@@ -34,10 +33,7 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 		return { count: ['', words.share(Math.round((1 - day.cap / day.peak) * 100)), ''], lines: [words.mean, words.how] };
 	},
 	exergy(lang) {
-		const words = say.falls[lang], mixed = say.layers[lang];
-		// (its picture is the storm's: what it comes to is the ash)
-		if (placeOf('exergy').layers) return { count: ['', `${Math.round(100 * WORTH[4])}%`, ''], lines: [...mixed.of, mixed.all] };
-		if (!placeOf('exergy').falls) return;
+		const words = say.falls[lang];
 		// (its picture is seen as usefulness)
 		return { count: [words.count[0], String(Math.round(useOf(LEVEL.room))), words.count[1]], lines: [...words.still] };
 	},
@@ -57,7 +53,7 @@ export const resultOf = (id: TopicId, lang: Lang) => of[id]?.(lang);
 /** the words of the telling of a place that stands, where it has a line and a scene of its own */
 const tale = (id: TopicId, lang: Lang) => {
 	const def = placeOf(id);
-	return def.suns ? say.suns[lang] : def.city ? say.city[lang] : def.layers ? say.layers[lang] : { line: say.lines[id][lang], scene: say.scenes[id][lang] };
+	return def.suns ? say.suns[lang] : def.city ? say.city[lang] : { line: say.lines[id][lang], scene: say.scenes[id][lang] };
 };
 /** the line under its name */
 export const lineOf = (id: TopicId, lang: Lang) => tale(id, lang).line;
