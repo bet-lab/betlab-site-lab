@@ -422,10 +422,12 @@ const makeBoard = (frame: FrameId) => {
 		sound() {
 			for (const it of [fill, from, blur, gather, mix]) it.sound();
 		},
-		/** throws where the GPU could not hold or draw what it was given: it says so only when it is asked */
-		held() {
-			const wrong = gl.getError();
-			if (wrong && !gl.isContextLost()) throw new Error(`the GPU: ${wrong}`);
+		/** what the GPU could not hold or draw of what it was given since it was last asked, 0 for nothing: it says so only then,
+		 *  and one thing at a time */
+		wrong() {
+			let first = 0;
+			for (let n = 0, e = gl.getError(); e && n < 9; n++, e = gl.getError()) first ||= e;
+			return gl.isContextLost() ? 0 : first;
 		},
 		unload(p?: Pack) {
 			for (const x of Object.values(p ?? {})) gl.deleteTexture(x);
@@ -496,8 +498,9 @@ const makeBoard = (frame: FrameId) => {
 const RESTS = 120;
 const PATIENCE = 2500;
 
-/** `tried`: the moments it is drawn at once, unseen, before it is */
-export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | undefined => {
+/** `tried`: the moments it is drawn at once, unseen, before it is; `coarse`: with the smaller pictures only (they have to do,
+ *  too, where the larger ones could not be had) */
+export const makeRoom = (frame: FrameId, stem: string, tried: Moment[], coarse = false): Room | undefined => {
 	if (typeof WebGL2RenderingContext === 'undefined') return;
 	let board: ReturnType<typeof makeBoard>;
 	let have: Pack | undefined;
@@ -508,8 +511,6 @@ export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | 
 	let box: { view: View; dpr: number } | undefined;
 	let steams = false;
 	let steamed = false;
-	/** the larger pictures could not be had: the smaller ones have to do */
-	let coarse = false;
 	const left = new AbortController();
 
 	let scrolled = performance.now();
@@ -553,14 +554,21 @@ export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | 
 			for (const it of coming) it.catch(() => {});
 			if (!(await turn())) return false;
 			board ??= makeBoard(frame);
-			if (!board) throw new Error('no WebGL 2');
+			if (!board) {
+				failed = true;
+				throw new Error('no WebGL 2');
+			}
 			if (!steams) void steaming();
 			for (const [i, name] of FILES.entries()) {
 				const im = await bitmap(await coming[i]);
 				try {
 					if (!(await turn())) return false;
 					// (asked only now: the browser builds the programs aside meanwhile, and would have made the page wait)
-					if (!i) board.sound();
+					if (!i) {
+						board.sound();
+						// (what went wrong with others is no news of these)
+						board.wrong();
+					}
 					board.put(p, name, im);
 				} finally {
 					if ('close' in im) im.close();
@@ -573,7 +581,8 @@ export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | 
 					board.paint(p, box.view, Math.round(box.view.W * box.dpr), Math.round(box.view.H * box.dpr), m);
 					if (!(await turn())) return false;
 				}
-			board.held();
+			const wrong = board.wrong();
+			if (wrong) throw new Error(`the GPU: ${wrong}`);
 			board.unload(have);
 			have = p;
 			return true;
@@ -586,7 +595,7 @@ export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | 
 			stop.abort();
 			console.warn(e);
 			// (a room that has the smaller ones goes on with them; one that has none yet asks for those)
-			if (have) return;
+			if (have || failed) return;
 			if (size === 'big') {
 				coarse = true;
 				void load('small');
