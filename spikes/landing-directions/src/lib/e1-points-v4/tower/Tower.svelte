@@ -29,7 +29,8 @@
 		label,
 		over = null,
 		sign = null,
-		leave
+		leave,
+		up
 	}: {
 		/** the kinds of publication in the list, each with its years */
 		parts: Part[];
@@ -43,8 +44,11 @@
 		over?: string | null;
 		/** the area whose sign the building shows as the page opens */
 		sign?: TopicId | null;
-		/** told how far the camera has drawn back from the opening (0…1), whenever that changes */
+		/** told how far the camera has drawn back from the opening (0…1), whenever that changes; −1 where the still stands
+		    in its place, which does not draw back */
 		leave?: (back: number) => void;
+		/** told once, when the first year stands in its windows as the page opens */
+		up?: () => void;
 	} = $props();
 
 	/** bays of the building, and those left dark before the year */
@@ -107,7 +111,7 @@
 	const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 	// how far the camera has drawn back (0 the opening … 1 the tower), and the moment the first window came on
-	let back = 0, told = 0, began = -1, first = true, mark = '';
+	let back = 0, told = 0, began = -1, first = true, stood = false, mark = '';
 	let lean = [0, 0], hand = [0, 0];
 	/** the year under the pointer, and the one the keyboard is on: the tower goes to look at that one */
 	let point = $state<number | null>(null);
@@ -123,7 +127,7 @@
 		const to = calm ? (y > 0.1 * win.h ? 1 : 0) : Math.min(1, Math.max(0, y / (0.52 * win.h)));
 		back = fresh || calm ? to : back + (to - back) * (1 - Math.exp(-dt * 16));
 		if (Math.abs(back - to) < 0.0004) back = to;
-		if (back !== told) leave?.((told = back));
+		if (back !== told && !failed) leave?.((told = back));
 		const e = 1 - (1 - back) ** 2.1;
 
 		const near = Math.min(52, (0.6 * win.w) / COLS);
@@ -198,6 +202,10 @@
 			return late(x, s, time, 0.012);
 		};
 		const hush = since < 2.6 && back < 0.5;
+		if (!stood && since > 1.8) {
+			stood = true;
+			up?.();
+		}
 		const wait = (x: number, s: number, up: boolean) => (hush ? 0.1 + 1.45 * own(x, s, 21) : up ? 0.04 + 0.42 * own(x, s, 22) : 0.24 * own(x, s, 23));
 		const changed = lamps.look(from, till, time, lit, wait, calm || (fresh && back > 0.5));
 		if (changed) field?.picture('uLamps', { w: COLS, h: RING, per: 1, data: lamps.data });
@@ -249,7 +257,7 @@
 		if (!f) {
 			failed = true;
 			live = false;
-			leave?.((told = 0));
+			leave?.((told = -1));
 			return;
 		}
 		failed = false;
@@ -257,6 +265,7 @@
 		if (field !== f) return;
 		if (!hung) {
 			failed = true;
+			leave?.((told = -1));
 			return;
 		}
 		photo = first = true;
@@ -365,6 +374,9 @@
 		width: min(100%, calc(27.165 * var(--bay) + 72px));
 		visibility: hidden;
 	}
+	.live {
+		--still: var(--open);
+	}
 	.live .run {
 		visibility: visible;
 	}
@@ -392,7 +404,8 @@
 		top: var(--under);
 		right: 0;
 		width: calc(27.165 * var(--bay));
-		height: calc(var(--open) - var(--under));
+		/* (while the drawing is on its way, as high as the window) */
+		height: calc(var(--still, var(--open)) - var(--under));
 		background-color: #060d16;
 		background-repeat: repeat-y;
 		background-size: 100% auto;
@@ -406,6 +419,8 @@
 	.written {
 		position: absolute;
 		display: none;
+		/* (the study's sheet hides another thing of this name) */
+		visibility: visible;
 		left: calc(2.165 * var(--bay));
 		top: calc(36vh - var(--under) - 3 * 0.896 * var(--bay));
 		width: calc(23 * var(--bay));
@@ -420,7 +435,7 @@
 		}
 	}
 	.column {
-		top: var(--open);
+		top: var(--still, var(--open));
 		width: var(--tower);
 		/* the unlit storeys, for a tower that is not drawn */
 		background:

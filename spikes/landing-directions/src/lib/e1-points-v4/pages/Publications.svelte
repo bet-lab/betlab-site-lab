@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** the building has shown the areas' signs since the site was opened: it does so once */
+	let seen = false;
+</script>
+
 <script lang="ts">
 	// Every publication of the lab's record, in three parts by kind — journal articles, conference
 	// papers, other publications — and each part by year. Beside it stands a building at night whose windows
@@ -7,7 +12,8 @@
 	// One choice narrows the list: the research area. Each area has a sign made of a few dots; a publication
 	// carries the signs of its areas (and those of its keywords, see Signs), and the sign of the area chosen
 	// (or pointed at) takes the light down the list. Before the list is reached the building draws it too, in
-	// its windows; in a wide window the areas stand beside it there, each a link to its papers. The choice is
+	// its windows, and shows the five of them once by itself; in a wide window the areas stand beside it there,
+	// each a link to its papers, and go down into the list's bar as the building draws back. The choice is
 	// written into the address as `?area=<an area's address>` (the link an area's own page uses).
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -25,6 +31,7 @@
 	import { theme } from '../theme.svelte.js';
 	import Facade from '../tower/Facade.svelte';
 	import Tower from '../tower/Tower.svelte';
+	import YearBand from '../tower/YearBand.svelte';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -34,9 +41,61 @@
 	/** the area whose choice is under the pointer or has the focus */
 	let near = $state<TopicId | null>(null);
 	const lit = $derived(area === 'all' ? near : area);
+	/** the area whose sign the building draws by itself: each of them once after the page has opened, then the year again */
+	let toured = $state<TopicId | null>(null);
 	/** … and the one whose sign is drawn in the building's windows */
-	const sign = $derived(near ?? (area === 'all' ? null : area));
+	const sign = $derived(near ?? (area === 'all' ? toured : area));
 
+	let turn = 0;
+	/** ms the year stands before the first, and each of them */
+	const REST = 1500, EACH = 2300;
+	const stop = () => {
+		cancelAnimationFrame(turn);
+		toured = null;
+	};
+	/** on a phone the areas stand in a row that runs past the window: it goes along with the signs, and back */
+	const follow = (id: TopicId | null) => {
+		const row = bar?.querySelector<HTMLElement>('.row'), word = id && row?.querySelector(`[data-area="${id}"]`)?.closest('button');
+		if (row && row.scrollWidth > row.clientWidth) row.scrollTo({ left: word ? word.offsetLeft - (row.clientWidth - word.offsetWidth) / 2 : 0, behavior: 'smooth' });
+	};
+	const tour = () => {
+		// (whoever is already on the way, has chosen, or wants less motion is shown the year alone)
+		if (seen || scrollY > 8 || near || area !== 'all' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		seen = true;
+		// (by the frames, as the building goes: a page out of sight waits)
+		let last = performance.now(), into = -REST;
+		const go = (now: number) => {
+			into += Math.min(100, now - last);
+			last = now;
+			const id = into < 0 ? null : (topics[Math.floor(into / EACH)]?.id ?? null);
+			if (id !== toured) follow((toured = id));
+			if (into < EACH * topics.length) turn = requestAnimationFrame(go);
+		};
+		turn = requestAnimationFrame(go);
+	};
+	// the reader's own hand comes first
+	$effect(() => {
+		if (near || area !== 'all') stop();
+	});
+	onMount(() => {
+		const moved = () => {
+			// (until the building is there the page tells itself how far it has gone)
+			if (!led) leave(matchMedia('(prefers-reduced-motion: reduce)').matches ? +(scrollY > 0.1 * innerHeight) : Math.min(1, Math.max(0, scrollY / (0.52 * innerHeight))));
+			if (scrollY <= 8) return;
+			if (toured) follow(null);
+			stop();
+		};
+		moved();
+		addEventListener('scroll', moved, { passive: true });
+		addEventListener('keydown', stop);
+		addEventListener('pointerdown', stop);
+		return () => {
+			stop();
+			removeEventListener('scroll', moved);
+			removeEventListener('keydown', stop);
+			removeEventListener('pointerdown', stop);
+		};
+	});
 	// The address is read in the browser only: a prerendered page has no query (an effect does not run
 	// while the page is written out). A value the page does not know stands for All.
 	const areaOf = (slug: string | null) => topics.find((x) => x.slug === slug)?.id ?? 'all';
@@ -118,14 +177,66 @@
 	);
 	/** the part an area's papers begin with */
 	const begins = (id: TopicId) => kinds.find((k) => recent.some((w) => w.type === k && topicsOf(w).includes(id))) ?? 'journal';
+	let house = $state<HTMLElement>();
 	let names = $state<HTMLElement>();
-	/** They stand there until the bar with the same names comes up. */
-	const leave = (back: number) => {
-		if (!names) return;
-		const k = Math.min(1, Math.max(0, (back - 0.06) / 0.26));
-		names.style.opacity = k ? `${1 - k}` : '';
-		names.style.pointerEvents = k > 0.6 ? 'none' : '';
+	/** From its place beside the building each area goes to its own word in the bar over the list: how far (px), and how
+	 *  small its name is there. */
+	let ways: { el: HTMLElement; name: HTMLElement; x: number; y: number; k: number; dx: number; dy: number }[] = [];
+	const measure = () => {
+		ways = [];
+		if (!names || !bar || !names.offsetWidth) return;
+		const foot = (names.closest('section')?.getBoundingClientRect().bottom ?? 0) + scrollY, over = bar.getBoundingClientRect().top;
+		// (they are held in the window at this height)
+		const top = names.getBoundingClientRect().top - parseFloat(getComputedStyle(names).top);
+		const mid = (r: DOMRect) => r.top + r.height / 2;
+		for (const el of names.querySelectorAll<HTMLElement>('a')) el.style.transform = '';
+		for (const el of names.querySelectorAll<HTMLElement>('a')) {
+			const mark = el.querySelector('.mark'), name = el.querySelector('span');
+			const to = [...bar.querySelectorAll(`.row [data-area]`)].find((x) => x.getAttribute('data-area') === mark?.getAttribute('data-area')), word = to?.closest('button')?.querySelector('.name');
+			if (!mark || !name || !to || !word) continue;
+			name.style.transform = '';
+			const a = mark.getBoundingClientRect(), b = to.getBoundingClientRect(), n = name.getBoundingClientRect(), m = word.getBoundingClientRect();
+			// (the bar may be stopped under the head line: its own place is where the opening ends)
+			ways.push({ el, name, x: b.left - a.left, y: b.top - over + foot - (a.top - top), k: m.width / n.width, dx: m.left - b.left - (n.left - a.left), dy: mid(m) - b.top - (mid(n) - a.top) });
+		}
 	};
+	let gone = 0, led = false;
+	/** How far the camera has drawn back (Tower): with it the areas go to their places in the bar, which comes up to them
+	 *  and takes them over there. Where the building is a still they go up with the page. */
+	const leave = (back: number) => {
+		gone = back;
+		if (!house || !names) return;
+		house.classList.add('led');
+		house.classList.toggle('still', back < 0);
+		const part = (a: number, b: number) => {
+			const t = Math.min(1, Math.max(0, (back - a) / (b - a)));
+			return t * t * (3 - 2 * t);
+		};
+		// apart first, each to its own column, then down into the bar's lines, so that on the way no name runs over
+		// another; where all five go into one line they wait for the building to make room
+		const one = ways.length > 1 && ways[0].y - ways[ways.length - 1].y > 60;
+		const x = one ? part(0.04, 0.54) : part(0.04, 0.32), y = one ? part(0.24, 0.56) : part(0.16, 0.56), there = part(0.56, 0.6);
+		house.classList.toggle('coming', back >= 0 && there < 1);
+		house.style.setProperty('--come', y.toFixed(3));
+		house.style.setProperty('--there', there.toFixed(3));
+		names.style.opacity = there ? (1 - there).toFixed(3) : '';
+		names.style.visibility = there === 1 ? 'hidden' : '';
+		const at = scrollY;
+		for (const w of ways) {
+			w.el.style.transform = x ? `translate(${(w.x * x).toFixed(2)}px, ${((w.y - at) * y).toFixed(2)}px)` : '';
+			w.name.style.transform = x ? `translate(${(w.dx * x).toFixed(2)}px, ${(w.dy * x).toFixed(2)}px) scale(${(1 + (w.k - 1) * x).toFixed(4)})` : '';
+		}
+	};
+	onMount(() => {
+		const again = () => {
+			measure();
+			leave(gone);
+		};
+		const size = new ResizeObserver(again);
+		for (const el of [house, bar, names]) if (el) size.observe(el);
+		void document.fonts.ready.then(again);
+		return () => size.disconnect();
+	});
 	/** A link of the opening is taken by the router (Shell); on its way down to the list the page glides, so that the
 	 *  building can be seen to draw back. */
 	const glide = (e: MouseEvent) => {
@@ -180,7 +291,7 @@
 	<title>Publications · betlab</title>
 </svelte:head>
 
-<div class="house e1v4-ends">
+<div class="house e1v4-ends" bind:this={house}>
 	<!-- at night the head line is clear over the whole of it -->
 	<div class="sky" data-e1v4-under={theme.mode === 'light' ? undefined : ''}></div>
 	<div class="lid" aria-hidden="true"></div>
@@ -193,31 +304,33 @@
 			</div>
 		</div>
 		<!-- in a wide window: where the areas' bar is not yet in sight -->
-		<nav class="areas" aria-label={t.filterArea[lang]} bind:this={names}>
-			<ul onpointerleave={() => (near = null)}>
-				{#each topics as x (x.id)}
-					<li>
-						<a
-							href="{site.to('publications/', { area: x.slug })}#{begins(x.id)}"
-							lang="en"
-							class:lit={lit === x.id}
-							onpointerenter={() => (near = x.id)}
-							onfocus={(e) => e.currentTarget.matches(':focus-visible') && (near = x.id)}
-							onblur={() => (near = null)}
-							onclick={glide}><AreaMark area={x.id} lit={lit === x.id} /><span>{x.name}</span></a
-						>
-					</li>
-				{/each}
-			</ul>
-		</nav>
+		<div class="areas">
+			<nav aria-label={t.filterArea[lang]} bind:this={names}>
+				<ul onpointerleave={() => (near = null)}>
+					{#each topics as x (x.id)}
+						<li>
+							<a
+								href="{site.to('publications/', { area: x.slug })}#{begins(x.id)}"
+								lang="en"
+								class:lit={(lit ?? toured) === x.id}
+								onpointerenter={() => (near = x.id)}
+								onfocus={(e) => e.currentTarget.matches(':focus-visible') && (near = x.id)}
+								onblur={() => (near = null)}
+								onclick={glide}><AreaMark area={x.id} lit={(lit ?? toured) === x.id} /><span>{x.name}</span></a
+							>
+						</li>
+					{/each}
+				</ul>
+			</nav>
+		</div>
 	</section>
 	<!-- (after the words and the areas, for those who go through the page by key or by ear) -->
-	<Tower {parts} choice={area} cover={head + (barHeight ?? 147)} label={lang === 'ko' ? '해' : 'Years'} {over} {sign} {leave} />
+	<Tower {parts} choice={area} cover={head + (barHeight ?? 147)} label={lang === 'ko' ? '해' : 'Years'} {over} {sign} leave={(back) => ((led = true), leave(back))} up={tour} />
 	<!-- in a narrow window -->
-	<div class="band"><Facade year={parts[0]?.years[0]?.year} {sign} /></div>
+	<div class="band"><Facade year={parts[0]?.years[0]?.year} {sign} up={tour} /></div>
 
 	<div class="wrap bar" bind:this={bar} bind:offsetHeight={barHeight}>
-		<Choices label={t.filterArea[lang]} items={choices} value={area} {choose} near={{ area: near, set: (id) => (near = id) }} />
+		<Choices label={t.filterArea[lang]} items={choices} value={area} {choose} near={{ area: near ?? toured, set: (id) => (near = id) }} />
 		<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
 			{#each parts as k (k.id)}
 				<a href="#{k.id}">{t.pubKinds[k.id][lang]}</a>
@@ -237,6 +350,8 @@
 				{#each k.years as group (group.year)}
 					<section class="year" id="{k.id}-{group.year}">
 						<h3 data-year={group.year}>{group.year}</h3>
+						<!-- (the first year is written in the building right above) -->
+						{#if k !== parts[0] || group !== k.years[0]}<div class="turn"><YearBand year={group.year} /></div>{/if}
 						<ul class="rows">
 							{#each group.items as w (w.title + w.venue)}
 								<WorkRow work={w} {lit} dated={false} />
@@ -278,9 +393,11 @@
 			--aside: clamp(36px, 3.4vw, 76px);
 			/* where the picture starts under the window's top: at night behind the clear head line */
 			--under: 0px;
-			/* the opening is a little higher than the window, so that the first words of the list come up once the
-			   building has moved out of their way */
-			--open: 104svh;
+			/* the opening is a little less high than the window (at rest nothing of the bar shows, see .coming), so that
+			   the list is there as soon as the building has moved out of its way */
+			--open: max(86svh, 100svh - 96px);
+			--word: clamp(16.5px, 1.32vw, 21px);
+			--lead: clamp(6px, 1.15svh, 11px);
 		}
 		:global(html[data-e1v4-theme='light']) .house {
 			--under: var(--head);
@@ -323,17 +440,68 @@
 			position: sticky;
 			top: var(--title-top);
 		}
+		/* the areas are held in the window too while the building draws back: the bar comes up to them */
 		.areas {
 			display: block;
+			position: absolute;
+			z-index: 22;
+			inset: 0 auto 0 var(--pad);
+			pointer-events: none;
+		}
+		/* (where they go up with the page, the words over them go before them) */
+		.house:is(:not(:global(.led)), :global(.still)) .stand {
+			padding-bottom: calc(5 * (1.28 * var(--word) + 2 * var(--lead)) + 40px);
+		}
+		.house:global(.led) .areas {
+			bottom: -60svh;
+		}
+		.areas nav {
+			position: sticky;
+			top: calc(var(--open) - var(--head) - 24px - 5 * (1.28 * var(--word) + 2 * var(--lead)));
 			width: max-content;
-			max-width: 100%;
+			pointer-events: auto;
+		}
+		.areas span {
+			transform-origin: 0 50%;
+		}
+		/* with a still for a building nothing moves, and the bar waits below the window */
+		.house:global(.still) {
+			--open: 104svh;
+		}
+		.house:global(.still) .areas {
+			bottom: 0;
+		}
+		/* on their way the bar has only what they do not bring, and the building may still stand over the last column */
+		@media (scripting: enabled) {
+			/* (a page that comes alive late shows it all the same) */
+			.house:not(:global(.still)) {
+				--still: 100svh;
+			}
+			.house:not(:global(.led)) > .bar {
+				animation: bar-in 0.5s 2.4s both;
+			}
+			.house:global(.coming) > .bar {
+				border-color: transparent;
+			}
+			.house:global(.coming) .to-kind {
+				opacity: var(--come, 0);
+			}
+			.house:global(.coming) :is(.bar :global(.row > button), .list :global(.rows .in)) {
+				opacity: var(--there, 0);
+				transition: none;
+			}
+		}
+		@media (scripting: none) {
+			.house {
+				--open: 104svh;
+			}
 		}
 		.areas a {
 			display: flex;
 			gap: 14px;
-			padding-block: clamp(6px, 1.15svh, 11px);
+			padding-block: var(--lead);
 			font-family: var(--display);
-			font-size: clamp(16.5px, 1.32vw, 21px);
+			font-size: var(--word);
 			line-height: 1.28;
 			font-weight: 440;
 			letter-spacing: -0.008em;
@@ -416,6 +584,11 @@
 		.list :global(.rows > li > .in) {
 			grid-column: 2;
 			padding-left: 0;
+		}
+	}
+	@keyframes bar-in {
+		from {
+			opacity: 0;
 		}
 	}
 	/* the page's own ground, whole: nothing of the list shows through the bar */
@@ -513,13 +686,40 @@
 		color: var(--ink-2);
 		font-variant-numeric: tabular-nums;
 	}
+	.turn {
+		display: none;
+	}
 	.none {
 		padding-block: 56px;
 		color: var(--ink-2);
 	}
 	@media (max-width: 1100px) {
 		.band {
+			position: relative;
 			margin-bottom: 20px;
+		}
+		/* at night the building has no edge: it goes up and down into the dark of the page */
+		:global(html:not([data-e1v4-theme='light'])) .band {
+			margin-top: -26px;
+			margin-bottom: 4px;
+		}
+		:global(html:not([data-e1v4-theme='light'])) .band::before,
+		:global(html:not([data-e1v4-theme='light'])) .band::after {
+			content: '';
+			position: absolute;
+			inset: 0 0 auto;
+			z-index: 1;
+			height: 28%;
+			background: linear-gradient(var(--bg), rgb(6 13 22 / 0.8) 26%, rgb(6 13 22 / 0.3) 64%, transparent);
+			pointer-events: none;
+		}
+		:global(html:not([data-e1v4-theme='light'])) .band::after {
+			inset: auto 0 -1px;
+			transform: scaleY(-1);
+		}
+		/* the word of the sign the building is drawing */
+		.bar :global(button:has(.mark.lit) .name) {
+			color: var(--ink);
 		}
 		.opening {
 			padding-bottom: clamp(28px, 4vw, 44px);
@@ -565,6 +765,17 @@
 		.kind .year > h3 {
 			position: static;
 			padding: 0 0 14px;
+		}
+		/* a phone: a year begins with a piece of the building, as wide as the window */
+		@container pubs (width < 620px) {
+			.turn {
+				display: block;
+				margin: 8px calc(-1 * var(--pad)) 14px;
+			}
+			.kind .year > h3:has(+ .turn) {
+				position: absolute;
+				clip-path: inset(50%);
+			}
 		}
 		/* an unfolded phone, a small tablet: the years in a column that stays, as in a wide window */
 		@container pubs (width >= 620px) {

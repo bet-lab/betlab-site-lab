@@ -15,7 +15,7 @@
 	import { hang, STOREY, wallSpec, type View } from './wall.js';
 	import { Lamps, late, own, RING, signOf, writes, YEAR } from './windows.js';
 
-	let { year, sign = null }: { year: number | undefined; sign?: TopicId | null } = $props();
+	let { year, sign = null, up }: { year: number | undefined; sign?: TopicId | null; /** told once, when the year stands in its windows */ up?: () => void } = $props();
 
 	/** bays of the building, those left dark before the year, and those the window shows as the page opens */
 	const COLS = 27, LEFT = 2, SHOWN = 25;
@@ -36,7 +36,7 @@
 	});
 	let field: Drawn | null = null;
 	let wake = () => {};
-	let hung = false, first = true, began = -1, back = 0, mark = '';
+	let hung = false, first = true, stood = false, began = -1, back = 0, mark = '';
 
 	const smooth = (a: number, b: number, x: number) => {
 		const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -65,6 +65,10 @@
 
 		if (began < 0 && hung) began = time;
 		const since = began < 0 ? -1 : time - began, dark = !calm && since < 0.3;
+		if (!stood && since > 1.8) {
+			stood = true;
+			up?.();
+		}
 		// a band that shows few storeys has room for a small sign, or for none beside a year's height
 		const over = (0.44 * h) / (near * STOREY), drawn = sign && over > 5 ? signOf(sign, over < 8) : null;
 		const lit = (x: number, s: number) => {
@@ -140,6 +144,8 @@
 	.written {
 		position: absolute;
 		display: none;
+		/* (the study's sheet hides another thing of this name) */
+		visibility: visible;
 		left: var(--bay);
 		top: calc(44% - 3.5 * 0.896 * var(--bay));
 		width: calc(23 * var(--bay));

@@ -63,7 +63,8 @@ export const roomAt = (x: number, y: number) =>
 export type View = { at: readonly [number, number]; k: number };
 export const WHOLE: View = { at: [960, 549], k: 1 };
 export const VIEWS: Record<TopicId, { wide: View; phone: View }> = {
-	probabilistic: { wide: { at: [960, 540], k: 0.94 }, phone: { at: [960, 549], k: 1 } },
+	// (further off: the snow falls beside the building and over its roof)
+	probabilistic: { wide: { at: [960, 514], k: 0.89 }, phone: { at: [960, 530], k: 0.92 } },
 	ai: { wide: { at: [960, 520], k: 1.02 }, phone: { at: [1110, 520], k: 1.55 } },
 	exergy: { wide: { at: [960, 578], k: 1.02 }, phone: { at: [1030, 660], k: 1.45 } },
 	renewable: { wide: { at: [960, 662], k: 0.9 }, phone: { at: [1010, 850], k: 1.3 } },

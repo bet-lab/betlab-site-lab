@@ -3,12 +3,15 @@
 // The dots are the five things the lab works on, each where it is in a building: tomorrow's mornings in its rooms, the word
 // that goes between its rooms and the office that thinks ahead, the heat that rises from the plant and is used up, the
 // ground's warmth in fine pipes, and the air that turns in the rooms and passes over the roof.
+//
+// As the page goes on, the building itself comes apart into its dots: they fall, and gather under it into the pictures
+// of the five areas (Places.svelte), each from the part of the building that stands over it.
 import { OFFICE, PLANT, ROOMS, STOREYS } from './plan.js';
 
 /** the ground's pipes: so many go out from the plant, each with two finer ones that leave it, and the dots of each kind */
 export const ROOTS = { out: 46, dots: [640, 250] } as const;
 /** how many dots each of them has on a wide window; the front wall takes what its own grid needs, last */
-export const DOTS = { heat: 24000, roots: ROOTS.out * (ROOTS.dots[0] + 2 * ROOTS.dots[1]), word: 13160, air: 78000, snow: 3200 };
+export const DOTS = { heat: 24000, roots: ROOTS.out * (ROOTS.dots[0] + 2 * ROOTS.dots[1]), word: 13160, air: 78000, snow: 1500 };
 /** dots on a way of the air: a head and what trails it */
 const TRAIL = 12;
 /** s it takes the opening to go from the depth of the ground to the roof, and until the last of it has gone */
@@ -18,6 +21,10 @@ const shared = /* glsl */ `
 uniform vec3 uView;
 uniform sampler2D uRooms;
 uniform sampler2D uMap;
+uniform sampler2D uShot;
+uniform sampler2D uFace;
+uniform vec2 uLean;
+uniform float uWalls;
 uniform float uPick[5];
 uniform float uOpen;
 uniform float uGrain;
@@ -26,19 +33,31 @@ uniform float uDawn;
 uniform vec2 uSide;
 uniform vec4 uBand;
 uniform float uTop;
+uniform float uAway;
+uniform float uFall;
+uniform vec4 uList;
 const float SPEED = ${(1050 / OPENING.over).toFixed(1)};
 const float TAU = 6.2831853;
 
-// the words' ground, and the menu's (the page has gone up under it by uTop): how much of the picture is left at a place
+// The drawing keeps to the window; the page has gone up under it by uTop, and at its end the drawing goes with it (uAway).
+// the menu's ground: how much of the picture is left under its words
+float under(vec2 p) { return mix(mix(0.45, 0.1, smoothstep(0.0, 70.0, uTop)), 1.0, smoothstep(24.0, 108.0, p.y - uAway)); }
+// … and the words' that stand in the opening
 float seen(vec2 p) {
-	float a = smoothstep(uSide.x, uSide.y, p.x);
-	float b = smoothstep(uBand.x, uBand.y, p.y) * (1.0 - smoothstep(uBand.z, uBand.w, p.y));
-	return a * b * mix(mix(0.45, 0.1, smoothstep(0.0, 70.0, uTop)), 1.0, smoothstep(24.0, 108.0, p.y - uTop));
+	float y = p.y + uTop, high = 1.0 - smoothstep(0.0, 260.0, y - uList.y - uTop + 250.0), a = smoothstep(uSide.x - 430.0 * high, uSide.y, p.x);
+	// (over the names the sky goes on, thinner and thinner, or its edge would stand there as a line)
+	return a * mix(1.0, a, high) * smoothstep(uBand.x, uBand.y, y) * (1.0 - smoothstep(uBand.z, uBand.w, y)) * under(p);
 }
+// what is small and bright in the sky keeps clear of the words beside the building
+float beside(float x) { return smoothstep(uSide.x - 50.0, uSide.y, x); }
 // s since the opening passed a height of the picture
 float since(float y) { return uOpen - (1130.0 - y) / SPEED; }
 // and since it took a dot of the front wall with it
 float loose(vec2 q) { return since(q.y) - (hash(q * 0.37) - 0.5) * 0.24 - (noise(q / 60.0) - 0.5) * 0.52; }
+// The part of the picture that is the building, and how far a dot of it is on its way down to the areas' pictures
+// (below 0: it still stands). Its foot goes first, in patches as large as a room.
+const vec4 HOUSE = vec4(389.0, 86.0, 1531.0, 1020.0);
+float falls(vec2 q) { return (uFall - 0.3 * (HOUSE.w - q.y) / (HOUSE.w - HOUSE.y) - 0.16 * noise(q / 74.0) - 0.05 * hash(q * 0.41)) / 0.49; }
 
 // ---- tomorrow: a room is one of the mornings that may come (tomorrow.ts) ----
 uniform float uDay;
@@ -49,19 +68,20 @@ const float FLOORS[7] = float[7](${STOREYS.slice(0, 7).map(([, y]) => y.toFixed(
 int storey(float y) { return int(clamp((y - 135.0) / 105.6, 0.0, 6.0)); }
 `;
 
-/** the photograph under the dots */
-export const back = /* glsl */ `${shared}
-uniform sampler2D uShot;
-uniform sampler2D uFace;
-uniform vec2 uLean;
-uniform float uWalls;
+/** the photograph as it stands lit: read whole under the dots, and by each dot that leaves it */
+const scene = /* glsl */ `
 const vec3 NIGHT = vec3(0.0235, 0.051, 0.0863);
 
+// a dot, or a point of the screen, takes in so many units of the picture
+float wide1 = 1.0;
 vec3 shot(vec2 q) {
-	// past its sides and under its foot the picture goes on, turned back on itself; the sky goes on as it is
+	// Past its sides and under its foot the picture goes on, turned back on itself. Above its top there is only its last
+	// row to go on with: that is taken softly, or each grain of it would stand as a line up the sky
+	float top = 1.0 - smoothstep(4.0, 74.0, q.y);
 	q.x = q.x < 0.0 ? -q.x : q.x > 1920.0 ? 3840.0 - q.x : q.x;
-	q.y = q.y > 1078.0 ? 1078.0 - abs(mod(q.y - 1078.0 + 44.0, 88.0) - 44.0) : max(q.y, 3.0);
-	return texture(uShot, q / vec2(1920.0, 1080.0)).rgb;
+	q.y = q.y > 1078.0 ? 1078.0 - abs(mod(q.y - 1078.0 + 44.0, 88.0) - 44.0) : max(q.y, mix(3.0, 30.0, top));
+	float lod = max(0.0, log2(float(textureSize(uShot, 0).x) / 1920.0 * wide1));
+	return textureLod(uShot, q / vec2(1920.0, 1080.0), max(lod, top * 5.5)).rgb;
 }
 float within(vec2 q, vec4 b, float soft) {
 	vec2 e = min(q - b.xy, b.zw - q);
@@ -73,17 +93,17 @@ vec3 sky1(vec3 c, vec2 q) {
 	// (the stars go over with the hours, and come back with them)
 	vec2 s = q + vec2(-15.0, -4.0) * uHours.y, at = floor(s / 17.0), star = (at + 0.2 + 0.6 * vec2(hash(at + 3.0), hash(at + 17.0))) * 17.0;
 	float size = hash(at + 41.0);
-	vec3 stars = vec3(0.78, 0.87, 1.0) * step(0.76, size) * (size - 0.6) * 2.0 * (1.0 - smoothstep(0.35, 1.2, length(s - star))) * (1.0 - smoothstep(0.1, 0.8, low));
+	vec3 stars = vec3(0.78, 0.87, 1.0) * step(0.76, size) * (size - 0.6) * 2.0 * (1.0 - smoothstep(0.35, 1.2, length(s - star))) * (1.0 - smoothstep(0.1, 0.8, low)) * 0.4 * beside(uView.x + q.x * uView.z);
 	// (above its top the picture has only its last row to give)
 	c = mix(vec3(0.012, 0.028, 0.052), c, smoothstep(0.0, 60.0, q.y));
 	// (what stands on the skyline is no part of the sky)
-	float air = smoothstep(0.02, 0.1, c.b - c.r * 1.2), east = mix(0.5, 1.0, smoothstep(300.0, 1750.0, q.x));
+	float air = smoothstep(0.02, 0.1, c.b - c.r * 1.2) * (1.0 - smoothstep(0.07, 0.2, c.g)), east = mix(0.5, 1.0, smoothstep(300.0, 1750.0, q.x));
 	vec3 dawn = mix(vec3(0.035, 0.075, 0.17), vec3(0.17, 0.2, 0.36), low) * mix(0.75, 1.0, east) + vec3(0.34, 0.16, 0.12) * low * low * low * east + vec3(0.5, 0.24, 0.1) * exp(-max(690.0 - q.y, 0.0) / 110.0) * east * east;
 	return c * vec3(0.9, 1.0, 1.15) + stars * (1.0 - uDay) + dawn * uDay * mix(1.0, mix(0.2, 1.0, air), smoothstep(360.0, 560.0, q.y));
 }
-// A room on its morning. Its lamps are off. Cold, it stands in the blue of the hour, the paler the nearer to the window and
-// the more it has snowed; the heating's warmth rises in it from the floor, and once it is warm it is so up to the ceiling.
-vec3 morning(vec3 c, vec2 q, vec4 box, vec4 is, vec4 own1) {
+// A room on its morning. Its lamps are off. Cold, it stands in the blue of the hour, the paler the nearer to the window;
+// the heating's warmth rises in it from the floor, and once it is warm it is so up to the ceiling.
+vec3 morning(vec3 c, vec2 q, vec4 box, vec4 is) {
 	// (the one that is looked at has run ahead to eight o'clock)
 	float day = mix(uDay, 1.0, is.w), y = dot(c, vec3(0.3, 0.59, 0.11)), up = clamp((box.w - q.y) / (box.w - box.y), 0.0, 1.0);
 	// (what was the brightest of it, its lamps, is hardly brighter now than the ceiling they are in)
@@ -91,22 +111,25 @@ vec3 morning(vec3 c, vec2 q, vec4 box, vec4 is, vec4 own1) {
 	g *= 0.36 + 0.86 * g;
 	vec3 own = mix(vec3(g), c * g / max(y, 0.02), 0.72);
 	float glass = box.x < 420.0 ? exp(-(q.x - box.x) / 70.0) : box.z > 1500.0 ? exp(-(box.z - q.x) / 70.0) : 0.0;
-	vec3 blue = mix(mix(vec3(0.62, 0.8, 1.14), vec3(0.25, 0.41, 0.92), is.z), vec3(0.66, 0.8, 1.0), 0.34 * own1.x);
+	vec3 blue = mix(vec3(0.62, 0.8, 1.14), vec3(0.25, 0.41, 0.92), is.z);
 	vec3 cold = mix(vec3(g), own, 0.4) * blue * mix(0.72, 1.2, day) * mix(1.05, 0.78, up) * (0.9 + 0.95 * glass * day) + blue * vec3(0.008, 0.014, 0.028);
 	// the light of the warmth stands lowest and is brightest there
 	vec3 warm = own * mix(vec3(1.78, 1.36, 0.92), mix(vec3(1.4, 1.02, 0.7), vec3(0.98, 0.65, 0.4), is.y), smoothstep(0.0, 0.92, up)) + vec3(0.05, 0.028, 0.01) * (1.0 - up);
 	float wave = noise(vec2(q.x * 0.021 + box.y, uTime * 0.22)) - 0.5;
 	float a = 1.0 - smoothstep(is.x - 0.34, is.x + 0.2, up + wave * 0.3);
-	vec3 o = mix(cold, warm, a * mix(0.6, 1.0, is.y)) * (1.0 + 0.22 * is.w);
-	// what has snowed lies on the ledge before it, and on no other's
-	float lies = own1.x * 3.4 * uHours.x / 10.0 * (0.75 + 0.5 * noise(vec2(q.x * 0.12, box.y)));
-	return mix(o, mix(vec3(0.24, 0.31, 0.44), vec3(0.52, 0.58, 0.72), day), smoothstep(-0.7, 0.5, lies - (box.w - q.y)) * step(0.05, own1.x) * 0.9);
+	return mix(cold, warm, a * mix(0.6, 1.0, is.y)) * (1.0 + 0.22 * is.w);
+}
+// What has snowed: how much of a place is under it. It lies on the roof, on the parapet's two ends, on the plant room's roof
+// and along the ground on both sides, no two hands of it as deep, and deeper by the hour.
+float snowed(vec2 q) {
+	float n = noise(vec2(q.x * 0.05, 3.0)) * 1.6 + noise(vec2(q.x * 0.31, 8.0)) * 0.7, x = abs(q.x - 960.0), much = mix(0.5, 1.0, clamp(uHours.x / 10.0, 0.0, 1.0));
+	bool out1 = x > 571.0;
+	float top = out1 ? 759.0 + 2.0 * noise(vec2(q.x * 0.011, 5.0)) : x > 542.0 && x < 561.0 ? 109.5 : q.x > 628.0 && q.x < 1291.0 ? 88.0 : 122.0;
+	float deep = (out1 ? 2.4 + 2.2 * n : 1.6 + n) * much;
+	return smoothstep(top - deep - 1.4, top - deep, q.y) * (1.0 - smoothstep(top + 0.6, top + (out1 ? 3.4 : 1.8), q.y)) * (out1 ? 1.0 : step(x, 567.0));
 }
 
-vec3 back(vec2 p) {
-	float clear = seen(p) * uDawn;
-	if (clear < 0.003) return NIGHT;
-	vec2 q = (p - uView.xy) / uView.z;
+vec3 drawn(vec2 q) {
 	int id = -1;
 	if (q.x > 0.0 && q.x < 1920.0 && q.y > 0.0 && q.y < 1080.0) id = int(texelFetch(uMap, ivec2(q / 4.0), 0).r * 255.0 + 0.5) - 1;
 	float in1 = 0.0, deep = 0.0;
@@ -144,7 +167,7 @@ vec3 back(vec2 p) {
 	float tomorrow = uPick[0];
 	if (tomorrow > 0.002) {
 		vec4 is = id >= 0 ? texelFetch(uRooms, ivec2(id, 2), 0) : vec4(-2.0);
-		if (is.x > -1.0) room = mix(room, morning(shot(q + uLean * deep), q, box, is, texelFetch(uRooms, ivec2(id, 3), 0)), tomorrow);
+		if (is.x > -1.0) room = mix(room, morning(shot(q + uLean * deep), q, box, is), tomorrow);
 		else if (id == ${PLANT}) room *= mix(1.0, mix(0.34, 1.05, smoothstep(-0.1, 0.25, uFire)), tomorrow);
 		else if (id >= 0) room *= mix(1.0, 0.42, tomorrow);
 		// The heating comes on: its warmth climbs the pipes from the plant and runs out along every storey's floor, brightest
@@ -168,12 +191,21 @@ vec3 back(vec2 p) {
 	if (tomorrow > 0.002) {
 		float posts = within(vec2(abs(q.x - 960.0), q.y), vec4(545.0, 109.0, 558.0, 126.0), 0.8);
 		vec3 w = mix(c, sky1(c, q), open * (1.0 - posts));
-		// snow lies on the roof and along the ground
-		float n = noise(vec2(q.x * 0.05, 3.0)) * 1.6 + noise(vec2(q.x * 0.31, 8.0)) * 0.7, top = q.x > 628.0 && q.x < 1291.0 ? 88.0 : 122.0;
-		float lies = smoothstep(top - 3.0 - n, top - 1.6 - n, q.y) * (1.0 - smoothstep(top + 0.6, top + 1.8, q.y)) * step(395.0, q.x) * step(q.x, 1525.0);
-		w = mix(w, mix(vec3(0.24, 0.31, 0.44), vec3(0.52, 0.58, 0.72), uDay), lies * 0.85);
 		c = mix(c, w, tomorrow * (1.0 - ground));
+		c = mix(c, mix(vec3(0.24, 0.31, 0.44), vec3(0.52, 0.58, 0.72), uDay), tomorrow * snowed(q) * 0.85);
 	}
+	return c;
+}
+`;
+
+/** the photograph under the dots */
+export const back = /* glsl */ `${shared}${scene}
+vec3 back(vec2 p) {
+	float clear = seen(p) * uDawn;
+	if (clear < 0.003) return NIGHT;
+	vec2 q = (p - uView.xy) / uView.z;
+	wide1 = 1.0 / (uView.z * uDpr);
+	vec3 c = drawn(q);
 
 	// ---- the front wall, until it comes away ----
 	vec2 f = (q - vec2(403.0, 128.0)) / vec2(111.4, 105.7);
@@ -188,23 +220,32 @@ vec3 back(vec2 p) {
 			c = mix(mix(c * 0.4, wall, 1.0 - smoothstep(0.3, 0.52, r)), wall, 1.0 - a);
 		}
 	}
+	// ---- and the building, once it goes itself: each patch of it is its dots a moment before they leave (ink parts) ----
+	if (uFall > 0.0) {
+		vec2 g = (floor((q - HOUSE.xy) / uGrain) + 0.5) * uGrain + HOUSE.xy;
+		bool in2 = all(greaterThan(q, HOUSE.xy)) && all(lessThan(q, HOUSE.zw));
+		float gone = falls(in2 ? g : clamp(q, HOUSE.xy, HOUSE.zw)), r = length(q - g) / uGrain;
+		clear *= in2 ? mix(1.0, 1.0 - smoothstep(0.3, 0.52, r), smoothstep(-0.3, -0.05, gone)) * step(gone, 0.0) : 1.0 - smoothstep(-0.5, 0.25, gone);
+	}
 	return mix(NIGHT, c, clear);
 }
 `;
 
 /** the dots */
-export const ink = /* glsl */ `${shared}
-uniform sampler2D uFace;
+export const ink = /* glsl */ `${shared}${scene}
+uniform sampler2D uDoors;
+uniform float uDoor[20];
+uniform float uCome[5];
+uniform vec4 uParts;
+uniform float uStack;
 uniform sampler2D uAir;
 uniform vec4 uWay;
 uniform float uGap;
-uniform float uEnds[6];
+uniform float uEnds[8];
 uniform float uFrontCols;
-uniform float uCalm;
 
 vec2 place(vec2 q) { return uView.xy + q * uView.z; }
 vec4 boxOf(int i) { return texelFetch(uRooms, ivec2(i, 0), 0); }
-int roomAt(vec2 q) { return int(texelFetch(uMap, ivec2(q / 4.0), 0).r * 255.0 + 0.5) - 1; }
 const vec4 NONE = vec4(0.0);
 
 // ---- the heat: up the shaft from the plant, along each storey's ceiling, down into its rooms. None of it is lost on
@@ -282,7 +323,7 @@ vec2 main1(float m, float s, out float a0, out float bend, out float len) {
 	return bent(s0, a0, bend, s) + vec2(-sin(a), cos(a)) * waver(m, s).x;
 }
 vec4 roots(inout vec2 p, float n, vec3 r, float on) {
-	float thick = floor(${ROOTS.dots[0]}.0 * uEnds[5]), fine = floor(${ROOTS.dots[1]}.0 * uEnds[5]), most = ${ROOTS.out}.0 * thick, m, j, s, end, w, along;
+	float thick = floor(${ROOTS.dots[0]}.0 * uEnds[7]), fine = floor(${ROOTS.dots[1]}.0 * uEnds[7]), most = ${ROOTS.out}.0 * thick, m, j, s, end, w, along;
 	float a0, bend, len;
 	vec2 q;
 	float out1, a;
@@ -388,19 +429,75 @@ vec4 air(inout vec2 p, float n, vec3 r, float on) {
 	return vec4(col * k, (slow ? b.y - 2.0 : b.y) * mix(0.42, 0.82, tail) * grow * clamp(sqrt(uView.z * 4.6 / uCell), 0.74, 1.4));
 }
 
-// ---- the snow of a room's own night, before its window ----
+// ---- the snow of that night: in the sky and down to the ground beside the building, never before it. Far flakes are small
+// and slow, near ones larger; it comes down a little faster while the hours run, and goes back up with them ----
 vec4 snow(inout vec2 p, float n, vec3 r, float on) {
 	if (on < 0.004) return NONE;
-	vec2 at = vec2(mix(413.0, 1507.0, hash(vec2(n, 1.1))), mix(135.0, 871.0, hash(vec2(n, 2.3))));
-	int id = roomAt(at);
-	if (id < 0) return NONE;
-	vec4 is = texelFetch(uRooms, ivec2(id, 2), 0), own = texelFetch(uRooms, ivec2(id, 3), 0), b = boxOf(id);
-	if (is.x < -1.0 || r.x > own.x) return NONE;
-	float w = b.z - b.x, h = b.w - b.y, fall = (uTime * (10.0 + 9.0 * r.z) + uHours.y * (15.0 + 13.0 * r.z)) * own.z;
-	float y = mod(at.y - b.y + fall, h), x = mod(at.x - b.x + fall * own.y + sin(uTime * 0.6 + n) * 3.0, w);
-	p = place(b.xy + vec2(x, y));
-	float k = smoothstep(0.0, 9.0, y) * smoothstep(0.0, 9.0, h - y) * smoothstep(0.0, 5.0, min(x, w - x));
-	return vec4(vec3(0.74, 0.86, 1.0) * k * on * mix(0.85, 0.14, is.y) * mix(0.6, 1.0, max(uDay, is.w)), 0.34 + 0.4 * r.y * r.y);
+	float near = r.z * r.z, v = mix(7.0, 24.0, near) * (0.8 + 0.4 * r.x), high = 1110.0;
+	float y = -344.0 + mod(hash(vec2(n, 2.3)) * high + uTime * v + uHours.y * v * 0.8, high);
+	float x = mix(-420.0, 2340.0, hash(vec2(n, 1.1))) + sin(uTime * (0.22 + 0.3 * r.y) + n) * mix(4.0, 13.0, near) + (y + 344.0) * 0.07 * (r.x - 0.2);
+	float roof = x > 622.0 && x < 1297.0 ? 84.0 : 104.0;
+	if (x > 384.0 && x < 1536.0 && y > roof) return NONE;
+	p = place(vec2(x, y));
+	return vec4(vec3(0.74, 0.85, 1.0) * mix(0.3, 0.92, near) * (1.0 - smoothstep(748.0, 764.0, y)) * mix(0.62, 1.0, uDay) * beside(p.x) * on, mix(0.4, 1.5, near));
+}
+
+// ---- the building's own dots on their way to the areas' pictures, and those pictures as they gather ----
+// from a place of the building to one of the page: down first, then across, and a little astray on the way
+vec2 fall(vec2 a, vec2 b, float u, vec3 r) {
+	vec2 stir = vec2(noise(a / 90.0 + vec2(uTime * 0.16, u * 2.0)), noise(a / 90.0 + vec2(7.0 + u * 2.0, uTime * 0.16))) - 0.5;
+	return vec2(mix(a.x, b.x, smoothstep(0.24, 1.0, u)), mix(a.y, b.y, u * u * (2.2 - 1.2 * u))) + (stir * vec2(uStack > 0.5 ? 70.0 : 190.0, 110.0) + (r.xy - 0.5) * 34.0) * sin(u * 3.1416);
+}
+vec4 door(int i) { return vec4(uDoor[i * 4], uDoor[i * 4 + 1], uDoor[i * 4 + 2], uDoor[i * 4 + 3]); }
+vec3 told(int i, vec2 uv, float lod) { return textureLod(uDoors, vec2((float(i) + clamp(uv.x, 0.02, 0.98)) / 5.0, uv.y), lod).rgb * 0.84; }
+// the names keep their ground: what comes down behind them is hardly lit there
+float quiet(vec2 p) {
+	float a = mix(1.0, 0.16, within(p, uList, 26.0));
+	a *= mix(1.0, 0.3, within(p, vec4(uDoor[0], uDoor[1] - 66.0, uDoor[0] + 190.0, uDoor[1] - 30.0), 14.0));
+	if (uStack < 0.5) a *= mix(1.0, 0.3, within(p, vec4(uDoor[16] + uDoor[18] - 96.0, uDoor[1] - 60.0, uDoor[16] + uDoor[18], uDoor[1] - 30.0), 14.0));
+	// (in a list the words stand on the right of the pictures)
+	if (uStack > 0.5) a *= mix(1.0, mix(1.0, 0.14, smoothstep(uDoor[0] + uDoor[2], uDoor[0] + uDoor[2] + 16.0, p.x)), smoothstep(uDoor[1] - 90.0, uDoor[1] - 20.0, p.y));
+	return a;
+}
+vec4 parts(inout vec2 p, float n, vec3 r) {
+	vec2 g = (vec2(mod(n, uParts.x), floor(n / uParts.x)) + 0.5) * uGrain + HOUSE.xy;
+	if (g.y > HOUSE.w) return NONE;
+	float u = falls(g);
+	if (u <= 0.0 || u >= 1.0) return NONE;
+	vec2 of = (g - HOUSE.xy) / (HOUSE.zw - HOUSE.xy);
+	// (in a list the first pictures are the ones in sight)
+	int i = uStack > 0.5 ? int(r.z * 2.0) : int(min(of.x * 5.0, 4.0));
+	vec4 d = door(i);
+	vec2 to = uStack > 0.5 ? vec2(of.x, r.y) : vec2(fract(of.x * 5.0), mix(of.y, r.y, 0.4));
+	wide1 = uGrain;
+	vec3 c = drawn(g);
+	float y = max(c.r, max(c.g, c.b)), at = seen(place(g));
+	p = fall(place(g), d.xy + to * d.zw, u, r);
+	c = mix(c * (1.3 + 0.8 * exp(-u * 14.0)), told(i, to, 2.0) * 1.2, smoothstep(0.55, 0.95, u));
+	return vec4(c * at * (1.0 - smoothstep(0.62, 1.0, u)), uGrain * uView.z / uCell * mix(1.05, 0.8, u) * smoothstep(0.02, 0.16, y + 0.4 * r.z * u));
+}
+vec4 gather(inout vec2 p, float n, vec3 r) {
+	float each = uParts.y * uParts.z;
+	int i = int(n / each);
+	float m = n - float(i) * each, come = uCome[i];
+	if (come <= 0.0 || come >= 1.0) return NONE;
+	vec2 at = vec2(mod(m, uParts.y), floor(m / uParts.y));
+	vec4 d = door(i);
+	vec2 to = (at + 0.5 + (r.xy - 0.5) * 0.5) * uCell, uv = to / d.zw;
+	if (uv.x > 1.0 || uv.y > 1.0) return NONE;
+	float u = clamp((come - 0.24 * (1.0 - uv.y) - 0.14 * noise(to / 40.0 + float(i) * 9.0) - 0.04 * r.z) / 0.5, 0.0, 1.0);
+	if (u <= 0.0) return NONE;
+	vec2 of = uStack > 0.5 ? vec2(uv.x, 0.7 + 0.3 * r.z) : vec2((float(i) + uv.x) / 5.0, uv.y);
+	vec2 a = place(HOUSE.xy + of * (HOUSE.zw - HOUSE.xy)), b = d.xy + to;
+	// (the building may be far above by then: they come in from over the window)
+	a.y = max(a.y, b.y - uRes.y * 0.9);
+	// (in a list each comes down its own column, beside the words)
+	if (uStack > 0.5) a.x = mix(b.x, a.x, 0.16);
+	p = u >= 1.0 ? b : fall(a, b, u, r);
+	vec3 c = told(i, uv, 1.0);
+	float y = max(c.r, max(c.g, c.b));
+	c = mix(vec3(1.0, 0.72, 0.42) * (0.12 + 0.6 * y), c * 1.35, smoothstep(0.35, 0.9, u));
+	return vec4(c * smoothstep(0.12, 0.5, u), mix(0.8, 1.02, u) * smoothstep(0.015, 0.12, y));
 }
 
 // ---- the front wall's dots, as they go ----
@@ -430,10 +527,17 @@ vec4 ink(inout vec2 p, vec2 cell, vec3 r) {
 	else if (n < uEnds[2]) o = word(p, n - uEnds[1], r, uPick[1]);
 	else if (n < uEnds[3]) o = air(p, n - uEnds[2], r, uPick[4]);
 	else if (n < uEnds[4]) o = snow(p, n - uEnds[3], r, uPick[0]);
-	else o = front(p, n - uEnds[4], r);
+	else if (n < uEnds[5]) o = parts(p, n - uEnds[4], r);
+	else if (n < uEnds[6]) o = gather(p, n - uEnds[5], r);
+	else o = front(p, n - uEnds[6], r);
 	if (o.a <= 0.0) return NONE;
-	// (what falls and blows keeps clear of the menu)
-	o.rgb *= seen(p) * uDawn * mix(0.3, 1.0, smoothstep(34.0, 92.0, p.y - uTop));
+	if (n >= uEnds[4] && n < uEnds[6]) {
+		o.rgb *= under(p) * quiet(p);
+		return o;
+	}
+	// (what falls and blows keeps clear of the menu, and goes with the part of the building it is in)
+	o.rgb *= seen(p) * uDawn * mix(0.3, 1.0, smoothstep(34.0, 92.0, p.y - uAway));
+	if (uFall > 0.0) o.rgb *= 1.0 - smoothstep(-0.25, 0.05, falls(clamp((p - uView.xy) / uView.z, HOUSE.xy, HOUSE.zw)));
 	return o;
 }
 `;

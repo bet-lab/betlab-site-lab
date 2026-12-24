@@ -2,11 +2,15 @@
 	// The research page's opening: the landing's building again, and its front wall comes away. What the five areas work on
 	// is all in the one building: one after another they are lit where they are in it, and the area pointed at, or
 	// reached by the keyboard, at once. The rooms answer too: one comes on under the pointer.
+	//
+	// As the page goes on the building comes apart from its foot up, and its dots come down into the pictures of the five
+	// areas that follow (Places.svelte). The scroll alone says how far: back up the page, they go back into the building.
+	// One drawing as large as the window stays behind all of it.
 	import { onMount, type Snippet } from 'svelte';
 	import { t } from '#lib/site/copy.js';
 	import { topics, type TopicId } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
-	import { getSite, media } from '../context.js';
+	import { getSite, media, still } from '../context.js';
 	import { say } from '../copy.js';
 	import Field from '../dots/Field.svelte';
 	import type { Field as Dots, FieldSpec } from '../dots/field.js';
@@ -15,6 +19,7 @@
 	import Short from '../Short.svelte';
 	import { back, DOTS, ink, OPENING, ROOTS } from './drawn.js';
 	import { Lights } from './lights.js';
+	import Places from './Places.svelte';
 	import { roomAt, roomMap, SHEET, VIEWS, WHOLE, type View } from './plan.js';
 	import { Tomorrow } from './tomorrow.js';
 	import { NO_WAYS, readWays } from './ways.js';
@@ -34,6 +39,9 @@
 	const DIM: Record<TopicId, number> = { probabilistic: 0, ai: 0.22, exergy: 0.5, renewable: 0.46, environment: 0.7 };
 	const WALLS: Record<TopicId, number> = { probabilistic: 0.72, ai: 0.72, exergy: 0.5, renewable: 0.55, environment: 0.5 };
 
+	let run = $state<HTMLElement>();
+	let pane = $state<HTMLElement>();
+	let pics = $state<HTMLElement[]>([]);
 	let stage = $state<HTMLElement>();
 	let shot = $state<HTMLImageElement>();
 	let text = $state<HTMLElement>();
@@ -53,21 +61,31 @@
 	const pick: Record<TopicId, number> = { ...HOME };
 	const view = { x: WHOLE.at[0], y: WHOLE.at[1], k: 1, vx: 0, vy: 0, vk: 0 };
 	const lean = { x: 0, y: 0, tx: 0, ty: 0 };
-	const at = { x: 0, y: 0, s: 1, side: [-2, -1] as [number, number], band: [-2, -1, 1e6, 2e6] as [number, number, number, number], top: 0, phone: false, share: 1 };
+	const at = { x: 0, y: 0, s: 1, side: [-2, -1] as [number, number], band: [-2, -1, 1e6, 2e6] as [number, number, number, number], list: [0, 0, 0, 0], phone: false, share: 1 };
 	const go = { open: -OPENING.from, dawn: 0, dim: 0.1, walls: 0.8, since: 0, left: OPENING.done + 0.8, next: 0, touched: -1 };
+	/** where the page is (px): the top and the height of all this, the window's height, how far the page has gone up under the
+	 *  drawing, and how far it has taken the drawing with it */
+	const page = { top: 0, high: 0, win: 1, up: 0, away: 0 };
+	/** the five pictures (left, top, width, height each), how far each has gathered, and the dots in one: across, down */
+	const doors = { box: new Array<number>(20).fill(0), come: [0, 0, 0, 0, 0], net: [1, 1], stack: false, shown: ['', '', '', '', ''], ready: false };
+	/** how far the building has come apart */
+	let fall = 0, idle = false;
 	let field: Dots | null = null, wake = () => {};
 	/** the ways of the air, once they are in, and how far it has come up since */
 	let ways = NO_WAYS;
 	const air = { up: 0 };
+	let sheet: HTMLCanvasElement | null = null;
 
 	const ease = (from: number, to: number, dt: number, rate: number) => from + (to - from) * (1 - Math.exp(-dt * rate));
 	/** units of the picture a dot of the front wall takes: a cell of the grid, and no finer than their number allows */
 	const grain = () => Math.max((at.phone ? GRAIN.cell[1] : GRAIN.cell[0]) / (at.s * view.k), 3.95);
 	/** where the dots of one thing end and those of the next begin, and what share of them a smaller window draws */
+	const across = () => Math.ceil(1142 / grain());
 	const ends = () => {
+		const g = grain(), coming = fall > 0 && fall < 1 ? across() * Math.ceil(934 / g) : 0, gathers = doors.ready && doors.come.some((x) => x > 0 && x < 1) ? 5 * doors.net[0] * doors.net[1] : 0;
 		const k = at.share, roots = ROOTS.out * (Math.floor(ROOTS.dots[0] * k) + 2 * Math.floor(ROOTS.dots[1] * k));
 		let n = 0;
-		return [...[DOTS.heat * k, roots, DOTS.word * k, DOTS.air * Math.max(k, 0.7), DOTS.snow * k].map((x) => (n += Math.round(x))), k];
+		return [...[DOTS.heat * k, roots, DOTS.word * k, DOTS.air * Math.max(k, 0.7), DOTS.snow * k, coming, gathers].map((x) => (n += Math.round(x))), k];
 	};
 
 	const spec = (img: HTMLImageElement, wall: HTMLImageElement): FieldSpec => ({
@@ -78,13 +96,13 @@
 		knee: 0.7,
 		count: () => {
 			const g = grain(), front = go.open < OPENING.done ? Math.ceil(1114 / g) * Math.ceil(634.2 / g) : 0;
-			return ends()[4] + front;
+			return ends()[6] + front;
 		},
-		pictures: { uShot: img, uFace: wall, uMap: roomMap(), uRooms: lights.sheet, uAir: ways.sheet },
+		pictures: { uShot: img, uFace: wall, uMap: roomMap(), uDoors: { w: 1, h: 1, per: 4, data: new Uint8Array(4) }, uRooms: lights.sheet, uAir: ways.sheet },
 		values: () => {
 			const s = at.s * view.k, g = grain();
 			// (the middle of the building's frame stays where it is: the point looked at comes to it)
-			const cx = at.x + WHOLE.at[0] * at.s, cy = at.y + WHOLE.at[1] * at.s;
+			const cx = at.x + WHOLE.at[0] * at.s, cy = at.y + WHOLE.at[1] * at.s - page.up;
 			return {
 				uView: [cx - view.x * s, cy - view.y * s, s],
 				uPick: topics.map((x) => pick[x.id] * (x.id === 'environment' ? air.up : 1)),
@@ -103,14 +121,21 @@
 				uLean: [lean.x, lean.y],
 				uSide: at.side,
 				uBand: at.band,
-				uTop: at.top
+				uTop: page.up,
+				uAway: page.away,
+				uFall: fall,
+				uDoor: doors.box.map((x, i) => (i % 4 === 1 ? x - page.up : x)),
+				uCome: doors.come,
+				uParts: [across(), doors.net[0], doors.net[1], 0],
+				uStack: doors.stack ? 1 : 0,
+				uList: [at.list[0], at.list[1] - page.up, at.list[2], at.list[3] - page.up]
 			};
 		}
 	});
 
 	/** where the photograph lies in the stage by the page's own styles, and where the words stand over it */
 	const measure = () => {
-		if (!stage || !shot || !text || !list) return;
+		if (!run || !pane || !stage || !shot || !text || !list) return;
 		const o = stage.getBoundingClientRect(), r = shot.getBoundingClientRect(), a = text.getBoundingClientRect(), b = list.getBoundingClientRect();
 		if (!r.width) return;
 		at.x = r.left - o.left;
@@ -118,6 +143,7 @@
 		at.s = r.width / SHEET[0];
 		at.phone = innerWidth < 600;
 		at.share = at.phone ? 0.5 : innerWidth < 1000 ? 0.75 : 1;
+		at.list = [b.left - o.left, b.top - o.top, b.right - o.left, b.bottom - o.top];
 		// (the building stands between the words and the names, or beside both)
 		const over = shot.parentElement!.getBoundingClientRect().left < a.left;
 		if (over) {
@@ -127,14 +153,42 @@
 			at.side = [b.right - o.left - 40, b.right - o.left + 30];
 			at.band = [-2, -1, o.height - 96, o.height - 4];
 		}
+		const all = run.getBoundingClientRect(), boxes = pics.map((x) => x.getBoundingClientRect()), cell = GRAIN.cell[at.phone ? 1 : 0];
+		page.top = all.top + scrollY;
+		page.high = all.height - pane.clientHeight;
+		page.win = innerHeight;
+		doors.box = boxes.flatMap((r) => [r.left - all.left, r.top - all.top, r.width, r.height]);
+		doors.stack = boxes[1].top > boxes[0].bottom - 1;
+		doors.net = [Math.ceil(boxes[0].width / cell), Math.ceil(boxes[0].height / cell)];
+		idle = false;
 		wake();
+	};
+
+	/** How far the page has gone, and with it the building and the pictures. */
+	const travel = (calm: boolean) => {
+		const y = scrollY - page.top, h = page.win;
+		// (with less motion the picture is not held: it goes up with the page, see .dots)
+		page.up = calm ? 0 : Math.min(Math.max(0, y), page.high);
+		page.away = calm ? 0 : page.up - y;
+		doors.come.forEach((_, i) => {
+			// a picture gathers from where its head comes into the window until its foot is well inside; those that are there
+			// almost from the start have the building's own time
+			const top = doors.box[i * 4 + 1], a = Math.max(0.04 * h, top - 0.97 * h), b = Math.max(a + 0.42 * h, top + doors.box[i * 4 + 3] - 0.84 * h);
+			doors.come[i] = calm ? 1 : Math.min(1, Math.max(0, (y - a) / (b - a)));
+		});
+		const a = 0.04 * h;
+		fall = calm ? 0 : doors.stack ? Math.min(1, Math.max(0, (y - a) / (0.56 * h))) : doors.come[0];
+		pics.forEach((x, i) => {
+			const o = !on || calm || !doors.ready ? '' : smooth(0.84, 0.97, doors.come[i]).toFixed(3);
+			if (o !== doors.shown[i]) x.style.opacity = doors.shown[i] = o;
+		});
 	};
 
 	/** The menu stays clear over the picture: what stands on it is gone before it would pass under the menu's words, and
 	 *  the picture is dark there (drawn.ts `seen`). */
 	const thin = () => {
 		if (!stage || !text || !list) return;
-		const up = (at.top = Math.max(0, -stage.getBoundingClientRect().top)), foot = parseFloat(getComputedStyle(stage).getPropertyValue('--head')) || 64;
+		const up = Math.max(0, -stage.getBoundingClientRect().top), foot = parseFloat(getComputedStyle(stage).getPropertyValue('--head')) || 64;
 		for (const el of [text, list]) {
 			const y = foot + 6 - el.getBoundingClientRect().top;
 			el.classList.toggle('thin', up > 0 && y > -48);
@@ -166,16 +220,23 @@
 	/** the hour stands beside the machine that makes the heat, and stays at the one its heating comes on */
 	const tell = () => {
 		if (!hour) return;
-		const a = smooth(0.4, 0.95, pick.probabilistic);
+		const s = at.s * view.k, top = at.y + WHOLE.at[1] * at.s + (958 - view.y) * s;
+		// (it is gone before it comes under the menu, and with the building)
+		const a = smooth(0.4, 0.95, pick.probabilistic) * smooth(84, 140, top - page.up) * (1 - smooth(0, 0.22, fall));
 		hour.style.opacity = a.toFixed(3);
 		if (a <= 0) return;
-		const s = at.s * view.k, m = Math.round(((tomorrow.clock + 22) % 24) * 12) * 5;
+		const m = Math.round(((tomorrow.clock + 22) % 24) * 12) * 5;
 		clock = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 		heated = tomorrow.fire > 0;
-		hour.style.transform = `translate(${(at.x + WHOLE.at[0] * at.s + (926 - view.x) * s).toFixed(1)}px, ${(at.y + WHOLE.at[1] * at.s + (958 - view.y) * s).toFixed(1)}px) translate(-100%, -50%)`;
+		hour.style.transform = `translate(${(at.x + WHOLE.at[0] * at.s + (926 - view.x) * s).toFixed(1)}px, ${top.toFixed(1)}px) translate(-100%, -50%)`;
 	};
 
 	const step = (_time: number, dt: number, calm: boolean) => {
+		travel(calm);
+		// (the building is gone and every picture that is in the window has gathered: nothing moves until the page does)
+		const none = !calm && fall >= 1 && doors.come.every((x, i) => x >= 1 || doors.box[i * 4 + 1] - page.up > page.win);
+		if (none && idle) return 'same';
+		idle = none;
 		go.open = calm ? 60 : go.open + dt;
 		go.dawn = calm ? 1 : Math.min(1, go.dawn + dt / 0.7);
 		if (ways.of[0]) air.up = calm ? 1 : Math.min(1, air.up + dt / 1.2);
@@ -216,7 +277,7 @@
 		}
 		lights.step(dt, 1130 - go.open * (1050 / OPENING.over), pick, go.dim, go.touched, calm);
 		if (lit === 'probabilistic') tomorrow.step(go.since, dt, go.touched, calm);
-		lights.sheet.data.set(tomorrow.rows, tomorrow.rows.length);
+		lights.sheet.data.set(tomorrow.rows, 2 * tomorrow.rows.length);
 		tell();
 		field?.picture('uRooms', lights.sheet);
 		list?.style.setProperty('--p', asked || calm ? '1' : lit ? (1 - Math.max(0, go.left) / STAY[lit]).toFixed(3) : '0');
@@ -241,7 +302,7 @@
 	};
 
 	onMount(() => {
-		if (!stage || !shot || !text || !list) return;
+		if (!run || !stage || !shot || !text || !list) return;
 		let gone = false;
 		const fetched = async (src: string) => {
 			const x = new Image();
@@ -256,6 +317,7 @@
 				if (gone) return;
 				measure();
 				pictures = { shot, wall };
+				gatherings();
 				// (the air is the last of the five to be shown: it does not hold up the picture)
 				return fetch(media('v4/open-air.bin'))
 					.then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
@@ -269,8 +331,25 @@
 			},
 			() => (bare = true)
 		);
+		/** the five pictures side by side in one, for the dots that gather into them */
+		const gatherings = () =>
+			Promise.all(topics.map((x) => fetched(still(x.id, 'door')))).then(
+				(five) => {
+					const c = document.createElement('canvas'), g = c.getContext('2d');
+					c.width = 5 * 320;
+					c.height = 400;
+					five.forEach((x, i) => g?.drawImage(x, i * 320, 0, 320, 400));
+					if (gone || !g) return;
+					sheet = c;
+					field?.picture('uDoors', c);
+					doors.ready = true;
+					idle = false;
+					wake();
+				},
+				() => {}
+			);
 		const ro = new ResizeObserver(measure);
-		for (const el of [stage, shot, text, list]) ro.observe(el);
+		for (const el of [run, stage, shot, text, list]) ro.observe(el);
 		let raf = 0;
 		const moved = () => (raf ||= requestAnimationFrame(() => ((raf = 0), thin())));
 		thin();
@@ -286,62 +365,94 @@
 	});
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<section class="opened" class:on class:bare data-sky="night" data-e1v4-under data-e1v4-stage bind:this={stage} onpointermove={point} onpointerdown={point} onpointerleave={leave}>
-	<div class="frame">
-		<img
-			class="shot"
-			bind:this={shot}
-			src={media('v4/open-wide.webp')}
-			srcset="{media('v4/open-phone.webp')} 1600w, {media('v4/open-wide.webp')} 3200w"
-			sizes="(max-width: 759px) 160vw, 110vw"
-			width="3200"
-			height="1800"
-			alt={say.opened[lang]}
-			fetchpriority="high"
-			decoding="async"
-		/>
+<div class="run e1v4-ends" class:on class:bare data-sky="night" bind:this={run}>
+	<div class="behind">
+		<div class="dots" data-e1v4-pic bind:this={pane}>
+			{#if pictures}
+				<Field
+					spec={spec(pictures.shot, pictures.wall)}
+					still={6.3}
+					{step}
+					ready={(f, w) => {
+						field = f;
+						wake = w;
+						f?.picture('uAir', ways.sheet);
+						if (sheet) f?.picture('uDoors', sheet);
+						on = !!f;
+						bare = !f;
+						if (!f) pics.forEach((x, i) => (x.style.opacity = doors.shown[i] = ''));
+						measure();
+					}}
+				/>
+			{/if}
+		</div>
 	</div>
-	{#if pictures}
-		<div class="dots" data-e1v4-pic>
-			<Field
-				spec={spec(pictures.shot, pictures.wall)}
-				still={6.3}
-				{step}
-				ready={(f, w) => {
-					field = f;
-					wake = w;
-					f?.picture('uAir', ways.sheet);
-					on = !!f;
-					bare = !f;
-				}}
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<section class="opened" data-sky="night" data-e1v4-under data-e1v4-stage bind:this={stage} onpointermove={point} onpointerdown={point} onpointerleave={leave}>
+		<div class="frame">
+			<img
+				class="shot"
+				bind:this={shot}
+				src={media('v4/open-wide.webp')}
+				srcset="{media('v4/open-phone.webp')} 1600w, {media('v4/open-wide.webp')} 3200w"
+				sizes="(max-width: 759px) 160vw, 110vw"
+				width="3200"
+				height="1800"
+				alt={say.opened[lang]}
+				fetchpriority="high"
+				decoding="async"
 			/>
 		</div>
-		<p class="hour" class:on={heated} aria-hidden="true" bind:this={hour}>{clock}</p>
-	{/if}
-	<div class="words" bind:this={text}>{@render words()}</div>
-	<nav class="names" aria-label={t.areas[lang]} bind:this={list}>
-		<ul onpointerleave={(e) => e.pointerType === 'mouse' && ask(null)} onfocusout={(e) => !(e.currentTarget as Element).contains(e.relatedTarget as Node) && ask(null)}>
-			{#each topics as x (x.id)}
-				<li class:lit={lit === x.id}>
-					<a
-						href={site.to(`research/${x.slug}/`)}
-						onpointerenter={(e) => e.pointerType === 'mouse' && ask(x.id)}
-						onfocus={(e) => e.currentTarget.matches(':focus-visible') && ask(x.id)}
-					>
-						<AreaMark area={x.id} lit={lit === x.id} />
-						<span class="txt">
-							<strong lang="en">{x.name}</strong>
-							<em><Short text={x.about[lang]} max={30} soft /></em>
-						</span>
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</nav>
-</section>
+		{#if pictures}
+			<p class="hour" class:on={heated} aria-hidden="true" bind:this={hour}>{clock}</p>
+		{/if}
+		<div class="words" bind:this={text}>{@render words()}</div>
+		<nav class="names" aria-label={t.areas[lang]} bind:this={list}>
+			<ul onpointerleave={(e) => e.pointerType === 'mouse' && ask(null)} onfocusout={(e) => !(e.currentTarget as Element).contains(e.relatedTarget as Node) && ask(null)}>
+				{#each topics as x (x.id)}
+					<li class:lit={lit === x.id}>
+						<a
+							href={site.to(`research/${x.slug}/`)}
+							onpointerenter={(e) => e.pointerType === 'mouse' && ask(x.id)}
+							onfocus={(e) => e.currentTarget.matches(':focus-visible') && ask(x.id)}
+						>
+							<AreaMark area={x.id} lit={lit === x.id} />
+							<span class="txt">
+								<strong lang="en">{x.name}</strong>
+								<em><Short text={x.about[lang]} max={30} soft /></em>
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</nav>
+	</section>
+	<Places bind:pics />
+</div>
 
 <style>
+	.run {
+		position: relative;
+		background: var(--bg);
+	}
+	.behind {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.dots {
+		position: sticky;
+		top: 0;
+		height: 100vh;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.dots {
+			position: relative;
+		}
+	}
+	.dots > :global(.field) {
+		height: 100%;
+	}
 	.opened {
 		position: relative;
 		display: grid;
@@ -352,7 +463,6 @@
 		min-height: 660px;
 		padding: var(--title-top) 0 clamp(20px, 4svh, 48px) var(--pad);
 		overflow: hidden;
-		background: var(--bg);
 	}
 	/* the building is fitted into its frame, whatever the window's shape; the picture goes on round it. The dots are drawn
 	   from where this puts it */
@@ -372,16 +482,11 @@
 		/* (it is seen only where there are no dots to draw it: the words keep a ground of their own) */
 		mask-image: linear-gradient(90deg, transparent 12%, #000 20.4%);
 	}
-	.dots,
-	.dots > :global(.field) {
-		position: absolute;
-		inset: 0;
-	}
-	.bare .dots {
+	.bare .behind {
 		display: none;
 	}
 	/* where there is a script the dots are on their way: they open the building, and the photograph does not run ahead */
-	:global(html[data-e1v4-theme]) .opened:not(.bare) .shot {
+	:global(html[data-e1v4-theme]) .run:not(.bare) .shot {
 		visibility: hidden;
 	}
 	.hour {

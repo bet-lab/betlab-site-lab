@@ -49,11 +49,11 @@ const run = () => {
 const hourAt = (s: number) =>
 	s < TALE.back ? HOURS * smooth(TALE.set, TALE.eight, s) ** 0.9 : s < TALE.again ? mix(HOURS, AGO, smoother(TALE.back, TALE.early, s)) : mix(AGO, HOURS, 1 - (1 - clamp((s - TALE.again) / (TALE.done - TALE.again))) ** 1.5);
 
-/** Two rows of a texel a room for the drawing. */
+/** A row of a texel a room for the drawing. */
 export class Tomorrow {
 	/** how high the warmth stands in it (share of its height; under -1 it has no morning), how much it is warm, how cold it
-	 *  is, how much it is looked at · its night: how much snow, how the wind drives it, how fast it falls */
-	readonly rows = new Float32Array(N * 8).fill(-2);
+	 *  is, how much it is looked at */
+	readonly rows = new Float32Array(N * 4).fill(-2);
 	/** how far the day has come (0 night, 1 eight o'clock), and h since the heating came on (below 0: it is off) */
 	day = 0;
 	fire = -1;
@@ -65,17 +65,6 @@ export class Tomorrow {
 	gone = 0;
 	private temp = new Float32Array(N).fill(21);
 	private seen = new Float32Array(N);
-
-	constructor() {
-		const { of } = run();
-		for (const i of those) {
-			// (a mild night has no snow, and not every cold one; the wind that cools the room drives what falls)
-			const f = nights[of[i]], o = (N + i) * 4, wind = f.wander.reduce((a, b) => a - b, 0) / f.wander.length, wet = (Math.abs(f.wander[0]) * 7.3) % 1;
-			this.rows[o] = f.low < 2.5 ? [0, 0.3, 0.75, 1][Math.floor(wet * 4)] : 0;
-			this.rows[o + 1] = 0.1 + 2.6 * Math.max(-0.02, wind);
-			this.rows[o + 2] = 0.75 + 1.2 * clamp(wind + 0.2);
-		}
-	}
 
 	/** s since the area was lit; touched: the room under the pointer (-1 none), which runs ahead to its morning */
 	step(s: number, dt: number, touched: number, calm: boolean) {
