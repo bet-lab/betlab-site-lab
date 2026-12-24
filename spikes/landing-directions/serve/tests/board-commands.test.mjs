@@ -1,6 +1,7 @@
-// The commands that read a board: board:read (the board as its page shows it) and
-// board:check --deployed (what the preview holds and no board leads to). They run on this checkout's
-// own lists; the studies used are picked from those, so a new study does not break them.
+// The commands that read a board: board:read (the board as its page shows it), board:check --deployed
+// (what the preview holds and no board leads to) and scripts/specs-check.mjs (the 스펙 tab's files against
+// it). They run on this checkout's own lists; the studies used are picked from those, so a new study does
+// not break them.
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
@@ -206,4 +207,12 @@ test('긴 보고도 끝까지 낸다', async (t) => {
 	assert.equal(r.code, 0, r.stderr);
 	for (const name of names) assert.ok(r.stdout.includes(name), name);
 	assert.match(r.stdout, /결과: 보드에 없는 쪽 0개 · 남은 이름 4000개/);
+});
+
+test('specs-check는 지금 있는 스펙을 모두 읽어 맞춰 보고, 없는 시안은 그 이름을 댄다', async () => {
+	const [all, unknown] = await Promise.all([script('scripts/specs-check.mjs', []), script('scripts/specs-check.mjs', ['nowhere'])]);
+	assert.equal(all.code, 0, all.stdout + all.stderr);
+	assert.match(all.stdout, /^ok \([1-9]\d* file\(s\)\)$/m);
+	assert.equal(unknown.code, 1);
+	assert.match(unknown.stdout, /nowhere/);
 });

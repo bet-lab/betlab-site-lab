@@ -8,12 +8,8 @@
 // the repository, as a regular expression in SPECS_CHECK_PRIVATE.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { terms } from '../src/lib/specs-draft/terms.ts';
-import { proposedTerms } from '../src/lib/specs-draft/terms-proposed.ts';
-import { refLength } from '../src/lib/board/lengths.ts';
+import { loadTogether, root } from './board/lib.mjs';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = join(root, 'src/lib/specs-draft/studies');
 const only = process.argv.slice(2);
 
@@ -25,6 +21,12 @@ if (unknown.length) {
 	process.exit(1);
 }
 
+const [{ terms }, { proposedTerms }, { refLength }, ...catalog] = await loadTogether(
+	'src/lib/specs-draft/terms.ts',
+	'src/lib/specs-draft/terms-proposed.ts',
+	'src/lib/board/lengths.ts',
+	...readdirSync(join(root, 'src/lib/board/catalog')).filter((f) => f.endsWith('.ts')).map((f) => `src/lib/board/catalog/${f}`)
+);
 const known = new Map([...terms, ...proposedTerms].map((t) => [t.id, 'glossary']));
 for (const { file, data } of all)
 	for (const t of data.proposedTerms ?? []) {
@@ -33,10 +35,8 @@ for (const { file, data } of all)
 	}
 
 // Board elements: study → set of n, from the catalog's data (each file exports `elements`).
-const catDir = join(root, 'src/lib/board/catalog');
 const elements = new Map();
-for (const f of readdirSync(catDir).filter((f) => f.endsWith('.ts'))) {
-	const mod = await import(pathToFileURL(join(catDir, f)).href);
+for (const mod of catalog) {
 	for (const e of mod.elements ?? []) {
 		if (!elements.has(e.study)) elements.set(e.study, new Set());
 		elements.get(e.study).add(e.n);
