@@ -5,11 +5,12 @@
 // room is a sum of these pictures.
 //
 // The files hold light as v^(1/2.4) and use as √v, so that the dark parts keep their steps; `TOP` and `MOST` are what their
-// white stands for. `way` holds how far along its wire or pipe a place is, m, for what runs through them to come to it.
+// white stands for. `way` holds how far along its wire or pipe a place is, m, for what runs through them to come to it; a place
+// that is only lit by them, how far along they are on the whole where its light comes from, the nearer the more.
 import { ownMedia, type FrameId, type View } from '../scenes.js';
 
 const TOP = { day: 3, dusk: 3, lamp: 4.5, small: 6 };
-const MOST = { u0: [1.4, 1.3, 1.0, 0.6], u1: [0.6, 0.25, 0.16] };
+const MOST = { u0: [1.4, 1.3, 1.0, 0.6], u1: [0.6, 0.25, 0.16], back: 0.6 };
 
 /** What there is of each light at a moment, and of each use. */
 export type Moment = {
@@ -83,37 +84,39 @@ precision highp float; in vec2 p; out vec4 o; uniform sampler2D from; void main(
 
 const floats = (v: readonly number[]) => v.map((x) => x.toFixed(2)).join(', ');
 /** The use at a place: `now`; and `ever`, with nothing of it gone out into the room yet. (`face`: how a thing takes the light,
- *  by which one makes out what it is where all glow alike.) */
+ *  by which one makes out what it is where all glow alike.) What comes together at a place is added so that it tells on what is
+ *  dark, and hardly on what glows itself: a thing is as bright as it is useful, whatever stands beside it. */
 const USE = `
-uniform sampler2D u0; uniform sampler2D u1; uniform sampler2D way; uniform sampler2D lamp; uniform sampler2D small;
+uniform sampler2D u0; uniform sampler2D u1; uniform sampler2D back; uniform sampler2D way; uniform sampler2D lamp; uniform sampler2D small;
 uniform vec4 lead; uniform vec4 hot; uniform vec4 left_; uniform vec4 floor_;   // run, pump, the lane it begins by, the water's way back
 uniform vec4 rest_;     // the lamp's light, the warm things, the room's own, t
 uniform vec3 stand;     // where the hot things stand apart
 uniform vec4 plane;     // focal, cx, hy, height over width
 uniform vec2 size;
 vec3 light(vec3 v, float top){ return pow(v, vec3(2.4)) * top; }
-// how far along its wire or pipe a place is: between the picture's px, of those alone that are of the same kind as the nearest
-// (electricity in the house or outside, water on its way down or back, which it holds one above the other)
-vec3 along(vec2 p){
- ivec2 n = textureSize(way, 0); vec2 q = p * vec2(n) - .5, f = fract(q); ivec2 i = ivec2(floor(q)), o = ivec2(0), e = n - 1;
- vec3 a = texelFetch(way, clamp(i, o, e), 0).rgb, b = texelFetch(way, clamp(i + ivec2(1, 0), o, e), 0).rgb, c = texelFetch(way, clamp(i + ivec2(0, 1), o, e), 0).rgb, d = texelFetch(way, clamp(i + 1, o, e), 0).rgb;
- vec3 kind = step(.775, f.y < .5 ? (f.x < .5 ? a : b) : (f.x < .5 ? c : d)); vec4 k = vec4((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y);
- vec3 wa = k.x * (1. - abs(step(.775, a) - kind)), wb = k.y * (1. - abs(step(.775, b) - kind)), wc = k.z * (1. - abs(step(.775, c) - kind)), wd = k.w * (1. - abs(step(.775, d) - kind));
- return (a * wa + b * wb + c * wc + d * wd) / (wa + wb + wc + wd);
+// How far along its wire or pipe a place is, m. The picture holds two, one above the other: electricity in the house, gas, water
+// on its way down; and electricity outside, whether the place is there, and water on its way back.
+void ways(vec2 p, out vec3 a, out vec3 b){
+ float one = .5 / float(textureSize(way, 0).y), y = clamp(p.y * .5, one, .5 - one);
+ a = texture(way, vec2(p.x, y)).rgb * vec3(6., 4., 4.5); b = texture(way, vec2(p.x, y + .5)).rgb * vec3(2.5, 1., 3.);
 }
-// what runs is there up to \`d\` m behind its front, a little brighter at its head; and stirs a little as it goes
-float runs(float d, float s){ return smoothstep(0., s, d) * (1. + .35 * exp(-max(d - s, 0.) * 4.)); }
+// What runs is there up to \`d\` m behind its front, which is so long, \`s\`, and a little brighter at its head. Where there is
+// little of its light (\`a\`, of \`full\` on the pipe itself) it comes from more of the pipe, and so more slowly.
+float runs(float d, float s, float a, float full){
+ float on = smoothstep(.1 * full, .5 * full, a), l = mix(.8, s, on);
+ return smoothstep(-.5 * l, .5 * l, d - .5 * s) * (1. + .35 * on * exp(-max(d - s, 0.) * 4.));
+}
 float stir(float at, float each, float pace, float much){ return 1. + much * sin(6.2832 * (at / each - rest_.w * pace)); }
 void useful(vec2 p, vec3 by, float room, float face, out float now, out float ever){
- vec4 a = texture(u0, p), b = texture(u1, p); vec3 w = along(p);
+ vec4 a = texture(u0, p), b = texture(u1, p); vec3 w, v; ways(p, w, v); float c = texture(back, p).r; c *= c * ${MOST.back.toFixed(2)};
  a = a * a * vec4(${floats(MOST.u0)}); b.rgb = b.rgb * b.rgb * vec3(${floats(MOST.u1)});
- float yard = step(.775, w.r), e = mix(w.r * 8., (w.r - .8) * 12.5, yard), g = w.g * 4., back = step(.775, w.b), q = mix(w.b * 6., (w.b - .8) * 15., back);
- float lines = a.x * runs(mix(lead.x, lead.y, yard) - e, .18) * stir(e, .9, .8, .05) * mix(left_.x, 1., yard) + a.y * runs(lead.z - g, .14) * stir(g, .7, .45, .05) * left_.x;
- float full = a.x * step(e, lead.x) * (1. - yard) + a.y * step(g, lead.z);
+ float wires = mix(runs(lead.x - w.r, .18, a.x, 1.) * stir(w.r, .9, .8, .05) * left_.x, runs(lead.y - v.r, .18, a.x, 1.) * stir(v.r, .9, .8, .05), v.g);
+ float gas = runs(lead.z - w.g, .14, a.y, 1.) * stir(w.g, .7, .45, .05) * left_.x;
+ float full = a.x * step(w.r, lead.x) * (1. - v.g) + a.y * step(w.g, lead.z);
  vec3 s = smoothstep(stand - .02, stand + .02, vec3(p.x)); float fire = a.z * mix(mix(mix(hot.x, hot.y, s.x), hot.z, s.y), hot.w, s.z);
  float lit = .962 * (1. - exp(-.34 * dot(by, vec3(.25, .6, .15)))) * room * rest_.x;
  // the warm water: down to the floor, and back
- float pipe = a.w * runs(mix(lead.w, floor_.w, back) - q, .12) * stir(q, .5, .55, .08);
+ float pipe = a.w * runs(lead.w - w.b, .12, a.w, .3) * stir(w.b, .5, .55, .08) + c * runs(floor_.w - v.b, .12, c, .3) * stir(v.b, .5, .55, .08);
  // and its way through it, along the lanes: from the window's side, or from the pipes under the boiler to both sides
  float y = min(plane.x * 1.62 / max(p.y * size.y - plane.z, 1.), 4.3), x = (p.x * size.x - plane.y) * y / plane.x, lane = (2.9 - x) / .2;
  float n = floor(lane + .5); n = mix(abs(n - floor_.z), n, floor_.y); lane = mix(abs(lane - floor_.z), lane, floor_.y);
@@ -122,7 +125,8 @@ void useful(vec2 p, vec3 by, float room, float face, out float now, out float ev
  // (what the loops light up round them comes with the water too, but shows no lane's edge)
  float under = b.g * mix(after, (wet + .55 * head) * stir(at, 1.6, .5, .07), smoothstep(.02, .06, b.g)) + b.b * after;
  float own = rest_.z * room * face * (.72 + .28 * b.a);
- now = lines + (fire + lit) * left_.y + b.r * rest_.y * left_.z + pipe * left_.z + under * left_.w + own;
+ vec4 full_ = vec4(a.x * wires, a.y * gas, (fire + lit) * left_.y, b.r * rest_.y * left_.z); vec3 low = vec3(pipe * left_.z, under * left_.w, own);
+ now = sqrt(dot(full_, full_) + dot(low, low));
  ever = full + fire + lit + b.r * rest_.y + pipe + under;
 }`;
 
@@ -191,7 +195,9 @@ void main(){
  vec3 warm = vec3(0.);
  if (red > 0.) {
   out_ *= 1. - .985 * red * room;
-  float h, ever; useful(p, by, room, .62 + .62 * sqrt(min(1., dot(bright, vec3(.25, .6, .15)))), h, ever); vec2 g = texture(glow, p).rg; h += (g.x * g.x + g.y * g.y * mix(.25, 1., room)) * 1.5; h = mix(h, max(h, .475), min(1., puff * 1.7) * more.w);
+  float h, ever; useful(p, by, room, .42 + .95 * sqrt(min(1., dot(bright, vec3(.25, .6, .15)))), h, ever); vec2 g = texture(glow, p).rg;
+  float round_ = (g.x * g.x + g.y * g.y * mix(.25, 1., room)) * 1.5 * (1. - smoothstep(.5, 1., h)); h = sqrt(h * h + round_ * round_);
+  h = mix(h, max(h, .58), (1. - exp(-6. * puff)) * more.w);
   warm = texture(ramp, vec2((pow(clamp(h, 0., 1.3), .62) / 1.05) * ${(255 / 256).toFixed(6)} + ${(0.5 / 256).toFixed(6)}, .5)).rgb * red;
  }
  o = vec4(1. - (1. - warm) * (1. - tone(out_)), 1.);
@@ -200,14 +206,14 @@ void main(){
 
 const LIGHTS = ['day', 'dusk', 'lamp'] as const;
 /** the gray files, four to a picture */
-const FOURS = { small: ['flame', 'boiler', 'toaster', 'room'], u0: ['elec', 'gas', 'hot', 'loop'], u1: ['things', 'pipe', 'warm', 'ao'] } as const;
-const FILES = [...LIGHTS, ...FOURS.small, 'fan', ...FOURS.u0, ...FOURS.u1, 'way'] as const;
+const FOURS = { small: ['flame', 'boiler', 'toaster', 'room'], u0: ['elec', 'gas', 'hot', 'down'], u1: ['things', 'pipe', 'warm', 'ao'] } as const;
+const FILES = [...LIGHTS, ...FOURS.small, 'fan', ...FOURS.u0, ...FOURS.u1, 'back', 'way'] as const;
 type File = (typeof FILES)[number];
 /** The widths they come in, for a smaller box and a larger one: the light's, and the use's, which is looked at from nearer.
  *  And the way's. */
 const SIZES = { L: { small: [1200, 1600], big: [2336, 3000], way: 750 }, V: { small: [1080, 1440], big: [1817, 2270], way: 600 } } as const;
 type Size = 'small' | 'big';
-const byUse = (name: File) => (FOURS.u0 as readonly string[]).includes(name) || (FOURS.u1 as readonly string[]).includes(name);
+const byUse = (name: File) => name === 'back' || (FOURS.u0 as readonly string[]).includes(name) || (FOURS.u1 as readonly string[]).includes(name);
 
 export type Room = {
 	/** ask for the files this box needs; the larger ones if it grows */
@@ -216,6 +222,8 @@ export type Room = {
 	ready(): boolean;
 	lost(): boolean;
 	gone(): boolean;
+	/** the kettle's steam is in, too: the room does not wait for it */
+	steams(): boolean;
 	/** the room at a moment over the whole of a canvas; nothing, if there is no drawing it now */
 	draw(to: CanvasRenderingContext2D, view: View, m: Moment): boolean;
 	drop(): void;
@@ -307,6 +315,11 @@ const makeBoard = (frame: FrameId) => {
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 		return x;
 	};
+	/** (thin bright lines, seen from far and from near: they would glitter without the smaller pictures of them) */
+	const finer = () => {
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+		gl.generateMipmap(gl.TEXTURE_2D);
+	};
 	const into = gl.createFramebuffer();
 	const target = (x: WebGLTexture, w: number, h: number) => {
 		gl.bindFramebuffer(gl.FRAMEBUFFER, into);
@@ -377,12 +390,13 @@ const makeBoard = (frame: FrameId) => {
 	const glow = (p: Pack, m: Moment) => {
 		target(first, gw, gh);
 		whole(from);
-		reads(from, { u0: p.u0, u1: p.u1, way: p.way, lamp: p.lamp, small: p.small });
+		reads(from, { u0: p.u0, u1: p.u1, back: p.back, way: p.way, lamp: p.lamp, small: p.small });
 		uses(from, m);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		whole(blur);
 		let last = first;
-		for (const { w, h, sigma, half, to } of steps) {
+		// (the widest is seen only where something has gone out that far)
+		for (const { w, h, sigma, half, to } of m.out[3] > 0 ? steps : steps.slice(0, 3)) {
 			gl.uniform1f(blur.at('s'), sigma);
 			for (const [x, y, across] of [
 				[last, half, true],
@@ -408,6 +422,11 @@ const makeBoard = (frame: FrameId) => {
 		sound() {
 			for (const it of [fill, from, blur, gather, mix]) it.sound();
 		},
+		/** throws where the GPU could not hold or draw what it was given: it says so only when it is asked */
+		held() {
+			const wrong = gl.getError();
+			if (wrong && !gl.isContextLost()) throw new Error(`the GPU: ${wrong}`);
+		},
 		unload(p?: Pack) {
 			for (const x of Object.values(p ?? {})) gl.deleteTexture(x);
 		},
@@ -416,7 +435,10 @@ const makeBoard = (frame: FrameId) => {
 			const four = Object.entries(FOURS).find(([, names]) => (names as readonly string[]).includes(name));
 			if (!four) {
 				p[name] = texture();
-				gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im);
+				if (name === 'back') {
+					gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, im);
+					finer();
+				} else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im);
 				return;
 			}
 			const [to, names] = four;
@@ -431,11 +453,9 @@ const makeBoard = (frame: FrameId) => {
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 			gl.colorMask(true, true, true, true);
 			gl.deleteTexture(x);
-			// (thin bright lines, seen from far and from near: they would glitter without the smaller pictures of them)
 			if (k === 3 && to !== 'small') {
 				gl.bindTexture(gl.TEXTURE_2D, p[to]);
-				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-				gl.generateMipmap(gl.TEXTURE_2D);
+				finer();
 			}
 		},
 		steam(im: Picture) {
@@ -454,7 +474,7 @@ const makeBoard = (frame: FrameId) => {
 			gl.useProgram(mix.p);
 			const u = mix.at;
 			gl.uniform4f(u('lay'), view.ox / view.W, view.oy / view.H, view.W / view.dw, view.H / view.dh);
-			reads(mix, { day: p.day, dusk: p.dusk, lamp: p.lamp, small: p.small, fan: p.fan, u0: p.u0, u1: p.u1, way: p.way, glow: sum, steam, ramp });
+			reads(mix, { day: p.day, dusk: p.dusk, lamp: p.lamp, small: p.small, fan: p.fan, u0: p.u0, u1: p.u1, back: p.back, way: p.way, glow: sum, steam, ramp });
 			uses(mix, m);
 			gl.uniform1f(u('red'), m.red);
 			gl.uniform4f(u('sky'), m.day, m.dusk, m.noon, m.snow);
@@ -487,6 +507,9 @@ export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | 
 	let stop: AbortController | undefined;
 	let box: { view: View; dpr: number } | undefined;
 	let steams = false;
+	let steamed = false;
+	/** the larger pictures could not be had: the smaller ones have to do */
+	let coarse = false;
 	const left = new AbortController();
 
 	let scrolled = performance.now();
@@ -498,7 +521,10 @@ export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | 
 		steams = true;
 		try {
 			const im = await bitmap(await bytes(file('-steam'), left.signal));
-			if (!over && !board?.taken()) board?.steam(im);
+			if (!over && board && !board.taken()) {
+				board.steam(im);
+				steamed = true;
+			}
 			if ('close' in im) im.close();
 		} catch {
 			// (the kettle boils without it)
@@ -547,6 +573,7 @@ export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | 
 					board.paint(p, box.view, Math.round(box.view.W * box.dpr), Math.round(box.view.H * box.dpr), m);
 					if (!(await turn())) return false;
 				}
+			board.held();
 			board.unload(have);
 			have = p;
 			return true;
@@ -556,22 +583,27 @@ export const makeRoom = (frame: FrameId, stem: string, tried: Moment[]): Room | 
 		} catch (e) {
 			board?.unload(p);
 			if (off()) return;
-			// (a room that has the smaller ones goes on with them)
-			failed = !have;
 			stop.abort();
 			console.warn(e);
+			// (a room that has the smaller ones goes on with them; one that has none yet asks for those)
+			if (have) return;
+			if (size === 'big') {
+				coarse = true;
+				void load('small');
+			} else failed = true;
 		}
 	};
 
 	return {
 		want(view, dpr) {
 			box = { view, dpr };
-			const need: Size = view.dw * dpr > (frame === 'V' ? 1250 : 1320) ? 'big' : 'small';
+			const need: Size = !coarse && view.dw * dpr > (frame === 'V' ? 1250 : 1320) ? 'big' : 'small';
 			if (!failed && (!asked || (need === 'big' && asked === 'small'))) void load(need);
 		},
 		ready: () => !!have,
 		lost: () => failed || !!board?.taken(),
 		gone: () => !!board?.taken(),
+		steams: () => steamed,
 		draw(to, view, m) {
 			if (!board || !have || board.taken()) return false;
 			const { width, height } = to.canvas;

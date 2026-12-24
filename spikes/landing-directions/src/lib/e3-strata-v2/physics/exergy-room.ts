@@ -7,9 +7,10 @@
 // all of the energy, and next to none of its use. At the end a heat pump outside starts to turn and warms the floor again.
 //
 // Useful is what could still be turned into work, seen from the 0 °C outside: all of electricity; 93% of gas; of heat
-// 1 − T₀ ln(T / T₁) / (T − T₁) where it is given off by something that cools, and 1 − T₀ / T where it is not; of light, as of
-// heat from the 3,000 K it is the colour of, 88%. A boiler (95%) leaves 7% of its gas's in a room at 20 °C, a heat pump that
-// brings in 3.5 times its electricity 24% of that. The red is one hue, and its strength goes by that share.
+// 1 − T₀ ln(T / T₁) / (T − T₁) where it is given off by something that cools, and 1 − T₀ / T where it is not; of light 88%, as
+// much as of what a body shines with at the 3,000 K it is the colour of (Petela). A boiler (95%) leaves 7% of its gas's in a
+// room at 20 °C, a heat pump that brings in 3.5 times its electricity 24% of that. The red is one hue, and its strength goes
+// by that share.
 //
 // The room is mixed for every moment from pictures of it (exergy-room-light.ts). The stage's own photograph is its first
 // moment: it stands until those are in, and where they cannot be had a picture of the use comes and goes over it.
@@ -49,8 +50,9 @@ const WAYS: Record<FrameId, Record<'lamp' | 'wire' | 'outside' | 'hob' | 'burner
 	L: { lamp: 3.68, wire: 3.88, outside: 2.19, hob: 1.91, burner: 2.87, floor: 3.04, back: 2.27 },
 	V: { lamp: 2.89, wire: 3, outside: 1.73, hob: 1.88, burner: 2.7, floor: 2.85, back: 2.26 }
 };
-/** how strongly the whole room glows, of 1 for electricity: it is at 20 °C from beginning to end */
-const AT_20 = 0.068;
+/** how strongly the whole room glows, of 1 for electricity: it is at 20 °C from beginning to end (a little more than its 7%,
+ *  so that one makes out what stands in it when that is all there is) */
+const AT_20 = 0.09;
 /** what is used goes out into the room, wider and thinner as it goes: how much of it is seen in each of the four glows
  *  (exergy-room-light.ts), the near one first, and how long it takes from one to the next. (So much that the picture as a
  *  whole only ever gets darker.) */
@@ -71,7 +73,7 @@ const momentAt = (w: number, frame: FrameId, { awake, air, fan, turns }: Live): 
 	const natural = 1 - red;
 	const flicker = 1 + 0.05 * Math.sin(air * 23) * Math.sin(air * 7.3) + 0.03 * Math.sin(air * 41);
 	const power = (way.wire + 0.5) * runs(w, 0.6, 1.04);
-	const gas = pump ? 0 : (way.burner + 0.3) * runs(w, 1.32, 1.66);
+	const gas = pump ? 0 : (way.burner + 0.5) * runs(w, 1.32, 1.68);
 	const globe = ease(power, way.lamp, way.lamp + 0.35);
 	const gone = Math.max(0, w - GONE.from) / GONE.each;
 	const much = 1 - ease(w, 3.07, 3.21);
@@ -89,8 +91,8 @@ const momentAt = (w: number, frame: FrameId, { awake, air, fan, turns }: Live): 
 			pump ? 0 : power,
 			(way.outside + 0.2) * runs(w, PUMP, PUMP + 0.1),
 			gas,
-			(way.floor + 0.2) * runs(w, 1.74, 2.1),
-			(way.back + 0.2) * runs(w, 2.4, 2.6)
+			(way.floor + 0.5) * runs(w, 1.74, 2.14),
+			(way.back + 0.5) * runs(w, 2.4, 2.62)
 		],
 		hot: [
 			ease(gas, way.burner, way.burner + 0.2) * flicker,
@@ -179,18 +181,24 @@ type Label = {
 	 *  (`over`); one that has none stands on the thing */
 	goes: 'left' | 'right' | 'up' | 'over' | 'on';
 	far?: Record<FrameId, number>;
-	/** how far to the side of the line's end its words stand, in the same px */
-	lean?: Record<FrameId, number>;
-	/** when it comes, and goes, in window heights of the story */
-	when: [number, number, number, number];
+	/** from when to when it is there, in window heights of the story */
+	when: [number, number];
 	/** where the photograph is drawn less wide than this, px, there is no room for it */
 	least?: number;
-	/** how far it may go along the thing, of the photograph's height, where the frame would cut its words */
+	/** how far it may go along the thing, of the photograph's height, where the frame would cut its words or others stand */
 	slides?: number;
+	/** its words end before this, in widths of the photograph: the line is shorter where it has to be */
+	until?: Record<FrameId, number>;
 	/** it stands in something round, of this radius in widths of the photograph, and is set no larger than that lets it */
 	round?: Record<FrameId, number>;
+	/** what it names has a picture of its own, for which the room does not wait: it does, the kettle's steam */
+	awaits?: true;
 };
-const OFF: [number, number] = [2.86, 2.93];
+/** the ladder's go here */
+const OFF = 2.86;
+/** A label comes and goes in its own time, s, once the story has come to its place: none stands half-written where a reader
+ *  stops. */
+const [COMES, GOES] = [0.3, 0.25];
 const LABELS: Label[] = [
 	{
 		says: { en: 'Usefulness of electricity', ko: '전기의 쓸모' },
@@ -200,16 +208,16 @@ const LABELS: Label[] = [
 		goes: 'left',
 		far: { L: 30, V: 36 },
 		slides: 0.2,
-		when: [0.8, 0.9, ...OFF]
+		when: [0.8, OFF]
 	},
-	{ says: { en: 'Light', ko: '빛' }, figure: '88%', at: { L: [0.751, 0.307], V: [0.778, 0.263] }, goes: 'on', when: [0.98, 1.06, ...OFF], round: { L: 0.0418, V: 0.0637 } },
+	{ says: { en: 'Light', ko: '빛' }, figure: '88%', at: { L: [0.751, 0.307], V: [0.778, 0.263] }, goes: 'on', when: [0.98, OFF], round: { L: 0.0418, V: 0.0637 } },
 	{
 		says: { en: 'Hot wire', ko: '달군 열선' },
 		figure: '72%',
-		at: { L: [0.539, 0.452], V: [0.586, 0.4] },
+		at: { L: [0.539, 0.4667], V: [0.586, 0.4124] },
 		goes: 'over',
-		far: { L: 34, V: 62 },
-		when: [1.02, 1.1, ...OFF]
+		far: { L: 45, V: 78 },
+		when: [1.02, OFF]
 	},
 	{
 		says: { en: 'Gas', ko: '가스' },
@@ -217,35 +225,37 @@ const LABELS: Label[] = [
 		at: { L: [0.25, 0.185], V: [0.268, 0.195] },
 		goes: 'right',
 		far: { L: 30, V: 36 },
-		slides: 0.12,
-		when: [1.44, 1.52, ...OFF],
+		slides: 0.18,
+		when: [1.44, OFF],
 		least: 350
 	},
 	{
 		says: { en: 'Flame', ko: '불꽃' },
 		figure: '66%',
-		at: { L: [0.139, 0.297], V: [0.135, 0.259] },
+		at: { L: [0.1328, 0.302], V: [0.1278, 0.265] },
 		goes: 'right',
 		far: { L: 30, V: 36 },
-		when: [1.62, 1.7, ...OFF],
-		least: 560
+		until: { L: 0.243, V: 0.26 },
+		when: [1.62, OFF],
+		least: 572
 	},
 	{
 		says: { en: 'Steam', ko: '수증기' },
 		figure: '27%',
-		at: { L: [0.334, 0.392], V: [0.394, 0.345] },
+		at: { L: [0.3286, 0.396], V: [0.3869, 0.349] },
 		goes: 'right',
 		far: { L: 30, V: 30 },
-		when: [1.9, 1.98, ...OFF],
-		least: 560
+		when: [1.9, OFF],
+		least: 560,
+		awaits: true
 	},
 	{
 		says: { en: 'Boiling water', ko: '끓는 물' },
 		figure: '15%',
-		at: { L: [0.305, 0.482], V: [0.352, 0.427] },
+		at: { L: [0.2985, 0.482], V: [0.344, 0.427] },
 		goes: 'right',
-		far: { L: 60, V: 60 },
-		when: [1.82, 1.9, ...OFF],
+		far: { L: 66, V: 68 },
+		when: [1.82, OFF],
 		least: 560
 	},
 	{
@@ -254,28 +264,27 @@ const LABELS: Label[] = [
 		at: { L: [0.161, 0.6065], V: [0.167, 0.538] },
 		goes: 'right',
 		far: { L: 46, V: 46 },
-		when: [1.99, 2.07, ...OFF],
-		least: 300
+		when: [1.99, OFF],
+		least: 320
 	},
 	{
 		says: { en: 'Warm floor', ko: '따뜻한 바닥' },
 		figure: '10%',
-		at: { L: [0.3, 0.838], V: [0.31, 0.78] },
+		at: { L: [0.3198, 0.834], V: [0.2988, 0.784] },
 		goes: 'up',
 		far: { L: 34, V: 44 },
-		when: [2.46, 2.55, ...OFF]
+		when: [2.46, OFF]
 	},
-	{ says: { en: 'Room', ko: '방' }, figure: '7%', at: { L: [0.42, 0.17], V: [0.46, 0.14] }, goes: 'on', when: [3.1, 3.18, 3.46, 3.52] },
-	{ says: { en: 'Outside', ko: '바깥' }, figure: '0%', at: { L: [0.7025, 0.168], V: [0.862, 0.155] }, goes: 'on', when: [3.15, 3.23, 3.46, 3.52] },
+	{ says: { en: 'Room', ko: '방' }, figure: '7%', at: { L: [0.42, 0.17], V: [0.46, 0.14] }, goes: 'on', when: [3.1, PUMP] },
+	{ says: { en: 'Outside', ko: '바깥' }, figure: '0%', at: { L: [0.7025, 0.168], V: [0.862, 0.155] }, goes: 'on', when: [3.15, PUMP] },
 	{
 		says: { en: 'Kept by a heat pump', ko: '히트펌프가 남기는 쓸모' },
 		short: { en: ['Kept by a', 'heat pump'], ko: ['히트펌프가', '남기는 쓸모'], always: true },
 		figure: '24%',
-		at: { L: [0.7985, 0.418], V: [0.858, 0.367] },
-		goes: 'over',
-		far: { L: 122, V: 196 },
-		lean: { L: -7, V: -13 },
-		when: [3.66, 3.74, 9, 9]
+		at: { L: [0.698, 0.4073], V: [0.725, 0.359] },
+		goes: 'left',
+		far: { L: 82, V: 76 },
+		when: [3.66, Infinity]
 	},
 	{
 		says: { en: 'Kept by a boiler', ko: '보일러가 남기는 쓸모' },
@@ -285,7 +294,7 @@ const LABELS: Label[] = [
 		goes: 'right',
 		far: { L: 16, V: 130 },
 		slides: 0.16,
-		when: [3.77, 3.85, 9, 9]
+		when: [3.77, Infinity]
 	}
 ];
 /** the moment that stands where less motion is asked for (`-still`): all that has become of the two, each at its place */
@@ -299,8 +308,8 @@ const PALE = '246, 241, 234';
 const CAP = 0.72;
 const EDGE = 12;
 
-/** a label's words as they are set, and how wide they are */
-type Set = { it: Label; lines: string[]; wide: number; figure: number };
+/** a label's words as they are set, how wide they are, and how far down along its thing it stands, of the photograph's height */
+type Set = { it: Label; lines: string[]; wide: number; figure: number; down: number };
 
 /** The photograph a canvas was last seen with. On a turned screen it stands in the new box until that one's own has come; then
  *  it stays so many s more (a photograph that is only just in may not be on the screen yet), and is gone in so many. In a box
@@ -350,10 +359,31 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			ctx.font = font;
 			return ctx.measureText(s).width;
 		};
-		return LABELS.map((it) => {
+		const all: Set[] = LABELS.map((it) => {
 			const lines = it.short && (v.W < 700 || it.short.always) ? it.short[lang] : [it.says[lang]];
-			return { it, lines, wide: Math.max(...lines.map((s) => long(NAME(small), s))), figure: long(FIGURE(big), it.figure) };
+			return { it, lines, wide: Math.max(...lines.map((s) => long(NAME(small), s))), figure: long(FIGURE(big), it.figure), down: 0 };
 		});
+		// Where another has its place, one on a pipe stands lower on it. This is settled once for a box, as they stand together
+		// with the whole room in it, so that none goes along its pipe while the story is told.
+		const there = all.filter((s) => (s.it.least ?? 0) <= v.dw && inside(place(s, v), v) > 0);
+		const settled = there.filter(({ it }) => !it.slides);
+		for (const s of there) {
+			const { slides, when } = s.it;
+			if (!slides) continue;
+			const others = settled.filter((o) => o.it.when[0] < when[1] && when[0] < o.it.when[1]).map((o) => place(o, v));
+			const free = (down: number) => {
+				const p = place({ ...s, down }, v);
+				// (side by side they are read as one line, unless they are well apart)
+				return inside(p, v) >= 1 && others.every((o) => Math.max(p.left - o.right, o.left - p.right) >= 16 || Math.max(p.top - o.base, o.top - p.base) >= 6);
+			};
+			for (let down = 0; down <= slides; down += 0.004)
+				if (free(down)) {
+					s.down = down;
+					break;
+				}
+			settled.push(s);
+		}
+		return all;
 	};
 	/** where a label's words begin, and how high the figure stands and the names' first line begins, in a view */
 	const place = (s: Set, v: View) => {
@@ -361,30 +391,37 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		const k = it.round ? Math.min(1, (1.45 * it.round[frame] * v.dw) / s.figure) : 1;
 		const { small, big, over, line } = sizes(v, k);
 		const { goes } = it;
-		const [x, y0] = px(v, it.at[frame]);
-		let y = y0;
+		const [ax, ay] = it.at[frame];
+		let [x, y] = px(v, [ax, ay + s.down]);
 		let far = ((it.far?.[frame] ?? 0) * v.dw) / 1000;
 		const wide = Math.max(s.wide, s.figure) * k;
 		/** from the figure's foot to the top of the first line */
 		const high = over + small * CAP + (lines.length - 1) * line;
 		const gap = 8;
-		// where the frame would cut the words, the line is shorter, or they stand beside its end; one on a pipe goes along it
-		if (goes === 'right') far = Math.max(Math.min(far, 10), Math.min(far, v.W - EDGE - wide - gap - x));
+		// where the frame would cut the words, or something stands in their way, the line is shorter, or they stand beside its end;
+		// one on a pipe goes along it
+		if (goes === 'right') far = Math.max(Math.min(far, 10), Math.min(far, v.W - EDGE - wide - gap - x, v.ox + (it.until?.[frame] ?? 9) * v.dw - wide - gap - x));
 		if (goes === 'left') far = Math.max(Math.min(far, 10), Math.min(far, x - gap - wide - EDGE));
 		if (goes === 'over') far = Math.max(Math.min(far, 10), Math.min(far, y - gap - high - 9));
 		const lies = (from: number, to: number, size: number, much: number) => clamp(from < 0 ? -from : to > size ? size - to : 0, -much, much);
 		const free = goes === 'on' && !it.round;
-		const lean = ((it.lean?.[frame] ?? 0) * v.dw) / 1000;
-		const aside = free || goes === 'over' ? lean + lies(x + lean - wide / 2 - EDGE, x + lean + wide / 2 + EDGE, v.W, free ? wide : wide / 2 + 10) : 0;
+		const aside = free || goes === 'over' ? lies(x - wide / 2 - EDGE, x + wide / 2 + EDGE, v.W, free ? wide : wide / 2 + 10) : 0;
 		const foot = goes === 'up' ? -far : goes === 'over' ? -far - gap : goes === 'on' ? high / 2 : (big * CAP) / 2;
-		y += lies(y + foot - high - 9, y + foot + 9, v.H, free ? 90 : (it.slides ?? 0) * v.dh);
+		y += lies(y + foot - high - 9, y + foot + 9, v.H, free ? 90 : ((it.slides ?? 0) - s.down) * v.dh);
 		const left = goes === 'left' ? x - far - gap - wide : goes === 'right' ? x + far + gap : goes === 'up' ? x + gap : x - wide / 2 + aside;
 		const base = y + foot;
-		return { x, y, far, wide, left, base, top: base - high, small, big, over, line };
+		return { x, y, far, wide, left, right: left + wide, base, top: base - high, small, big, over, line };
 	};
+	type Place = ReturnType<typeof place>;
+	/** how much of it is there, by the frame: none of one that would be cut by it, or whose thing is nearer to its side than this */
+	const inside = (p: Place, v: View, side = 3) =>
+		clamp(Math.min(p.left - EDGE, v.W - EDGE - p.right, p.top - 8, v.H - 8 - p.base, p.x - side, v.W - side - p.x, p.y - 3, v.H - 3 - p.y) / 8 + 1);
+	/** how far the words of two are from each other, px; less than none, where they lie over each other */
+	const apart = (p: Pick<Place, 'left' | 'right' | 'top' | 'base'>, o: Pick<Place, 'left' | 'right' | 'top' | 'base'>) =>
+		Math.max(p.left - o.right, o.left - p.right, p.top - o.base, o.top - p.base);
 
 	/** `much`: how much of each is there, 0–1; `v`, as the photograph is seen now */
-	const write = (v: View, much: (it: Label) => number) => {
+	const write = (v: View, much: (it: Label, i: number) => number) => {
 		if (!view) return;
 		words ??= set(view);
 		const k = scaleOf(canvas, v);
@@ -393,19 +430,17 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		ctx.setTransform(k, 0, 0, k, 0, 0);
 		ctx.textBaseline = 'alphabetic';
 		/** where there are words already: the last to come has its place first, and one that would lie over it is not there */
-		const taken: { left: number; right: number; top: number; base: number; much: number }[] = [];
+		const taken: { at: Place; much: number }[] = [];
 		for (const s of words.toReversed()) {
 			const { it, lines } = s;
-			const a = much(it);
+			const a = much(it, LABELS.indexOf(it));
 			if (a < 0.004) continue;
 			const p = place(s, v);
-			/** how much of it is seen of what there is */
-			let seen = it.least ? clamp((v.dw / it.least - 1) / 0.08) : 1;
-			for (const o of taken) seen *= 1 - o.much * clamp(Math.min(p.left + p.wide + 5 - o.left, o.right + 5 - p.left, p.base + 5 - o.top, o.base + 5 - p.top) / 6);
-			// (one that would be cut by the frame is not there, nor one of a thing that is out of it)
-			seen *= clamp(Math.min(p.left - EDGE, v.W - EDGE - p.left - p.wide, p.top - 8, v.H - 8 - p.base, p.x - side, v.W - side - p.x, p.y - 3, v.H - 3 - p.y) / 8 + 1);
-			if (seen < 0.004) continue;
-			taken.push({ left: p.left, right: p.left + p.wide, top: p.top, base: p.base, much: clamp(a * seen * 2) });
+			/** how much of it is seen of what there is: none lies over another */
+			let seen = inside(p, v, side);
+			for (const o of taken) seen *= 1 - o.much * clamp((5 - apart(p, o.at)) / 6);
+			if (seen < 0.05) continue;
+			taken.push({ at: p, much: clamp(a * seen * 2) });
 			const [dot, reach, say] = [clamp(a * 4) * seen, ease(a, 0.1, 0.6), ease(a, 0.4, 1) * seen];
 			const ink = (much: number) => `rgba(${PALE}, ${(0.98 * much).toFixed(3)})`;
 			ctx.shadowColor = `rgba(8, 2, 2, ${(0.85 * say).toFixed(3)})`;
@@ -428,7 +463,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			const right = it.goes === 'left';
 			const middle = it.goes === 'on' || it.goes === 'over';
 			ctx.textAlign = right ? 'right' : middle ? 'center' : 'left';
-			const x = right ? p.left + p.wide : middle ? p.left + p.wide / 2 : p.left;
+			const x = right ? p.right : middle ? p.left + p.wide / 2 : p.left;
 			ctx.font = NAME(p.small);
 			for (const [i, l] of lines.entries()) ctx.fillText(l, x, p.base - p.over - (lines.length - 1 - i) * p.line);
 			ctx.font = FIGURE(p.big);
@@ -438,7 +473,20 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		ctx.shadowBlur = 0;
 		ctx.textAlign = 'left';
 	};
-	const spoken = (w: number) => (it: Label) => ease(w, it.when[0], it.when[1]) * (1 - ease(w, it.when[2], it.when[3]));
+	/** which are there, `w` window heights into the story, with the photograph so wide, px */
+	const spoken = (w: number, wide: number) => (it: Label) => Number(w >= it.when[0] && w < it.when[1] && wide >= (it.least ?? 0));
+	/** how much of each there is now, and when that was last asked, s */
+	let said: number[] | undefined;
+	let saidAt = 0;
+	/** (all at once, where it has not been drawn for a while; and none stays while the day comes back) */
+	const say = (now: number, dt: number) => {
+		const has = (it: Label) => !it.awaits || plain() || !!light?.steams();
+		const wide = !view ? 0 : plain() ? view.dw : nearer(view, nearAt(at)).dw;
+		const to = LABELS.map((it) => (dawn || !has(it) ? 0 : spoken(at, wide)(it)));
+		said = said && now - saidAt < 0.3 ? said.map((a, i) => clamp(a + (to[i] ? dt / COMES : -dt / GOES))) : to;
+		saidAt = now;
+	};
+	const saying = (_: Label, i: number) => ease(said?.[i] ?? 0, 0, 1);
 
 	// ---- its pictures
 	const wipe = () => {
@@ -478,42 +526,45 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		return clamp((FAIR + FADES - (performance.now() - since) / 1000) / FADES);
 	};
 
+	/** what was drawn last where its picture has to do: that is not laid over the photograph again while nothing changes */
+	let drawn = '';
 	const draw = () => {
 		const v = view;
 		if (!v || !active()) return;
-		wipe();
 		const here = photo();
+		const all = whole();
+		const bad = !calm && plain();
+		const to = bad && since ? [at, here, all, left(), said].join() : '';
+		if (to && to === drawn) return;
+		drawn = to;
+		wipe();
 		if (here) keep();
 		if (!since) return stand(v, was, 1);
-		const bad = plain();
-		const all = whole();
 		if (!here && !all) stand(v, LAST.get(canvas), 1);
 		if (calm) {
 			// (what stands still is not drawn again by itself)
 			if (!here && !all) stage?.addEventListener('load', draw, { once: true });
 			if (!all) return;
 			plate(v, 1);
-			return write(v, spoken(STILL_AT));
+			return write(v, spoken(STILL_AT, v.dw));
 		}
-		if (bad) {
+		if (bad && all) {
 			plate(v, ease(at, 0.46, 0.72) * (1 - ease(at, 2.96, 3.16)));
-			write(v, (it) => (it.when[0] > 3 ? 0 : spoken(at)(it)));
+			write(v, (it, i) => (it.when[0] > 3 ? 0 : saying(it, i)));
 		} else if (all) {
 			const from = nearer(v, nearAt(at));
 			const m = momentAt(at, frame, live);
 			// (told by itself, it ends with the day coming back, over all that it has come to)
 			if (dawn) Object.assign(m, { red: 1 - dawn, day: dawn, noon: dawn, dusk: mix(m.dusk, 1, dawn), lamp: dawn, flame: dawn, boiler: dawn, toaster: dawn, steam: dawn * live.awake });
 			light?.draw(ctx, from, m);
-			write(from, (it) => spoken(at)(it) * clamp(1 - dawn * 3));
+			write(from, saying);
 		}
 		stand(v, was, left());
 	};
 	/** the room cannot be mixed here: its picture has to do */
 	const plain = () => asked && (!light || light.lost());
-	/** what the story is told with is in */
-	const there = (bad: boolean) => (bad ? !!use.img() : !!light?.ready());
-	/** the room itself can be drawn, over all of the photograph */
-	const whole = () => (calm ? !!use.img() : !plain() && !!light?.ready());
+	/** what the story is told with is in: the room itself, or its picture where that has to do */
+	const whole = () => (calm || plain() ? !!use.img() : !!light?.ready());
 	const shown = stagePhoto(canvas, frame, STEM, active, () => photo() && calm && draw());
 	/** the stage shows its photograph (not, while it fetches another file of it) */
 	const photo = () => {
@@ -540,6 +591,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 				() => {
 					if (!active()) return;
 					words = undefined;
+					drawn = '';
 					if (calm) draw();
 				},
 				() => {}
@@ -552,10 +604,12 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		speak(l) {
 			lang = l;
 			words = undefined;
+			drawn = '';
 			idle = false;
 		},
 		resize(v) {
 			view = v;
+			drawn = '';
 			words = set(v);
 			// (the highest of its words, seen from far)
 			room = Math.max(0, Math.min(Infinity, ...words.map((s) => place(s, v)).filter((p) => p.top > 8).map((p) => p.top - 3)));
@@ -565,9 +619,9 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		},
 		pace: PACE,
 		get waits() {
-			return !since || !there(plain());
+			return !since || !whole();
 		},
-		frame(_, dt, tell) {
+		frame(now, dt, tell) {
 			const v = view;
 			calm = false;
 			if (!v) return;
@@ -575,7 +629,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			const bad = plain();
 			if (bad) use.want(v, scaleOf(canvas, v));
 			const here = photo();
-			const all = since > 0 && there(bad);
+			const all = since > 0 && whole();
 			const goes = () => {
 				if (!since) return;
 				live = {
@@ -588,12 +642,14 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 				idle = false;
 				[at, dawn] = [tell * LONG, 0];
 				goes();
+				say(now, dt);
 				return draw();
 			}
 			if (eye.step(dt) !== 'on') {
 				[at, dawn, clock] = [0, 0, 0];
+				said = undefined;
 				if (!idle) draw();
-				idle = there(bad) && (here || !bad) && since > 0 && !left();
+				idle = all && (here || !bad) && !left();
 				return;
 			}
 			idle = false;
@@ -603,6 +659,7 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 				[at, dawn] = [Math.min(LONG, clock / PACE), ease(done, 0, DAWN)];
 			}
 			goes();
+			say(now, dt);
 			draw();
 		},
 		still() {
