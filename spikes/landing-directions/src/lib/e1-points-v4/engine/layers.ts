@@ -22,7 +22,7 @@ import { water } from './water.js';
 
 /** What one part of energy could do at best, from the top layer down (falls.ts has the few lines they come from):
  *  electricity, the gas of a flame as it cools from 1,900 °C, water at 70 °C, a radiator at 45 °C, a room at 21 °C */
-export const WORTH = [LEVEL.power, LEVEL.flame, LEVEL.water, LEVEL.radiator, LEVEL.room].map((x) => x / 100);
+export const WORTH = [100, LEVEL.flame, LEVEL.water, LEVEL.radiator, LEVEL.room].map((x) => x / 100);
 export const LAYERS = WORTH.length;
 
 // ── what was computed ─────────────────────────────────────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import type { Win } from './cloud.js';
 import { facade, facadeTall, type Lattice } from './windows.js';
 import type { Air } from './air.js';
 import { avenue, avenueTall, type Avenue } from './avenue.js';
+import { panes, zoneOf } from './city.js';
 import type { Earth } from './earth.js';
 import type { Mind } from './mind.js';
 import type { Skies } from './skies.js';
@@ -162,11 +163,13 @@ export const places: Place[] = [
 		id: 'ai',
 		plate: { file: 's2', aspect: 16 / 9, horizon: 0.685, rows: 540 },
 		fill: 12.4,
-		moment: 12,
+		moment: MIND === 'city' ? 4.6 : 12,
 		dim: [0, 0, 0],
 		skyline: MIND === 'skyline' ? true : undefined,
 		suns: MIND === 'suns' ? true : undefined,
 		city: MIND === 'city' ? true : undefined,
+		zone: MIND === 'city' ? (u, v) => zoneOf(u, v) : undefined,
+		windows: MIND === 'city' ? () => panes() : undefined,
 		face: 'v4/s1-face',
 		arrive: { ...still, focus: 6.6 },
 		// (the camera stays where the photograph was taken; the foot of its building stands on the water's edge of the skyline)

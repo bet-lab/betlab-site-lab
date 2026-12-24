@@ -17,6 +17,7 @@
 	import { getSite, media, onCarry, PHONE, still } from './context.js';
 	import Air from './Air.svelte';
 	import { say } from './copy.js';
+	import City from './City.svelte';
 	import Doors from './Doors.svelte';
 	import Falls from './Falls.svelte';
 	import Layers from './Layers.svelte';
@@ -47,7 +48,7 @@
 	/** what is written into the pictures of the places, and shown with them */
 	/** (`name`: where the lines of the place's name and its words stand) */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind, name?: Rect): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: placeOf('ai').suns ? Suns : Skyline, exergy: placeOf('exergy').layers ? Layers : placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: placeOf('ai').suns ? Suns : placeOf('ai').city ? City : Skyline, exergy: placeOf('exergy').layers ? Layers : placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 
@@ -735,7 +736,7 @@
 				{#each topics as topic (topic.id)}
 					{@const Telling = tellings[topic.id]}
 					<!-- (a branch of their own: the page is written ahead with the first telling of a place, and an address that asks for another must not take its marks for its own) -->
-					{#if Telling === Suns}<Suns bind:this={tellers[topic.id]} />{:else if Telling === Layers}<Layers bind:this={tellers[topic.id]} />{:else if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
+					{#if Telling === City}<City bind:this={tellers[topic.id]} />{:else if Telling === Suns}<Suns bind:this={tellers[topic.id]} />{:else if Telling === Layers}<Layers bind:this={tellers[topic.id]} />{:else if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
 				{/each}
 				<ol class="rail" aria-hidden="true">
 					{#each topics as topic (topic.id)}<li></li>{/each}
@@ -1351,8 +1352,10 @@
 		--tint: var(--ink);
 		margin-top: 0;
 	}
+	/* (it does not count here: its figures need no more room than they have) */
 	.p-place .tell strong {
 		color: var(--ink);
+		font-variant-numeric: normal;
 	}
 	@media (max-width: 760px) {
 		.p-place .wrap {

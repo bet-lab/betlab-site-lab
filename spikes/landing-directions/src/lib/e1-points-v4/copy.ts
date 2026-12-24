@@ -251,6 +251,34 @@ export const say = {
 			then: (n: number) => `첫날부터 머무는 시간의 ${n}%가 쾌적합니다`
 		}
 	},
+	/** the second place when it is the city that teaches itself: the line under its name, what its picture shows, how many days
+	 *  each building took to learn, and how few the last one needs */
+	city: {
+		en: {
+			line: 'What one building learns, it teaches the next',
+			scene: 'Buildings round a wet plaza at night. The light of all its evenings pours out of the windows on the left, a wide river of amber dots that crosses the plaza before the eye. It runs into a neural network and leaves it as fine, even threads, one for each window of the dark building in the middle, which lights up floor by floor. The first building took 180 days to learn its own ways, the second 151, the third 109. Then the lesson goes from roof to roof, faster and faster, until a whole city is lit. Taught by all the others, the last building learns in one day, and what the city has learned flows back over the sky to the first.',
+			learned: ['it learned alone', 'taught by one', 'taught by two'],
+			days: (n: number) => (n === 1 ? '1 day' : `${n} days`),
+			river: 'the days it has lived',
+			common: 'what they have in common',
+			took: ['to learn what took', 'the first building half a year'],
+			on: 'and none of them stops learning',
+			slider: 'Buildings that teach the next one',
+			by: (n: number) => (n === 0 ? 'with no teacher' : n === 1 ? 'taught by one building' : `taught by ${n} buildings`)
+		},
+		ko: {
+			line: '한 건물이 배운 것을 다음 건물에 가르칩니다',
+			scene: '비에 젖은 광장에 둘러선 밤의 건물들. 왼쪽 건물의 창에서 그동안 보낸 저녁의 빛이 쏟아져 나와 호박색 점의 넓은 강이 되어 눈앞 광장을 건너갑니다. 강은 신경망으로 들어가, 가운데 어두운 건물의 창마다 하나씩 닿는 고운 가닥으로 나옵니다. 그 건물이 아래층부터 차례로 켜집니다. 첫 건물이 제 쓰임새를 배우는 데 180일이 걸렸고, 둘째는 151일, 셋째는 109일입니다. 이어 배움이 지붕에서 지붕으로 점점 빠르게 번져 온 도시가 켜집니다. 온 도시가 가르친 마지막 건물은 하루 만에 배웁니다. 도시가 배운 것은 하늘을 건너 첫 건물로 돌아옵니다.',
+			learned: ['혼자 배울 때', '건물 한 채가 가르칠 때', '건물 두 채가 가르칠 때'],
+			days: (n: number) => (n === 1 ? '하루' : `${n}일`),
+			river: '건물이 보낸 나날',
+			common: '건물끼리 닮은 점',
+			took: ['만에 배웁니다.', '첫 건물은 반년이 걸렸습니다'],
+			on: '어느 건물도 배움을 멈추지 않습니다',
+			slider: '다음 건물을 가르치는 건물 수',
+			by: (n: number) => (n === 0 ? '가르치는 건물이 없을 때' : `건물 ${['', '한 ', '두 '][n] ?? n}채가 가르칠 때`)
+		}
+	},
 	/** what is written into the fourth place: the sun in the sky and the one in the ground, the month, and how much later it warms */
 	ground: {
 		en: {

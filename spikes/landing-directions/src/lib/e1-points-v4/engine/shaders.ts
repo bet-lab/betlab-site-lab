@@ -178,6 +178,9 @@ uniform vec3 uPartK;      // 1 these are the plain dots, -1 the finer ones, 0 th
 uniform vec4 uSeat;       // a round part of it keeps the finer grain whatever the rest does: its middle u, v, how far it reaches (0: none)
 uniform float uClose;     // the eye has gone up to a part of the place: what lies right before it goes dim (1: it is there)
 uniform vec2 uWet;        // the lit front of the place once more, upside down in the wet paving before it: y of the ground there · how strongly (0: these are the dots themselves)
+uniform float uPaned;     // 1: the lights of the place are lit window by window (city.ts), and the photograph's own are out
+uniform vec4 uPanes[16];  // how brightly each window burns
+uniform vec3 uTaught;     // storeys the light has climbed in the building in the middle, and in the one on the right · how brightly the one on the left gives
 uniform vec4 uHide;       // a building before the others hides them from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z (0: none)
 ${common}
 ${hushed}
@@ -249,6 +252,19 @@ void main() {
 	shine *= mix(1.0, glow * mix(uHearth.y, uHearth.x, smoothstep(-0.16, 0.16, aPos.y - uHearth.z)), smoothstep(0.12, 0.34, lum) * smoothstep(-0.02, 0.08, tint.r - tint.b));
 	float zone = aAux.y;
 	float dim = zone > 2.5 ? uZone.z : zone > 1.5 ? 1.0 - (1.0 - uZone.y) * (1.0 - uFade.w * max(smoothstep(uFade.x, uFade.y, aUvr.x), 1.0 - smoothstep(uFade.z, uFade.z + 0.13, aUvr.y))) : zone > 0.5 ? uZone.x : 0.0;
+	if (uPaned > 0.0) {
+		float storey = (aPos.y + 0.1) / 0.26;
+		if (aAux.x >= 0.0) {
+			int w = int(aAux.x + 0.5);
+			shine = mix(shine, mix(0.045, 1.0, min(1.0, uPanes[w >> 2][w & 3])) * max(1.0, uPanes[w >> 2][w & 3]), uPaned);
+		} else if (zone > 2.5 && aPos.y > -0.12 && lum > 0.28) {
+			// (the windows of the one on the right stand aslant: each is known by its storey and by how far off it is)
+			float r = hash(vec2(floor(aPos.z * 3.2) * 1.7, floor(storey) * 3.1));
+			shine *= mix(1.0, 0.05 + smoothstep(0.0, 0.7, uTaught.y - floor(storey) - 0.8 * r), smoothstep(0.7 * r, 0.7 * r + 0.3, uPaned));
+		} else if (zone > 0.5 && zone < 1.5) shine *= mix(1.0, uTaught.z, uPaned * smoothstep(0.2, 0.5, lum));
+		// its walls stand in the light of its own windows
+		if (zone > 1.5) dim = max(dim, uPaned * (aPos.y < -0.12 ? 0.5 * (1.0 - smoothstep(0.0, 6.0, zone > 2.5 ? uTaught.y * 1.5 : uTaught.x)) : 0.72 * (1.0 - smoothstep(-0.6, 0.8, (zone > 2.5 ? uTaught.y : uTaught.x) - storey))));
+	}
 	if (uLeave.y > 0.0) dim = max(dim, 1.0 - smoothstep(0.0, 0.4, (aUvr.x - uLeave.x) / uLeave.y + 0.5 - 0.6 * fract(aUvr.z * 5.3 + 0.11)));
 	float rim = smoothstep(0.0, 0.07, aUvr.y) * smoothstep(0.0, 0.07, uFoot - aUvr.y) * smoothstep(0.0, 0.05, aUvr.x) * smoothstep(0.0, 0.05, 1.0 - aUvr.x);
 	rim = mix(1.0, rim, uEdge);
