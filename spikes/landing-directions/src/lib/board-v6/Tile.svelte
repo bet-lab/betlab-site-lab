@@ -27,6 +27,8 @@
 		mini?: boolean;
 		/** A click opens the element large (시안 tab) instead of selecting it (요소 tab): shown on hover. */
 		opens?: boolean;
+		/** Its number is put on it by what holds it, as something to press. */
+		numbered?: boolean;
 		onpick: (id: string, e: MouseEvent) => void;
 		onopen?: (id: string) => void;
 	};
@@ -40,6 +42,7 @@
 		active = false,
 		mini = false,
 		opens = false,
+		numbered = true,
 		onpick,
 		onopen
 	}: Props = $props();
@@ -136,11 +139,13 @@
 			<span class="grid size-5 place-items-center rounded-sm bg-foreground text-background"><ThumbsDown class="size-3" /></span>
 		{/if}
 	</span>
-	<span
-		aria-hidden="true"
-		class="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1 text-xs leading-4 font-medium whitespace-nowrap text-white tabular-nums"
-		data-number>{el.handle}</span
-	>
+	{#if numbered}
+		<span
+			aria-hidden="true"
+			class="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1 text-xs leading-4 font-medium whitespace-nowrap text-white tabular-nums"
+			data-number>{el.handle}</span
+		>
+	{/if}
 	{#if !mini}{@render noted('absolute right-1 bottom-1')}{/if}
 	{#if opens}
 		<span

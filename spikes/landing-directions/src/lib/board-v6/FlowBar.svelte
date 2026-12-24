@@ -17,9 +17,11 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { cn } from '#lib/utils.js';
 	import type { BoardEl } from '../board/studies.js';
 	import type { Flow } from './flow.js';
+	import type { Named } from './named.js';
 
 	type Props = {
 		flow: Flow;
@@ -37,12 +39,14 @@
 		onpin: () => void;
 		/** Off while the study is not on screen (loading, still images): no position to point at. */
 		canPin?: boolean;
+		/** This moment by name, to copy. */
+		moment: Named;
 		/** Absent: no button for it here. */
 		onbasket?: () => void;
 		/** What the stage shows (live, a still…), beside the position instead of over the study. */
 		status: string;
 	};
-	let { flow, pos, currentId, playing, speed, inBasket, status, onseek, onband, onplay, onrestart, onspeed, onpin, canPin = true, onbasket }: Props =
+	let { flow, pos, currentId, playing, speed, inBasket, status, onseek, onband, onplay, onrestart, onspeed, onpin, canPin = true, moment, onbasket }: Props =
 		$props();
 
 	const fmt = (x: number) => x.toFixed(2);
@@ -253,9 +257,10 @@
 			</div>
 		</div>
 
-		<span class="flex items-baseline gap-1.5 text-xs whitespace-nowrap text-muted-foreground [grid-area:pos] @max-[760px]:justify-self-start" data-bar-status>
+		<span class="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground [grid-area:pos] @max-[760px]:justify-self-start" data-bar-status>
 			<!-- A fixed width, so the row of cells does not shift when the status changes. -->
-			<span class="w-[4.5rem] text-right" aria-live="polite">{status}</span><span class="min-w-8 text-right tabular-nums" aria-hidden="true">{fmt(pos)}</span>
+			<span class="w-[4.5rem] text-right" aria-live="polite">{status}</span>
+			<span class="flex min-w-[4.25rem] justify-end">{#if canPin}<CopyLink look="chip" {...moment} short={fmt(pos)} data-moment />{:else}<span class="tabular-nums" aria-hidden="true">{fmt(pos)}</span>{/if}</span>
 		</span>
 
 		<div class="flex items-center gap-1 justify-self-end [grid-area:act]">

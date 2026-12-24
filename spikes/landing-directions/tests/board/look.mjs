@@ -31,11 +31,15 @@ const clipboard = (page, works = true) =>
 		});
 		if (!works) document.execCommand = () => false;
 	}, works);
-/** Pressed, it copies just this, says so where it is, and nowhere else. */
-async function copies(page, button, text) {
+/** What it copies, pressed. */
+async function copied(page, button) {
 	await page.evaluate(() => (window.copied = undefined));
 	await button.click();
-	assert.equal(await until('something is copied', () => page.evaluate(() => window.copied)), text);
+	return until('something is copied', () => page.evaluate(() => window.copied));
+}
+/** Pressed, it copies just this, says so where it is, and nowhere else. */
+async function copies(page, button, text) {
+	assert.equal(await copied(page, button), text);
 	await page.getByRole('status').filter({ hasText: /^복사했습니다$/ }).first().waitFor({ state: 'attached' });
 	assert.equal(await page.locator('[data-sonner-toast]').count(), 0);
 }
@@ -289,7 +293,7 @@ export function lookTests(engine) {
 		});
 
 		// --- A name and its address ---
-		it('복사: a number, a study and a term, each with the address that opens it', async ({ go, context, server }) => {
+		it('복사: a number, a study and a term, each with what it is and the address that opens it', async ({ go, context, server }) => {
 			const page = await context.newPage();
 			await clipboard(page);
 			await go('?v=library&sel=e1-points:2', page);
@@ -297,11 +301,65 @@ export function lookTests(engine) {
 			const chip = page.locator('[data-note-host] [data-handle]');
 			const name = (await chip.innerText()).trim();
 			assert.match(name, /^E1-\d+$/);
-			await copies(page, chip, `${name} — ${board}?v=library&sel=e1-points:2`);
+			const title = await page.locator('[data-note-host] h2').innerText();
+			await copies(page, chip, `${name} ${title} — ${board}?v=library&sel=e1-points:2`);
 			await go('?v=studies&s=e1-points-v2', page);
-			await copies(page, page.locator('[data-study-panel] [data-copy-link]').first(), `E1 v2 점이 하는 일 — ${board}?v=studies&s=e1-points-v2`);
+			await copies(page, page.getByRole('button', { name: /^E1 v2 .* 주소 복사$/ }), `E1 v2 점이 하는 일 — ${board}?v=studies&s=e1-points-v2`);
 			await go('?v=terms', page);
 			await copies(page, page.getByRole('button', { name: /^스크롤리텔링.* 주소 복사$/ }), `스크롤리텔링(Scrollytelling) — ${board}?v=terms&term=scrollytelling`);
+		});
+
+		it('복사: a scene wherever it is listed, by its number or its place, and the address opens the study at it', async ({ go, context, server }) => {
+			const page = await context.newPage();
+			await clipboard(page);
+			const board = server.base + BOARD;
+			await go('?v=studies&s=b3-cinematic-v9', page);
+			const panel = page.locator('[data-study-panel]');
+			// An element of its own, by its number.
+			const element = await copied(page, panel.getByRole('button', { name: 'B3v9-1 주소 복사' }));
+			assert.match(element, /^B3v9-1 \S/);
+			assert.equal(element.split(' — ').at(-1), `${board}?v=library&sel=b3-cinematic-v9:1`);
+			// Another scene, by how far down the page it is.
+			const row = panel.locator('[data-scenes] li').nth(2);
+			const title = await row.locator('[data-scene]').innerText();
+			await row.hover();
+			const scene = await copied(page, row.locator('[data-copy-link]'));
+			const place = /^B3v9@(\d+\.\d\d) /.exec(scene)?.[1];
+			assert.equal(scene, `B3v9@${place} ${title} — ${board}?v=studies&s=b3-cinematic-v9&at=${place}`);
+			// Both are the same on the 비교 tab.
+			await go('?v=compare&of=e1-points-v3,b3-cinematic-v9', page);
+			const beside = page.locator('[data-about="b3-cinematic-v9"] li');
+			for (const line of [element, scene]) {
+				const one = beside.filter({ hasText: line.slice(line.indexOf(' ') + 1, line.lastIndexOf(' — ')) });
+				await one.hover();
+				assert.equal(await copied(page, one.locator('[data-copy-link]')), line);
+			}
+			// Opened, also where the panel is under a press: the recording stands there, and the scene is named.
+			for (const [width, height] of [[1440, 900], [870, 810], [390, 844]]) {
+				const there = await context.newPage();
+				await there.setViewportSize({ width, height });
+				await go(scene.slice(scene.indexOf(BOARD)), there);
+				const shown = there.locator(`${width < 1000 ? '[role="dialog"] ' : ''}[data-scene-shown]`);
+				await until(`it is the scene shown, ${width}`, async () => (await words(shown)) === `B3v9@${place}${title}`.replace(/\s+/g, ''));
+				await until(`its recording stands there, ${width}`, () => there.locator('[data-study-panel] video').evaluate((v) => v.paused && !v.seeking && v.currentTime > 2.5));
+				assert.equal(await at(there, 'at'), place);
+				await there.close();
+			}
+		});
+
+		it('복사: several elements, a line each; and in the live view the moment it stands at', async ({ go, context, server }) => {
+			const page = await context.newPage();
+			await clipboard(page);
+			const board = server.base + BOARD;
+			await go('?v=library&sel=e1-points:2', page);
+			await tile(page, 'e1-points:4').click({ modifiers: ['Shift'] });
+			const lines = (await copied(page, page.getByRole('button', { name: '3개 주소 복사' }))).split('\n');
+			assert.deepEqual(lines.map((l) => l.replace(/ \S.* — /, ' … — ')), [2, 3, 4].map((n) => `E1-${n} … — ${board}?v=library&sel=e1-points:${n}`));
+			await tile(page, 'e1-points:3').dblclick();
+			const moment = viewer(page).locator('[data-moment]');
+			const place = await until('it stands somewhere', async () => /^\d+\.\d\d$/.exec((await moment.innerText()).trim())?.[0]);
+			const title = lines[1].slice(5, lines[1].lastIndexOf(' — '));
+			assert.equal(await copied(page, moment), `E1@${place} ${title} — ${board}?v=studies&s=e1-points&at=${place}`);
 		});
 
 		it('버린 것: a study has the name of its tab, and no line is cut on a phone', async ({ go, server }) => {
@@ -320,19 +378,17 @@ export function lookTests(engine) {
 			const page = await context.newPage();
 			await clipboard(page);
 			await go('?v=library&sel=e1-points:2', page);
+			const title = await page.locator('[data-note-host] h2').innerText();
 			await tile(page, 'e1-points:2').dblclick();
 			const chip = viewer(page).locator('[data-handle]');
 			const name = (await chip.innerText()).trim();
-			await chip.click();
-			const line = await until('it is copied', () => page.evaluate(() => window.copied));
-			assert.ok(line.startsWith(`${name} — http`));
+			const line = await copied(page, chip);
+			assert.ok(line.startsWith(`${name} ${title} — http`), line);
 			const there = await context.newPage();
 			await go(line.slice(line.indexOf(BOARD)), there);
 			await until('the element is selected there', async () => (await tile(there, 'e1-points:2').getAttribute('aria-selected')) === 'true');
 			await go('?v=triage&sel=e1-points:2', page);
-			await page.evaluate(() => (window.copied = undefined));
-			await page.locator('[data-note-host] [data-handle]').click();
-			assert.equal(await until('it is copied', () => page.evaluate(() => window.copied)), line);
+			assert.equal(await copied(page, page.locator('[data-note-host] [data-handle]')), line);
 		});
 
 		it('복사: a site, an effect and a canvas', async ({ go, context, server }) => {
@@ -414,7 +470,7 @@ export function lookTests(engine) {
 			await page.keyboard.press('3');
 			await page.locator('[data-undo]').waitFor();
 			await sized('요소, one discarded');
-			for (const at of ['?v=studies&s=e2-film', '?v=compare&of=e1-points,e1-points-v3', '?v=specs', '?v=terms', '?v=dropped', '/sites/betlab/taste/']) {
+			for (const at of ['?v=studies&s=e2-film', '?v=studies&s=b3-cinematic-v9&at=1.60', '?v=compare&of=e1-points,e1-points-v3', '?v=specs', '?v=terms', '?v=dropped', '/sites/betlab/taste/']) {
 				await go(at, page);
 				await sized(at);
 			}
@@ -438,7 +494,8 @@ export function lookTests(engine) {
 				page.evaluate(() => {
 					const box = (x) => x.getBoundingClientRect();
 					const seen = (what) => [...document.querySelectorAll(what)].filter((x) => x.checkVisibility());
-					const numbers = seen('[data-tile]').map((t) => [t, t.querySelector('[data-number]'), t.querySelector('[data-noted]')]);
+					// (on the 시안 tab the number is a button of its own, over the tile)
+					const numbers = seen('[data-tile]').map((t) => [t, t.querySelector('[data-number]') ?? t.parentElement.querySelector(':scope > * > [data-copy-link]'), t.querySelector('[data-noted]')]);
 					const rounds = seen('[data-round]').flatMap((r) => (r.querySelector('b') ? [[r, r.querySelector('b + span')]] : []));
 					const wrong = ([place, x, note]) => {
 						if (!x?.textContent.trim() || getComputedStyle(x).fontSize !== '12px') return true;
