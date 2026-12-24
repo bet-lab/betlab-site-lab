@@ -77,9 +77,9 @@ export function readReadings(buf: ArrayBuffer): Readings {
 	return { cols, rows, frames, period, data: new Uint8Array(buf, 16, cols * rows * frames) };
 }
 
-/** The plate is 19.2 m high: a seated person is 1.25 m of it. The dots go 0.23 of that in a second where the wind at the tall
- *  roof is 1, so they are seen as fast as they would be in a wind of 4.4 m/s. */
-const TALL = 19.2, WIND = 0.23 * TALL;
+/** The plate is 19.2 m high: a seated person is 1.25 m of it. A light evening breeze comes at it, 2.2 m/s where the solver's
+ *  wind is 1 (the dots are seen twice as fast as they would drift in it). */
+const TALL = 19.2, WIND = 2.2;
 /** It is 14 °C outside, and 22.5 in the room, whose air has 0.4 of the solver's warmth on average. */
 const OUTSIDE = 14, INSIDE = 22.5, MEAN = 0.4;
 /** a full byte stands for so much of either */
