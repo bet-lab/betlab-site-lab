@@ -20,6 +20,12 @@ const bucket = (page, b) => page.locator(`[data-study-panel] [data-bucket-choice
 const bucketOf = async (server, slug) => (await server.read()).items[slug]?.bucket ?? null;
 const put = (server, id, patch) => server.post({ op: 'item', id, patch });
 const openTab = (page, name) => page.getByRole('tab', { name }).click();
+/** The panel scrolled until this much of its recording's lower end is left in sight. */
+const leaves = (video, px) =>
+	video.evaluate((v, px) => {
+		const box = v.closest('aside');
+		box.scrollBy(0, v.getBoundingClientRect().bottom - box.getBoundingClientRect().top - px);
+	}, px);
 const readAgain = (page) =>
 	Promise.all([
 		page.waitForResponse((r) => r.url().endsWith('/api/board') && r.request().method() === 'GET'),
@@ -218,6 +224,47 @@ export function studiesTests(engine) {
 			await page.locator('[data-study-panel] [data-tile]').first().click();
 			await page.locator('[data-viewer]').waitFor();
 			await until('it stops', () => video.evaluate((v) => v.paused));
+		});
+
+		it('recording: scrolled out of the panel it does not play on unseen, and stands there when it is back', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			await page.getByRole('button', { name: /전체 스크롤 녹화 재생/ }).click();
+			const panel = page.locator('[data-study-panel]');
+			const video = panel.locator('video');
+			const runs = () => video.evaluate((v) => !v.paused && !v.seeking && v.currentTime > 0.2);
+			await until('it plays', runs);
+			// (left where the picture was pressed, the pointer would come to lie on the name of the scene, and hold it)
+			await page.mouse.move(4, 4);
+			await leaves(video, 20);
+			await sleep(400);
+			assert.ok(await runs(), 'part of it in sight');
+			await leaves(video, -2);
+			await until('it stops', async () => !(await runs()));
+			const t = await video.evaluate((v) => v.currentTime);
+			await leaves(video, 150);
+			await sleep(400);
+			assert.deepEqual(await video.evaluate((v) => [v.paused, v.currentTime]), [true, t]);
+		});
+
+		it('recording: out of sight, the name of its scene let go of does not start it, and a moment pressed plays in sight', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			await page.getByRole('button', { name: /전체 스크롤 녹화 재생/ }).click();
+			const panel = page.locator('[data-study-panel]');
+			const video = panel.locator('video');
+			const runs = () => video.evaluate((v) => !v.paused && !v.seeking && v.currentTime > 0.2);
+			await until('it plays', runs);
+			await panel.locator('[data-scene-shown] [data-copy-link]').hover();
+			await until('it stands while the name is read', async () => !(await runs()));
+			await leaves(video, -2);
+			await sleep(300);
+			await page.mouse.move(4, 4);
+			await sleep(400);
+			assert.equal(await video.evaluate((v) => v.paused), true);
+			await panel.getByRole('button', { name: '7번째 장면부터 재생' }).click();
+			await until('it plays from there', () => video.evaluate((v) => !v.paused && !v.seeking && v.currentTime > 18));
+			await sleep(400);
+			assert.ok(await runs(), 'and goes on');
+			assert.ok(await video.evaluate((v) => v.getBoundingClientRect().top >= v.closest('aside').getBoundingClientRect().top), 'whole in sight');
 		});
 
 		it('recording: a study without one says so and offers none', async ({ go }) => {

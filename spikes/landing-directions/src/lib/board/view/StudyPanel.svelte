@@ -63,6 +63,22 @@
 	$effect(() => {
 		if (covered) video?.pause();
 	});
+	/** Scrolled out of the panel: it does not play on unseen (taken out of the page by whoever watches it, it does). */
+	let unseen = false;
+	$effect(() => {
+		const v = video as (HTMLVideoElement & { webkitPresentationMode?: string }) | undefined;
+		if (!v) return;
+		const apart = () => document.fullscreenElement === v || document.pictureInPictureElement === v || (v.webkitPresentationMode ?? 'inline') !== 'inline';
+		const io = new IntersectionObserver((seen) => {
+			unseen = !seen.at(-1)!.isIntersecting && !apart();
+			if (unseen) v.pause();
+		});
+		io.observe(v);
+		return () => {
+			io.disconnect();
+			unseen = false;
+		};
+	});
 	// (the board read again gives the same study as a new object: only another slug is another study)
 	const slug = $derived(v.slug);
 	$effect(() => {
@@ -105,8 +121,10 @@
 		requestAnimationFrame(() => {
 			if (!video) return;
 			video.currentTime = to * REC.length;
-			if (on) void video.play().catch(() => {});
-			else video.pause();
+			if (!on) return video.pause();
+			// (pressed on the strip below it, which may be all of it that is in sight)
+			video.scrollIntoView({ block: 'nearest' });
+			void video.play().catch(() => {});
 		});
 	}
 	/** From where it stands. The one pressed goes: the keyboard goes on with the recording's own controls. */
@@ -130,7 +148,7 @@
 		video?.pause();
 	}
 	function letGo() {
-		if (held && !covered) void video?.play().catch(() => {});
+		if (held && !covered && !unseen) void video?.play().catch(() => {});
 		held = false;
 	}
 	function stay(e: MouseEvent) {
@@ -167,7 +185,7 @@
 					controls={!stands}
 					muted
 					playsinline
-					class="block aspect-video w-full rounded-md bg-black"
+					class="block aspect-video w-full scroll-mt-4 rounded-md bg-black"
 					ontimeupdate={(e) => !late && (share = e.currentTarget.currentTime / REC.length)}
 					onseeked={(e) => there(e.currentTarget)}
 					onerror={() => {
