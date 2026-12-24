@@ -49,6 +49,9 @@
 	let { flow, pos, currentId, playing, speed, inBasket, status, onseek, onband, onplay, onrestart, onspeed, onpin, canPin = true, moment, onbasket }: Props =
 		$props();
 
+	/** The element shown now, by its cell or its chip. */
+	const shown = $derived([...flow.cells.map((c) => c.el), ...flow.chips].find((el) => el && el.id === currentId));
+
 	const fmt = (x: number) => x.toFixed(2);
 	const fmt1 = (x: number) => x.toFixed(1);
 
@@ -207,14 +210,14 @@
 			{/each}
 			<div
 				bind:this={track}
-				class="relative flex h-8 min-w-0 flex-1 cursor-pointer touch-none gap-0.5 overflow-x-auto overflow-y-hidden rounded-[4px] bg-muted outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-9"
+				class="relative flex h-8 min-w-0 flex-1 cursor-pointer touch-none gap-0.5 overflow-x-auto overflow-y-hidden rounded-[4px] bg-muted outline-none select-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-9"
 				role="slider"
 				tabindex="0"
 				aria-label="시안 스크롤 위치 (기준 화면 단위)"
 				aria-valuemin={0}
 				aria-valuemax={Number(flow.length.toFixed(2))}
 				aria-valuenow={Number(pos.toFixed(2))}
-				aria-valuetext="{fmt(pos)}화면"
+				aria-valuetext="{fmt(pos)}화면{shown ? `, ${shown.handle} ${shown.title}` : ''}"
 				onpointerdown={down}
 				onpointermove={move}
 				onpointerup={up}
@@ -226,23 +229,23 @@
 					{#if c.el}
 						{@const el = c.el}
 						{@const cur = el.id === currentId}
-						<button
-							type="button"
-							tabindex="-1"
+						<!-- (a part of the slider, for the hand alone: with the keyboard and a screen reader the slider itself moves, and
+						     says which element it is at) -->
+						<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+						<span
 							class={cn(
-								'flex h-full min-w-[22px] items-center justify-center overflow-hidden rounded-[3px] border px-0.5 text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums transition-colors pointer-coarse:min-w-7 @max-[420px]:min-w-5!',
+								'flex h-full min-w-[22px] cursor-default items-center justify-center overflow-hidden rounded-[3px] border px-0.5 text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums transition-colors pointer-coarse:min-w-7 @max-[420px]:min-w-5!',
 								cur ? 'border-foreground bg-foreground text-background' : 'border-foreground/20 bg-background text-foreground/80 hover:bg-accent'
 							)}
 							style="flex: {c.end - c.start} 1 0%"
 							title="{el.handle} {el.title} · {c.span ? `${fmt1(c.span[0])} ~ ${fmt1(c.span[1])}화면` : ''}"
-							aria-label="{el.handle} {el.title}"
 							data-cell
 							data-seg={el.n}
 							data-current={cur || undefined}
 							onclick={(e) => {
 								e.stopPropagation();
 								onband(el);
-							}}>{el.n}</button
+							}}>{el.n}</span
 						>
 					{:else}
 						<span class="min-w-0" style="flex: {c.end - c.start} 1 0%" data-cell aria-hidden="true"></span>

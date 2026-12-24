@@ -1074,5 +1074,42 @@ export function boardTests(engine) {
 				assert.equal(await tab(page), v);
 			}
 		});
+
+		it('lists and sliders: a list holds nothing but what is picked in it, and a slider nothing to press but says which element it is at', async ({ go }) => {
+			/** What stands where a reader does not come, or loses count: in a list and none of its options, or inside a slider. */
+			const amiss = (page) =>
+				page.evaluate(() => {
+					// (a plain box is nothing to a reader: what is in it is as if it were not there)
+					const plain = (x) => ['DIV', 'SPAN'].includes(x.tagName) && ![...x.attributes].some((a) => /^(role|tabindex|aria-)/.test(a.name));
+					const held = (x) => [...x.children].flatMap((y) => (plain(y) ? held(y) : [y]));
+					const there = (x) => x.checkVisibility();
+					return [
+						...[...document.querySelectorAll('[role=listbox]')].filter(there).flatMap(held).filter((x) => x.getAttribute('role') !== 'option'),
+						...[...document.querySelectorAll('[role=slider] :is(a, button, input, [role=button], [tabindex])')].filter(there)
+					].map((x) => x.outerHTML.slice(0, 160));
+				});
+			const page = await go('?v=library');
+			for (const [at, name] of [
+				['?v=library', / 요소$/],
+				['?v=library&g=study', 'E1 요소'],
+				['?v=library&g=none&sort=recent', '모든 요소'],
+				['?v=triage', '이웃 요소']
+			]) {
+				await go(at, page);
+				await page.getByRole('listbox', { name }).first().getByRole('option').first().waitFor();
+				assert.deepEqual(await amiss(page), [], at);
+			}
+			// In the live view: moved by its keys, the slider says what it has come to.
+			await go('?v=library&sel=e1-points:2', page);
+			await tile(page, 'e1-points:2').dblclick();
+			const says = (what) => until(`the slider is at ${what}`, async () => /^\d+\.\d\d화면, (\S+) \S/.exec((await viewer(page).getByRole('slider').getAttribute('aria-valuetext').catch(() => '')) ?? '')?.[1] === what);
+			await says('E1-2');
+			assert.deepEqual(await amiss(page), [], 'the live view');
+			await viewer(page).getByRole('slider').press('Home');
+			await says('E1-1');
+			await go('?v=compare&of=e1-points,e1-points-v3', page);
+			await page.getByRole('slider', { name: '페이지의 어디를 보는지' }).waitFor();
+			assert.deepEqual(await amiss(page), [], 'the comparison');
+		});
 	});
 }

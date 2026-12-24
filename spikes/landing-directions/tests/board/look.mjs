@@ -405,11 +405,11 @@ export function lookTests(engine) {
 				await go('?v=studies&s=e1-points-v3&at=0.50', page);
 				// (the same number is another scene there)
 				await liveAt(page, [['End', 10.87], ['Shift+ArrowLeft', 9.87], ['Shift+ArrowLeft', 8.87]]);
-				const [name, ...title] = (await viewer(page).locator('[data-track] [data-current]').getAttribute('aria-label')).split(' ');
-				assert.equal(name, 'E1v3-7');
+				const slider = viewer(page).getByRole('slider');
+				const [, name, title] = await until('it says which scene it is at', async () => /^\d+\.\d\d화면, (E1v3-7) (.+)$/.exec(await slider.getAttribute('aria-valuetext')));
 				const line = await copied(page, viewer(page).locator('[data-moment]'));
 				const [, place] = /\?v=studies&s=e1-points-v3&at=(\d+\.\d\d)$/.exec(line) ?? assert.fail(line);
-				assert.ok(line.startsWith(`E1v3@${place} ${title.join(' ')} — `), line);
+				assert.ok(line.startsWith(`E1v3@${place} ${title} — `), line);
 				await page.setViewportSize({ width: 1440, height: 900 });
 				await go(line.slice(line.indexOf(BOARD)), page);
 				await until(`it opens at ${name}`, async () => (await page.locator('[data-scene-shown] button').innerText()).trim() === name);
