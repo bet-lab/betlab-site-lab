@@ -727,6 +727,21 @@ export function lookTests(engine) {
 			}
 		});
 
+		it('요소: pointed at, the number of a tile stays in front of its title', async ({ go }) => {
+			const page = await go('?v=library');
+			await tile(page, 'e1-points-v3:1').hover();
+			// (what lies over what, as a press would find it if all of it took one)
+			await page.addStyleTag({ content: '[data-tile] * { pointer-events: auto !important }' });
+			assert.ok(
+				await tile(page, 'e1-points-v3:1')
+					.locator('[data-number]')
+					.evaluate((x) => {
+						const { left, right, top, bottom } = x.getBoundingClientRect();
+						return document.elementFromPoint((left + right) / 2, (top + bottom) / 2) === x;
+					})
+			);
+		});
+
 		// --- 효과 ---
 		it('효과: the address of one that is not there says so, until it asks for another', async ({ go }) => {
 			const page = await go(`${REFS}?v=effects#e999`);
