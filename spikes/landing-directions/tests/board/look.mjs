@@ -44,6 +44,17 @@ async function copies(page, button, text) {
 	assert.equal(await page.locator('[data-sonner-toast]').count(), 0);
 }
 
+/** The study in the panel in the live view, moved from its top by these keys, each to the place it says (in screens of the layout shown). */
+async function liveAt(page, moves) {
+	await page.locator('[data-flow-study]').click();
+	const head = viewer(page).locator('[data-playhead]');
+	await viewer(page).locator('[data-moment]').waitFor();
+	for (const [key, place] of moves) {
+		await viewer(page).locator('[data-track]').press(key);
+		await until(`it stands at ${place}`, async () => Math.abs(Number(await head.getAttribute('data-pos')) - place) < 0.02);
+	}
+}
+
 /** The columns of the first group's grid, and where a tile is in the window. */
 const columns = (page) => page.locator('[data-grid] [data-tile]').first().evaluate((x) => getComputedStyle(x.parentElement).gridTemplateColumns.split(' ').length);
 const placeOf = (page, id) =>
@@ -361,6 +372,42 @@ export function lookTests(engine) {
 			const title = lines[1].slice(5, lines[1].lastIndexOf(' — '));
 			assert.equal(await copied(page, moment), `E1@${place} ${title} — ${board}?v=studies&s=e1-points&at=${place}`);
 		});
+
+		it(
+			'복사: the place the live view stands at has the name of the scene its address opens at, in a version that goes through the scenes of another too',
+			async ({ go, context }) => {
+				const page = await context.newPage();
+				await clipboard(page);
+				await go('?v=studies&s=b3-cinematic-v9', page);
+				// (its own scene, which the bar marks all the way down, begins further down)
+				await liveAt(page, [['Shift+ArrowRight', 1], ['Shift+ArrowRight', 2]]);
+				const line = await copied(page, viewer(page).locator('[data-moment]'));
+				const [, title] = /^B3v9@2\.00 (.+) — .+\?v=studies&s=b3-cinematic-v9&at=2\.00$/.exec(line) ?? assert.fail(line);
+				await go(line.slice(line.indexOf(BOARD)), page);
+				await until(`it opens at "${title}"`, async () => (await words(page.locator('[data-scene-shown] p'))) === title.replace(/\s+/g, ''));
+			},
+			{ reducedMotion: 'reduce' }
+		);
+
+		it(
+			'복사: from the live view on a phone, the place of the same scene on the desktop page',
+			async ({ go, context }) => {
+				const page = await context.newPage();
+				await clipboard(page);
+				await go('?v=studies&s=e1-points-v3&at=0.50', page);
+				// (the same number is another scene there)
+				await liveAt(page, [['End', 10.87], ['Shift+ArrowLeft', 9.87], ['Shift+ArrowLeft', 8.87]]);
+				const [name, ...title] = (await viewer(page).locator('[data-track] [data-current]').getAttribute('aria-label')).split(' ');
+				assert.equal(name, 'E1v3-7');
+				const line = await copied(page, viewer(page).locator('[data-moment]'));
+				const [, place] = /\?v=studies&s=e1-points-v3&at=(\d+\.\d\d)$/.exec(line) ?? assert.fail(line);
+				assert.ok(line.startsWith(`E1v3@${place} ${title.join(' ')} — `), line);
+				await page.setViewportSize({ width: 1440, height: 900 });
+				await go(line.slice(line.indexOf(BOARD)), page);
+				await until(`it opens at ${name}`, async () => (await page.locator('[data-scene-shown] button').innerText()).trim() === name);
+			},
+			{ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } }
+		);
 
 		it('버린 것: a study has the name of its tab, and no line is cut on a phone', async ({ go, server }) => {
 			for (const id of ['e1-points-v2', 'e2-film', 'r5-emblems-v5', 'e3-strata:1']) await put(server, id, { bucket: 'drop' });

@@ -9,6 +9,8 @@ import { dayKo, familiesOf, studyName } from './families.js';
 import { elementById, handleForId, project, type BoardEl } from './studies.js';
 
 const REPO = 'https://github.com/bet-lab/betlab-site-lab';
+/** The records of what a study's pictures are, by its address ("sites/betlab/e1-points"): not every study has one beside them. */
+const records = new Set(Object.keys(import.meta.glob('/static/*/*/*/MEDIA.md')).map((p) => p.split('/').slice(2, 5).join('/')));
 
 /** How far down the page, in screens and in the pixels of a 1440×900 window. */
 const down = (at: number) => `${at.toFixed(2)}(${Math.round(at * 900)}px)`;
@@ -42,7 +44,7 @@ export function studyMarkdown(slug: string): string {
 					`  - 쪽 \`src/routes/${own}/${slug}/\``,
 					`  - 부품 \`src/lib/${code}/\``,
 					`  - 만든 기록 \`notes/${code}.md\`: 임시로 둔 그림과 지어낸 수치도 여기에 있다`,
-					`- 사진과 영상은 리포에 없다. 쪽이 부르는 주소에서 받는다. 출처와 사용 허가는 \`static/${own}/${slug}/MEDIA.md\`나 기록에 있다.`
+					`- 사진과 영상은 리포에 없다. 쪽이 부르는 주소에서 받는다.${records.has(`${own}/${slug}`) ? ` 출처와 사용 허가는 \`static/${own}/${slug}/MEDIA.md\`에 있다.` : ''}`
 				]
 			: [`- 코드: 공개 리포 ${REPO} 의 main에 아직 없다. 다른 가지에 있다.`]),
 		`- 보드에 적힌 분류 · 평가 · 메모: /${own}/api/board (JSON)의 \`items\`에서 \`${slug}\`, 요소는 \`${slug}:<번호>\``,
@@ -51,7 +53,7 @@ export function studyMarkdown(slug: string): string {
 		'',
 		'## 장면',
 		'',
-		'쪽의 위에서 아래로. 열었던 주소의 `sel`이나 `at`과 같은 것이 그 장면이고, `at`이 둘 사이의 값이면 앞의 것이다. 자리는 쪽 맨 위에서 창 높이의 몇 배를 내려갔는지다(1440×900 창에서 1 = 900px).'
+		'쪽의 위에서 아래로. 열었던 주소의 `sel`이나 `at`과 같은 것이 그 장면이다. `at`이 어느 것과도 같지 않으면 그 자리까지 시작한 마지막 장면이다(「0.50부터」의 0.50이 시작하는 자리). 자리는 쪽 맨 위에서 창 높이의 몇 배를 내려갔는지다(1440×900 창에서 1 = 900px).'
 	];
 
 	const scene = (named: Named, place: string, el?: BoardEl, said = '') => {
@@ -67,9 +69,9 @@ export function studyMarkdown(slug: string): string {
 	for (const [i, s] of listed.entries()) {
 		const el = elementById.get(s.id);
 		const from = el && el.study !== slug ? `앞선 시안의 ${handleForId(el.id)}에서 이어받은 장면이다. ` : '';
-		scene(sceneNamed(slug, s), `${i + 1}번째 · 자리 ${down(s.at * lengthOf(slug))}`, el, el && from + el.what);
+		scene(sceneNamed(slug, s), `${i + 1}번째 · ${(s.from * lengthOf(slug)).toFixed(2)}부터 · 자리 ${down(s.at * lengthOf(slug))}`, el, el && from + el.what);
 	}
-	// What stands on the screen all the way down is no scene of the list, and an element all the same.
-	for (const el of elementsOf(slug)) if (!listed.some((s) => s.id === el.id)) scene(elementNamed(el), '내내 보인다', el, el.what);
+	// An element through many scenes, or one that has no stretch of the page to itself, is none of them.
+	for (const el of elementsOf(slug)) if (!listed.some((s) => s.id === el.id)) scene(elementNamed(el), `장면 목록 밖의 요소 · 자리 ${down(el.at)}`, el, el.what);
 	return `${out.join('\n')}\n`;
 }

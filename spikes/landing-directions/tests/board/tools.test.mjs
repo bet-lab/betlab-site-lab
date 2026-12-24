@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { loadTogether } from '../../scripts/board/lib.mjs';
+import { loadTogether, root } from '../../scripts/board/lib.mjs';
 import { paceOf } from '../../scripts/board/pace.mjs';
 import { makeStills } from '../../scripts/board/stills.mjs';
 
@@ -151,7 +151,7 @@ test('scenes: a long stretch without one is found, also in a version that goes t
 	assert.ok(from <= 1.5 && to >= 4 && !others.length, `${from}–${to}, and ${others.length} more`);
 });
 
-test('words: a study in them has all its scenes, as they are copied, and an address copied opens that scene', async () => {
+test('words: a study in them has all its scenes, as they are copied, any place of its page is read from them, and the files they name are there', async () => {
 	const [boards, { studyMarkdown }, { elementNamed, sceneNamed }, { lengthOf, sceneAt, scenesOf }, { elementsOf, parsePin }, { compareGroups }, ...projects] = await loadTogether(
 		'src/lib/board/studies.ts',
 		'src/lib/board/studyMd.ts',
@@ -162,6 +162,7 @@ test('words: a study in them has all its scenes, as they are copied, and an addr
 		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
 	);
 	let n = 0;
+	let between = 0;
 	for (const module of projects) {
 		const project = Object.values(module).find((v) => v?.data?.studies);
 		boards.useProject(project, compareGroups[project.id]);
@@ -184,9 +185,23 @@ test('words: a study in them has all its scenes, as they are copied, and an addr
 				}
 			}
 			n += all.length;
+			// A place between two, read as the text says (the last scene begun by then), is the scene the board has there.
+			const begun = scenes.map((_, i) => Number(/ · (\d+\.\d\d)부터 · /.exec(told[i])?.[1] ?? assert.fail(told[i])));
+			const length = lengthOf(slug);
+			for (let place = 0; place <= length; place += 0.05) {
+				// (on the line between two, either)
+				if (begun.some((b) => Math.abs(b - place) < 0.01 + length / 1000)) continue;
+				assert.equal(scenes.findLast((_, i) => begun[i] <= place)?.id, sceneAt(slug, place / length)?.id, `${slug} at ${place.toFixed(2)}`);
+				between++;
+			}
+			// Every element has its place, and what the text names of the repository is there.
+			for (const e of elementsOf(slug)) assert.ok(told.find((x) => x.startsWith(`${e.handle} `)).includes(` · 자리 ${Math.min(e.at, length).toFixed(2)}(`), e.id);
+			const files = [...head.matchAll(/`((?:src|notes|static)\/[^`]+)`/g)].map((m) => m[1]);
+			assert.deepEqual(files.filter((f) => !fs.existsSync(path.join(root, f))), [], slug);
+			assert.equal(files.some((f) => f.endsWith('/MEDIA.md')), fs.existsSync(path.join(root, `static/${project.kind}/${project.id}/${slug}/MEDIA.md`)), slug);
 		}
 	}
-	assert.ok(n > 700, `${n} scenes`);
+	assert.ok(n > 700 && between > 10_000, `${n} scenes, ${between} places between them`);
 });
 
 test('layout: a page is read by the media query of the study it was made from, however far back', async () => {
