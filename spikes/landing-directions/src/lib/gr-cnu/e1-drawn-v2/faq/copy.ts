@@ -1,56 +1,46 @@
-// What is asked, and what the page answers, in its four groups. What changes from year to year — the terms, the days — is in
-// the calls and the notices, not here.
-import { FAQ } from '../content.js';
+// What someone thinking of the course asks, in the order they come to ask it: what it is, how to get in, and what goes on
+// while they are in it. The answers are the frame of the programme. What changes from call to call — the years and grades
+// asked for, the days, the amounts — is in the calls and the notices, not here.
 import type { Link } from '../site.js';
+
+/** Words said in one breath are written with a low line between them: no line ends there. */
+const kept = (s: string) => s.replaceAll('_', '\u00a0');
 
 export const OPEN = {
 	title: { d: ['자주 묻는 질문'], p: ['자주 묻는 질문'] },
-	lead: ['그린리모델링과 과정, 지원,', '사이트 이용에 관해 자주 묻는 것들입니다.']
+	lead: ['지원하기 전에 궁금한 것과', '이수하는 동안의 일을 모았습니다.']
 };
 
-export type Asked = { q: string; a: string[]; actions: Link[] };
+/** A question, its answer and the page that says more. */
+export type Asked = { q: string; a: string; more?: Link };
+export type Group = { name: string; of: Asked[] };
 
-/** E1's answer to a question, by the question */
-const e1 = (q: string) => FAQ.find((item) => item.q === q)!.a;
-
-export const GROUPS: { name: string; of: Asked[] }[] = [
-	{
-		name: '그린리모델링',
-		of: [
-			{
-				q: '주택만 고칠 수 있나요?',
-				a: e1('그린리모델링은 집을 고치는 일인가요?'),
-				actions: [{ label: '그린리모델링이란?', path: 'gr/' }]
-			},
-			{
-				q: '새로 짓는 것과 무엇이 다른가요?',
-				a: e1('새로 짓는 것과 무엇이 다른가요?'),
-				actions: [{ label: '그린리모델링이란?', path: 'gr/' }]
-			}
-		]
-	},
+export const GROUPS: Group[] = [
 	{
 		name: '과정',
 		of: [
 			{
-				q: '무엇을 배우는 과정인가요?',
-				a: [
-					'오래된 건물 한 채를 읽고, 탄소를 덜 쓰는 건물로 다시 그리고, 고친 만큼 확인하는 일을 배웁니다. 두 전공이 기초와 심화를 거쳐 종합설계에서 만납니다.'
-				],
-				actions: [{ label: '이수 체계', path: 'curriculum/' }]
+				q: '무엇을 배우나요?',
+				a: '오래된_건물을 진단하고, 고칠_방법을_찾아, 설계로_완성하는_법을_배웁니다. 마지막_종합설계에서는 실제_대상지를_두고, 현장의_실무자와 함께_개선안을 만듭니다.',
+				more: { label: '이수 체계 보기', path: 'curriculum/' }
+			},
+			{
+				q: '전공 공부와 함께 할 수 있나요?',
+				a: '네. 과정의_과목은 모두 건축학부의 전공_교과목입니다. 전공을_바꾸거나 따로_입학할_필요_없이, 그린리모델링과 이어지는_과목을 기초부터_차례로 듣습니다.',
+				more: { label: '교과목 보기', path: 'curriculum/courses/' }
 			},
 			{
 				q: '다른 전공의 과목도 듣나요?',
-				a: ['네. 한 학부 안의 두 전공이라 서로의 과목을 듣습니다. 심화의 코어와 종합설계는 두 전공이 함께 합니다.'],
-				actions: [{ label: '이수 체계', path: 'curriculum/' }]
+				a: '네. 시작은 자기_전공의 기초_과목이고, 심화의_코어_과목과 종합설계는 두_전공이 함께_듣습니다. 그_밖에 서로의_전공_과목도 골라_들을_수_있습니다.'
 			},
 			{
-				q: '과목과 일정은 어디에서 보나요?',
-				a: ['단계마다 듣는 과목은 교과목 쪽에 있습니다. 이번 학기에 여는 과목과 시간표는 공지의 학사 분류로 알립니다.'],
-				actions: [
-					{ label: '교과목', path: 'curriculum/courses/' },
-					{ label: '학사 공지', path: 'news/notices/?kind=학사' }
-				]
+				q: '마치는 데 얼마나 걸리나요?',
+				a: '들어온_학년에 따라_다르고, 여러_학기가_걸립니다. 교과목과_비교과, 지도교수_면담을 모두_채워야_수료하니, 졸업까지_남은_학기를 먼저_확인해_보세요.'
+			},
+			{
+				q: '마치면 어떤 일을 할 수 있나요?',
+				a: '건물의_성능을 진단하고, 고칠_계획을 세우고, 설계와_시공을_이끄는_일입니다. 설계사무소와 엔지니어링_회사, 건설회사, 공공기관이 그_일을_맡습니다. 이력서와_포트폴리오, 자격증_준비도 사업단이_돕습니다.',
+				more: { label: '함께하는 기관 보기', path: 'about/partners/' }
 			}
 		]
 	},
@@ -59,74 +49,57 @@ export const GROUPS: { name: string; of: Asked[] }[] = [
 		of: [
 			{
 				q: '누가 지원할 수 있나요?',
-				a: [
-					'건축학부의 두 전공, 건축공학전공과 건축\u00a0·\u00a0도시설계전공의 재학생이 지원할 수 있습니다. 학년과 이수 학점, 평점 기준은 회차마다 모집 요강에 적습니다.'
-				],
-				actions: [{ label: '모집 안내', path: 'apply/' }]
+				a: '건축학부의 건축공학전공과 건축_·_도시설계전공 재학생입니다. 학년과_이수_학점, 평점_기준은 회차마다 모집_요강에_적습니다.',
+				more: { label: '모집 안내 보기', path: 'apply/' }
+			},
+			{
+				q: '그린리모델링을 잘 몰라도 되나요?',
+				a: '네. 기초부터_배웁니다. 다만_서류에서 그린리모델링에_대한 이해를_보니, 지원하기_전에 아래_글을 먼저_읽어_보기를 권합니다.',
+				more: { label: '그린리모델링이란?', path: 'gr/' }
+			},
+			{
+				q: '이미 들은 과목도 인정되나요?',
+				a: '기초_과목은 앞서_들은_것도 일부_인정합니다. 심화_코어_과목을 이미_들었다면 그만큼을 다른_심화_과목으로 채웁니다. 코어_과목을 모두_들은_뒤에는 지원할_수_없습니다.',
+				more: { label: '교과목 보기', path: 'curriculum/courses/' }
 			},
 			{
 				q: '어떻게 뽑나요?',
-				a: ['학업계획서와 지원동기서로 서류를 보고, 면접에서 진로 계획과 참여 의지를 듣습니다. 둘을 함께 보고 뽑습니다.'],
-				actions: [{ label: '선발 절차', path: 'apply/' }]
+				a: '서류와_면접을 함께_봅니다. 서류로_학업계획서와 지원동기서를_내고, 면접에서_진로_계획과 두_전공을_잇는_생각을 발표합니다.',
+				more: { label: '선발 절차 보기', path: 'apply/' }
 			},
 			{
-				q: '모집 일정은 어디에서 확인하나요?',
-				a: e1('모집 일정은 어디에서 확인하나요?'),
-				actions: [{ label: '모집 공지', path: 'news/notices/?kind=모집' }]
-			},
-			{
-				q: '장학은 어떻게 받나요?',
-				a: ['이수한 학점이 단계에 이를 때마다 받습니다. 공모전이나 학회 발표처럼 교과 밖에서 거둔 성과에는 장려금이 따로 있습니다.'],
-				actions: [{ label: '장학 제도', path: 'apply/scholarship/' }]
+				q: '언제 지원하나요?',
+				a: '모집할_때마다 공지를_올립니다. 설명회_날짜와 접수_기간, 모집_요강을 그_공지에서 확인해_주세요.',
+				more: { label: '모집 공지 보기', path: 'news/notices/?kind=모집' }
 			}
 		]
 	},
 	{
-		name: '사이트',
+		name: '이수하는 동안',
 		of: [
 			{
-				q: '로그인은 누가 하나요?',
-				a: e1('로그인은 누가 하나요?'),
-				actions: [
-					{ label: '로그인', path: 'login/' },
-					{ label: '계정 문의', path: 'about/location/#contact' }
-				]
+				q: '수업 말고는 무엇을 하나요?',
+				a: '특강과_답사, 인턴십, 공모전_같은 비교과에 고루_참여합니다. 인턴십은_방학에 협력_기관에서_하고, 답사_교통비나 공모전_재료비처럼 활동에_드는_비용은 사업단이_지원합니다.',
+				more: { label: '비교과 프로그램 보기', path: 'curriculum/programs/' }
 			},
 			{
-				q: '활동 사진은 누가 올리나요?',
-				a: e1('활동 사진은 누가 올리나요?'),
-				actions: [{ label: '활동 사진', path: 'activity/' }]
+				q: '장학금은 언제 받나요?',
+				a: '이수한_학점이 정해진_단계에 이를_때마다_받습니다. 성적_기준을_채운 과목의_학점만 세고, 학기_말에 심사해_정합니다.',
+				more: { label: '장학 제도 보기', path: 'apply/scholarship/' }
+			},
+			{
+				q: '수업이 어려우면 어떻게 하나요?',
+				a: '학기_초에 저마다의_이수_계획을 세우고, 학기_중간에_한_번_점검합니다. 부족한_부분은 지도교수_면담과 보충_학습으로_채웁니다.'
+			},
+			{
+				q: '휴학하거나 그만두면 어떻게 되나요?',
+				a: '휴학하면 복학한_뒤에 남은_단계를 이어서_이수합니다. 중간에_그만두면 그_학기에_받은_장학금을 돌려주어야_하니, 정하기_전에 사업단에 먼저_알려_주세요.'
 			}
 		]
 	}
-];
+].map((g) => ({ ...g, of: g.of.map((q) => ({ ...q, a: kept(q.a) })) }));
 
-/** Words said in one breath: no line ends inside them, and none begins with the dot between two names. */
-const BREATHS = [
-	'두 전공',
-	'매일 머무는',
-	'함께 쓰는',
-	'쓰임을 살리면서',
-	'허물고 새로 지을 때',
-	'덜 쓰는 건물로',
-	'다시 그리고',
-	'고친 만큼',
-	'확인하는 일을',
-	'서로의 과목을',
-	'교과목 쪽에 있습니다',
-	'이번 학기에 여는',
-	'지원할 수 있습니다',
-	'평점 기준은',
-	'서류를 보고',
-	'진로 계획과',
-	'참여 의지를 듣습니다',
-	'이를 때마다',
-	'학회 발표처럼',
-	'운영진이 씁니다',
-	'신청한 활동',
-	'리뷰 같은 활동을'
-];
-export const said = (s: string) => BREATHS.reduce((t, b) => t.replaceAll(b, b.replaceAll(' ', '\u00a0')), s.replaceAll(' · ', '\u00a0· '));
+export const OTHER = { q: '여기에 없는 질문', a: '이메일로 보내 주세요.' };
 
 /** What the picture shows, for one who does not see it. */
 export const ALT =
