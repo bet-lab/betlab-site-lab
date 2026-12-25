@@ -57,6 +57,12 @@
 </script>
 
 {#snippet picture(i: number, alt: string)}
+	{#if !drawn}
+		<!-- no script: a browser then fetches every picture of the page, seen or not, but for the ones it does not choose -->
+		<picture><source media="(max-aspect-ratio: 1/1)" srcset={still(TALL, i)} /><img class="pic" class:hold-left={FX[i] < 0.2} src={still(WIDE, i)} {alt} loading="lazy" decoding="async" /></picture>
+	{:else}{@render cuts(i, alt)}{/if}
+{/snippet}
+{#snippet cuts(i: number, alt: string)}
 	<!-- one picture for each shape of screen; the one the screen does not show is never fetched -->
 	{#if !failed[`d${i}`]}
 		<img class="pic d" class:hold-left={FX[i] < 0.2} src={still(WIDE, i)} {alt} loading="lazy" decoding="async" onerror={() => (failed[`d${i}`] = true)} />
@@ -151,6 +157,9 @@
 	.place .pic {
 		position: absolute;
 		inset: 0;
+	}
+	picture {
+		display: contents;
 	}
 	.pic.hold-left {
 		object-position: 0% 50%;
@@ -318,7 +327,8 @@
 			aspect-ratio: 4 / 5;
 		}
 		.place > :global(.sheet),
-		.place > .pic {
+		.place > .pic,
+		.place > picture > .pic {
 			inset: 0 0 auto 0;
 			height: auto;
 			aspect-ratio: 4 / 5;
