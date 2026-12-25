@@ -56,7 +56,7 @@
 			}
 			left = phone ? boxes.tell[0] - boxes.tell[2] : (name?.x ?? 40);
 			// (where there is no room for the handle between the name and the number, it stands over the name, by the city)
-			let from = phone ? 34 : Math.max((name ? name.x + name.w : 0) + 48, 0.4 * w), to = phone ? w - 34 : Math.min(boxes.tell[0] - boxes.tell[2] - 56, from + 0.34 * w);
+			let from = phone ? left : Math.max((name ? name.x + name.w : 0) + 48, 0.4 * w), to = phone ? w - 24 : Math.min(boxes.tell[0] - boxes.tell[2] - 56, from + 0.34 * w);
 			const over = !phone && !!name && to - from < 200;
 			if (over && name) [from, to] = [name.x, name.x + 0.44 * w];
 			box.style.setProperty('--hand', over && name ? `${(h - name.y + 20).toFixed(1)}px` : 'var(--foot)');
