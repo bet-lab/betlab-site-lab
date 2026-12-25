@@ -37,6 +37,7 @@
 		overflow: hidden;
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	/* as high as the picture on the wall: the title at its upper edge, what is counted at its lower */
 	.words {

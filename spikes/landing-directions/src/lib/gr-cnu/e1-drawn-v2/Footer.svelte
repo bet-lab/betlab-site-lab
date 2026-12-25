@@ -45,6 +45,7 @@
 		background: var(--paper);
 		color: var(--paper-ink);
 		border-top: 1px solid var(--paper-rule);
+		--ring: var(--lamp-deep);
 	}
 	.in {
 		max-width: var(--max);

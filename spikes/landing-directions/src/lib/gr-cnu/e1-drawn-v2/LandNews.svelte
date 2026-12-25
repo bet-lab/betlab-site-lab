@@ -70,6 +70,7 @@
 		scroll-margin-top: var(--head-h);
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	.in {
 		box-sizing: border-box;

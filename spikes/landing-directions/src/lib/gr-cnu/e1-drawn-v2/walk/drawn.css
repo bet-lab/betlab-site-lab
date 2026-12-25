@@ -87,8 +87,9 @@ body:has(.dr) {
 .dr a {
 	color: inherit;
 }
+/* round what the keyboard is on: a part of a page that is light says a darker orange (--ring) */
 .dr :focus-visible {
-	outline: 2px solid var(--glow);
+	outline: 2px solid var(--ring, var(--glow));
 	outline-offset: 3px;
 }
 /* a line set broken by hand: one block per line, a set for each screen */

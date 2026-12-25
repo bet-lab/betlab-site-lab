@@ -81,6 +81,7 @@
 	   beside them as far as the window, over the end of the table */
 	.wall {
 		--wall: #e7e4dc;
+		--ring: var(--lamp-deep);
 		--line: #cfcbc1;
 		--tall: calc(100svh - var(--head-h));
 		--side: max(var(--pad), calc((100vw - var(--max)) / 2 + var(--pad)));
@@ -126,10 +127,6 @@
 	}
 	.open p {
 		margin-top: var(--air);
-	}
-	/* the ring of the keyboard, dark enough for a light wall */
-	.wall :global(:focus-visible) {
-		outline-color: var(--lamp-deep);
 	}
 	.view {
 		position: absolute;

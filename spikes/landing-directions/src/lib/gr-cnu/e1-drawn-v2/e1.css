@@ -24,9 +24,6 @@ html:has(.dr.sub) {
 .dr.sub :where(main [id]) {
 	scroll-margin-top: var(--anchor-offset);
 }
-.dr.e1.sub .body :focus-visible {
-	outline-color: var(--lamp-deep);
-}
 /* the pages' paragraphs are short, two or three lines: even them out, so none ends on a word or two */
 .dr.sub main :is(p, dd) {
 	text-wrap: balance;
@@ -38,8 +35,8 @@ html:has(.dr.sub) {
 	margin: 0 auto;
 	padding: var(--gap-sec) var(--pad);
 	box-sizing: border-box;
+	--ring: var(--lamp-deep);
 }
-.dr .body.index,
 .dr .body + .body {
 	padding-top: 0;
 }
@@ -56,10 +53,6 @@ html:has(.dr.sub) {
 	line-height: 1.5;
 	padding-bottom: 12px;
 	border-bottom: 1px solid var(--paper-ink-3);
-}
-.dr .sec-title {
-	font-size: var(--fs-head);
-	color: var(--paper-ink);
 }
 /* a link on the paper: the same hairline, warmed by the lamp on hover */
 .dr.sub .under:hover {

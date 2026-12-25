@@ -47,6 +47,7 @@
 		padding: clamp(64px, 7.4vw, 108px) max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad))) clamp(56px, 6.4vw, 92px);
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	ul {
 		list-style: none;

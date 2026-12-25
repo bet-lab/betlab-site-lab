@@ -28,6 +28,7 @@
 		display: none;
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	.on {
 		display: grid;

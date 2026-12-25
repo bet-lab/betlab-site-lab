@@ -87,6 +87,7 @@
 		padding: calc(var(--head-h) + var(--top)) var(--side) 24px;
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	.tabs {
 		position: absolute;
@@ -120,10 +121,6 @@
 		display: inline-block;
 		font-weight: var(--fw-ui);
 		color: var(--paper-ink);
-	}
-	/* the ring of the keyboard, dark enough for paper */
-	.page :global(:focus-visible) {
-		outline-color: var(--lamp-deep);
 	}
 	.ways {
 		display: none;

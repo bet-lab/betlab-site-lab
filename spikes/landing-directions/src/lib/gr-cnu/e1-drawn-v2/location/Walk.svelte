@@ -40,6 +40,7 @@
 		padding: clamp(24px, 3vw, 48px) max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad))) clamp(48px, 6vw, 88px);
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	h2 {
 		font-size: clamp(20px, calc(12px + 0.9vw), 26px);

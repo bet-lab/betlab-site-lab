@@ -64,6 +64,7 @@
 	   table, as if it lay in front of it */
 	.band {
 		--wall: #e7e4dc;
+		--ring: var(--lamp-deep);
 		--side: max(var(--pad), calc((100vw - var(--max)) / 2 + var(--pad)));
 		--w: min(56vw, 1100px);
 		--h: clamp(320px, 46svh, 460px);
@@ -116,11 +117,6 @@
 		/* where it does not come, its description would lie across the wall */
 		color: transparent;
 	}
-	/* the ring of the keyboard, dark enough for a light ground */
-	.band :global(:focus-visible),
-	.sheet :global(:focus-visible) {
-		outline-color: var(--lamp-deep);
-	}
 
 	.sheet {
 		--side: max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad)));
@@ -131,6 +127,7 @@
 		padding: clamp(36px, 4vw, 60px) var(--side) clamp(64px, 7.4vw, 112px);
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	section {
 		display: grid;

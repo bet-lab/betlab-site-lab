@@ -26,6 +26,7 @@
 		padding: 0 max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad))) clamp(64px, 7.4vw, 112px);
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	.notes > div {
 		padding-top: 18px;

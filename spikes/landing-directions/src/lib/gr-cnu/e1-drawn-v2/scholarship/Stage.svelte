@@ -225,6 +225,7 @@
 		box-sizing: border-box;
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	.stage {
 		position: sticky;

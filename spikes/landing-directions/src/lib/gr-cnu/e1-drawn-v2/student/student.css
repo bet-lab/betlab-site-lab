@@ -49,9 +49,6 @@
 	background: var(--lamp-deep);
 	border-color: var(--lamp-deep);
 }
-.dr .student .body :focus-visible {
-	outline-color: var(--lamp-deep);
-}
 .dr .student .muted { color: var(--paper-ink-3); font-size: var(--fs-small); }
 .dr .student .accent { color: var(--lamp-deep); font-weight: var(--fw-item); }
 .dr .student :is([id], button, a, textarea, input) { scroll-margin-top: calc(var(--head-h) + 24px); }

@@ -478,6 +478,7 @@
 		padding-inline: max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad)));
 		--paper-ink-3: #3b434d;
 		--paper-rule: transparent;
+		--ring: var(--lamp-deep);
 	}
 	.tabs :global(.strip) {
 		margin-bottom: 0;

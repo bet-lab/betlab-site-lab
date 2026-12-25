@@ -53,6 +53,7 @@
 		padding: calc(var(--head-h) + var(--top)) var(--side) clamp(64px, 7.4vw, 112px);
 		background: var(--paper);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	.tabs {
 		position: absolute;
@@ -80,10 +81,6 @@
 		padding-block: 6px;
 		font-weight: var(--fw-ui);
 		color: var(--paper-ink);
-	}
-	/* the ring of the keyboard, dark enough for paper */
-	.page :global(:focus-visible) {
-		outline-color: var(--lamp-deep);
 	}
 	section + section {
 		margin-top: clamp(32px, 3.4vw, 52px);

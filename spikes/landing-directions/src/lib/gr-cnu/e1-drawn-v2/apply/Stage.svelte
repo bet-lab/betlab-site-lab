@@ -240,6 +240,7 @@
 		box-sizing: border-box;
 		background: var(--ground);
 		color: var(--paper-ink);
+		--ring: var(--lamp-deep);
 	}
 	.stage {
 		position: sticky;
