@@ -6,8 +6,8 @@
 // zones, four floors by four bays, a set of them for every plan. A place on the facade takes the temperature of the windows
 // about it, the nearer the more: a window of a room in use is at `WARM`, any other at what the balance gives the unused
 // zones there; so heat goes over walls and floors without an edge, and a plan that spreads its rooms leaves the whole front
-// lukewarm. As in a picture of a facade's heat the windows are a little brighter than the walls, and the walls a little more
-// so where a floor meets them.
+// lukewarm. As in a picture of a facade's heat it is the windows that show it; the walls keep their own stone but for a
+// trace of it, a little more where a floor meets them.
 //
 // The colour is the photograph's own water in it, with its ripples and its stone, not a coat over them. That picture is made
 // once for a size; what changes is how much of it shows, a coarse field that is worked out again only as the heat moves.
@@ -54,14 +54,14 @@ const CELL = 8;
 const REACH = 60;
 const HOLD = 0.3;
 /** how much of it a wall has, and where a floor meets it, to a window's 1 */
-const WALL = 0.68;
-const SLAB = 0.12;
+const WALL = 0.26;
+const SLAB = 0.06;
 /** px about a window over which it comes down to the wall's */
-const SPILL = 34;
+const SPILL = 26;
 /** how much of the photograph's own colour gives way to it where it is deepest */
-const TINT = 0.76;
+const TINT = 0.54;
 /** how much of a window's lamp light is in its warmth: enough to be brighter than the wall, too little to look lit */
-const GLASS = 0.68;
+const GLASS = 0.8;
 /** px over which the building's outline lets it go */
 const SOFT = 22;
 /** how much of the front the heat is on its way over at once, as it goes from one plan's rooms to the next's */
