@@ -4,13 +4,15 @@
 	// here.
 	import NoticeList from '#lib/gr-cnu/e1-drawn-v2/NoticeList.svelte';
 	import Phrases from '#lib/gr-cnu/e1-drawn-v2/Phrases.svelte';
-	import { NOTICES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
+	import { CALL, NOTICES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import { view, watch } from '#lib/gr-cnu/e1-drawn-v2/walk/view.svelte.js';
+	import Check from '#lib/gr-cnu/e1-drawn-v2/apply/Check.svelte';
 	import Stage from '#lib/gr-cnu/e1-drawn-v2/apply/Stage.svelte';
 	import Steps from '#lib/gr-cnu/e1-drawn-v2/apply/Steps.svelte';
 	import { CALLS, OPEN, WHO } from '#lib/gr-cnu/e1-drawn-v2/apply/copy.js';
 
+	let { check = false }: { check?: boolean } = $props();
 	const calls = NOTICES.filter((n) => n.kind === '모집');
 	/** The stage's pictures did not come, or there is nothing to draw them on. */
 	let failed = $state(false);
@@ -23,7 +25,8 @@
 	<meta name="description" content={[...OPEN.lead[1], ...WHO.who].join(' ')} />
 </svelte:head>
 
-<Stage still={view.reduced || failed} call={calls[0]} onfail={() => (failed = true)} />
+<Stage still={view.reduced || failed} call={CALL} onfail={() => (failed = true)} />
+{#if check}<Check />{/if}
 <Steps />
 <section class="body calls" aria-labelledby="calls-head">
 	<div class="head">
