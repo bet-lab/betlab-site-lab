@@ -9,6 +9,7 @@ import { BEAT as NIGHT, EDGE, grainVert, hourAt, newMornings, PIECE, PIECES, pie
 import { HOURS, MANY, STEPS } from './nights.js';
 import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, WIRES, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { ALL, BEAT as LESSON, HOUSE, KNOTS, netVert, riverVert, ROWS as WAYS, townVert as cityVert, townWallFrag, townWallVert, type TaughtState } from './city.js';
+import { flowVert, hideFrag, hideVert, HOUSE as TEACHER, houseVert as teacherVert, joinsAt, KNOTS as PASSES, MOST, BEAT as TAUGHT, ROWS as PASSED, webVert, type LessonState } from './taught.js';
 import { concreteVert, FINE, glowFrag, glowVert, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { BEAT as FIRE, CHANCE, chances, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { byHand, BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
@@ -66,6 +67,8 @@ export type CloudDraw = {
 	tell?: Hush[];
 	/** its windows light up one by one as its buildings learn (city.ts) */
 	taught?: TaughtState;
+	/** the building in the middle stands elsewhere, and is taught there (taught.ts) */
+	lesson?: LessonState;
 };
 
 export type AirDraw = {
@@ -120,6 +123,7 @@ export type SkylineDraw = Pick<MorningsDraw, 'dot' | 'cell' | 'gain' | 'alpha' |
 };
 export type CityGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; none: WebGLVertexArrayObject; inst: WebGLBuffer; key: string; state?: TaughtState };
 export type CityDraw = Pick<MorningsDraw, 'dot' | 'alpha' | 'rim' | 'work' | 'tell'>;
+export type TaughtGPU = Omit<CityGPU, 'state'> & { state?: LessonState };
 export type EarthGPU = GPU & { walls: { vao: WebGLVertexArrayObject; count: number }; strings: WebGLVertexArrayObject; none: WebGLVertexArrayObject; tex: WebGLTexture; many: number; drops: number; state?: EarthState };
 export type EarthDraw = {
 	/** a dot's diameter, and that of the finer ones of the houses (CSS px) */
@@ -165,7 +169,8 @@ const SETS = {
 	falls: { veil: [veilVert, veilFrag], drop: [dropVert, dotFrag], house: [houseVert, dotFrag] },
 	skyline: { tower: [towerVert, dotFrag], wall: [wallVert, wallFrag], line: [lineVert, dotFrag] },
 	suns: { pane: [paneVert, dotFrag], wall: [wallVert, wallFrag], silk: [silkVert, silkFrag], mote: [moteVert, dotFrag] },
-	city: { river: [riverVert, dotFrag], net: [netVert, dotFrag], town: [cityVert, dotFrag], townWall: [townWallVert, townWallFrag] }
+	city: { river: [riverVert, dotFrag], net: [netVert, dotFrag], town: [cityVert, dotFrag], townWall: [townWallVert, townWallFrag] },
+	taught: { flow: [flowVert, dotFrag], web: [webVert, dotFrag], teacher: [teacherVert, dotFrag], hide: [hideVert, hideFrag] }
 } as const satisfies Record<string, Record<string, readonly [string, string]>>;
 export type SetName = keyof typeof SETS;
 type Name = 'cloud' | { [S in SetName]: keyof (typeof SETS)[S] }[SetName];
@@ -1175,6 +1180,163 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 	}
 
+	/** A new building, taught by a whole city: the picture the houses of the city are read from, a table for the ways into the
+	 *  network and out of it, and a buffer the houses are written to for each frame. */
+	uploadTaught(picture: ImageBitmap): TaughtGPU {
+		const gl = this.gl;
+		const vao = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture(), pane = gl.createTexture();
+		if (!vao || !none || !tex || !pane) throw new Error('vao');
+		const set = (min: number, mag: number) => {
+			for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+		};
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+		gl.generateMipmap(gl.TEXTURE_2D);
+		set(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+		gl.bindTexture(gl.TEXTURE_2D, pane);
+		set(gl.NEAREST, gl.NEAREST);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		gl.bindVertexArray(vao);
+		const inst = this.attr(new Float32Array(MOST * TEACHER), gl.DYNAMIC_DRAW);
+		for (let i = 0; i < TEACHER / 4; i++) {
+			gl.enableVertexAttribArray(i);
+			gl.vertexAttribPointer(i, 4, gl.FLOAT, false, TEACHER * 4, i * 16);
+			gl.vertexAttribDivisor(i, 1);
+		}
+		gl.bindVertexArray(null);
+		const g: TaughtGPU = { vao, none, bufs: [inst], count: 0, tex, pane, inst, key: '' };
+		this.owned.add(g);
+		this.prime(g, { flow: none, web: none, teacher: vao, hide: vao });
+		return g;
+	}
+
+	/** The city that teaches, before the plaza is drawn over it. */
+	drawTeachers(g: TaughtGPU, s: LessonState, d: CityDraw) {
+		const tp = this.progs.teacher, hp = this.progs.hide, houses = s.ways.town.length, at = (i: number, k: number) => s.houses[i * TEACHER + k];
+		if (!tp || !hp || d.alpha <= 0.002) return;
+		/** how many dots a house is drawn with (none before it is there) */
+		const dots = (i: number) => (at(i, 9) > 0.002 ? (at(i, 12) + at(i, 14)) * at(i, 13) : 0);
+		if (!s.ways.town.some((_, i) => dots(i))) return;
+		const gl = this.gl;
+		gl.bindBuffer(gl.ARRAY_BUFFER, g.inst);
+		gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.houses);
+		gl.bindVertexArray(g.vao);
+		gl.enable(gl.DEPTH_TEST);
+		gl.depthFunc(gl.LEQUAL);
+		gl.useProgram(hp.p);
+		gl.uniform4f(this.loc(hp, 'uInk'), BG[0], BG[1], BG[2], 1);
+		for (const side of [0, 1]) {
+			gl.uniform1f(this.loc(hp, 'uSide'), side);
+			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, houses);
+		}
+		gl.depthMask(false);
+		gl.useProgram(tp.p);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, g.tex);
+		gl.uniform1i(this.loc(tp, 'uFace'), 0);
+		gl.uniform1f(this.loc(tp, 'uDot'), d.dot * 0.8);
+		gl.uniform1f(this.loc(tp, 'uAlpha'), d.alpha);
+		gl.uniform1f(this.loc(tp, 'uAdd'), 1);
+		gl.uniform1f(this.loc(tp, 'uRim'), d.rim);
+		gl.uniform1f(this.loc(tp, 'uFar'), s.lay.city.rows.at(-1)?.[0] ?? 1);
+		this.hush(tp, [...(d.tell ?? []), ...s.before]);
+		// (each with its own number: they are of very different sizes)
+		const from = (i: number) => {
+			for (let k = 0; k < TEACHER / 4; k++) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, TEACHER * 4, i * TEACHER * 4 + k * 16);
+		};
+		gl.uniform1f(this.loc(tp, 'uMirror'), 0);
+		for (let i = 0; i < houses; i++) {
+			const many = dots(i);
+			if (!many) continue;
+			from(i);
+			gl.drawArraysInstanced(gl.POINTS, 0, many, 1);
+		}
+		// (the wet ground before them mirrors what is lit at the foot of their fronts)
+		gl.disable(gl.DEPTH_TEST);
+		gl.uniform1f(this.loc(tp, 'uMirror'), 1);
+		gl.uniform1f(this.loc(tp, 'uDot'), d.dot * 1.05);
+		for (let i = 0; i < houses; i++) {
+			if (!dots(i) || at(i, 8) <= 0.01) continue;
+			from(i);
+			gl.drawArraysInstanced(gl.POINTS, 0, Math.floor((at(i, 12) * Math.ceil(at(i, 13) * Math.min(1, 2 / at(i, 5)))) / 1.7), 1);
+		}
+		from(0);
+		gl.depthMask(true);
+		gl.disable(gl.DEPTH_TEST);
+		gl.bindVertexArray(null);
+	}
+
+	/** What they teach it: the streams of their days, the network they run into, and those to the windows. */
+	drawTaught(g: TaughtGPU, s: LessonState, d: CityDraw) {
+		const fp = this.progs.flow, wp = this.progs.web, w = s.ways;
+		if (!fp || !wp || d.alpha <= 0.002) return;
+		const gl = this.gl, all = w.lanes[0] + w.lanes[1] + w.lanes[2];
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, g.pane);
+		if (g.key !== w.key) {
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, all, PASSED, 0, gl.RGBA, gl.FLOAT, w.table);
+			g.key = w.key;
+		}
+		gl.bindVertexArray(g.none);
+		for (const pr of [fp, wp]) {
+			gl.useProgram(pr.p);
+			gl.uniform1i(this.loc(pr, 'uWays'), 0);
+			gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
+			gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
+			gl.uniform1f(this.loc(pr, 'uAdd'), 1);
+			gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+			this.hush(pr, d.tell);
+		}
+		const { one, come, think, give, shed, more } = TAUGHT, through = one + come + think;
+		// from when, till when, how long the first of it takes · 1: out of the network · how long a dot is on its way, what is drawn of it in the wet ground
+		const flows: { run: [number, number, number, number]; way: number; wet: number }[] = [
+			// (over the new building the first of them goes on giving with the others)
+			{ run: [one, s.lay.down ? 1e6 : shed[1] + 0.3, come, 0], way: 3.6, wet: 0.3 },
+			{ run: [more, 1e6, come, 0], way: 4.2, wet: 0.3 },
+			{ run: [through, 1e6, give, 1], way: 2.6, wet: 0 }
+		];
+		gl.useProgram(fp.p);
+		gl.uniform4fv(this.loc(fp, 'uPanes'), s.panes);
+		gl.uniform1f(this.loc(fp, 'uScale'), s.lay.scale);
+		// (the handle has as many of them teach as it is asked for)
+		gl.uniform1f(this.loc(fp, 'uOnly'), s.own ? joinsAt(s.n + 1) - more + 0.13 : 1e6);
+		const flow = (mirror: number) => {
+			gl.uniform1f(this.loc(fp, 'uMirror'), mirror);
+			flows.forEach(({ run, way, wet }, i) => {
+				const dots = Math.round(w.dots[i] * (mirror ? wet : 1));
+				if (dots < 3 || d.work < run[0] || d.work > run[1] + run[2] * 1.5) return;
+				// (among many the first is one of them)
+				gl.uniform1f(this.loc(fp, 'uAlpha'), d.alpha * (i ? 1 : 1 - 0.55 * Math.min(1, s.joined / 12)));
+				gl.uniform1f(this.loc(fp, 'uWork'), s.own && i === 1 ? 1e4 : d.work);
+				gl.uniform1fv(this.loc(fp, 'uKnots'), run[3] ? PASSES.out : PASSES.into);
+				gl.uniform4fv(this.loc(fp, 'uRun'), run);
+				gl.uniform1f(this.loc(fp, 'uWay'), way);
+				gl.uniform2f(this.loc(fp, 'uLane'), w.lanes.slice(0, i).reduce((a, n) => a + n, 0), dots);
+				gl.drawArrays(gl.POINTS, 0, w.lanes[i] * dots);
+			});
+		};
+		flow(1);
+		gl.useProgram(wp.p);
+		gl.uniform2f(this.loc(wp, 'uMind'), s.front, s.know);
+		const web = (kind: number, many: number, dots: number, much: number, mirror = 0) => {
+			gl.uniform1f(this.loc(wp, 'uKind'), kind);
+			gl.uniform2f(this.loc(wp, 'uGrid'), dots, much);
+			gl.uniform1f(this.loc(wp, 'uMirror'), mirror);
+			gl.drawArrays(gl.POINTS, 0, many * dots);
+		};
+		if (s.mind > 0.002) {
+			web(0, w.lines, 50, s.mind, 1);
+			web(1, w.nodes, 70, s.mind, 1);
+			web(0, w.lines, 100, s.mind);
+			web(1, w.nodes, 130, s.mind);
+		}
+		gl.useProgram(fp.p);
+		flow(0);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		gl.bindVertexArray(null);
+	}
+
 	release(g: GPU) {
 		if (!this.owned.has(g)) return;
 		this.owned.delete(g);
@@ -1267,10 +1429,16 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uClose'), d.close ?? 0);
 		gl.uniform2fv(this.loc(pr, 'uWet'), d.wet ?? [0, 0]);
 		gl.uniform4fv(this.loc(pr, 'uHide'), d.hide ?? [0, 0, 0, 0]);
-		gl.uniform1f(this.loc(pr, 'uPaned'), d.taught?.climb[3] ?? 0);
+		gl.uniform1f(this.loc(pr, 'uPaned'), d.taught?.climb[3] ?? (d.lesson ? Math.max(d.lesson.dark, 0.001) : 0));
 		if (d.taught) {
 			gl.uniform4fv(this.loc(pr, 'uPanes'), d.taught.panes);
 			gl.uniform3f(this.loc(pr, 'uTaught'), d.taught.climb[0], d.taught.climb[1], d.taught.climb[2]);
+		}
+		gl.uniform4f(this.loc(pr, 'uMove'), d.lesson?.lay.move[0] ?? 0, d.lesson?.lay.move[1] ?? 0, d.lesson?.shed ?? 0, d.lesson ? 1 : 0);
+		if (d.lesson) {
+			gl.uniform4fv(this.loc(pr, 'uPanes'), d.lesson.panes);
+			gl.uniform3f(this.loc(pr, 'uTaught'), d.lesson.storeys, d.lesson.risen, 1.15);
+			gl.uniform3fv(this.loc(pr, 'uMouth'), d.lesson.ways.mouth);
 		}
 		this.hush(pr, d.tell);
 		gl.bindVertexArray(c.vao);

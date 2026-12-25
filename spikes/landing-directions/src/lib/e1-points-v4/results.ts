@@ -29,6 +29,10 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 			const words = say.city[lang];
 			return { count: ['', words.days(daysAfter(ALL - 1)), ''], lines: [...words.took, words.of(ALL)] };
 		}
+		if (placeOf('ai').taught) {
+			const words = say.taught[lang];
+			return { count: ['', words.days(daysAfter(ALL - 1)), ''], lines: [...words.till, words.of(ALL)] };
+		}
 		const words = say.skyline[lang], day = dayOf(24);
 		return { count: ['', words.share(Math.round((1 - day.cap / day.peak) * 100)), ''], lines: [words.mean, words.how] };
 	},
@@ -53,7 +57,7 @@ export const resultOf = (id: TopicId, lang: Lang) => of[id]?.(lang);
 /** the words of the telling of a place that stands, where it has a line and a scene of its own */
 const tale = (id: TopicId, lang: Lang) => {
 	const def = placeOf(id);
-	return def.suns ? say.suns[lang] : def.city ? say.city[lang] : { line: say.lines[id][lang], scene: say.scenes[id][lang] };
+	return def.suns ? say.suns[lang] : def.city ? say.city[lang] : def.taught ? say.taught[lang] : { line: say.lines[id][lang], scene: say.scenes[id][lang] };
 };
 /** the line under its name */
 export const lineOf = (id: TopicId, lang: Lang) => tale(id, lang).line;

@@ -5,6 +5,7 @@ import type { Win } from './cloud.js';
 import { facade, facadeTall, type Lattice } from './windows.js';
 import type { Air } from './air.js';
 import { panes, zoneOf } from './city.js';
+import { panes as newPanes, zoneOf as newZone } from './taught.js';
 import type { Earth } from './earth.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
@@ -65,6 +66,8 @@ export type Place = {
 	suns?: true;
 	/** its buildings teach one another, each faster than the one before (city.ts) */
 	city?: true;
+	/** a whole city teaches a new building (taught.ts) */
+	taught?: true;
 	/** the ground under the place opens, with the pipes that keep its buildings warm (earth.ts) */
 	earth?: Earth;
 	/** fire falls as water where its roof was, down to a pool at the foot of a building (falls.ts) */
@@ -90,8 +93,8 @@ function telling<T extends string>(name: string, all: readonly [T, ...T[]]): T {
 		return asked ?? all[0];
 	}
 }
-/** of the second place: the skyline of tomorrow, the ten thousand suns or the city that teaches itself (`?ai=…`) */
-export const MIND = telling('ai', ['skyline', 'suns', 'city']);
+/** of the second place: the skyline of tomorrow, the ten thousand suns, the city that teaches itself or the one that teaches a new building (`?ai=…`) */
+export const MIND = telling('ai', ['skyline', 'suns', 'city', 'taught']);
 
 /** the person in the lit room of the last place: where on its plate, and how far the light around them reaches (u, v) */
 const SEAT: [number, number, number, number] = [0.392, 0.728, 0.034, 0.05];
@@ -127,14 +130,15 @@ export const places: Place[] = [
 	{
 		id: 'ai',
 		plate: { file: 's2', aspect: 16 / 9, horizon: 0.685, rows: 540 },
-		fill: 12.4,
-		moment: MIND === 'city' ? 4 : 11.6,
+		fill: MIND === 'taught' ? 10 : 12.4,
+		moment: MIND === 'city' ? 4 : MIND === 'taught' ? 9.6 : 11.6,
 		dim: [0, 0, 0],
 		skyline: MIND === 'skyline' ? true : undefined,
 		suns: MIND === 'suns' ? true : undefined,
 		city: MIND === 'city' ? true : undefined,
-		zone: MIND === 'city' ? (u, v) => zoneOf(u, v) : undefined,
-		windows: MIND === 'city' ? () => panes() : undefined,
+		taught: MIND === 'taught' ? true : undefined,
+		zone: MIND === 'city' ? (u, v) => zoneOf(u, v) : MIND === 'taught' ? (u, v) => newZone(u, v) : undefined,
+		windows: MIND === 'city' ? () => panes() : MIND === 'taught' ? () => newPanes() : undefined,
 		face: 'v4/s1-face',
 		arrive: { ...still, focus: 6.6 },
 		// (the camera stays where the photograph was taken; the foot of its building stands on the water's edge of the skyline)

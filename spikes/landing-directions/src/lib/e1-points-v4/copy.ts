@@ -243,6 +243,34 @@ export const say = {
 			by: (n: number) => (n === 0 ? '가르치는 건물이 없을 때' : `건물 ${['', '한 ', '두 '][n] ?? n}채가 가르칠 때`)
 		}
 	},
+	/** the second place when a whole city teaches a new building: the line under its name, what its picture shows, and what is
+	 *  written into it */
+	taught: {
+		en: {
+			line: 'A new building, taught by a whole city',
+			scene: 'Night. A new building stands without a single light: it has not lived a day. By it is a building that has run for a year. The light of its days streams out of its windows, thousands of dots in amber and blue, and runs into a large neural network. What the network keeps of them streams on into the windows of the new building, which lights up from the ground floor. Then the city around them begins to teach as well, one building after another. Learning alone, the new building takes 180 days before it forecasts its own tomorrow as well as after half a year. Taught by one building it takes 151, by eight 43, and by all forty-five a single day. The days come from a simulation of 46 buildings.',
+			those: ['a building with a year behind it', 'buildings with a year behind them'],
+			common: ['what it has learned', 'what they have in common'],
+			fresh: 'a new building',
+			days: (n: number) => (n === 1 ? '1 day' : `${n} days`),
+			till: ['for a new building to forecast tomorrow', 'as well as after half a year alone'],
+			of: (n: number) => `in a simulated city of ${n} buildings`,
+			slider: 'Buildings that teach the new one',
+			by: (n: number) => (n === 0 ? 'learning alone' : n === 1 ? 'taught by one building' : `taught by ${n} buildings`)
+		},
+		ko: {
+			line: '도시 전체에게 배우는 새 건물',
+			scene: '밤입니다. 새 건물 한 채가 불빛 하나 없이 서 있습니다. 아직 하루도 살아 보지 않은 건물입니다. 그 곁에 한 해를 지낸 건물이 있습니다. 그 건물이 보낸 나날의 빛이 창에서 쏟아져 나와, 호박색과 푸른색 점 수천 개로 커다란 신경망에 흘러듭니다. 신경망이 간직한 것은 다시 빛이 되어 새 건물의 창으로 흘러들고, 창은 아래층부터 켜집니다. 이어 둘레의 도시도 한 채씩 가르치기 시작합니다. 새 건물이 혼자 배우면 180일이 걸리는 일입니다. 한 채가 가르치면 151일, 여덟 채면 43일, 마흔다섯 채가 모두 가르치면 하루 만에 제 내일을 그만큼 잘 예측합니다. 건물 46채를 모의한 결과입니다.',
+			those: ['한 해를 지낸 건물', '저마다 한 해를 지낸 건물들'],
+			common: ['그 건물이 배운 것', '건물끼리 닮은 점'],
+			fresh: '새 건물',
+			days: (n: number) => (n === 1 ? '하루' : `${n}일`),
+			till: ['새 건물이 내일을', '반년 혼자 배운 만큼 예측하기까지'],
+			of: (n: number) => `건물 ${n}채의 도시를 모의한 결과`,
+			slider: '새 건물을 가르치는 건물 수',
+			by: (n: number) => (n === 0 ? '혼자 배울 때' : `건물 ${['', '한 ', '두 '][n] ?? n}채가 가르칠 때`)
+		}
+	},
 	/** what is written into the fourth place: the sun in the sky and the one in the ground, the month, and how much later it warms */
 	ground: {
 		en: {

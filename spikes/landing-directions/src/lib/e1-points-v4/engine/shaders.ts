@@ -182,6 +182,8 @@ uniform vec2 uWet;        // the lit front of the place once more, upside down i
 uniform float uPaned;     // 1: the lights of the place are lit window by window (city.ts), and the photograph's own are out
 uniform vec4 uPanes[16];  // how brightly each window burns
 uniform vec3 uTaught;     // storeys the light has climbed in the building in the middle, and in the one on the right · how brightly the one on the left gives
+uniform vec4 uMove;       // the building in the middle (zone 2) stands elsewhere: how far to the side, how far off · how far the one on the left (zone 1) has run out · 1: so it is (taught.ts)
+uniform vec3 uMouth;      // where that one runs to
 uniform vec4 uHide;       // a building before the others hides them from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z (0: none)
 ${common}
 ${hushed}
@@ -189,6 +191,33 @@ ${hushed}
 void main() {
 	vec3 q = aPos.xyz;
 	if (uHearth.w > 0.0 && aAux.y > 0.5 && aAux.y < 1.5) q.y -= uHearth.w * (0.04 + 1.3 * aUvr.z * aUvr.z);
+	float gone = 0.0;
+	bool ground = aPos.y < -0.12;
+	if (uMove.w > 0.0) {
+		float zone = aAux.y;
+		if (zone > 1.5 && zone < 2.5 && !ground) {
+			// (the sky behind it stays where it was)
+			if (aPos.z > 8.4) { cull(); return; }
+			q.xz += uMove.xy;
+		} else if (uWet.y > 0.0) { cull(); return; }
+		else if (zone > 0.5 && zone < 1.5) {
+			// dot by dot it goes where the light of its windows went
+			gone = clamp(uMove.z * 1.7 - 0.7 * fract(aUvr.z * 9.7 + 0.13), 0.0, 1.0);
+			if (!ground) q = mix(q, uMouth + (vec3(fract(aUvr.z * 31.7), fract(aUvr.z * 57.1), fract(aUvr.z * 83.3)) - 0.5) * vec3(0.3, 0.5, 0.5), gone * gone * (0.35 + 0.65 * gone));
+		} else if (!ground) { cull(); return; }
+		// (a post stood right before the eye: the ground to either side of it closes over where it was)
+		float off = aUvr.x - 0.8743;
+		if (ground && aUvr.y > 0.8 && abs(off) < 0.054) {
+			if (abs(off) < 0.018) { cull(); return; }
+			q.x += (sign(off) * (abs(off) - 0.018) * 1.5 - off) * 1.0667 * aPos.z;
+		}
+		// (from up there more of the wet ground is to be seen: it goes on to the foot of the city, but not behind the new building)
+		if (ground && q.z > 4.2 && (q.x * (7.0 + uMove.y) < (uMove.x - 1.33) * q.z || q.x * (7.0 + uMove.y) > (uMove.x + 1.27) * q.z)) {
+			float far = 4.2 * pow(q.z / 4.2, 1.0 + 1.35 * uTaught.y);
+			q.x *= far / q.z;
+			q.z = far;
+		}
+	}
 	if (uPartK.x != 0.0) {
 		vec2 rim = min(aUvr.xy - uPart.xz, uPart.yw - aUvr.xy);
 		float share = aPos.z > uPartK.z ? 0.0 : smoothstep(0.0, 0.03, min(rim.x, rim.y)) * uPartK.y, r = fract(aUvr.z * 7.31 + 0.17);
@@ -212,7 +241,7 @@ void main() {
 		at.x += 0.5 * mod(row, 2.0);
 		vec2 slab = abs(fract(at) - 0.5);
 		float joint = smoothstep(0.5, 0.40, slab.y) * smoothstep(0.5, 0.46, slab.x);
-		wet = uWet.y * exp(-2.4 * up) * mix(0.4, 1.0, joint) * (0.6 + 0.4 * hash(vec2(floor(at.x), row)));
+		wet = uWet.y * exp((uMove.w > 0.0 ? -3.6 : -2.4) * up) * mix(0.4, 1.0, joint) * (0.6 + 0.4 * hash(vec2(floor(at.x), row)));
 		q.y = uWet.x - up;
 	}
 	q -= uCam;
@@ -252,16 +281,29 @@ void main() {
 		float storey = (aPos.y + 0.1) / 0.26;
 		if (aAux.x >= 0.0) {
 			int w = int(aAux.x + 0.5);
-			shine = mix(shine, mix(0.045, 1.0, min(1.0, uPanes[w >> 2][w & 3])) * max(1.0, uPanes[w >> 2][w & 3]), uPaned);
+			// (a new building is dark from the start)
+			shine = mix(shine, mix(0.045, 1.0, min(1.0, uPanes[w >> 2][w & 3])) * max(1.0, uPanes[w >> 2][w & 3]), max(uPaned, uMove.w));
 		} else if (zone > 2.5 && aPos.y > -0.12 && lum > 0.28) {
 			// (the windows of the one on the right stand aslant: each is known by its storey and by how far off it is)
 			float r = hash(vec2(floor(aPos.z * 3.2) * 1.7, floor(storey) * 3.1));
 			shine *= mix(1.0, 0.05 + smoothstep(0.0, 0.7, uTaught.y - floor(storey) - 0.8 * r), smoothstep(0.7 * r, 0.7 * r + 0.3, uPaned));
 		} else if (zone > 0.5 && zone < 1.5) shine *= mix(1.0, uTaught.z, uPaned * smoothstep(0.2, 0.5, lum));
 		// (the wet ground and the walls are quiet: what is lit and what moves is to be seen)
-		if (aAux.x < 0.0) shine *= mix(1.0, aPos.y < -0.12 ? 0.56 : mix(0.7, 1.0, smoothstep(0.22, 0.34, lum)), uPaned);
+		if (aAux.x < 0.0) shine *= mix(1.0, ground ? 0.56 : mix(0.7, 1.0, smoothstep(0.22, 0.34, lum)), uPaned);
 		// its walls stand in the light of its own windows
-		if (zone > 1.5) dim = max(dim, uPaned * (aPos.y < -0.12 ? 0.5 * (1.0 - smoothstep(0.0, 6.0, zone > 2.5 ? uTaught.y * 1.5 : uTaught.x)) : 0.72 * (1.0 - smoothstep(-0.6, 0.8, (zone > 2.5 ? uTaught.y : uTaught.x) - storey))));
+		if (uMove.w > 0.0) {
+			// (and in a little of the night, so that it is seen before it has any; what the ground mirrored of others is gone)
+			if (ground) shine *= mix(1.0, min(1.0, 0.13 / max(lum, 0.001)), uPaned) * (1.0 - 0.6 * gone);
+			else if (zone > 1.5) {
+				// (its walls are blue with the night, and the frames of its windows take no light that is not there)
+				float lit = smoothstep(-0.6, 0.8, uTaught.x - storey), warm = smoothstep(0.02, 0.10, tint.r - tint.b) * smoothstep(0.12, 0.26, lum);
+				if (aAux.x < 0.0) {
+					shine *= mix(1.25 * (1.0 - 0.9 * warm), 1.0, lit);
+					tint = mix(mix(tint, vec3(lum) * vec3(0.72, 0.95, 1.4), 0.8), tint, lit);
+				}
+			}
+			else dim = max(dim, smoothstep(0.35, 0.95, gone));
+		} else if (zone > 1.5) dim = max(dim, uPaned * (aPos.y < -0.12 ? 0.5 * (1.0 - smoothstep(0.0, 6.0, zone > 2.5 ? uTaught.y * 1.5 : uTaught.x)) : 0.72 * (1.0 - smoothstep(-0.6, 0.8, (zone > 2.5 ? uTaught.y : uTaught.x) - storey))));
 	}
 	if (uLeave.y > 0.0) dim = max(dim, 1.0 - smoothstep(0.0, 0.4, (aUvr.x - uLeave.x) / uLeave.y + 0.5 - 0.6 * fract(aUvr.z * 5.3 + 0.11)));
 	float rim = smoothstep(0.0, 0.07, aUvr.y) * smoothstep(0.0, 0.07, uFoot - aUvr.y) * smoothstep(0.0, 0.05, aUvr.x) * smoothstep(0.0, 0.05, 1.0 - aUvr.x);

@@ -119,6 +119,7 @@
 		if (e.button) return;
 		held = true;
 		track?.setPointerCapture(e.pointerId);
+		track?.focus({ preventScroll: true, focusVisible: false });
 		from(e);
 	};
 	const onKey = (e: KeyboardEvent) => {
@@ -150,6 +151,7 @@
 		aria-valuetext="{clock(start)}, {words.count[0]}{count}{words.count[1]} {words.mean.replace(/,$/, '')}"
 		bind:this={track}
 		onpointerdown={onDown}
+		onmousedown={unmarked}
 		onpointermove={(e) => held && from(e)}
 		onpointerup={() => (held = false)}
 		onpointercancel={() => (held = false)}

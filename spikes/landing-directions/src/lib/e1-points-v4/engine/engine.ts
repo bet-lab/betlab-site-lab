@@ -3,10 +3,11 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { airAt, closer, readReadings, readWays, SHARE, type AirTold, type Readings } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture, type Cloud } from './cloud.js';
-import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type AirGPU, type Rect, type MorningsGPU, type SkylineGPU, type SunsGPU, type CityGPU, type EarthGPU, type FallsGPU, type SetName } from './gl.js';
+import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type AirGPU, type Rect, type MorningsGPU, type SkylineGPU, type SunsGPU, type CityGPU, type TaughtGPU, type EarthGPU, type FallsGPU, type SetName } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 import { taughtAt } from './city.js';
+import { lessonAt } from './taught.js';
 import { buildEarth, earthAt } from './earth.js';
 import { fallsAt, layOf as fallsLayOf, plateAt as roofAt } from './falls.js';
 import { layOf, morningsAt, piecesAt, plateAt } from './mornings.js';
@@ -55,7 +56,7 @@ export type View = {
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; city?: CityGPU; earth?: EarthGPU; falls?: FallsGPU; clock: number; run: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; mornings?: MorningsGPU; skyline?: SkylineGPU; suns?: SunsGPU; city?: CityGPU; taught?: TaughtGPU; earth?: EarthGPU; falls?: FallsGPU; clock: number; run: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -63,7 +64,7 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /** what a place is drawn with beside its own dots */
-const setsOf = (def: Place) => (['air', 'mornings', 'earth', 'falls', 'skyline', 'suns', 'city'] as const satisfies SetName[]).filter((s) => def[s]);
+const setsOf = (def: Place) => (['air', 'mornings', 'earth', 'falls', 'skyline', 'suns', 'city', 'taught'] as const satisfies SetName[]).filter((s) => def[s]);
 
 /** Where a plate lands in a view, and the lens that puts it there. `rows`: the rows of dots it was built with. */
 export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: Pose, rows = plate.rows) {
@@ -156,7 +157,7 @@ export class Points {
 						loadGrid(this.media(`${plate.file}-c.webp`), signal),
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
 						def.air ? fetch(this.media(def.air.ways), { signal: files.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
-						(def.mornings || def.skyline || def.suns || def.city || def.falls) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
+						(def.mornings || def.skyline || def.suns || def.city || def.taught || def.falls) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
 						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined,
 						!this.head && def.air ? fetch(this.media(def.air.read), { signal: files.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined
 					]),
@@ -207,6 +208,7 @@ export class Points {
 				const skyline = picture && def.skyline ? this.glx.uploadSkyline(picture) : undefined;
 				const suns = picture && def.suns ? this.glx.uploadSuns(picture, this.phone ? 420 : 640) : undefined;
 				const city = picture && def.city ? this.glx.uploadCity(picture) : undefined;
+				const taught = picture && def.taught ? this.glx.uploadTaught(picture) : undefined;
 				const falls = picture && def.falls ? this.glx.uploadFalls(picture) : undefined;
 				this.loaded.set(id, {
 					def,
@@ -217,6 +219,7 @@ export class Points {
 					skyline,
 					suns,
 					city,
+					taught,
 					earth: under && this.glx.uploadEarth(under),
 					falls,
 					air: ways && Object.assign(this.glx.uploadAir(ways), { read: cells && readReadings(cells) }),
@@ -248,7 +251,7 @@ export class Points {
 	 *  the second, the falls of the third, the year of the fourth, the air of the fifth */
 	get told() {
 		const of = (id: TopicId) => this.loaded.get(id);
-		return { nights: of('probabilistic')?.mornings?.state, day: of('ai')?.skyline?.state, suns: of('ai')?.suns?.state, city: of('ai')?.city?.state, falls: of('exergy')?.falls?.state, year: of('renewable')?.earth?.state, air: of('environment')?.air?.told };
+		return { nights: of('probabilistic')?.mornings?.state, day: of('ai')?.skyline?.state, suns: of('ai')?.suns?.state, city: of('ai')?.city?.state, lesson: of('ai')?.taught?.state, falls: of('exergy')?.falls?.state, year: of('renewable')?.earth?.state, air: of('environment')?.air?.told };
 	}
 
 	get lost() {
@@ -304,6 +307,14 @@ export class Points {
 				lens.focus = taught.focus;
 				lens.aperture = taught.aperture;
 			}
+			const lesson = p.taught && (p.taught.state = lessonAt(p.taught.state, p.clock, p.run, v.kind, v.rect.w, v.rect.h, lens, this.head, Math.max(0.6, v.kind === 'door' ? 2 : this.grain.cell[this.phone ? 1 : 0]) * 0.8));
+			if (lesson) {
+				lens.cam = lesson.cam;
+				lens.f = lesson.f;
+				lens.shift = lesson.shift;
+				lens.focus = lesson.focus;
+				lens.aperture = lesson.aperture;
+			}
 			const falls = p.falls && (p.falls.state = fallsAt(p.falls.state, p.clock, p.run)), roof = falls && roofAt(p.clock);
 			const air = p.air && p.def.air && airAt(p.clock, p.run, v.kind, !!p.fine && v.kind !== 'door', p.def.air, p.plate, lens, v.rect.w, v.rect.h);
 			if (air) {
@@ -345,15 +356,22 @@ export class Points {
 				part: first && air ? { at: first.part, k: [1, air.fine, first.within], seat } : undefined,
 				close: air?.near,
 				hide,
-				tell: (air || taught) && v.tell,
-				taught
+				tell: (air || taught || lesson) && v.tell,
+				taught,
+				lesson
 			};
 			// (a photograph that has given way to what is drawn over it is not gone through dot by dot)
 			const over = draw.zone.every((z) => z >= 1) || (!!gone && gone[0] > 0.999 + 0.5 * gone[1]);
-			const grown = Math.max(0.6, v.kind === 'door' ? 2 : g.cell[this.phone ? 1 : 0]), lesson = { dot: grown * g.fill, alpha: v.alpha, rim: g.rim, work: p.clock, tell: v.tell };
-			if (p.city && taught) this.glx.drawTown(p.city, taught, lesson);
+			const grown = Math.max(0.6, v.kind === 'door' ? 2 : g.cell[this.phone ? 1 : 0]), taughtBy = { dot: grown * g.fill, alpha: v.alpha, rim: g.rim, work: p.clock, tell: v.tell };
+			if (p.city && taught) this.glx.drawTown(p.city, taught, taughtBy);
+			if (p.taught && lesson) this.glx.drawTeachers(p.taught, lesson, taughtBy);
 			if (!over) this.glx.drawCloud(p.cloud, draw);
-			if (p.city && taught) this.glx.drawLesson(p.city, taught, lesson);
+			if (p.city && taught) this.glx.drawLesson(p.city, taught, taughtBy);
+			if (p.taught && lesson) {
+				// (the wet ground mirrors the new building where it stands now)
+				this.glx.drawCloud(p.cloud, { ...draw, dot: draw.dot * 1.3, share: draw.share * 0.55, wet: [-0.18, 1] });
+				this.glx.drawTaught(p.taught, lesson, taughtBy);
+			}
 			if (p.fine && first && air) {
 				const c = (cell * p.rows) / p.fine.rows;
 				const cut: CloudDraw = { ...draw, dot: c * g.fill, cell: c, part: { at: first.part, k: [-1, air.fine, first.within], seat }, lead: air.fine <= 0 };

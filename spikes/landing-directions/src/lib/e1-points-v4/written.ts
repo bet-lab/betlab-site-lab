@@ -52,7 +52,9 @@ export function boxOf(el: HTMLElement, layer: HTMLElement): Hush['at'] {
 	return [(l + r) / 2 - o.left, (t + b) / 2 - o.top, (r - l) / 2, (b - t) / 2];
 }
 
-/** A hand on a handle moves it, and marks no words on its way (Safari begins to at the knob, whatever its `user-select`). */
+/** A hand on a handle moves it, and marks no words on its way (Safari begins to at the knob, whatever its `user-select`, and
+ *  then scrolls the page once the hand is past its edge). It is told of the press as well as of the marking: what a press
+ *  would have brought, the focus, the handle takes itself. */
 export const unmarked = (e: Event) => e.preventDefault();
 
 /** The typefaces may come in after the first of it has been shown: then it is measured again. */
