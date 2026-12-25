@@ -8,6 +8,7 @@ export const GLOW: RGB = [255, 244, 222];
 export const COLD: RGB = [74, 136, 208];
 export const ICE: RGB = [186, 220, 250];
 export const RED: RGB = [236, 92, 66];
+export const SOIL: RGB = [118, 132, 150];
 
 /** every place of a jittered grid of cells in a box */
 export function cells(x0: number, y0: number, x1: number, y1: number, cell: number, seed: number, each: (x: number, y: number, k: number, q: number) => void) {

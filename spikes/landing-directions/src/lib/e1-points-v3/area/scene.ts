@@ -1,6 +1,7 @@
 // What a scene of an area page is: dots of light over the whole width of the window, one thing the reader
 // sets, and the words that stand in it.
 import { Flock, Ink } from './ink.js';
+import type { Plate } from './plate.js';
 import { Stipple } from './stipple.js';
 
 /** A word standing in the picture, at a place of its own (px). */
@@ -47,6 +48,8 @@ export abstract class Scene {
 	/** the fine lines and soft fields under the dots, and the dots that fly */
 	readonly ink = new Ink();
 	readonly flock = new Flock(this.dots);
+	/** a photograph in dots between the lines and the dots, where the scene has one */
+	plate: Plate | null = null;
 	height = 480;
 	/** how far its light reaches over its upper edge, px */
 	above = 0;
@@ -70,10 +73,11 @@ export abstract class Scene {
 	 *  window's height is there for the whole of it, 0 on a phone */
 	abstract lay(w: number, pad: number, small: boolean, tall: number): void;
 	abstract aim(v: number): void;
-	/** what moves by itself, `dt` s on; `still`: motion is not wanted */
-	live(dt: number, still: boolean): void {
-		void dt;
+	/** what moves by itself, `dt` s on; `still`: motion is not wanted; `soon`: how many s what is on its way to where the
+	 *  reader has set it goes on, as it also does in a picture that has been stopped */
+	live(dt: number, still: boolean, soon = dt): void {
 		void still;
+		void soon;
 	}
 	/** all that is on its way, `dt` s on; whether any of it still has some way to go */
 	go(dt: number): boolean {
