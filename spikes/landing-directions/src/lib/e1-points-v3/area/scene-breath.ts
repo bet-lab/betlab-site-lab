@@ -104,7 +104,8 @@ export class Breath extends Scene {
 			this.seen(left - 8, w, -this.above, low, left);
 			this.mornings.lay(s, ink, pad + side + one / 2, gap, one, ground, graph, pad, false);
 			this.rail = { x: pad + side + one / 2, w: many * gap };
-			this.knob = { x: pad, y: ground - graph - 15, w: inner - one / 2, h: h - ground + graph + 15, side: side + one / 2 };
+			// (where the names under it take two lines, its line stands higher by one of them)
+			this.knob = { x: pad, y: ground - graph - 15, w: inner - one / 2, h: h - two - ground + graph + 15, side: side + one / 2 };
 			// it stands on the line it names
 			this.spots.limit = { x: pad, y: this.mornings.limit - 20 };
 			this.names = { x: this.rail.x, gap, y: ground + 60 };

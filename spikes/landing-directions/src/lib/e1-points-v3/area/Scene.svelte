@@ -451,6 +451,7 @@
 	style:height={before && !ready ? `${before}px` : undefined}
 	style:--phone="{roomOf[name][0]}px"
 	style:--narrow="{roomOf[name][1]}px"
+	style:--wide={roomOf[name][2]}
 >
 	<div class="stage">
 		<header
@@ -537,7 +538,7 @@
 	/* until the picture is there its place is kept, about as high as it will be: a wide window is filled by it (what is
 	   not wide is what leaves the scenes less than 1080 px between the margins), a phone is PHONE in context.ts */
 	.scene:not(.there) {
-		min-height: max(734px, 100svh - 64px);
+		min-height: max(734px, min(100svh - 64px, var(--wide, 100svh)));
 	}
 	@media (max-width: 1184px) {
 		.scene:not(.there) {
