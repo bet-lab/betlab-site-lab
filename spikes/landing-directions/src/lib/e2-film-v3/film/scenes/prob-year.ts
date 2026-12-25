@@ -2,7 +2,9 @@
 // some rooms are in use; the evenings are laid over one another as on one piece of film, so a window's
 // brightness becomes the share of evenings its room is in use. With every evening one step of light is
 // added in the sky, at the number of rooms in use on it (film/Year.svelte), until the year stands there as
-// a hill of light. Then one line comes down: the number of rooms that is enough on 95 evenings out of 100.
+// a hill of light. What is decided stands there from the start: how many rooms to plan the evening's cooling
+// for, so that it is enough on 95 evenings out of 100. With no evening counted that is all of them; with
+// every evening its line moves, until it stands at the foot of the hill.
 //
 // The plate is computed from the frame's own photograph (notes/e2-film-v3.md): the building in the last
 // light of the sky with every room dark, the light of each room, that light blurred (what it lays on the
@@ -36,17 +38,19 @@ export const theYear = () => (made ??= makeYear());
 
 // ---------------------------------------------------------------- the story (seconds)
 
-/** The first evening's rooms light one by one until FIRST; the next three evenings come one at a time, from
- *  NEXT, EACH apart, each over CHANGE; then faster and faster from RUN to FULL. The line comes down at LINE,
- *  the hill sinks and the first evening comes back between LEAVE and END, and END is FIRST again. */
+/** The first evening's rooms light one by one until FIRST, and the plan is made anew (its line moves over MOVE); the next
+ *  three evenings come one at a time, from NEXT, EACH apart, each over CHANGE; then faster and faster from RUN to FULL. The
+ *  line grows to its whole height at LINE, the hill sinks and the first evening comes back between LEAVE and END, and END is
+ *  FIRST again. */
 const FIRST = 1.2;
-const NEXT = 2;
-const EACH = 0.85;
-const CHANGE = 0.6;
-const RUN = 4.6;
+const MOVE = 0.8;
+const NEXT = 2.6;
+const EACH = 1.05;
+const CHANGE = 0.7;
+const RUN = 5.8;
 const RISE = 0.32;
-const FULL = 11;
-const LINE = 12;
+const FULL = 11.6;
+const LINE = 11.7;
 const LEAVE = 21;
 const END = 24;
 /** The moment that stands for the whole: the year full, the line down, the words there. */
@@ -73,16 +77,25 @@ export const eveningsAt = (t: number) => {
 
 /** What is seen at a moment: `share`, each room's light (0..1); `bars`, how high each number of rooms (0 …
  *  ROOMS) stands in the sky, against the hill's highest; `count`, the evenings so far as written, and how
- *  clearly; `line`, how far down the line has come; `said`, the words beside it; `keyed`, the shares written
- *  at three windows. */
+ *  clearly; `plan`, how many rooms are planned for; `line`, how far its line has grown to its whole height; `said`,
+ *  how clearly the line and its words stand there; `keyed`, the shares written at three windows. */
 export type Evening = {
 	share: Float32Array;
 	bars: Float32Array;
 	count: number;
 	counted: number;
+	plan: number;
 	line: number;
 	said: number;
 	keyed: number;
+};
+
+/** How many rooms are planned for after so many evenings (a part of one: the line is on its way). */
+const planAt = (n: number) => {
+	const { plan } = theYear();
+	const a = Math.min(EVENINGS, Math.floor(n + 1e-6));
+	const b = Math.min(EVENINGS, a + 1);
+	return plan[a] + (plan[b] - plan[a]) * clamp(n - a);
 };
 
 /** In which place the rooms of the first evening light up. */
@@ -100,7 +113,7 @@ const turnOf = (y: Year) => {
 
 export const eveningAt = (t: number, into?: Evening): Evening => {
 	const y = theYear();
-	const s = into ?? { share: new Float32Array(ROOMS), bars: new Float32Array(ROOMS + 1), count: 0, counted: 0, line: 0, said: 0, keyed: 0 };
+	const s = into ?? { share: new Float32Array(ROOMS), bars: new Float32Array(ROOMS + 1), count: 0, counted: 0, plan: ROOMS, line: 0, said: 0, keyed: 0 };
 	const n = eveningsAt(t);
 	const whole = Math.min(EVENINGS, Math.floor(n + 1e-6));
 	const part = whole < EVENINGS ? n - whole : 0;
@@ -127,31 +140,35 @@ export const eveningAt = (t: number, into?: Evening): Evening => {
 	const one = (1 + 3.4) / high;
 	if (t < FIRST) s.bars[y.lit[0]] = one * span(t, 0.55, FIRST);
 	else if (back) s.bars[y.lit[0]] += one * span(t, END - 0.9, END - 0.1);
-	s.count = back && t > LEAVE + 1.4 ? 1 : Math.min(EVENINGS, Math.ceil(n - 0.02));
-	s.counted = t < FIRST ? span(t, 0.35, 0.8) : back ? 1 - span(t, LEAVE + 0.5, LEAVE + 1.2) + span(t, LEAVE + 1.7, LEAVE + 2.3) : 1;
-	s.line = back ? 1 - span(t, LEAVE, LEAVE + 0.6) : span(t, LINE, LINE + 0.7);
-	s.said = back ? 1 - span(t, LEAVE, LEAVE + 0.5) : span(t, LINE + 0.45, LINE + 1.05);
+	// (the first evening is counted once its rooms are lit, and so it is when it comes back)
+	const none = t < FIRST - 0.1 || (back && t > LEAVE + 1.2 && t < END - 0.1);
+	s.count = none ? 0 : back && t >= END - 0.1 ? 1 : Math.min(EVENINGS, Math.ceil(n - 0.02));
+	s.counted = t < FIRST ? span(t, 0.1, 0.5) : back ? 1 - span(t, LEAVE + 0.5, LEAVE + 1.2) + span(t, LEAVE + 1.4, LEAVE + 2) : 1;
+	s.plan = t < FIRST + MOVE || (back && t > LEAVE + 1.2) ? planAt(back ? 0 : span(t, FIRST, FIRST + MOVE)) : planAt(n);
+	s.line = back ? (t < LEAVE + 1.2 ? 1 : 0) : span(t, LINE, LINE + 0.7);
+	s.said = t < FIRST ? span(t, 0.1, 0.5) : back ? 1 - span(t, LEAVE + 0.5, LEAVE + 1.2) + span(t, LEAVE + 1.4, LEAVE + 2) : 1;
 	s.keyed = back ? 1 - span(t, LEAVE, LEAVE + 0.5) : span(t, FULL + 0.1, FULL + 0.7);
 	return s;
 };
 
 // Where the story goes with the page's scroll (film/story.ts), the page says how many evenings there are; what is there or
-// not there — the first evening's lamps, the line, the words, the shares — comes or goes in a moment of its own once the
-// page has passed its place, so a page that stops anywhere stops on a whole picture.
+// not there — the first evening's lamps and its plan, the line's whole height, the shares — comes or goes in a moment of its
+// own once the page has passed its place, so a page that stops anywhere stops on a whole picture.
 
-/** How far the story has been told (0 … 1) and the moment of it that is then shown (s): one evening, four, the year. */
-const TELLS: readonly (readonly [number, number])[] = [[0, NEXT], [0.15, RUN], [0.6, FULL], [0.62, FULL + RISE], [1, FULL + RISE]];
+/** How far the story has been told (0 … 1) and the moment of it that is then shown (s): one evening, four, the year. The
+ *  first ones have the most room: with them the plan changes most. */
+const TELLS: readonly (readonly [number, number])[] = [[0, NEXT], [0.3, RUN], [0.64, FULL], [0.66, FULL + RISE], [1, FULL + RISE]];
 const toldAt = (told: number) => {
 	const i = Math.max(1, TELLS.findIndex(([a]) => a >= told));
 	const [[a, s], [b, e]] = [TELLS[i - 1], TELLS[i]];
 	return s + (e - s) * clamp((told - a) / (b - a));
 };
-/** From where on the shares are written at the windows, and the line comes down with its words. */
-const SHARES = 0.63;
-const DOWN = 0.66;
-/** How long the shares take, and the line and then its words (s); they go three times as fast. */
+/** From where on the line grows to its whole height, and the shares are written at the windows. */
+const GROWN = 0.67;
+const SHARES = 0.7;
+/** How long the shares take, and the line (s); they go three times as fast. */
 const WRITES = 0.2;
-const FALLS = 0.3;
+const GROWS = 0.3;
 /** A step in `told` that no scroll makes (the page went there at once): what comes of itself is there already. */
 const LEAP = 2.5;
 
@@ -172,34 +189,38 @@ export const watchYear = (see: (e: Evening) => void) => {
 };
 /** The moment that stands for the whole, for a still. */
 export const wholeYear = () => eveningAt(WHOLE);
+/** How many rooms the plan is for, as written. */
+export const roomsIn = (plan: number) => Math.ceil(plan - 0.02);
 
 // ---------------------------------------------------------------- the words
 
 export const yearSays = {
 	/** (the line's words read on as one sentence: this, the number, what follows it on its own line, and `enough`) */
-	lead: { en: 'A system sized for', ko: '설비 용량을' },
+	lead: { en: 'Plan evening cooling for', ko: '저녁 냉방을' },
 	rooms: (n: number): Text => ({ en: `${n} rooms`, ko: `${n}실` }),
-	goes: { en: '', ko: '에 맞추면' },
+	goes: { en: '', ko: '에 맞춘다' },
 	/** In two lines, and so broken that they fit beside the line where there is little room (`tight`). */
 	enough: (tight: boolean) => ({
-		en: tight ? [`is enough on ${SURE}`, 'evenings out of 100'] : [`is enough on ${SURE} evenings`, 'out of 100'],
-		ko: ['저녁 100번 가운데', `${SURE}번은 충분하다`]
+		en: tight ? [`to be enough on ${SURE}`, 'evenings out of 100'] : [`to be enough on ${SURE} evenings`, 'out of 100'],
+		ko: ['저녁 100번 가운데', `${SURE}번은 충분하게`]
 	}),
 	/** Under the number alone, on a frame too low for the sentence. */
 	brief: { en: `enough on ${SURE} of 100`, ko: `100번에 ${SURE}번은 충분` },
 	all: { en: `All ${ROOMS} rooms`, ko: `${ROOMS}실 모두` },
+	/** What the hill counts, and over how many evenings so far: two lines at its shoulder. */
+	counts: { en: 'Rooms lit on', ko: '불 켜진 방의 수' },
 	count: (n: number): Text => ({ en: `${n} ${n === 1 ? 'evening' : 'evenings'}`, ko: `저녁 ${n}번` }),
 	heard: (n: number): Text => ({
-		en: `Over ${EVENINGS} evenings, a system sized for ${n} of the ${ROOMS} rooms is enough on ${SURE} evenings out of 100.`,
-		ko: `저녁 ${EVENINGS}번을 겹쳐 보면, 설비 용량을 ${ROOMS}실 가운데 ${n}실에 맞추어도 저녁 100번 가운데 ${SURE}번은 충분하다.`
+		en: `Before an evening has been counted, evening cooling has to be planned for all ${ROOMS} rooms; after one evening, for ${roomsIn(theYear().plan[1])}. After ${EVENINGS} evenings, ${n} rooms are enough on ${SURE} evenings out of 100.`,
+		ko: `저녁을 한 번도 세어 보지 않았으면 저녁 냉방을 ${ROOMS}실 모두에 맞춰야 하고, 하룻저녁을 세어 보면 ${roomsIn(theYear().plan[1])}실이면 된다. 저녁 ${EVENINGS}번을 세어 보면 ${n}실로도 저녁 100번 가운데 ${SURE}번은 충분하다.`
 	})
 };
 
 /** What the frame shows, in words, for those who do not see it; and its still, which has no hill in its sky. */
 export const yearAlt: Record<string, Text> = {
 	a: {
-		en: 'An office block after sunset, a year of its evenings laid over one another: rooms that are in use most evenings glow bright, others faintly, and some stay dark. The evenings stand beside it as a hill of thin upright lights, one step for each evening at the number of rooms in use, and one line stands on the far slope of the hill.',
-		ko: '해가 진 뒤의 사무소 건물에 한 해의 저녁이 겹쳐 있다. 저녁마다 쓰이는 방은 환하고, 가끔 쓰이는 방은 희미하고, 거의 비는 방은 어둡다. 그 저녁들이 쓰인 방의 수 자리에 한 칸씩 쌓여 가는 빛의 언덕을 이루고, 언덕의 오른쪽 비탈에 선 하나가 서 있다.'
+		en: 'An office block after sunset, a year of its evenings laid over one another: rooms that are in use most evenings glow bright, others faintly, and some stay dark. The evenings stand beside it as a hill of thin upright lights, one step for each evening at the number of rooms in use. One line, how many rooms to plan the cooling for, starts at all of them and moves in with every evening until it stands on the far slope of the hill.',
+		ko: '해가 진 뒤의 사무소 건물에 한 해의 저녁이 겹쳐 있다. 저녁마다 쓰이는 방은 환하고, 가끔 쓰이는 방은 희미하고, 거의 비는 방은 어둡다. 그 저녁들이 쓰인 방의 수 자리에 한 칸씩 쌓여 가는 빛의 언덕을 이룬다. 냉방을 몇 실에 맞출지를 나타내는 선 하나가 모든 방의 자리에서 시작해, 저녁이 쌓일 때마다 안으로 들어와 언덕의 오른쪽 비탈에 선다.'
 	}
 };
 export const yearStillAlt: Record<string, Text> = {
@@ -220,7 +241,11 @@ export const keyed = () => {
 		[0.5699, 0.5299, 0.6277, 0.5167],
 		[0.6418, 0.5132, 0.7039, 0.4993]
 	];
-	return KEYED.map((w, k) => ({ sill: sills[k], says: `${Math.round((y.sum[EVENINGS * ROOMS + w] / EVENINGS) * 100)}%` }));
+	// (the first of them says of what)
+	return KEYED.map((w, k) => {
+		const share = `${Math.round((y.sum[EVENINGS * ROOMS + w] / EVENINGS) * 100)}%`;
+		return { sill: sills[k], says: k ? { en: share, ko: share } : { en: `lit ${share}`, ko: `켜짐 ${share}` } };
+	});
 };
 
 /** Where the photograph lies in a wide window, and in one held upright (the upright files' part of it). */
@@ -295,24 +320,25 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _
 	/** Where the story starts: at the first evening, or, where the scene's still stood until now, at the year it shows. */
 	const start = told ? WHOLE : 0;
 	const state = eveningAt(start);
-	/** Told by the scroll: how far it was told last, and how far the first evening, the shares and the line have come (s). */
+	/** Told by the scroll: how far it was told last, and how far the first evening with its plan, the shares and the line's
+	 *  height have come (s). */
 	let was: number | null = null;
 	let lit = 0;
 	let wrote = 0;
-	let fell = 0;
+	let grew = 0;
 	/** Nothing of it came or went with the last frame. */
 	let rests = false;
 	const tell = (told: number, dt: number, read: number) => {
-		const [lamps, shares, line] = [lit, wrote, fell];
+		const [lamps, shares, line] = [lit, wrote, grew];
 		const leapt = was === null || Math.abs(told - was) > LEAP * dt;
 		const toward = (x: number, on: boolean, whole: number) => (leapt ? (on ? whole : 0) : clamp(x + (on ? dt : -3 * dt), 0, whole));
 		wrote = toward(wrote, told >= SHARES, WRITES);
-		fell = toward(fell, told >= DOWN, FALLS);
+		grew = toward(grew, told >= GROWN, GROWS);
 		// the first evening's lamps wait for the frame to have come whole into the window, and hurry where the page goes on;
 		// with the page gone back before that they go out again
 		const on = told > 0 || read > 0.5;
-		lit = leapt ? (on ? FIRST : 0) : clamp(lit + dt * (on ? (told > 0 ? 3 : 1) : -3), 0, FIRST);
-		rests = !leapt && lit === lamps && wrote === shares && fell === line;
+		lit = leapt ? (on ? FIRST + MOVE : 0) : clamp(lit + dt * (on ? (told > 0 ? 3 : 1) : -3), 0, FIRST + MOVE);
+		rests = !leapt && lit === lamps && wrote === shares && grew === line;
 		was = told;
 		eveningAt(toldAt(told), state);
 		if (lit < FIRST) {
@@ -322,10 +348,12 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _
 			const up = span(lit, 0.55, FIRST);
 			for (let c = 0; c <= ROOMS; c++) state.bars[c] *= up;
 		}
-		state.counted = span(lit, 0.35, 0.8);
+		if (lit < FIRST - 0.1) state.count = 0;
+		// (the first evening's plan is made while its rooms are counted; a page that is further on has its own)
+		state.plan += (theYear().plan[0] - state.plan) * (1 - span(lit, FIRST, FIRST + MOVE));
+		state.counted = state.said = span(lit, 0.1, 0.5);
 		state.keyed = ease(wrote / WRITES);
-		state.line = span(fell, 0, 0.2);
-		state.said = span(fell, 0.1, FALLS);
+		state.line = ease(grew / GROWS);
 	};
 	return {
 		...words,

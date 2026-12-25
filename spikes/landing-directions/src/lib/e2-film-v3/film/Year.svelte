@@ -1,16 +1,17 @@
 <script lang="ts">
 	// ?prob=a (scenes/prob-year.ts): what stands beside the office block while its evenings are laid over one
 	// another. A hill of light, one step for each evening at the number of rooms in use on it, on a line from none
-	// to all of them; the evenings so far; and, once the year is there, a line at the number of rooms that is
-	// enough on 95 evenings out of 100, with what that means beside it. Over the frame it stands in the sky, held
+	// to all of them; the evenings so far; and how many rooms to plan the cooling for, a line that starts at all of
+	// them and moves in with every evening. Its words keep the place where it ends, and it moves under them; once
+	// the year is there it grows to its whole height beside them. Over the frame it stands in the sky, held
 	// to the photograph (its foot, the building's corner) and clear of the words; under a frame on a window held
 	// upright (`ground`) it lies beneath the words. Three windows carry their own share, written at their sills.
 	// The scene draws the moment: this follows it frame by frame, and by a still it is the whole year.
 	import { onMount, untrack } from 'svelte';
 	import { getSite } from '../context.js';
 	import { thinned, underHead } from '../motion.js';
-	import { ROOMS } from './scenes/prob-year-model.js';
-	import { FOCUS, TALL, keyed, theYear, watchYear, wholeYear, yearSays, type Evening } from './scenes/prob-year.js';
+	import { EVENINGS, ROOMS } from './scenes/prob-year-model.js';
+	import { FOCUS, TALL, keyed, roomsIn, theYear, watchYear, wholeYear, yearSays, type Evening } from './scenes/prob-year.js';
 
 	let {
 		stage,
@@ -35,14 +36,16 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
-	const { enough } = theYear();
+	const { enough, plan } = theYear();
 	const keys = keyed();
 
 	let root: HTMLElement;
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let bar: HTMLElement | undefined = $state();
+	let held: HTMLElement | undefined = $state();
 	let counted: HTMLElement | undefined = $state();
 	let said: HTMLElement | undefined = $state();
+	let rooms: HTMLElement | undefined = $state();
 	let shares: HTMLElement | undefined = $state();
 
 	/** What stands beside the line: the sentence, broken where it reads best or so that its lines are shorter; the number with a
@@ -80,12 +83,17 @@
 		rule.font = `${number ? 470 : 400} ${px}px ${getComputedStyle(root).fontFamily}`;
 		return rule.measureText(text).width * (number ? { en: 0.86, ko: 0.98 }[lang] : 1);
 	};
+	const linesOf = (says: Says) => {
+		const whole = says === 'whole' || says === 'tight';
+		return whole ? [yearSays.lead[lang], ...yearSays.enough(says === 'tight')[lang]] : says === 'brief' ? [yearSays.brief[lang]] : [];
+	};
+	/** px its words take in height */
+	const tall = (says: Says, k: number) => (says === 'none' ? 0 : 1.32 * linesOf(says).length * small(k) + 1.2 * big(k) + 2);
 	const fits = (says: Says, k: number, height: number, width: number) => {
 		const [s, b] = [small(k), big(k)];
 		const whole = says === 'whole' || says === 'tight';
-		const under = whole ? [yearSays.lead[lang], ...yearSays.enough(says === 'tight')[lang]] : says === 'brief' ? [yearSays.brief[lang]] : [];
 		const sum = wide(yearSays.rooms(enough)[lang], b, true) + (whole ? 0.08 * s + wide(yearSays.goes[lang], s) : 0);
-		return height >= 1.32 * under.length * s + 1.2 * b + 2 && width >= Math.max(sum, ...under.map((line) => wide(line, s)));
+		return height >= tall(says, k) && width >= Math.max(sum, ...linesOf(says).map((line) => wide(line, s)));
 	};
 	/** As much of it as there is room for, and the type as large as that allows, from `k` down to `least`. */
 	const settle = (k: number, least: number, height: number, width: (k: number) => number): Pick<Place, 'k' | 'says'> => {
@@ -102,19 +110,23 @@
 	/** (under the words it keeps within the column's own margin) */
 	const side = $derived(ground ? 16 : PAD);
 	const over = $derived(place ? { x: Math.floor(place.x0 - side), y: Math.floor(place.top - PAD), w: Math.ceil(place.x1 - place.x0 + 2 * side), h: Math.ceil(place.foot - place.top + PAD + 24) } : null);
-	/** how far along the foot the line comes down */
-	const LINE = (enough + 0.5) / ROOMS;
+	/** how far along the foot the line stands for so many rooms: in the end between the step of the last number that is enough
+	 *  and the next one's */
+	const along = (of: number) => Math.min(1, (of - plan[EVENINGS] + enough + 0.5) / ROOMS);
+	const LINE = along(plan[EVENINGS]);
 	const at = $derived(place ? place.x0 + LINE * (place.x1 - place.x0) : 0);
+	/** how much of its whole height the line has while it moves under its words */
+	const low = $derived(place ? Math.max(0.12, (place.foot - place.top - (place.says === 'none' ? 0 : tall(place.says, place.k) + 7)) / (place.foot - place.top)) : 1);
 
 	/** px of its height below which a hill is no hill: then there is none, nor what is written by it */
 	const LOWEST = 20;
-	/** the evenings' number, px; what it takes above the hill; and how much of the hill's height stands under it (on a narrow
-	 *  hill it reaches the tallest steps) */
+	/** the evenings' number, px, with what is counted over it; what the two lines take above the hill; and how much of the hill's
+	 *  height stands under them (on a narrow hill they reach the tallest steps) */
 	const counts = (k: number) => Math.min(20, Math.max(12.5, 18 * k));
-	const above = (px: number) => 1.2 * px + 2;
+	const above = (px: number) => 2 * 1.2 * px + 2;
 	const { bars } = wholeYear();
 	const under = (px: number, across: number) => {
-		const to = 1.05 * wide(yearSays.count(365)[lang], px) + 4;
+		const to = 1.05 * Math.max(wide(yearSays.counts[lang], px), wide(yearSays.count(EVENINGS)[lang], px)) + 4;
 		return bars.reduce((most, b, c) => ((c - 0.5) * (across / ROOMS) < to ? Math.max(most, b) : most), 0);
 	};
 
@@ -126,7 +138,10 @@
 		if (ground) {
 			const foot = h - 24;
 			const words = settle(Math.min(1, Math.max(0.7, w / 460)), LEAST[1], foot, (k) => (1 - LINE) * w - off(k));
-			place = { x0: 0, x1: w, foot, high: foot / 1.12, top: 0, up: 0, ...words, from: [0, 0], sills: [] };
+			// (the steps under the evenings' number keep clear of it)
+			const px = counts(words.k);
+			const high = Math.min(foot / 1.12, (foot - above(px) - 8) / Math.max(0.01, under(px, w)));
+			place = { x0: 0, x1: w, foot, high, top: 0, up: 0, ...words, from: [0, 0], sills: [] };
 			return;
 		}
 		const host = root.parentElement!;
@@ -217,7 +232,7 @@
 		const h = Math.round(over.h * q);
 		let sum = 0;
 		for (let c = 0; c <= ROOMS; c++) sum += e.bars[c] * (c + 1);
-		const is = `${w} ${h} ${x0} ${foot} ${high} ${sum.toFixed(5)} ${e.line.toFixed(3)}`;
+		const is = `${w} ${h} ${x0} ${foot} ${high} ${sum.toFixed(5)} ${e.plan.toFixed(2)}`;
 		if (is === drew) return;
 		drew = is;
 		if (canvas.width !== w || canvas.height !== h) {
@@ -242,7 +257,7 @@
 			if (up < 0.15) continue;
 			const x = x0 + c * step;
 			// past the line the evenings fade: on those the number is not enough
-			const own = c > enough ? 1 - 0.62 * e.line : 1;
+			const own = 1 - 0.62 * Math.min(1, Math.max(0, c - e.plan - 0.2));
 			const on = own * Math.min(1, up / 5);
 			g.globalAlpha = 0.17 * on;
 			g.drawImage(glow, x - near, foot - up - near * 0.6, near * 2, up + near * 0.6);
@@ -256,15 +271,22 @@
 	};
 
 	const show = (e: Evening) => {
-		if (bar) bar.style.scale = `1 ${e.line.toFixed(4)}`;
+		if (place && bar && held) {
+			const part = along(e.plan);
+			bar.style.translate = `${(part * (place.x1 - place.x0)).toFixed(2)}px 0`;
+			bar.style.scale = `1 ${(low + (1 - low) * e.line).toFixed(4)}`;
+			held.style.scale = `${part.toFixed(5)} 1`;
+			bar.style.opacity = held.style.opacity = e.said.toFixed(3);
+		}
 		if (counted) {
 			const says = yearSays.count(e.count)[lang];
 			if (counted.textContent !== says) counted.textContent = says;
 			counted.style.opacity = e.counted.toFixed(3);
 		}
-		if (said) {
-			said.style.opacity = e.said.toFixed(3);
-			said.style.translate = `${((1 - e.said) * -8).toFixed(2)}px 0`;
+		if (said) said.style.opacity = e.said.toFixed(3);
+		if (rooms) {
+			const says = yearSays.rooms(roomsIn(e.plan))[lang];
+			if (rooms.textContent !== says) rooms.textContent = says;
 		}
 		if (shares) shares.style.opacity = e.keyed.toFixed(3);
 		paint(e);
@@ -316,8 +338,11 @@
 		void lang;
 		void canvas;
 		void over;
+		void low;
 		void bar;
+		void held;
 		void said;
+		void rooms;
 		void counted;
 		void shares;
 		drew = '';
@@ -343,8 +368,9 @@
 			{#if place.x1 > place.x0}
 				<div class="hill" {@attach moves && thinned} style:left="{over.x}px" style:top="{over.y}px" style:width="{over.w}px" style:height="{over.h}px"><canvas bind:this={canvas}></canvas></div>
 				<i class="foot" {@attach moves && thinned} style:left="{place.x0}px" style:top="{place.foot}px" style:width="{place.x1 - place.x0}px"></i>
-				<i class="bar" bind:this={bar} {@attach moves && thinned} style:left="{at}px" style:top="{place.top}px" style:height="{place.foot - place.top}px"></i>
-				<div class="count" {@attach moves && underHead} style:left="{place.x0}px" style:top="{place.up}px" style:font-size="{counts(place.k)}px"><span bind:this={counted}></span></div>
+				<i class="held" bind:this={held} {@attach moves && thinned} style:left="{place.x0}px" style:top="{place.foot}px" style:width="{place.x1 - place.x0}px"></i>
+				<i class="bar" bind:this={bar} {@attach moves && thinned} style:left="{place.x0}px" style:top="{place.top}px" style:height="{place.foot - place.top}px"></i>
+				<div class="count" {@attach moves && underHead} style:left="{place.x0}px" style:top="{place.up}px" style:font-size="{counts(place.k)}px"><span>{yearSays.counts[lang]}</span><strong bind:this={counted}></strong></div>
 				<div class="ends" {@attach moves && underHead} style:left="{place.x0}px" style:top="{place.foot}px" style:width="{place.x1 - place.x0}px"><span>0</span><span>{yearSays.all[lang]}</span></div>
 				{#if place.says !== 'none'}
 					{@const whole = place.says === 'whole' || place.says === 'tight'}
@@ -352,7 +378,7 @@
 					<div class="says" {@attach moves && underHead} style:left="{at}px" style:top="{place.top}px">
 						<div bind:this={said}>
 							{#if whole}<span class="bit">{yearSays.lead[lang]}</span>{/if}
-							<span class="sum"><strong>{yearSays.rooms(enough)[lang]}</strong>{#if whole && yearSays.goes[lang]}<span class="bit">{yearSays.goes[lang]}</span>{/if}</span>
+							<span class="sum"><strong bind:this={rooms}></strong>{#if whole && yearSays.goes[lang]}<span class="bit">{yearSays.goes[lang]}</span>{/if}</span>
 							<span class="bit">{#each lines as part, i (i)}{i ? ' ' : ''}<span>{part}</span>{/each}</span>
 						</div>
 					</div>
@@ -368,7 +394,7 @@
 				>
 					{#each keys as key, i (i)}
 						{@const s = place.sills[i]}
-						<span style:left="{s.x}px" style:top="{s.y}px"><i style:width="{s.w}px" style:rotate="{s.turn}rad"></i>{key.says}</span>
+						<span style:left="{s.x}px" style:top="{s.y}px"><i style:width="{s.w}px" style:rotate="{s.turn}rad"></i>{key.says[lang]}</span>
 					{/each}
 				</div>
 			{/if}
@@ -417,21 +443,27 @@
 		height: 1px;
 		background: rgb(255 255 255 / 0.36);
 	}
-	/* The one line that comes down. */
+	/* What is planned for: its line, and as much of the foot as it covers. */
 	.bar {
 		width: 1.5px;
 		margin-left: -0.75px;
 		background: #fff;
-		transform-origin: 50% 0;
-		scale: 1 0;
+		transform-origin: 50% 100%;
+	}
+	.held {
+		height: 2px;
+		background: rgb(255 255 255 / 0.9);
+		transform-origin: 0 50%;
 	}
 	.count {
 		line-height: 1.2;
-		font-weight: 480;
 		white-space: nowrap;
 	}
-	.count span {
+	.count > * {
 		display: block;
+	}
+	.count span {
+		color: rgb(255 255 255 / 0.9);
 	}
 	.ends {
 		display: flex;
@@ -472,11 +504,17 @@
 	}
 	strong {
 		font: inherit;
+	}
+	.count strong {
+		font-weight: 480;
+	}
+	.sum strong {
 		font-weight: 470;
 		font-stretch: 90%;
+		font-variant-numeric: tabular-nums;
 		letter-spacing: -0.018em;
 	}
-	.ko strong {
+	.ko .sum strong {
 		font-stretch: 100%;
 	}
 	.shares > span {
