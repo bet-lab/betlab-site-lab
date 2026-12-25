@@ -4,6 +4,8 @@
 	import Phrases from '../Phrases.svelte';
 	import { PLAN } from '../programme.js';
 	import { BEFORE, FLOW } from './copy.js';
+
+	let { before = true }: { before?: boolean } = $props();
 </script>
 
 <section class="way" aria-label="학기의 흐름과 미리 들은 과목">
@@ -21,7 +23,7 @@
 			{/each}
 		</ol>
 	</div>
-	<div class="part">
+	{#if before}<div class="part">
 		<div class="lead">
 			<h2><Phrases of={BEFORE.title} /></h2>
 			<p>{#each BEFORE.lead as s (s[0])}<span class="ln"><Phrases of={s} /></span>{/each}</p>
@@ -39,7 +41,7 @@
 				</tbody>
 			</table>
 		{/if}
-	</div>
+	</div>{/if}
 </section>
 
 <style>

@@ -63,3 +63,30 @@ export const CALLS = {
 	all: '모집 공지 전체 보기',
 	faq: '자주 묻는 질문'
 };
+
+/** Whether one may apply, and what the answers come to (./Check.svelte). It is asked where the plan is here to tell. */
+const WHOM = PLAN?.who;
+export const CHECK = {
+	name: '지원 자격 확인',
+	credits: [
+		{ value: 'yes' as const, name: `${WHOM?.credits}학점 이상` },
+		{ value: 'no' as const, name: `${WHOM?.credits}학점 미만` }
+	],
+	grade: [
+		{ value: 'yes' as const, name: `${WHOM?.gpa} 이상` },
+		{ value: 'no' as const, name: `${WHOM?.gpa} 미만` }
+	],
+	stay: [
+		{ value: 'yes' as const, name: `${WHOM?.left} 이상` },
+		{ value: 'no' as const, name: `${WHOM?.left}보다 적게` }
+	],
+	wait: [['빈칸을 채우면', '지원할 수 있는지와', '들을 과목을', '알려 드립니다.'], ['고른 내용은', '저장하지 않습니다.']],
+	yes: ['지원할 수 있습니다.'],
+	notYet: ['아직 지원할 수 없습니다.'],
+	never: ['지원할 수 없습니다.'],
+	no: {
+		credits: [`${WHOM?.credits}학점 이상을`, '이수한 뒤에', '지원해 주세요.'],
+		grade: [`평균 평점이 ${WHOM?.gpa} 이상이어야 합니다.`],
+		stay: ['과정을 모두 마치려면', '그 학기부터', `${WHOM?.left}를 다녀야 합니다.`]
+	}
+};
