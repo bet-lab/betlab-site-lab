@@ -20,10 +20,7 @@
 
 <Credits {plan} />
 {#if typeof found !== 'string'}
-	<div class="hint">
-		<p><Phrases of={way ? MAP.example : MAP.start} /></p>
-		{#if changed()}<button type="button" class="under" onclick={again}>{MAP.again}</button>{/if}
-	</div>
+	<p class="hint"><Phrases of={way ? MAP.example : MAP.start} /></p>
 	{#each MAJORS as m (m)}
 		<div class="major" class:shown={choice.major === m}>
 			<h3>{MAP.majors[m]}</h3>
@@ -35,10 +32,14 @@
 		</div>
 	{/each}
 	{#if way}
-		<p class="note">
-			<Phrases of={MAP.real} />
-			{#if late}<Phrases of={MAP.late} />{/if}
-		</p>
+		<!-- the way back stands under the map, so that nothing moves under the finger that changed a course -->
+		<div class="note">
+			<p>
+				<Phrases of={MAP.real} />
+				{#if late}<Phrases of={MAP.late} />{/if}
+			</p>
+			{#if changed()}<button type="button" class="under" onclick={again}>{MAP.again}</button>{/if}
+		</div>
 	{/if}
 {/if}
 
@@ -48,9 +49,6 @@
 		color: var(--paper-ink-2);
 	}
 	.hint {
-		display: flex;
-		flex-wrap: wrap;
-		column-gap: 20px;
 		margin-top: clamp(28px, 3vw, 42px);
 	}
 	button {
@@ -74,6 +72,9 @@
 		font-weight: var(--fw-item);
 	}
 	.note {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 20px;
 		margin-top: 18px;
 	}
 	@media (scripting: none) {
