@@ -3,7 +3,8 @@
 //
 // Nothing is drawn over the photograph but the photograph itself with its rooms lit (`ai-twin-2-*`, MEDIA.md): the
 // building's windows, and the same windows as the ripples show them; and two readings, the forecast under the twin's
-// roof and what was measured over the building's, as far from the water line as each other.
+// roof and what was measured over the building's, as far from the water line as each other. A reading's name ends in where
+// the rooms are that it is for, and that changes with the figure.
 //
 // A day needs so many of the rooms, and which ones they are makes a difference to the heating: a room among rooms that are
 // left cold loses heat to them. The twin goes first:
@@ -27,6 +28,7 @@ import type { Lang, Text } from '#lib/site/topics.js';
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
+import { EDGE, FIGURE, INK, LOW, NAME, roomFor, sizesIn, tallOf, under } from './ai-reading.js';
 import { clamp, ease } from './depth-cam.js';
 import { storyOf, watch } from './sight.js';
 
@@ -98,11 +100,16 @@ const FLOOR_BY_FLOOR: Plan = (r) => r.f + r.x / 10;
 const COLUMNS = 40;
 const FROM_LEFT: Plan = (r) => Math.round(r.x * COLUMNS) * 10 + r.f;
 const FROM_RIGHT: Plan = (r) => -Math.round(r.x * COLUMNS) * 10 + r.f;
+/** what the readings call the plans */
+const ROOMS: Text = { en: 'rooms scattered', ko: '흩어진 방' };
+const TWO_FLOORS: Text = { en: 'two floors', ko: '두 층' };
+const ONE_FLOOR: Text = { en: 'one floor', ko: '한 층' };
+const ONE_END: Text = { en: 'one end', ko: '한쪽 끝' };
 type Day = {
 	/** it needs as many rooms as there are on so many floors from the ground: every plan lights that many windows */
 	floors: number;
-	/** the plans tried and the heating each takes, the last of them kept */
-	plans: readonly (readonly [Plan, number])[];
+	/** the plans tried, the heating each takes and what it is called, the last of them kept */
+	plans: readonly (readonly [Plan, number, Text])[];
 	/** what was measured */
 	read: number;
 };
@@ -110,8 +117,8 @@ type Day = {
  *  of sixteen zones, four floors by four bays (notes/e3-strata-v2.md): half the rooms on a day of 0 °C, a quarter on one of
  *  2 °C. Every plan has rooms on the ground floor: a low box leaves out what lies farther from the water. */
 const DAYS: readonly Day[] = [
-	{ floors: 2, plans: [[SCATTERED, 263], [FLOOR_BY_FLOOR, 205], [FROM_LEFT, 188]], read: 193 },
-	{ floors: 1, plans: [[SCATTERED, 186], [FLOOR_BY_FLOOR, 155], [FROM_RIGHT, 128]], read: 125 }
+	{ floors: 2, plans: [[SCATTERED, 263, ROOMS], [FLOOR_BY_FLOOR, 205, TWO_FLOORS], [FROM_LEFT, 188, ONE_END]], read: 193 },
+	{ floors: 1, plans: [[SCATTERED, 186, ROOMS], [FLOOR_BY_FLOOR, 155, ONE_FLOOR], [FROM_RIGHT, 128, ONE_END]], read: 125 }
 ];
 /** the most figures a reading has */
 const PLACES = `${Math.max(...DAYS.flatMap(({ plans, read }) => [read, ...plans.map(([, kWh]) => kWh)]))}`.length;
@@ -164,20 +171,20 @@ const DRAWS_UP = 0.05;
 const STALE = 1;
 
 // ---- readings ----------------------------------------------------------------------------------------------------------
-const FORECAST: Text = { en: 'Heating forecast', ko: '난방 예측' };
-const MEASURED: Text = { en: 'Heating measured', ko: '난방 실측' };
+/** what a reading is of, in full, and for a box that has no room for that; the plan it is for comes after it */
+type Name = { readonly forecast: Text; readonly measured: Text };
+const FULL: Name = { forecast: { en: 'Heating forecast', ko: '난방 예측' }, measured: { en: 'Heating measured', ko: '난방 실측' } };
+const SHORT: Name = { forecast: { en: 'Forecast', ko: '예측' }, measured: { en: 'Measured', ko: '실측' } };
+const PLANS = [...new Set(DAYS.flatMap(({ plans }) => plans.map(([, , what]) => what)))];
+/** the plans that are kept, and followed */
+const KEPT = [...new Set(DAYS.map(({ plans }) => plans[plans.length - 1][2]))];
 const UNIT = 'kWh';
-const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
-const NAME = (px: number) => `500 ${px}px ${FACE}`;
-const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
-const INK = 'rgba(23, 24, 27, 0.98)';
 /** the water is as grey as the letters allow: a little light on it, about them */
 const LIFT = 'rgba(226, 232, 235, 0.6)';
 /** how long a figure takes to go from one plan's to the next, and a reading to come and go, s */
 const COUNT = 0.45;
 const SAYS = 0.35;
-/** px a reading keeps from the frame's edge; and, where it can, from its foot (closer up to the reflection for it) */
-const EDGE = 4;
+/** px a reading keeps, where it can, from the frame's foot (closer up to the reflection for it) */
 const FOOT = 11;
 
 const frac = (x: number) => x - Math.floor(x);
@@ -243,8 +250,9 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 	/** a room's light: on at `t0`, off at `t1`, all at once but for a breath */
 	const span = (r: R, t: number, t0: number, t1: number) => r.bright * ease((t - t0) / LIGHT) * (1 - ease((t - t1 - 0.12 * r.x) / (t1 === OUT ? FADE : GO)));
 
-	/** a reading: its value, how far from the value's beginning its unit stands, and how plain it is (0–1) */
-	type Reading = readonly [number, number, number];
+	/** a reading: its value, how far from the value's beginning its unit stands, how plain it is (0–1), and the plan its name
+	 *  says, with how plain that is in it */
+	type Reading = readonly [number, number, number, Text, number];
 	/** what there is to see at a moment, whatever the story goes by */
 	type Moment = {
 		/** a room's light in the water: how much of it, how warm it is, and how far the room itself has come on */
@@ -292,9 +300,13 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 				// there, and draws up to the one it comes to rest at
 				const counted = (t - FOLLOW) / (FLOORS * RISE + LIGHT);
 				const most = widest(`${read}`.length, width);
+				// the name goes from one plan's to the next while the figure does: the one is gone before the other comes
+				const next = plans.findIndex((_, i) => i > 0 && t > COMES[i] && t < COMES[i] + COUNT);
+				const way = next < 0 ? 1 : 2 * ease((t - COMES[next]) / COUNT) - 1;
+				const plan = next < 0 ? plans.filter((_, i) => t >= COMES[i]).length - 1 : way < 0 ? next - 1 : next;
 				return [
-					[along((n) => n), along(width), ease((t - COMES[0]) / SAYS) * gone],
-					[read * ease(counted), most + (width(read) - most) * ease((counted - 0.86) / 0.34), ease((t - FOLLOW) / SAYS) * gone]
+					[along((n) => n), along(width), ease((t - COMES[0]) / SAYS) * gone, plans[Math.max(0, plan)][2], Math.abs(way)],
+					[read * ease(counted), most + (width(read) - most) * ease((counted - 0.86) / 0.34), ease((t - FOLLOW) / SAYS) * gone, plans[plans.length - 1][2], 1]
 				];
 			}
 		};
@@ -318,8 +330,9 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 	/** the building begins to follow */
 	const follows = Math.min(...[...kept].map((r) => lamps.get(r)!.follows));
 	/** the readings: the plan whose forecast stands, the value it comes from and how far it has come; how plain each is; and
-	 *  where the unit of what is measured stands, and how much of its way to the figure it goes at the next drawing */
-	const says = { plan: 0, from: plans[0][1], way: 1, forecast: 0, measured: 0, unit: 0, go: 1 };
+	 *  where the unit of what is measured stands, and how much of its way to the figure it goes at the next drawing; and the
+	 *  plan the forecast's name says, which goes before that of the figure comes, with how plain it is */
+	const says = { plan: 0, from: plans[0][1], way: 1, forecast: 0, measured: 0, unit: 0, go: 1, named: 0, plain: 1 };
 	const forecast = (of: (kWh: number) => number) => of(says.from) + (of(plans[says.plan][1]) - of(says.from)) * ease(says.way);
 	/** the lights and the readings go on toward where the story stands, for `dt` s; for good, if that has no end */
 	const settle = (tell: number, dt: number) => {
@@ -342,6 +355,14 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			says.way = 0;
 		}
 		says.way = Math.min(1, says.way + dt / TELLS);
+		if (says.named !== plan) {
+			const gone = Math.min(dt, (says.plain * TELLS) / 2);
+			says.plain = Math.max(0, says.plain - (2 * gone) / TELLS);
+			if (says.plain < 1e-6) {
+				says.named = plan;
+				says.plain = Math.min(1, (2 * (dt - gone)) / TELLS);
+			}
+		} else says.plain = Math.min(1, says.plain + (2 * dt) / TELLS);
 		says.go = 1 - (1 - says.go) * Math.exp(-dt / DRAWS_UP);
 		says.forecast = toward(says.forecast, half > 0, TELLS, TELLS);
 		says.measured = toward(says.measured, tell > follows, TELLS, TELLS);
@@ -368,8 +389,8 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			says.unit = Math.max(width(value), says.unit + (width(value) - says.unit) * says.go);
 			says.go = 0;
 			return [
-				[forecast((n) => n), forecast(width), ease(says.forecast)],
-				[value, says.unit, ease(says.measured)]
+				[forecast((n) => n), forecast(width), ease(says.forecast), plans[says.named][2], ease(says.plain)],
+				[value, says.unit, ease(says.measured), plans[plans.length - 1][2], 1]
 			];
 		}
 	};
@@ -409,26 +430,27 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 
 	// --- the readings -----------------------------------------------------------------------------------------------------
 
-	/** where they stand in this box, and how large; nowhere, if it has no room for the one over the roof and the other as far
-	 *  under its reflection. `after`: in a low box a reading is one line, its value so far on from its name's beginning */
-	type Words = { x: number; up: number; down: number; name: number; figure: number; after: number };
+	/** what they are called and where they stand in this box, and how large; nowhere, if it has no room for the one over the roof
+	 *  and the other as far under its reflection. `after`: in a low box a reading is one line, its value so far on from its
+	 *  name's beginning, and the plan comes last, so that the value stays where it is. `bare`: there is no room for the plan */
+	type Words = { of: Name; bare: boolean; x: number; up: number; down: number; name: number; figure: number; after: number };
 	let words: Words | undefined;
 	let room = Infinity;
 	/** the roof's highest edge between two places across the photograph */
 	const over = (a: number, b: number) => Math.min(...g.roof.filter(([from], i) => from < b && (g.roof[i + 1]?.[0] ?? Infinity) > a).map(([, y]) => y));
 	const place = (v: View): Words | undefined => {
-		const narrow = v.W < 520;
-		const name = v.W < 370 ? 12 : narrow ? 13 : 15;
-		const x = Math.round(narrow ? clamp(v.W * 0.026, 9, 12) : clamp(v.W * 0.021, 14, 24));
+		const { name, figure, x, gap: most } = sizesIn(v.W);
 		const X = (px: number) => ((px - v.ox) / v.dw) * g.w;
 		const Y = (y: number) => v.oy + (y / g.h) * v.dh;
 		/** a value under its name, or on one line with it */
-		const set = (figure: number, line: boolean): Words | undefined => {
+		const set = (of: Name, bare: boolean, figure: number, line: boolean): Words | undefined => {
 			// how wide the readings are, whatever they come to: they stand clear of the roof all along it
 			ctx.save();
 			ctx.font = NAME(name);
-			const names = Math.max(...[FORECAST, MEASURED].map((what) => ctx.measureText(what[lang]).width));
-			const unit = ctx.measureText(UNIT).width;
+			const all = (what: Text, whose: Text[]) => (bare ? [what[lang]] : whose.map((plan) => `${what[lang]}, ${plan[lang]}`));
+			const widthOf = (what: string[]) => Math.max(...what.map((one) => ctx.measureText(one).width));
+			const names = widthOf(line ? [of.forecast[lang], of.measured[lang]] : [...all(of.forecast, PLANS), ...all(of.measured, KEPT)]);
+			const unit = widthOf(line && !bare ? PLANS.map((plan) => `${UNIT}, ${plan[lang]}`) : [UNIT]);
 			ctx.font = FIGURE(figure);
 			const value = widest(PLACES, (n) => ctx.measureText(`${n}`).width) + figure * 0.2 + unit;
 			ctx.restore();
@@ -437,30 +459,43 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			const top = over(X(x), X(x + wide));
 			const [roof, low] = [Y(top), Y(g.A + K * (g.A - top))];
 			/** from a reading's foot to its top */
-			const tall = line ? figure * 0.74 : figure * 0.98 + 2 + name * 0.76;
-			const gap = Math.min(clamp(v.W * 0.014, 8, 14), roof - tall - EDGE, v.H - EDGE - tall - low);
+			const tall = tallOf(figure, name, line);
+			const gap = Math.min(most, roof - tall - EDGE, v.H - EDGE - tall - low);
 			if (gap < 2 || x + wide > v.W - EDGE) return;
 			const up = roof - gap;
 			// going up, the stage grows from the middle of its top: the words stay under its edge, and off its side
-			room = Math.max(0, Math.min(up - tall - EDGE, v.H * ((v.W / 2 - 2) / (v.W / 2 - x) - 1)));
-			return { x, up, down: Math.min(low + gap + tall, Math.max(low + 3 + tall, v.H - FOOT)), name, figure, after };
+			room = roomFor(v.W, v.H, up - tall, x, x + wide);
+			return { of, bare, x, up, down: Math.min(low + gap + tall, Math.max(low + 3 + tall, v.H - FOOT)), name, figure, after };
 		};
 		room = Infinity;
-		return set(Math.round(clamp(v.W * 0.031, 22, 34)), false) ?? set(20, true);
+		for (const [of, bare] of [[FULL, false], [SHORT, false], [FULL, true]] as const) {
+			const there = set(of, bare, figure, false) ?? set(of, bare, LOW, true);
+			if (there) return there;
+		}
 	};
 	const speak = (now: Moment) => {
 		if (!words) return;
-		const { x, up, down, name, figure, after } = words;
+		const { of, bare, x, up, down, name, figure, after } = words;
 		/** a reading: its name, and under it (or after it) its value and the unit, which stands `wide` from the value's beginning */
-		const say = (what: string, value: number, wide: number, base: number, a: number, on?: string) => {
+		const say = (what: string, [value, wide, a, plan, plain]: Reading, base: number, on?: string) => {
 			if (a < 0.02) return;
+			const foot = after ? base : base - under(figure);
 			ctx.globalAlpha = a;
 			ctx.fillStyle = INK;
 			ctx.shadowColor = on ?? 'transparent';
 			ctx.shadowBlur = on ? 10 * scaleOf(ctx.canvas, view!) : 0;
 			ctx.font = NAME(name);
-			ctx.fillText(what, x, after ? base : base - Math.round(figure * 0.98 + 2));
-			ctx.fillText(UNIT, x + after + wide + figure * 0.2, base);
+			/** a word with the plan after it, whole where it stands, the plan by itself as it comes and goes */
+			const planned = (word: string, x: number, y: number) => {
+				ctx.fillText(plain > 0.99 ? `${word}, ${plan[lang]}` : `${word},`, x, y);
+				if (plain > 0.99 || plain < 0.02) return;
+				ctx.globalAlpha = a * plain;
+				ctx.fillText(plan[lang], x + ctx.measureText(`${word}, `).width, y);
+				ctx.globalAlpha = a;
+			};
+			const plainly = (word: string, x: number, y: number) => ctx.fillText(word, x, y);
+			(bare || after ? plainly : planned)(what, x, foot);
+			(bare || !after ? plainly : planned)(UNIT, x + after + wide + figure * 0.2, base);
 			ctx.font = FIGURE(figure);
 			ctx.fillText(`${Math.round(value)}`, x + after, base);
 		};
@@ -469,8 +504,8 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 		ctx.textBaseline = 'alphabetic';
 		ctx.font = FIGURE(figure);
 		const [forecast, measured] = now.readings((n) => ctx.measureText(`${n}`).width);
-		say(FORECAST[lang], forecast[0], forecast[1], down, forecast[2], LIFT);
-		say(MEASURED[lang], measured[0], measured[1], up, measured[2]);
+		say(of.forecast[lang], forecast, down, LIFT);
+		say(of.measured[lang], measured, up);
 		ctx.restore();
 	};
 
@@ -520,7 +555,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 	// words set before their faces have come in are set again in them (where they do not come, they stand as they are)
 	if (typeof document !== 'undefined')
 		for (const f of [NAME(15), FIGURE(22), FIGURE(30)])
-			document.fonts?.load(f, `0123456789 ${UNIT}${[FORECAST, MEASURED].map((x) => x.en + x.ko).join('')}`).then(
+			document.fonts?.load(f, `0123456789 ${UNIT}${[FULL.forecast, FULL.measured, SHORT.forecast, SHORT.measured, ...PLANS].map((x) => x.en + x.ko).join('')},`).then(
 				() => {
 					if (!active() || !view) return;
 					words = place(view);

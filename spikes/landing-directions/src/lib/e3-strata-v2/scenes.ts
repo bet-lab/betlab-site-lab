@@ -193,7 +193,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 	ai: {
 		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
 		// s2 — the same two buildings (physics/ai-transfer-2.ts), the sky between them cut again
-		s2: { stem: 'ai-transfer-2', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
+		s2: { stem: 'ai-transfer-2', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.9] }, V: { y: [0.29, 0.93] } } },
 		// t — a building and its twin in the water (physics/ai-twin.ts): the rooms it sets, on the building and in the
 		// water, kept in view (a low box crops the roof and the reflection's far end), the middle bays first.
 		t: { stem: 'ai-twin', focus: { L: [0.5, 0.59], V: [0.5, 0.59] }, keep: { L: { y: [0.34, 0.76], x: [0.14, 0.86] }, V: { y: [0.34, 0.76], x: [0.06, 0.94] } } },

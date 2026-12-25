@@ -1,8 +1,9 @@
 // The landing's AI scene as transfer learning (`?ai=s2`, scenes.ts `trialPhoto`): the two buildings of `?ai=s` across
 // their paved square, an old one with years of metered days on the left, a new one with none on the right.
 //
-// Nothing is drawn over the photograph but the photograph itself in another light: a second plate of it, every room
-// lit behind its glass and the paving in sun (`ai-transfer-2-lit-*`, MEDIA.md), shows through the windows and the
+// Nothing is drawn over the photograph but the photograph itself in another light, and two readings in the sky, each over
+// its building: for how long the old one has been measured, and how far off the forecast of the new one is, which falls
+// as its rooms come on. The light is a second plate of the photograph, every room lit behind its glass and the paving in sun (`ai-transfer-2-lit-*`, MEDIA.md), shows through the windows and the
 // slabs, one window or one slab at a time. The windows are rectangles of the picture (both fronts face the camera
 // square on); a slab is a piece of a strip between two receding joints, from one cross joint to the next, all met in
 // the photograph (a point of the ground at a joint X', in camera heights, and a row y lies at x = vx + X' (y − hy)).
@@ -23,9 +24,11 @@
 // and is lit or not by whether the reader has come past them, so that wherever the scroll stands there is a whole picture;
 // only the switching goes by time, and what lives in a picture that stands: thin cloud over the sun on the stone, and
 // somebody in a lit room.
+import type { Lang, Text } from '#lib/site/topics.js';
 import type { FrameId, MakePainter, View } from '../scenes.js';
-import { claimAI, ownsAI } from './ai-owner.js';
+import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
+import { EDGE, FIGURE, INK, LOW, NAME, roomFor, sizesIn, tallOf, under } from './ai-reading.js';
 import { clamp, ease } from './depth-cam.js';
 import { storyOf, watch } from './sight.js';
 
@@ -53,6 +56,10 @@ type Geo = {
 	neu: Room[];
 	/** the rooms that stay on late (`latesIn`): their column in the old front and in the new one, where the box shows it */
 	late: Pair;
+	/** the sky's: the higher of the two roofs (y), and where the new building's side and its front begin (x), shares of the shown part */
+	roof: number;
+	side: number;
+	corner: number;
 };
 
 /** a front's rooms: columns (x0, x1) × floors (y0, y1, from the top down), gaps left out */
@@ -121,7 +128,10 @@ const GEO: Record<FrameId, Geo> = {
 		neu: [
 			...front([[1533, 1652], [1737, 1857], [1938, 2060], [2132, 2232]], [[668, 778], [822, 935], [975, 1088], [1130, 1243], [1293, 1433]], 0, (c, i) => c === 3 && i === 0)
 		],
-		late: [4, 1]
+		late: [4, 1],
+		roof: 0.2405,
+		side: 0.57,
+		corner: 0.603
 	},
 	V: {
 		w: 1817,
@@ -169,7 +179,10 @@ const GEO: Record<FrameId, Geo> = {
 			...ground([[0, 35, 0], [134, 210, 0.33], [309, 384, 0.67], [486, 548, 1]], 1650, 1797)
 		],
 		neu: front([[1352, 1497], [1600, 1745]], [[855, 1005], [1057, 1207], [1257, 1405], [1457, 1607], [1666, 1851]], 0),
-		late: [2, 0]
+		late: [2, 0],
+		roof: 0.239,
+		side: 0.597,
+		corner: 0.647
 	}
 };
 
@@ -207,6 +220,32 @@ const STALE = 1;
 const CLOUD = { takes: 0.34, every: 9, over: 0.7 } as const;
 /** a lit room is so much darker at times, each at its own pace */
 const STIRS = 0.12;
+
+// ---- readings ----------------------------------------------------------------------------------------------------------
+/** a reading: its name in two halves, which may stand on two lines; the first half for a narrow box; a shorter name where there is
+ *  no room for either; and its unit */
+type Says = { readonly name: readonly [Text, Text]; readonly first?: Text; readonly short: Text; readonly unit: Text };
+const OLD: Says = {
+	name: [{ en: 'Old building,', ko: '오래된 건물,' }, { en: 'measured for', ko: '재어 온 지' }],
+	short: { en: 'Measured for', ko: '재어 온 지' },
+	unit: { en: 'years', ko: '년' }
+};
+const NEW: Says = {
+	name: [{ en: 'New building after 3 days,', ko: '사흘 잰 새 건물,' }, { en: 'forecast off by', ko: '예측이 빗나가는 폭' }],
+	first: { en: 'New, after 3 days,', ko: '사흘 잰 새 건물,' },
+	short: { en: 'Forecast off by', ko: '예측이 빗나가는 폭' },
+	unit: { en: '', ko: '' }
+};
+const YEARS = '10';
+/** The mean absolute error of the new building's hourly forecast over its next eight weeks, % of its load: learnt from its own
+ *  first three days, and from the old building's ten years fitted to those days (notes/e3-strata-v2.md) */
+const OFF = [15, 9] as const;
+/** when they come up: the old building's with its day, the new one's once all the rooms of that day have come on; by the clock, s,
+ *  and in shares of the story */
+const SAID = { clock: [0.2, 1.7], tell: [0.02, 0.16] } as const;
+/** s a reading takes to come, by the clock and by the scroll, and to go */
+const COMING = [0.35, 0.14] as const;
+const GOING = 0.6;
 
 /** a small fixed draw, 0–1 */
 const draw01 = (a: number, b: number) => {
@@ -318,13 +357,16 @@ const slabUp = (s: Slab, t: number, left: number) => {
 };
 const slabAt = (s: Slab, t: number) => slabUp(s, t, s.keeps ? TRACE : 0) * (1 - ease((t - (FADE[0] + 0.7 * s.u)) / (FADE[1] - FADE[0] - 0.7)));
 
-export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
+export const makeAITransfer2: MakePainter = ({ front: ctx, frame, lang: first }) => {
 	const g = GEO[frame];
 	const me = claimAI(ctx.canvas);
 	const active = () => ownsAI(ctx.canvas, me);
 	const slabs = slabsOf(g);
 	let late = latesIn(g, 0, 0, g.w);
+	let lang: Lang = first;
 	let view: View | undefined;
+	/** the new building's rooms this box shows */
+	let shown: readonly Room[] = g.neu;
 	/** the loop goes on where it was: on a turned screen, and on the page its link leads to */
 	const story = storyOf<{ clock: number; air: number; told?: number }>(ctx.canvas, 'transfer learning');
 	let clock = story.from?.clock ?? 0;
@@ -402,8 +444,11 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		ctx.drawImage(sheet, 0, y0, sw, sh);
 	};
 
-	/** what there is to see at a moment, whatever the story goes by: how brightly a room of either building is lit, and a slab */
-	type Moment = { old(q: Room): number; neu(q: Room): number; slab(s: Slab): number };
+	/** what there is to see at a moment, whatever the story goes by: how brightly a room of either building is lit, and a slab;
+	 *  how plain the readings are (0–1), and how many of the new building's rooms the habit has come to (0–1) */
+	type Moment = { old(q: Room): number; neu(q: Room): number; slab(s: Slab): number; said: Pair; learnt: number };
+	/** a share of the rooms shown */
+	const share = (of: (q: Room) => number) => shown.reduce((sum, q) => sum + of(q), 0) / Math.max(1, shown.length);
 
 	/** the loop at its clock */
 	const byTime = (): Moment => {
@@ -420,7 +465,9 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		return {
 			old: (q) => (since > 0.7 * USE_DAY ? days(q, late.old.has(q), since, USE_DAY) : days(q, late.old.has(q), t - LEARN, DAY)) * out(q),
 			neu: (q) => days(q, late.neu.has(q), since, USE_DAY) * out(q),
-			slab: (s) => slabAt(s, t)
+			slab: (s) => slabAt(s, t),
+			said: SAID.clock.map((at) => ease((t - at) / COMING[0]) * (1 - ease((t - OUT[0]) / GOING))) as unknown as Pair,
+			learnt: share((q) => habit(q, true, Math.min(1, since / USE_DAY)))
 		};
 	};
 
@@ -428,13 +475,21 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 
 	/** how far each room's light has come, 0–1, evenly in time */
 	const lamps = new Map([...g.old, ...g.neu].map((q) => [q, 0]));
+	/** the same of the readings; and of the new building's rooms once they have come on, whether or not they are lit after */
+	const said = [0, 0];
+	const learnt = new Map(g.neu.map((q) => [q, 0]));
 	/** the lights go on toward where the story stands, for `dt` s; for good, if that has no end */
 	const settle = (tell: number, dt: number) => {
 		const past = ([a, b]: Pair, order: number) => tell > a + (b - a) * order;
 		const day = (q: Room, isLate: boolean, { on, off }: { on: Pair; off: Pair }) => past(on, comesOn(q)) && (isLate || !past(off, goesOut(q)));
-		const go = (q: Room, on: boolean) => lamps.set(q, on ? Math.min(1, lamps.get(q)! + dt / SWITCH.on) : Math.max(0, lamps.get(q)! - dt / SWITCH.off));
+		const toward = (x: number, on: boolean, up: number, down: number) => (on ? Math.min(1, x + dt / up) : Math.max(0, x - dt / down));
+		const go = (q: Room, on: boolean) => lamps.set(q, toward(lamps.get(q)!, on, SWITCH.on, SWITCH.off));
 		for (const q of g.old) go(q, day(q, late.old.has(q), LEARNS) || day(q, late.old.has(q), USES));
-		for (const q of g.neu) go(q, day(q, late.neu.has(q), USES));
+		for (const q of g.neu) {
+			go(q, day(q, late.neu.has(q), USES));
+			learnt.set(q, toward(learnt.get(q)!, past(USES.on, comesOn(q)), SWITCH.on, SWITCH.off));
+		}
+		SAID.tell.forEach((at, i) => (said[i] = toward(said[i], tell > at, COMING[1], COMING[1])));
 	};
 	const stirs = new Map([...g.old, ...g.neu].map((q, i) => [q, { pace: 0.7 + 0.6 * draw01(i, 1.3), from: 6.3 * draw01(i, 4.1) }]));
 	const lamp = (q: Room) => {
@@ -446,11 +501,87 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		return {
 			old: lamp,
 			neu: lamp,
-			slab: (s) => slabUp(s, t, LEFT[s.keeps ? 0 : 1]) * (1 - CLOUD.takes * (0.5 + 0.5 * Math.sin(2 * Math.PI * (s.u * CLOUD.over - air / CLOUD.every))))
+			slab: (s) => slabUp(s, t, LEFT[s.keeps ? 0 : 1]) * (1 - CLOUD.takes * (0.5 + 0.5 * Math.sin(2 * Math.PI * (s.u * CLOUD.over - air / CLOUD.every)))),
+			said: [ease(said[0]), ease(said[1])],
+			learnt: share((q) => ease(learnt.get(q)!))
 		};
 	};
 
 	// ----------------------------------------------------------------------------------------------------------------------
+
+	// --- the readings -----------------------------------------------------------------------------------------------------
+
+	/** where the two begin (x) and their feet (y) in this box, how large they are, and the lines of their names; nowhere, if it has
+	 *  no room for them. `line`: a value stands after its name, on one line with it */
+	type Words = { x: Pair; y: number; name: number; figure: number; line: boolean; names: readonly [readonly string[], readonly string[]] };
+	let words: Words | undefined;
+	let room = Infinity;
+	const LEADING = 1.24;
+	const measure = (font: string, text: string) => {
+		ctx.font = font;
+		return ctx.measureText(text).width;
+	};
+	const place = (v: View): Words | undefined => {
+		const { name, figure: large, x, gap: most } = sizesIn(v.W);
+		const [roof, side, corner] = [v.oy + g.roof * v.dh, v.ox + g.side * v.dw, v.ox + g.corner * v.dw];
+		const whole = (s: Says) => [`${s.name[0][lang]} ${s.name[1][lang]}`];
+		const halves = (s: Says) => s.name.map((half) => half[lang]);
+		const narrow = (s: Says) => [(s.first ?? s.name[0])[lang], s.name[1][lang]];
+		const short = (s: Says) => [s.short[lang]];
+		/** `from`: the new building's stands no further to the left than this; `clear`: px kept over them */
+		const set = (of: (s: Says) => string[], figure: number, line: boolean, from: number, clear = EDGE): Words | undefined => {
+			const names = [of(OLD), of(NEW)] as const;
+			const values = [measure(FIGURE(figure), YEARS) + figure * 0.2 + measure(NAME(name), OLD.unit[lang]), measure(FIGURE(figure), `${OFF[0]}%`)];
+			const [a, b] = names.map((lines, i) => {
+				const long = Math.max(...lines.map((l) => measure(NAME(name), l)));
+				return line ? long + name * 0.5 + values[i] : Math.max(long, values[i]);
+			});
+			const at = Math.round(Math.min(corner, v.W - x - b));
+			const tall = tallOf(figure, name, line) + (names[0].length - 1) * name * LEADING;
+			const gap = Math.min(most, roof - tall - clear);
+			if (gap < 2 || at < from || at < x + a + name * 1.2) return;
+			room = roomFor(v.W, v.H, roof - gap - tall, x, at + b);
+			return { x: [x, at], y: roof - gap, name, figure, line, names };
+		};
+		room = Infinity;
+		ctx.save();
+		const there =
+			set(whole, large, false, side, most) ??
+			set(halves, large, false, side, most) ??
+			set(narrow, large, false, side, most) ??
+			set(whole, large, true, side) ??
+			set(whole, LOW, true, side) ??
+			set(whole, large, false, side) ??
+			set(short, large, false, side) ??
+			set(short, LOW, true, side) ??
+			set(short, LOW, true, 0);
+		ctx.restore();
+		return there;
+	};
+	const speak = (now: Moment) => {
+		if (!words) return;
+		const { x, y, name, figure, line, names } = words;
+		const say = (i: 0 | 1, value: string, unit: string) => {
+			const a = now.said[i];
+			if (a < 0.02) return;
+			ctx.globalAlpha = a;
+			ctx.font = NAME(name);
+			const lines = names[i];
+			lines.forEach((l, k) => ctx.fillText(l, x[i], y - (line ? 0 : under(figure)) - (lines.length - 1 - k) * name * LEADING));
+			const after = x[i] + (line ? ctx.measureText(lines[0]).width + name * 0.5 : 0);
+			const wide = measure(FIGURE(figure), value);
+			ctx.fillText(value, after, y);
+			ctx.font = NAME(name);
+			if (unit) ctx.fillText(unit, after + wide + figure * 0.2, y);
+		};
+		ctx.save();
+		ctx.textAlign = 'left';
+		ctx.textBaseline = 'alphabetic';
+		ctx.fillStyle = INK;
+		say(0, YEARS, OLD.unit[lang]);
+		say(1, `${Math.round(OFF[0] + (OFF[1] - OFF[0]) * now.learnt)}%`, NEW.unit[lang]);
+		ctx.restore();
+	};
 
 	const draw = () => {
 		if (!active()) return;
@@ -468,16 +599,37 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		windows(im, g.old, now.old);
 		windows(im, g.neu, now.neu);
 		paving(im, now.slab);
+		speak(now);
 		ctx.restore();
 	};
 
+	// words set before their faces have come in are set again in them (where they do not come, they stand as they are)
+	if (typeof document !== 'undefined')
+		for (const f of [NAME(15), FIGURE(22), FIGURE(30)])
+			document.fonts?.load(f, `0123456789%${[OLD, NEW].flatMap((s) => [...s.name, s.short, s.unit]).map((x) => x.en + x.ko).join('')}`).then(
+				() => {
+					if (!active() || !view) return;
+					words = place(view);
+					draw();
+				},
+				() => {}
+			);
+
 	return {
+		get room() {
+			return room;
+		},
 		get waits() {
 			return !plate.img() || !photo();
 		},
+		speak(l) {
+			lang = l;
+		},
 		resize(v) {
 			view = v;
+			words = place(v);
 			const x = (at: number) => cx + ((at - v.ox) / v.dw) * cw;
+			shown = g.neu.filter((q) => q.r[0] < x(v.W));
 			late = latesIn(g, x(0), cy - (v.oy / v.dh) * ch, x(v.W));
 			plate.want(v, scaleOf(ctx.canvas, v));
 			if (told !== undefined) settle(told, Infinity);
@@ -510,6 +662,9 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 			told = undefined;
 			keep();
 			draw();
+		},
+		dispose() {
+			leaveAI(ctx.canvas, me);
 		}
 	};
 };
