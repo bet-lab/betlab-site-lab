@@ -101,6 +101,12 @@ export const sources: RefSource[] = [
 		what: '두 묶음의 구상 12편을 각각 머리줄부터 연락까지 갖춘 랜딩으로 키운 판'
 	},
 	{
+		id: 'betlab-scenes-e1v4',
+		date: '2026-12-23',
+		session: 'E1 v4 — 랜딩과 모든 쪽을 와우 수준으로 (확률 장면부터)',
+		what: 'E1 v4 랜딩의 다섯 장면을 고르며 지었다가 고르지 않은 장면 — 그때의 랜딩을 얼려 둠'
+	},
+	{
 		id: 'gr-cnu-refero',
 		date: '2026-12-10',
 		session: 'GR 인재양성 공개 사이트 — 허브 등록과 레퍼런스 탐색',
