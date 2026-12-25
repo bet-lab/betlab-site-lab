@@ -212,5 +212,19 @@ export const sets: RefSet[] = [
 			{ id: 'scene-exergy', name: '엑서지' },
 			{ id: 'scene-renewable', name: '재생에너지' }
 		]
+	},
+	{
+		id: 'scenes-e3v2',
+		kind: 'idea',
+		name: 'E3 v2 랜딩 장면',
+		about: [
+			['볼 것', 'E3 v2 랜딩의 재생에너지와 엑서지 장면을 고르며 지었지만 고르지 않은 장면'],
+			['화면', '장면의 녹화 한 편, 페이지를 열면 그때의 랜딩이 그 장면에서 시작'],
+			['코드', '태그 e3-strata-v2-scenes의 커밋 a71f4e86 · 42e159fc · 2d86e110, 태그 e3-strata-v2-geo-d-h의 커밋 b7ad8eb4']
+		],
+		sections: [
+			{ id: 'scene-renewable', name: '재생에너지' },
+			{ id: 'scene-exergy', name: '엑서지' }
+		]
 	}
 ];
