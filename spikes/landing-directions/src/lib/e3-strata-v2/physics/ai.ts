@@ -69,7 +69,7 @@ export const makeAI: MakePainter = (setup) => {
 	if (setup.layer !== 'line' && setup.trial === 's') return makeAITransfer(setup);
 	if (setup.layer !== 'line' && setup.trial === 's2') return makeAITransfer2(setup);
 	if (setup.layer !== 'line' && setup.trial === 't') return makeAITwin(setup);
-	if (setup.layer !== 'line' && setup.trial === 't2') return makeAITwin2(setup);
+	if (setup.layer !== 'line' && (setup.trial === 't2' || setup.trial === 't3')) return makeAITwin2(setup);
 	if (setup.layer !== 'line' && setup.trial === 'u') return makeAIOccupancy(setup);
 	if (setup.layer !== 'line') return makeForecast(setup);
 	const { front, frame } = setup;

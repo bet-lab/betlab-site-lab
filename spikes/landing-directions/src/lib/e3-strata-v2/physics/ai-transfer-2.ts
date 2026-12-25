@@ -231,9 +231,9 @@ const OLD: Says = {
 	unit: { en: 'years', ko: '년' }
 };
 const NEW: Says = {
-	name: [{ en: 'New building after 3 days,', ko: '사흘 잰 새 건물,' }, { en: 'forecast off by', ko: '예측이 빗나가는 폭' }],
+	name: [{ en: 'New building after 3 days,', ko: '사흘 잰 새 건물,' }, { en: 'energy forecast off by', ko: '에너지 예측이 빗나가는 폭' }],
 	first: { en: 'New, after 3 days,', ko: '사흘 잰 새 건물,' },
-	short: { en: 'Forecast off by', ko: '예측이 빗나가는 폭' },
+	short: { en: 'Energy forecast off by', ko: '에너지 예측이 빗나가는 폭' },
 	unit: { en: '', ko: '' }
 };
 const YEARS = '10';
@@ -549,6 +549,8 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, lang: first })
 			set(whole, large, false, side, most) ??
 			set(halves, large, false, side, most) ??
 			set(narrow, large, false, side, most) ??
+			// (a letter's width out over the side of the new building, before a name is cut)
+			set(narrow, large, false, side - name, most) ??
 			set(whole, large, true, side) ??
 			set(whole, LOW, true, side) ??
 			set(whole, large, false, side) ??

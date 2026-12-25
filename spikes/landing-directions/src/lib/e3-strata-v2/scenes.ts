@@ -179,8 +179,8 @@ export type Layer = 'line' | 'field';
  * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, `?env=` for the indoor and
  * urban environment, on the landing and on the areas' pages), shown side by side before one is kept. '' is the default.
  */
-/** the names a trial version may have in the address, a letter, or a letter and its second version (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2'] as const;
+/** the names a trial version may have in the address, a letter, or a letter and a later version of it (a scene uses the ones it has drawn) */
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', 't3'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /**
@@ -201,6 +201,8 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		// edge and that edge's reflection in the middle of a box lower than the photograph, so that there is as much room over
 		// the one as under the other for the two readings
 		t2: { stem: 'ai-twin', focus: { L: [0.5, 1], V: [0.5, 1] }, keep: { L: { mid: 0.5874, x: [0.14, 0.86] }, V: { mid: 0.5825, x: [0.06, 0.94] } } },
+		// t3 — as t2, with the warmth of the rooms in the water in place of their light (physics/ai-twin-heat.ts)
+		t3: { stem: 'ai-twin', focus: { L: [0.5, 1], V: [0.5, 1] }, keep: { L: { mid: 0.5874, x: [0.14, 0.86] }, V: { mid: 0.5825, x: [0.06, 0.94] } } },
 		// u — occupancy-predictive control (physics/ai-occupancy.ts): kept, the inner bays from the top floor's
 		// glass to the paving well out in front of the door, where the walkers come in (a box too low for that
 		// drops the top floors, not the door; the tall photograph, centred, cuts both sides alike)
@@ -225,7 +227,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
  */
 export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
 	prob: { a: 2 },
-	ai: { t2: 1.8, s2: 2 },
+	ai: { t2: 1.8, t3: 1.8, s2: 2 },
 	exergy: { '': 3.7 },
 	renew: { '': 2.6 },
 	env: { a: 1.4 }

@@ -1,4 +1,4 @@
-// A second plate of a photograph, read by the painters that show the same picture in another light (`?ai=s2`, `?ai=t2`),
+// A second plate of a photograph, read by the painters that show the same picture in another light (`?ai=s2`, `?ai=t2`, `?ai=t3`),
 // weather (`?prob=a`) or season (renew-one.ts): the file fitting the box is fetched once the box is known, a larger one if
 // the box grows, and the painter is told when one is in. Until then, and if none comes, the stage's own photograph stands
 // alone.
