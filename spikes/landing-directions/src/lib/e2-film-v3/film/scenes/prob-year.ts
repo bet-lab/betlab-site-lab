@@ -77,14 +77,16 @@ export const eveningsAt = (t: number) => {
 
 /** What is seen at a moment: `share`, each room's light (0..1); `bars`, how high each number of rooms (0 …
  *  ROOMS) stands in the sky, against the hill's highest; `count`, the evenings so far as written, and how
- *  clearly; `plan`, how many rooms are planned for; `line`, how far its line has grown to its whole height; `said`,
- *  how clearly the line and its words stand there; `keyed`, the shares written at three windows. */
+ *  clearly; `plan`, how many rooms are planned for; `past`, the number of rooms past which the hill is faint (the plan's,
+ *  and as the hill sinks still the year's); `line`, how far its line has grown to its whole height; `said`, how clearly the
+ *  line and its words stand there; `keyed`, the shares written at three windows. */
 export type Evening = {
 	share: Float32Array;
 	bars: Float32Array;
 	count: number;
 	counted: number;
 	plan: number;
+	past: number;
 	line: number;
 	said: number;
 	keyed: number;
@@ -113,7 +115,7 @@ const turnOf = (y: Year) => {
 
 export const eveningAt = (t: number, into?: Evening): Evening => {
 	const y = theYear();
-	const s = into ?? { share: new Float32Array(ROOMS), bars: new Float32Array(ROOMS + 1), count: 0, counted: 0, plan: ROOMS, line: 0, said: 0, keyed: 0 };
+	const s = into ?? { share: new Float32Array(ROOMS), bars: new Float32Array(ROOMS + 1), count: 0, counted: 0, plan: ROOMS, past: ROOMS, line: 0, said: 0, keyed: 0 };
 	const n = eveningsAt(t);
 	const whole = Math.min(EVENINGS, Math.floor(n + 1e-6));
 	const part = whole < EVENINGS ? n - whole : 0;
@@ -145,6 +147,7 @@ export const eveningAt = (t: number, into?: Evening): Evening => {
 	s.count = none ? 0 : back && t >= END - 0.1 ? 1 : Math.min(EVENINGS, Math.ceil(n - 0.02));
 	s.counted = t < FIRST ? span(t, 0.1, 0.5) : back ? 1 - span(t, LEAVE + 0.5, LEAVE + 1.2) + span(t, LEAVE + 1.4, LEAVE + 2) : 1;
 	s.plan = t < FIRST + MOVE || (back && t > LEAVE + 1.2) ? planAt(back ? 0 : span(t, FIRST, FIRST + MOVE)) : planAt(n);
+	s.past = back ? planAt(EVENINGS) : s.plan;
 	s.line = back ? (t < LEAVE + 1.2 ? 1 : 0) : span(t, LINE, LINE + 0.7);
 	s.said = t < FIRST ? span(t, 0.1, 0.5) : back ? 1 - span(t, LEAVE + 0.5, LEAVE + 1.2) + span(t, LEAVE + 1.4, LEAVE + 2) : 1;
 	s.keyed = back ? 1 - span(t, LEAVE, LEAVE + 0.5) : span(t, FULL + 0.1, FULL + 0.7);
@@ -189,8 +192,9 @@ export const watchYear = (see: (e: Evening) => void) => {
 };
 /** The moment that stands for the whole, for a still. */
 export const wholeYear = () => eveningAt(WHOLE);
-/** How many rooms the plan is for, as written. */
+/** How many rooms the plan is for, as written; and after so many evenings. */
 export const roomsIn = (plan: number) => Math.ceil(plan - 0.02);
+export const roomsAfter = (evenings: number) => roomsIn(theYear().plan[evenings]);
 
 // ---------------------------------------------------------------- the words
 
@@ -210,9 +214,9 @@ export const yearSays = {
 	/** What the hill counts, and over how many evenings so far: two lines at its shoulder. */
 	counts: { en: 'Rooms lit on', ko: '불 켜진 방의 수' },
 	count: (n: number): Text => ({ en: `${n} ${n === 1 ? 'evening' : 'evenings'}`, ko: `저녁 ${n}번` }),
-	heard: (n: number): Text => ({
-		en: `Before an evening has been counted, evening cooling has to be planned for all ${ROOMS} rooms; after one evening, for ${roomsIn(theYear().plan[1])}. After ${EVENINGS} evenings, ${n} rooms are enough on ${SURE} evenings out of 100.`,
-		ko: `저녁을 한 번도 세어 보지 않았으면 저녁 냉방을 ${ROOMS}실 모두에 맞춰야 하고, 하룻저녁을 세어 보면 ${roomsIn(theYear().plan[1])}실이면 된다. 저녁 ${EVENINGS}번을 세어 보면 ${n}실로도 저녁 100번 가운데 ${SURE}번은 충분하다.`
+	heard: (): Text => ({
+		en: `Before an evening has been counted, evening cooling has to be planned for all ${ROOMS} rooms; after one evening, for ${roomsAfter(1)}. After ${EVENINGS} evenings, ${roomsAfter(EVENINGS)} rooms are enough on ${SURE} evenings out of 100.`,
+		ko: `저녁을 한 번도 세어 보지 않았으면 저녁 냉방을 ${ROOMS}실 모두에 맞춰야 하고, 하룻저녁을 세어 보면 ${roomsAfter(1)}실이면 된다. 저녁 ${EVENINGS}번을 세어 보면 ${roomsAfter(EVENINGS)}실로도 저녁 100번 가운데 ${SURE}번은 충분하다.`
 	})
 };
 
@@ -295,7 +299,7 @@ const VEIL = {
 
 /** Nothing is told in a panel: the words stand by the hill. `stage`: before a canvas draws nothing is written
  *  yet (`wait`), then what the frame shows (`live`), and by the still the whole year (`still`). */
-const reading = (lang: 'en' | 'ko', stage: 'wait' | 'live' | 'still'): Reading => ({ title: yearSays.heard(theYear().enough)[lang], rows: [], chart: { kind: 'year', stage } });
+const reading = (lang: 'en' | 'ko', stage: 'wait' | 'live' | 'still'): Reading => ({ title: yearSays.heard()[lang], rows: [], chart: { kind: 'year', stage } });
 
 const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _again?: () => void, told = false): Run => {
 	const words = { stillReading: (lang: 'en' | 'ko') => reading(lang, 'still'), blankWhenLost: true, heldAsStill: true };
@@ -350,7 +354,7 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _
 		}
 		if (lit < FIRST - 0.1) state.count = 0;
 		// (the first evening's plan is made while its rooms are counted; a page that is further on has its own)
-		state.plan += (theYear().plan[0] - state.plan) * (1 - span(lit, FIRST, FIRST + MOVE));
+		state.past = state.plan += (theYear().plan[0] - state.plan) * (1 - span(lit, FIRST, FIRST + MOVE));
 		state.counted = state.said = span(lit, 0.1, 0.5);
 		state.keyed = ease(wrote / WRITES);
 		state.line = ease(grew / GROWS);

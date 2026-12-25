@@ -11,7 +11,7 @@
 	import { getSite } from '../context.js';
 	import { thinned, underHead } from '../motion.js';
 	import { EVENINGS, ROOMS } from './scenes/prob-year-model.js';
-	import { FOCUS, TALL, keyed, roomsIn, theYear, watchYear, wholeYear, yearSays, type Evening } from './scenes/prob-year.js';
+	import { FOCUS, TALL, keyed, roomsAfter, roomsIn, theYear, watchYear, wholeYear, yearSays, type Evening } from './scenes/prob-year.js';
 
 	let {
 		stage,
@@ -36,7 +36,9 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
-	const { enough, plan } = theYear();
+	const { plan } = theYear();
+	/** the rooms planned for in the end */
+	const enough = roomsAfter(EVENINGS);
 	const keys = keyed();
 
 	let root: HTMLElement;
@@ -89,11 +91,15 @@
 	};
 	/** px its words take in height */
 	const tall = (says: Says, k: number) => (says === 'none' ? 0 : 1.32 * linesOf(says).length * small(k) + 1.2 * big(k) + 2);
+	/** Under its words the line keeps clear of them by so many px, and there is room for this share of its height at least: enough
+	 *  to be seen, and more than the few steps past the line reach up to. */
+	const CLEAR = 7;
+	const SHORT = 0.12;
 	const fits = (says: Says, k: number, height: number, width: number) => {
 		const [s, b] = [small(k), big(k)];
 		const whole = says === 'whole' || says === 'tight';
 		const sum = wide(yearSays.rooms(enough)[lang], b, true) + (whole ? 0.08 * s + wide(yearSays.goes[lang], s) : 0);
-		return height >= tall(says, k) && width >= Math.max(sum, ...linesOf(says).map((line) => wide(line, s)));
+		return (1 - SHORT) * height >= tall(says, k) + CLEAR && width >= Math.max(sum, ...linesOf(says).map((line) => wide(line, s)));
 	};
 	/** As much of it as there is room for, and the type as large as that allows, from `k` down to `least`. */
 	const settle = (k: number, least: number, height: number, width: (k: number) => number): Pick<Place, 'k' | 'says'> => {
@@ -116,7 +122,7 @@
 	const LINE = along(plan[EVENINGS]);
 	const at = $derived(place ? place.x0 + LINE * (place.x1 - place.x0) : 0);
 	/** how much of its whole height the line has while it moves under its words */
-	const low = $derived(place ? Math.max(0.12, (place.foot - place.top - (place.says === 'none' ? 0 : tall(place.says, place.k) + 7)) / (place.foot - place.top)) : 1);
+	const low = $derived(place && place.says !== 'none' ? 1 - (tall(place.says, place.k) + CLEAR) / (place.foot - place.top) : 1);
 
 	/** px of its height below which a hill is no hill: then there is none, nor what is written by it */
 	const LOWEST = 20;
@@ -232,7 +238,7 @@
 		const h = Math.round(over.h * q);
 		let sum = 0;
 		for (let c = 0; c <= ROOMS; c++) sum += e.bars[c] * (c + 1);
-		const is = `${w} ${h} ${x0} ${foot} ${high} ${sum.toFixed(5)} ${e.plan.toFixed(2)}`;
+		const is = `${w} ${h} ${x0} ${foot} ${high} ${sum.toFixed(5)} ${e.past.toFixed(2)}`;
 		if (is === drew) return;
 		drew = is;
 		if (canvas.width !== w || canvas.height !== h) {
@@ -257,7 +263,7 @@
 			if (up < 0.15) continue;
 			const x = x0 + c * step;
 			// past the line the evenings fade: on those the number is not enough
-			const own = 1 - 0.62 * Math.min(1, Math.max(0, c - e.plan - 0.2));
+			const own = 1 - 0.62 * Math.min(1, Math.max(0, c - e.past - 0.2));
 			const on = own * Math.min(1, up / 5);
 			g.globalAlpha = 0.17 * on;
 			g.drawImage(glow, x - near, foot - up - near * 0.6, near * 2, up + near * 0.6);
@@ -362,7 +368,7 @@
 	style:--big={place ? `${big(place.k).toFixed(2)}px` : undefined}
 	style:--off={place ? `${off(place.k).toFixed(1)}px` : undefined}
 >
-	{#if ground || !upright}<p class="heard">{yearSays.heard(enough)[lang]}</p>{/if}
+	{#if ground || !upright}<p class="heard">{yearSays.heard()[lang]}</p>{/if}
 	{#if there && place && over}
 		<div class="seen" aria-hidden="true">
 			{#if place.x1 > place.x0}

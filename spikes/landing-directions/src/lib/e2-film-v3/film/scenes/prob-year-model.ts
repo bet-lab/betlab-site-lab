@@ -40,9 +40,6 @@ export type Year = {
 	lit: number[];
 	/** On how many evenings of the whole year each number of rooms (0 … ROOMS) was in use. */
 	evenings: number[];
-	/** The rooms that were enough on SURE evenings out of 100, and on how many evenings they were not. */
-	enough: number;
-	over: number;
 	/** `plan[n]`: how many rooms to plan for after n evenings, to be enough on SURE of 100 evenings to come. */
 	plan: number[];
 };
@@ -106,8 +103,5 @@ export const makeYear = (seed = 20262433): Year => {
 		lit.push(count);
 		evenings[count]++;
 	}
-	// the smallest number of rooms that covers SURE of every 100 evenings
-	let enough = 0;
-	for (let held = evenings[0]; held < (SURE / 100) * EVENINGS; held += evenings[enough]) enough++;
-	return { sum, lit, evenings, enough, over: lit.filter((c) => c > enough).length, plan: planned(lit) };
+	return { sum, lit, evenings, plan: planned(lit) };
 };
