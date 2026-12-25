@@ -1,29 +1,46 @@
 <script lang="ts">
 	// The courses of one major on the ground of their terms: what the first round lays stands under it, and the second on it,
-	// storey over storey. Once a term to come in is chosen it is that student's: the courses to take are left solid, over the
-	// terms they take, and those of the terms before can be pressed as had. A course missed in its own term goes over to the same
-	// term of a later year. Where everything stands is worked out in ./lay.ts, for a wide screen and for a narrow one.
+	// storey over storey. Once somebody has said who they are it is their way: only the terms they are here for, and what they
+	// take in them. Every course there is a blank to be filled out of a list, as those in the sentence over it are
+	// (./Blank.svelte): in the list are the courses that may stand in for it by the rules, and the rest is set right after it.
+	// Where everything stands is worked out in ./lay.ts, for a wide screen and for a narrow one.
+	import { tick } from 'svelte';
 	import CourseName from '../CourseName.svelte';
 	import { plain, type Major, type Programme } from '../programme.js';
 	import { calm } from '../walk/view.svelte.js';
 	import { MAP } from './copy.js';
 	import { lay, type Block } from './lay.js';
-	import { halfOf, yearOf, type Item, type Way } from './planner.js';
+	import { halfOf, itemsOf, yearOf, type Change, type Item, type Way } from './planner.js';
 
-	type Props = { plan: Programme; major: Major; start?: number; had?: ReadonlySet<string>; way?: Way; onpress?: (id: string) => void };
-	let { plan, major, start, had = new Set(), way, onpress }: Props = $props();
+	type Props = { plan: Programme; major: Major; way?: Way; changes?: Record<string, Change[]>; onchange?: (out: string, to: Change) => void };
+	let { plan, major, way, changes = {}, onchange }: Props = $props();
 
-	const at = $derived(lay(plan, major, start, had, way));
+	const at = $derived(lay(plan, major, way));
 	/** The years of this major; a term after them is one of the year after. */
-	const years = $derived(yearOf(Math.max(...at.blocks.map((b) => b.item.at))));
+	const years = $derived(yearOf(Math.max(...itemsOf(plan, major).map((i) => i.at))));
 	const yearName = (c: number) => (yearOf(c) > years ? MAP.after : `${yearOf(c)}학년`);
 	const termName = (c: number) => `${yearName(c)} ${halfOf(c)}학기`;
 	const px = (v: number) => `${v}px`;
 	const place = (s: Block['spot']) => `--c:${s.col};--up:${s.up};--y:${px(s.y)};--h:${px(s.h)};--py:${px(s.py)};--ph:${px(s.ph)}`;
-	const heavy = (i: Item) => (i.credits === plan.heavy.rest ? '' : `${i.credits}학점`);
-	const kindName = (i: Item) => MAP.kinds[i.kind];
-	/** What is said under the name of one that is not in its own place. */
-	const from = (i: Item) => (i.major === major ? MAP.year(yearOf(i.at)) : MAP.majors[i.major]);
+	/** What is said under the name: where it comes from, when it is of a year before or of the other major, and what is unusual in its credits. */
+	const more = (i: Item) =>
+		[i.major !== major ? MAP.majors[i.major] : way && yearOf(i.at) < Math.min(yearOf(way.put[i.id]), years) ? MAP.year(yearOf(i.at)) : '', i.credits === plan.heavy.rest ? '' : `${i.credits}학점`]
+			.filter(Boolean)
+			.join(' · ');
+	const groupOf = (i: Item) => (i.major === major ? '' : `${MAP.majors[i.major]} `) + MAP.kinds[i.kind];
+	const groups = (of: Change[]) => [...new Set(of.map((c) => groupOf(c.item)))].map((name) => ({ name, list: of.filter((c) => groupOf(c.item) === name) }));
+
+	let map: HTMLElement;
+	async function put(out: Item, list: HTMLSelectElement) {
+		const to = changes[out.id].find((c) => c.item.id === list.value);
+		if (!to) return;
+		// only for one who goes by keys: under a finger the list might open again
+		const keys = list.matches(':focus-visible');
+		onchange?.(out.id, to);
+		if (!keys) return;
+		await tick();
+		map.querySelector<HTMLElement>(`[data-id="${CSS.escape(to.item.id)}"] select`)?.focus({ preventScroll: true });
+	}
 
 	/** It is built once, as it comes onto the screen: the footing, the ground, and the storeys one on another. */
 	let built = $state<'wait' | 'now' | ''>('');
@@ -50,8 +67,9 @@
 </script>
 
 <div
+	bind:this={map}
 	class="map"
-	class:chosen={start !== undefined}
+	class:way
 	class:wait={built === 'wait'}
 	class:now={built === 'now'}
 	{@attach build}
@@ -60,33 +78,31 @@
 	<!-- the terms, on the ground -->
 	<ul class="terms" aria-hidden="true">
 		{#each at.cols as c, k (c)}
-			<li class:in={k >= at.from && k <= at.to && at.from >= 0} class:gone={start !== undefined && c < start} class:first={k === 0 || halfOf(c) === 1} style="--c:{k};--py:{px(at.rows[k])}">
+			<li class:first={k === 0 || halfOf(c) === 1} style="--c:{k};--py:{px(at.rows[k])}">
 				<b>{yearName(c)}</b> <span>{halfOf(c)}학기</span>{#if at.loads[k]}<em>{at.loads[k]}학점</em>{/if}
 			</li>
 		{/each}
 	</ul>
 	<ul class="all" aria-label="{MAP.majors[major]} {MAP.name}">
-		{#each at.blocks as { item, state, spot } (item.id)}
-			{@const can = (state === 'past' || state === 'had') && !!onpress}
-			<li class="block {item.kind} {state}" class:can style={place(spot)}>
-				<span class="in" aria-hidden={can}>
-					<span class="name"><CourseName of={item.name} /></span>
-					{#if heavy(item) && state !== 'off'}<span class="small">{heavy(item)}</span>{/if}
-					<span class="sr">, {termName(item.at)}, {kindName(item)}{start === undefined ? '' : `, ${MAP.states[state]}`}</span>
-				</span>
-				{#if can}
-					<svg class="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path class="box" d="M1.5 1.5h13v13h-13z" /><path class="v" pathLength="1" d="M4 8.4l3 3 5.4-6.6" /></svg>
-					<button type="button" aria-pressed={state === 'had'} aria-label="{plain(item.name)} — {termName(item.at)} {kindName(item)}, {MAP.took}" onclick={() => onpress?.(item.id)}></button>
-				{/if}
-			</li>
-		{/each}
-		{#each at.moved as { item, spot, home } (item.id)}
-			<li class="block {item.kind} on moved" style="{place(spot)};--fx:{(home?.col ?? spot.col) - spot.col};--fy:{px((home?.y ?? spot.y) - spot.y)};--fpy:{px((home?.py ?? spot.py) - spot.py)}">
+		{#each at.blocks as { item, spot } (item.id)}
+			{@const of = changes[item.id] ?? []}
+			<li class="block {item.kind}" class:can={of.length} data-id={item.id} style={place(spot)}>
 				<span class="in">
 					<span class="name"><CourseName of={item.name} /></span>
-					<span class="small">{from(item)}{heavy(item) && ` · ${heavy(item)}`}</span>
-					<span class="sr">, {kindName(item)}, {MAP.states.on}</span>
+					{#if more(item)}<span class="small">{more(item)}</span>{/if}
+					<span class="sr">, {termName(at.cols[spot.col])}, {MAP.kinds[item.kind]}</span>
 				</span>
+				{#if of.length}
+					<svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+					<select aria-label="{plain(item.name)}, {MAP.change}" value="" onchange={(e) => put(item, e.currentTarget)}>
+						<option value="">{plain(item.name)}</option>
+						{#each groups(of) as { name, list } (name)}
+							<optgroup label={name}>
+								{#each list as c (c.item.id)}<option value={c.item.id}>{plain(c.item.name)}</option>{/each}
+							</optgroup>
+						{/each}
+					</select>
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -94,9 +110,6 @@
 
 <style>
 	.map {
-		--base: #cfc8b9;
-		--general: #e6bd93;
-		--core: var(--lamp-deep);
 		--col: calc(100% / var(--n));
 		--ease: 0.62s cubic-bezier(0.3, 0.1, 0.16, 1);
 		position: relative;
@@ -126,9 +139,10 @@
 		white-space: nowrap;
 		transition:
 			transform var(--ease),
-			color 0.3s;
+			left var(--ease),
+			width var(--ease);
 	}
-	/* the ground itself, and over it the terms one is here for */
+	/* the ground itself: heavy under the terms one is here for */
 	.terms li::before {
 		content: '';
 		position: absolute;
@@ -139,8 +153,8 @@
 			background 0.3s,
 			height 0.3s;
 	}
-	.terms li.in::before {
-		height: 5px;
+	.way .terms li::before {
+		height: 4px;
 		background: var(--paper-ink);
 	}
 	b {
@@ -149,19 +163,12 @@
 	.terms li:not(.first) b {
 		font-weight: var(--fw-body);
 	}
-	.chosen .terms li:not(.in) {
-		color: var(--paper-ink-3);
-	}
-	.chosen .terms li:not(.in)::before {
-		background: var(--paper-rule);
-	}
 	em {
 		margin-left: 0.3em;
 		font-style: normal;
 		color: var(--paper-ink-2);
 	}
-	.terms li.in b,
-	.terms li.in span {
+	.way .terms li :is(b, span) {
 		font-weight: var(--fw-item);
 	}
 
@@ -175,19 +182,29 @@
 		box-sizing: border-box;
 		display: flex;
 		align-items: center;
-		padding: 0 10px 0 12px;
+		gap: 10px;
+		padding: 0 12px;
 		font-size: 15px;
 		line-height: 1.32;
 		letter-spacing: -0.012em;
 		color: var(--paper-ink);
 		transition:
 			transform var(--ease),
-			height var(--ease),
-			opacity 0.4s,
-			background-color 0.4s,
-			color 0.4s;
+			left var(--ease),
+			width var(--ease),
+			height var(--ease);
+	}
+	/* what comes onto a way that stands already */
+	.way .block {
+		animation: come 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+	}
+	@keyframes come {
+		from {
+			opacity: 0;
+		}
 	}
 	.in {
+		flex: 1;
 		min-width: 0;
 	}
 	.name {
@@ -203,59 +220,40 @@
 		opacity: 0.86;
 	}
 	.base {
-		background-color: var(--base);
+		background-color: #cfc8b9;
 	}
 	.general {
-		background-color: var(--general);
+		background-color: #e6bd93;
 	}
 	.core {
-		background-color: var(--core);
+		background-color: var(--lamp-deep);
 		color: #fdf8f1;
 	}
-	/* before one comes in: pale, until it is pressed as had */
-	.past,
-	.had {
-		color: var(--paper-ink-2);
+	svg {
+		flex: none;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.6;
 	}
-	.past.base {
-		background-color: color-mix(in srgb, var(--base) 40%, var(--paper));
+	select {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		opacity: 0;
+		/* under 16px a phone would zoom to it */
+		font-size: 16px;
+		cursor: pointer;
 	}
-	.past.general {
-		background-color: color-mix(in srgb, var(--general) 34%, var(--paper));
-	}
-	.past.core {
-		background-color: color-mix(in srgb, var(--core) 20%, var(--paper));
-	}
-	/* had: hatched with the pencil, as what stands already is on a drawing */
-	.had {
-		background-color: var(--paper);
-		background-image: repeating-linear-gradient(135deg, rgb(43 48 55 / 0.27) 0 1px, transparent 1px 6px);
-	}
-	.had .name {
-		color: var(--paper-ink);
-	}
-	.off {
-		background-color: transparent;
-		color: var(--paper-ink-3);
-		font-size: 13px;
-		white-space: nowrap;
-	}
-	.off .name {
-		font-weight: var(--fw-body);
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.off :global(wbr) {
-		display: none;
-	}
-	.moved {
+	.block:has(:focus-visible) {
+		outline: 2px solid var(--paper-ink);
+		outline-offset: 1px;
 		z-index: 1;
-		animation: over 0.72s cubic-bezier(0.3, 0.1, 0.16, 1) backwards;
 	}
-	@keyframes over {
-		from {
-			opacity: 0.2;
-			transform: translate(calc(var(--fx) * (100% + 3px)), calc(var(--y) + var(--fy)));
+	@media (hover: hover) {
+		.can:hover .name {
+			text-decoration: underline;
+			text-decoration-thickness: 1px;
+			text-underline-offset: 5px;
 		}
 	}
 
@@ -266,10 +264,10 @@
 	.wait .terms li::before {
 		transform: scaleX(0);
 	}
-	.now .block:not(.moved) {
+	.now .block {
 		animation: rise 0.5s calc(var(--c) * 60ms + 240ms + var(--up) * 130ms) cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 	}
-	.now .base:not(.moved) {
+	.now .base {
 		animation-delay: calc(var(--c) * 60ms + var(--up) * 80ms);
 	}
 	.now .terms li::before {
@@ -285,51 +283,6 @@
 	@keyframes line {
 		from {
 			transform: scaleX(0);
-		}
-	}
-
-	button {
-		position: absolute;
-		inset: 0;
-		border: 0;
-		padding: 0;
-		background: none;
-		cursor: pointer;
-	}
-	button:focus-visible {
-		outline: 2px solid var(--ring, currentColor);
-		outline-offset: -2px;
-	}
-	.can {
-		padding-left: 36px;
-	}
-	.tick {
-		position: absolute;
-		left: 11px;
-		top: calc(50% - 8px);
-		fill: none;
-		stroke: var(--paper-ink-2);
-		stroke-width: 1.4;
-	}
-	.box {
-		fill: var(--paper);
-	}
-	.v {
-		stroke: var(--paper-ink);
-		stroke-width: 2.2;
-		stroke-dasharray: 1;
-		stroke-dashoffset: 1;
-		transition: stroke-dashoffset 0.22s;
-	}
-	.had .v {
-		stroke-dashoffset: 0;
-	}
-	@media (hover: hover) {
-		.can:hover {
-			color: var(--paper-ink);
-		}
-		.can:hover .tick {
-			stroke: var(--paper-ink);
 		}
 	}
 
@@ -360,7 +313,7 @@
 			height: var(--ph);
 			transform: translateY(var(--py));
 			font-size: 16px;
-			padding-inline: 14px 12px;
+			padding-inline: 14px;
 		}
 		.in {
 			display: flex;
@@ -368,25 +321,9 @@
 			align-items: baseline;
 			justify-content: space-between;
 			column-gap: 12px;
-			flex: 1;
 		}
 		.small {
 			margin: 0;
-		}
-		.off {
-			font-size: 14px;
-		}
-		.can {
-			padding-left: 42px;
-		}
-		.tick {
-			left: 14px;
-		}
-		@keyframes over {
-			from {
-				opacity: 0.2;
-				transform: translateY(calc(var(--py) + var(--fpy)));
-			}
 		}
 		@keyframes rise {
 			from {
@@ -398,8 +335,8 @@
 	@media (prefers-reduced-motion: reduce) {
 		.map,
 		.map * {
-			transition: none;
-			animation: none;
+			transition: none !important;
+			animation: none !important;
 		}
 	}
 </style>

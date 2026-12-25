@@ -1,9 +1,13 @@
-// What a visitor has said of themselves: their major, the term they would come in, and the courses they had before. Two pages
-// ask it (the courses by their terms, and who may apply), and what was said on one holds on the other. It lives as long as the
-// visit to the site: nothing of it is put into the address, the browser's storage, or anywhere else.
-import { itemsOf, wayOf, type No, type Way } from './planner.js';
+// What a visitor has said of themselves: their major, the term they would come in, the courses they had before, and those they
+// would rather take. Two pages ask it (the courses by their terms, and who may apply), and what was said on one holds on the
+// other. It lives as long as the visit to the site: nothing of it is put into the address, the browser's storage, or anywhere
+// else.
+import { changesOf, needOf, wayOf, type Change, type No, type Way, type Who, type Wish } from './planner.js';
 import { PLAN, type Major } from '../programme.js';
 import { MAP } from './copy.js';
+import { STARTS } from './starts.js';
+
+const coursesOf = (w: Way | No | undefined) => (typeof w === 'object' ? Object.keys(w.put).sort().join('|') : '');
 
 type Answer = 'yes' | 'no';
 type Choice = {
@@ -12,26 +16,56 @@ type Choice = {
 	start: number | undefined;
 	/** the courses one had before, by their ids */
 	had: string[];
+	/** the courses put on the way by hand, and those taken off it; and the whole way after the last of it, for whom it was made */
+	yes: string[];
+	no: string[];
+	pick?: { who: string; of: string[] };
 	/** asked only of one who would apply: the credits so far, the grades, and the terms still to come */
 	credits?: Answer;
 	grade?: Answer;
 	stay?: Answer;
 };
 
-export const choice = $state<Choice>({ major: 'eng', start: undefined, had: [] });
+export const choice = $state<Choice>({ major: 'eng', start: undefined, had: [], yes: [], no: [] });
 
-/** What was had before the term one comes in: a later choice of term does not lose it, and does not count it either. */
-const before = $derived(
-	new Set(PLAN && choice.start !== undefined ? itemsOf(PLAN, choice.major).filter((i) => i.at < choice.start! && choice.had.includes(i.id)).map((i) => i.id) : [])
+/** One who comes in in the first of the terms had none of them. */
+const asks = $derived(choice.start !== undefined && choice.start > STARTS[0].value);
+const who = $derived<Who | undefined>(
+	choice.start === undefined ? undefined : { major: choice.major, start: choice.start, had: new Set(asks ? choice.had.filter((h) => h.startsWith(choice.major)) : []) }
 );
-const found = $derived<Way | No | undefined>(PLAN && choice.start !== undefined ? wayOf(PLAN, choice.major, choice.start, before) : undefined);
+const whoIs = $derived(who && [who.major, who.start, ...[...who.had].sort()].join('|'));
+const wish = $derived<Wish>({ yes: choice.yes, no: choice.no, pick: choice.pick?.who === whoIs ? choice.pick?.of : undefined });
+const found = $derived<Way | No | undefined>(PLAN && who ? wayOf(PLAN, who, wish) : undefined);
+/** The way there would be had nothing been changed by hand. */
+const first = $derived(PLAN && who && choice.yes.length ? wayOf(PLAN, who) : found);
+const asked = $derived(PLAN && who ? needOf(PLAN, who) : undefined);
+const changes = $derived(PLAN && who && typeof found === 'object' ? changesOf(PLAN, who, wish, found) : {});
 
-export const hadBefore = () => before;
+/** Whether there is anything to ask of the terms before. */
+export const asksBefore = () => asks;
+export const hadBefore = () => who?.had ?? new Set<string>();
 /** The way through it for the one who said so, or why there is none; nothing before the term is chosen. */
 export const theWay = () => found;
+/** What is asked of them, with a way or without. */
+export const theNeed = () => asked;
+/** What each course on the way may be changed for. */
+export const theChanges = () => changes;
+/** Whether what was changed by hand shows; it goes on after more is said of the courses one had. */
+export const changed = () => typeof found === 'object' && first !== found && coursesOf(first) !== coursesOf(found);
 /** What it comes to, in words. */
-export const said = () => (found === undefined ? undefined : typeof found === 'string' ? MAP.no[found] : MAP.yes(found.terms.length, Object.keys(found.put).length));
+export const said = () =>
+	found === undefined ? undefined : typeof found === 'string' ? MAP.no[found] : [...(asks && !who?.had.size ? MAP.none : []), ...MAP.yes(found.terms.length, Object.keys(found.put).length)];
 
 export function toggle(id: string) {
 	choice.had = choice.had.includes(id) ? choice.had.filter((h) => h !== id) : [...choice.had, id];
+}
+/** Take `out` off the way and put the other on it. */
+export function change(out: string, to: Change) {
+	choice.pick = { who: whoIs!, of: to.pick };
+	choice.yes = [...choice.yes.filter((i) => i !== out && i !== to.item.id), to.item.id];
+	choice.no = [...choice.no.filter((i) => i !== out && i !== to.item.id), out];
+}
+/** As it was before anything was changed by hand. */
+export function again() {
+	[choice.pick, choice.yes, choice.no] = [undefined, [], []];
 }

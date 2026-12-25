@@ -100,7 +100,21 @@ export const TERMS = {
 };
 
 const COUNT = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
-/** The map of the courses, and what is asked and said on it (./Take.svelte, ./CourseMap.svelte, ./Sum.svelte). */
+const MORE = ['일반 대신', '코어를 더 들어도 됩니다.'];
+/** Why it is as many of each for one who had some before (./Credits.svelte). */
+const WHY = {
+	base: (back: number) => (back ? ['기초는', `${PLAN?.credits.back}학점까지`, '인정됩니다.'] : []),
+	more: MORE,
+	/** `had`: how many of the core one had; `left`: the names of those one has not */
+	deep: (had: number, left: string[]) => {
+		if (!left.length) return ['들어온 뒤에 들을', '코어가 남지 않습니다.'];
+		if (!had) return MORE;
+		if (left.length === 1) return ['남은 코어는', `${left[0]} 하나입니다.`, '나머지는', '일반으로 채웁니다.'];
+		return [`코어를 ${COUNT[had]} 과목 들은 만큼`, '일반을 더 듣습니다.', ...MORE];
+	}
+};
+
+/** The map of the courses, and what is asked and said on it (./Take.svelte, ./Had.svelte, ./Credits.svelte, ./CourseMap.svelte). */
 export const MAP = {
 	name: '학기마다 듣는 과목',
 	majors: TERMS.majors,
@@ -110,19 +124,19 @@ export const MAP = {
 	/** a term past the last year of a major */
 	after: '이듬해',
 	year: (y: number) => `${y}학년 과목`,
-	took: '들었음',
-	states: { open: '', past: '듣지 않음', had: '들었음', on: '들을 과목', off: '듣지 않아도 되는 과목' },
-	/** the blank for the term */
+	/** the blank for the term, and the courses had before it */
 	when: '몇 학년 몇 학기',
-	guide: {
-		start: ['들어올 학기를 고르면', '들을 과목만 남습니다.'],
-		had: ['그때까지 들은 과목이 있으면', '아래에서 눌러 주세요.'],
-		first: ['처음부터 차례로 듣습니다.']
-	},
+	before: ['그때까지 들은 기초 과목과', '심화 코어 과목을 눌러 주세요.'],
 	all: PLAN ? ['모두', `${PLAN.credits.all}학점을 들으면`, '교과를 마칩니다.'] : [],
-	yes: (terms: number, courses: number) => [`${COUNT[terms]} 학기 동안`, `${COUNT[courses]} 과목을 들으면`, '교과를 마칩니다.'],
-	back: (credits: number) => `들은 ${credits}학점 인정`,
-	example: ['한 가지 예입니다.', '작게 적힌 과목은', '듣지 않아도 되고,', '실제 계획은 학기 초에', '지도교수와 함께 세웁니다.'],
+	none: ['들은 과목이 없다면'],
+	yes: (terms: number, courses: number) => [`${COUNT[terms]} 학기 동안`, `${COUNT[courses]} 과목을 듣고`, '교과를 마칩니다.'],
+	once: `들어온 뒤 ${PLAN?.credits.deep}학점`,
+	why: WHY,
+	start: ['들어올 학기를 고르면', '들을 과목만 남습니다.'],
+	example: ['한 가지 예입니다.', '이미 들었거나', '듣지 않을 과목은', '눌러서 바꿔 주세요.'],
+	change: '다른 과목으로 바꾸기',
+	again: '처음 예로 되돌리기',
+	real: ['실제 계획은', '학기 초에', '지도교수와 함께 세웁니다.'],
 	late: PLAN ? [`졸업까지 ${PLAN.who.left}가 남아 있어야`, '지원할 수 있습니다.'] : [],
 	no: {
 		core: ['심화 코어 과목을', '모두 들었다면', '지원할 수 없습니다.'],
