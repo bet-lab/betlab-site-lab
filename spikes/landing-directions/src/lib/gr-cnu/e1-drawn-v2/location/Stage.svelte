@@ -65,6 +65,11 @@
 		return keep(track, stage);
 	});
 
+	/** To where the words of the place are read, unless they already are. */
+	function reach() {
+		if (track && panel && Number(panel.style.getPropertyValue('--o') || 0) < 0.5) track.scrollIntoView({ block: 'end' });
+	}
+
 	/** The ways have been drawn once, and are not drawn again when the stage changes. */
 	let along = 0;
 	let into = 0;
@@ -139,7 +144,7 @@
 				if (was.get(e) === o) continue;
 				was.set(e, o);
 				e.style.setProperty('--o', o);
-				if (e === words) e.inert = v < 0.5;
+				if (e === words) e.style.pointerEvents = v < 0.5 ? 'none' : '';
 			}
 		};
 
@@ -292,8 +297,8 @@
 			</ul>
 
 			{#if !still}
-				<!-- not to be reached before it is seen: there is a link in it -->
-				<div class="here moves" bind:this={panel} data-o="here" style:--o={0} inert><Place /></div>
+				<!-- before it is seen it is read, but not pressed; and whoever comes to its link by the keyboard is taken to it -->
+				<div class="here moves" bind:this={panel} data-o="here" style:--o={0} style:pointer-events="none" onfocusin={reach}><Place /></div>
 			{/if}
 		</div>
 	</div>

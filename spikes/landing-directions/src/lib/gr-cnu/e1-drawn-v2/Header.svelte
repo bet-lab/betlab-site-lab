@@ -161,6 +161,8 @@
 		hide();
 	});
 
+	/** The last thing the visitor did was with the keyboard. */
+	let byKey = false;
 	function show(i: number) {
 		lit = i;
 		shown = true;
@@ -210,7 +212,9 @@
 </script>
 
 <svelte:window
+	onpointerdowncapture={() => (byKey = false)}
 	onkeydown={(e) => {
+		byKey = true;
 		if (e.key !== 'Escape' || !shown) return;
 		const back = parts[lit];
 		hide();
@@ -224,8 +228,8 @@
 	bind:this={bar}
 	onmouseleave={leave}
 	onfocusout={(e) => {
-		// to nowhere it goes too when what is pressed takes none: the panel's own blank, and in Safari any link of it
-		if (e.relatedTarget && !bar?.contains(e.relatedTarget as Node)) hide();
+		// to nowhere it goes by the keyboard, off the page, or by a press on what takes none: the panel's own blank, and in Safari any link
+		if (e.relatedTarget ? !bar?.contains(e.relatedTarget as Node) : byKey) hide();
 	}}
 >
 	<header class:solid class:papered class:panel-open={shown} bind:this={head}>

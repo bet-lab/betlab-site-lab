@@ -22,9 +22,9 @@
 	{#if view.reduced || failed}
 		<Still />
 	{:else}
-		<div class="moves"><Stage onfail={() => (failed = true)} /></div>
-		<!-- without a script nothing follows the scroll -->
+		<!-- without a script nothing follows the scroll. It comes first: a link to one of the buildings goes to the first of its name -->
 		<noscript><Still drawn={false} /></noscript>
+		<div class="moves"><Stage onfail={() => (failed = true)} /></div>
 	{/if}
 	{#if page.state.grWalk}
 		<div class="return">
