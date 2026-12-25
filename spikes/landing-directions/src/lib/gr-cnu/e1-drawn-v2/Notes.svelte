@@ -1,6 +1,6 @@
 <script lang="ts">
 	// What else a student needs to know, under the page of the courses or of the work outside them: a word on each of two
-	// things, and where to read on about it.
+	// things, or three, and where to read on about it.
 	import Phrases from './Phrases.svelte';
 	import { to } from './site.js';
 
@@ -8,7 +8,7 @@
 	let { of, label }: { of: readonly Note[]; label: string } = $props();
 </script>
 
-<section class="notes" aria-label={label}>
+<section class="notes" class:three={of.length === 3} aria-label={label}>
 	{#each of as n (n.title)}
 		<div>
 			<h2>{n.title}</h2>
@@ -28,6 +28,9 @@
 		color: var(--paper-ink);
 		--ring: var(--lamp-deep);
 	}
+	.three {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
 	.notes > div {
 		padding-top: 18px;
 		border-top: 1px solid var(--paper-ink-3);
@@ -41,6 +44,11 @@
 	p {
 		margin-top: 6px;
 		color: var(--paper-ink-2);
+	}
+	@media (max-width: 860px) {
+		.three {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 	@media (max-width: 620px) {
 		.notes {

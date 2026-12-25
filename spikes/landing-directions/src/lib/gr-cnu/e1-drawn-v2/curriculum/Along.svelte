@@ -1,10 +1,9 @@
 <script lang="ts">
-	// The end of the page: the street before the mended building, on from the foot of the stage's last view and into the
-	// evening, and on it what goes along with the courses. Without the stage's last view (`end`) the words stand on the
-	// page's own ground.
+	// The street before the mended building, on from the foot of the stage's last view and into the evening, and on it what
+	// it takes to complete the programme. Without the stage's last view (`end`) the words stand on the page's own ground.
 	import Phrases from '../Phrases.svelte';
 	import { to } from '../site.js';
-	import { ALONG } from './copy.js';
+	import { NEED } from './copy.js';
 	import { media, type End } from './pictures.js';
 	import { LIES, STREET } from './space.js';
 
@@ -16,7 +15,7 @@
 	const left = $derived(end && lies ? (lies.y + lies.h - end.foot) * end.cam.k : 0);
 </script>
 
-<section class="along" class:street={end} aria-labelledby="curriculum-along">
+<section class="along" class:street={end} aria-labelledby={NEED.id}>
 	{#if end && lies}
 		<img
 			src={media(`${end.cut}/${whole ? 'new' : 'street'}`)}
@@ -31,12 +30,13 @@
 		<div class="shade" style:height="{left + 1}px"></div>
 	{/if}
 	<div class="say" style:--street="{left}px">
-		<h2 id="curriculum-along"><Phrases of={ALONG.title} /></h2>
+		<h2 id={NEED.id}><Phrases of={NEED.title} /></h2>
 		<ul>
-			{#each ALONG.items as a (a.path)}
+			{#each NEED.items as n (n.name)}
 				<li>
-					<h3><a class="under" href={to(a.path)}>{a.name}</a></h3>
-					<p><Phrases of={a.line} /></p>
+					<h3>{n.name}</h3>
+					<p>{#each n.line as s (s[0])}<span class="ln"><Phrases of={s} /></span>{/each}</p>
+					{#if n.link}<a class="more under" href={to(n.link.path)}>{n.link.label}</a>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -61,15 +61,13 @@
 	}
 	.say {
 		position: relative;
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-		gap: 28px clamp(24px, 4vw, 64px);
 		padding: clamp(64px, 8vw, 112px) max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad))) clamp(72px, 9vw, 128px);
 	}
 	.street .say {
 		padding-top: calc(var(--street) + clamp(28px, 3vw, 44px));
 	}
 	h2 {
+		scroll-margin-top: calc(var(--head-h) + clamp(24px, 6svh, 64px));
 		font-size: var(--fs-scene);
 		font-weight: var(--fw-scene);
 		letter-spacing: var(--ls-head);
@@ -77,17 +75,17 @@
 	}
 	ul {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 28px clamp(24px, 4vw, 64px);
 		list-style: none;
-		margin: 0;
+		margin: clamp(22px, 2.4vw, 34px) 0 0;
 		padding: 0;
 	}
 	h3 {
-		font-size: clamp(17px, calc(12px + 0.42vw), 20px);
+		font-size: clamp(20px, calc(14px + 0.75vw), 25px);
 		font-weight: var(--fw-item);
-		letter-spacing: -0.012em;
-		line-height: 1.5;
+		letter-spacing: -0.016em;
+		line-height: 1.4;
 	}
 	.along .under {
 		text-decoration-color: var(--glow);
@@ -100,12 +98,7 @@
 		margin-top: 10px;
 		color: var(--ink-2);
 	}
-	@media (max-width: 900px) {
-		.say {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-	@media (max-width: 560px) {
+	@media (max-width: 720px) {
 		ul {
 			grid-template-columns: minmax(0, 1fr);
 		}

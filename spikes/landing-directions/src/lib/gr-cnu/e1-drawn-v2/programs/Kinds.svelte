@@ -1,9 +1,10 @@
 <script lang="ts">
-	// The three kinds of work outside the classes, side by side: what each is, and what there is to take part in. Each has one
-	// picture, and it is told as the page's opening is: the model of a room, a window, a building, and as it comes up the
+	// The three kinds of work outside the classes, side by side: what each is, and what there is to take part in, with the
+	// points that one time of it is worth. Each has one picture, and it is told as the page's opening is: the model of a room, a window, a building, and as it comes up the
 	// screen the daylight goes over it and it is the room with people talking in it, the window being measured, the model on
 	// show. The model is only ever laid over the picture it gives way to, so without it nothing is missing.
 	import Phrases from '../Phrases.svelte';
+	import { PLAN } from '../programme.js';
 	import { clamp } from '../walk/timeline.js';
 	import { calm, onframe, view } from '../walk/view.svelte.js';
 	import { KINDS } from './copy.js';
@@ -101,7 +102,17 @@
 			<h2>{k.name}</h2>
 			<p><Phrases of={k.line} /></p>
 			<ul>
-				{#each k.items as item (item)}<li>{item}</li>{/each}
+				{#if PLAN}
+					{#each PLAN.activities[k.id] as a (a.name)}
+						<li>
+							<span class="name">{a.name}</span>
+							<span class="points">{a.points}점</span>
+							<p><Phrases of={a.about} /></p>
+						</li>
+					{/each}
+				{:else}
+					{#each k.items as item (item)}<li><span class="name">{item}</span></li>{/each}
+				{/if}
 			</ul>
 		</div>
 	{/each}
@@ -117,10 +128,10 @@
 		background: var(--paper);
 		color: var(--paper-ink);
 	}
-	/* the three lists begin at one height, also where one line of words takes two rows */
+	/* the three lists go line by line, also where one of them has more words */
 	.kind {
 		display: grid;
-		grid-row: span 4;
+		grid-row: span 7;
 		grid-template-rows: subgrid;
 		align-content: start;
 	}
@@ -158,16 +169,40 @@
 		color: var(--paper-ink-2);
 	}
 	ul {
+		display: grid;
+		grid-row: span 4;
+		grid-template-rows: subgrid;
 		list-style: none;
 		padding: 0;
 		margin-top: 16px;
 	}
+	/* the name and its points in one row, and under them what it is */
 	li {
-		padding-block: 9px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		align-content: start;
+		justify-content: space-between;
+		column-gap: 12px;
+		padding-block: 11px 13px;
 		border-top: 1px solid var(--paper-rule);
+	}
+	.name {
 		font-size: clamp(16px, calc(14px + 0.2vw), 17px);
-		font-weight: var(--fw-ui);
+		font-weight: var(--fw-item);
+		letter-spacing: -0.012em;
 		line-height: 1.5;
+	}
+	.points {
+		font-size: var(--fs-small);
+		font-weight: var(--fw-item);
+		line-height: 1.6;
+		color: var(--lamp-deep);
+	}
+	li p {
+		flex: 0 0 100%;
+		margin-top: 2px;
+		font-size: 15px;
 	}
 	@media (max-width: 860px) {
 		/* a picture and its words side by side */
@@ -183,9 +218,14 @@
 		}
 		.pic {
 			grid-row: 1 / -1;
+			align-self: start;
 		}
 		h2 {
 			margin-top: 0;
+		}
+		ul {
+			display: block;
+			grid-row: auto;
 		}
 	}
 	@media (max-width: 599px) {
@@ -200,9 +240,6 @@
 		}
 		ul {
 			margin-top: 12px;
-		}
-		li {
-			padding-block: 8px;
 		}
 	}
 </style>

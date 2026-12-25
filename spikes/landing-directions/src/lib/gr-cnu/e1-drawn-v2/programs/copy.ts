@@ -1,10 +1,16 @@
-// What the page says of the work outside the classes, and what its pictures show, for one who does not see them. A line of
-// short words is written as the phrases it may be broken between (../Phrases.svelte).
+// What the page says of the work outside the classes, and what its pictures show, for one who does not see them. What there
+// is to take part in, and how much of it is asked for, are the plan's (../programme.ts); where this checkout does not have
+// it, the activities are named and no more. A line of short words is written as the phrases it may be broken between
+// (../Phrases.svelte).
+import { PLAN, type Side } from '../programme.js';
 
 export const OPEN = {
 	title: { d: ['비교과 프로그램'], p: ['비교과 프로그램'] },
 	/** two sentences, each on a line of its own */
-	lead: [['교과 밖의 배움을', '세 갈래로 엽니다.'], ['이수하는 동안', '갈래마다 고루 참여합니다.']]
+	lead: [
+		['교과 밖의 배움을', '세 갈래로 엽니다.'],
+		PLAN ? [`갈래마다 ${PLAN.points.kind}점 이상,`, `모두 ${PLAN.points.all}점 이상을 채웁니다.`] : ['이수하는 동안', '갈래마다 고루 참여합니다.']
+	]
 };
 
 /** The stage: the model on the desk, the building itself on the model's board, and the place it stands in. */
@@ -16,9 +22,10 @@ export const ALT = {
 
 export type Kind = {
 	/** its two pictures: the model, and the same as it is */
-	id: 'talk' | 'build' | 'show';
+	id: Side;
 	name: string;
 	line: string[];
+	/** what there is to take part in, where the plan is not at hand */
 	items: readonly string[];
 	alt: string;
 	/** what the picture keeps where it is cut to a lower shape */
@@ -28,8 +35,8 @@ export const KINDS: readonly Kind[] = [
 	{
 		id: 'talk',
 		name: '이론 · 탐색',
-		line: ['실무자에게 듣고,', '함께 읽고 토론합니다.'],
-		items: ['특강과 멘토링', '세미나와 워크숍', '스터디 모임', '외부 교육'],
+		line: ['전문가에게 듣고,', '함께 모여 공부합니다.'],
+		items: ['특강과 멘토링', '세미나와 워크숍', '동아리 학습활동', '외부 교육'],
 		alt: '큰 창으로 볕이 드는 방에서 다섯 사람이 탁자에 모여 단열재와 도면을 놓고 이야기한다.',
 		keep: '50% 72%'
 	},
@@ -51,12 +58,25 @@ export const KINDS: readonly Kind[] = [
 	}
 ];
 
-/** What else a student needs to know: where the work is kept and what it counts towards, and where it is announced. */
+/** One way to the points, kind by kind, and what counts besides. */
+export const EXAMPLE = {
+	title: PLAN ? `${PLAN.points.all}점을 채우는 한 예` : '',
+	note: PLAN ? [['점수는', '참여할 때마다 쌓입니다.'], ['위에 없는 활동도', `위원회가 인정하면 ${PLAN.points.other}점까지 받습니다.`]] : []
+};
+
+/** What else a student needs to know: where the work is kept, what it counts towards, and where it is announced. */
 export const NOTES = [
 	{
 		title: '참여한 활동',
-		line: ['참여한 활동은', '과정생 포털에 쌓이고,', '장학 단계의', '비교과 기준을 채웁니다.'],
+		line: ['참여한 활동은', '과정생 포털에 쌓입니다.', '함께한 날의 모습은', '활동 사진에 남깁니다.'],
 		link: { label: '활동 사진 보기', path: 'activity/' }
+	},
+	{
+		title: '비교과와 장학',
+		line: PLAN
+			? [`비교과 ${PLAN.points.all}점은`, '장학 마지막 단계의 조건입니다.', '공모전과 학회, 논문의 성과에는', '장려금이 따로 나옵니다.']
+			: ['비교과는', '장학 마지막 단계의 조건입니다.', '공모전과 학회, 논문의 성과에는', '장려금이 따로 나옵니다.'],
+		link: { label: '장학 제도 보기', path: 'apply/scholarship/' }
 	},
 	{
 		title: '행사 일정',

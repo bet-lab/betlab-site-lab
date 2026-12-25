@@ -2,8 +2,8 @@
 	// The curriculum, told by one old building and two sheets of tracing paper. The building steps apart into two, and over
 	// each the paper comes down: on one the engineers draw its windows, pipes and machines, on the other the architects its
 	// yard, its stair and its street, first as they are, then as they are to be. Then the two sheets go over one another
-	// (the core, which both take), and what shines through from the lower one is traced on the upper: one drawing of one
-	// building (the design studio). The paper is taken up, and the building stands as it was drawn. The page goes on down
+	// (the core, one course of which both take), and what shines through from the lower one is traced on the upper: one
+	// drawing of one building (the capstone). The paper is taken up, and the building stands as it was drawn. The page goes on down
 	// its street (Along.svelte). Where the title leaves no room for two buildings (a phone, a low stage), the one gets the
 	// paper and all of the first drawing, and comes apart into the two once the title has gone.
 	//
@@ -23,7 +23,7 @@
 	import { rollAt, thick } from '../walk/roll.js';
 	import { clamp, smooth } from '../walk/timeline.js';
 	import { to } from '../site.js';
-	import { ALT, CORE, LAST, OPEN, ROUNDS, TRACKS } from './copy.js';
+	import { ALT, CORE, LAST, NEED, OPEN, ROUNDS, TRACKS } from './copy.js';
 	import { painter } from './paint.js';
 	import { album, media, type End } from './pictures.js';
 	import { REEL, deepen, lifted, moment, openingOf, over, parted, through, traced } from './shot.js';
@@ -48,6 +48,7 @@
 	let says = $state<HTMLElement[]>([]);
 	let rims = $state<HTMLElement[]>([]);
 	let rolls = $state<HTMLElement[]>([]);
+	let jump = $state<HTMLElement>();
 	let next = $state<HTMLElement>();
 	let lines = $state<Record<string, Sheet>>({});
 	/** The drawings are put on the page once there is a picture for them. */
@@ -90,8 +91,8 @@
 
 	$effect(() => {
 		if (still || view.reduced || calm()) return;
-		if (!canvas || !track || !stage || !plate || !title || !next || !papers[1] || !says[1] || !rims[1] || !rolls[1]) return;
-		const [el, head, plateEl, nextEl, scroller] = [stage, title, plate, next, track];
+		if (!canvas || !track || !stage || !plate || !title || !jump || !next || !papers[1] || !says[1] || !rims[1] || !rolls[1]) return;
+		const [el, head, plateEl, jumpEl, nextEl, scroller] = [stage, title, plate, jump, next, track];
 		const want = formOf(room(el, head));
 		if (want !== form) {
 			form = want;
@@ -262,7 +263,9 @@
 			if (has && !drawn) drawn = true;
 			else if (brush!.lost() && drawn) drawn = false;
 
-			fade(parts.open, 1 - (alone ? smooth(0, 0.16, d) : smooth(0, 0.2, s)));
+			const lead = 1 - (alone ? smooth(0, 0.16, d) : smooth(0, 0.2, s));
+			fade(parts.open, lead);
+			put(jumpEl, 'visibility', lead > 0 ? 'visible' : 'hidden');
 			fade(parts.say, (alone ? smooth(0.24, 0.4, d) : 1) * (1 - smooth(0, 0.16, s)));
 			fade(parts.deep, alone ? smooth(0.44, 0.56, d) : smooth(0, 0.3, deep));
 			fade(parts.core, (alone ? smooth(0.62, 0.8, s) : smooth(0.44, 0.64, s)) * (1 - smooth(0.26, 0.4, o)));
@@ -382,7 +385,7 @@
 
 			<div class="open" bind:this={title} data-o="open" style:--o={1}>
 				<h1 id="curriculum-title"><Lines lines={OPEN.title} /></h1>
-				<p><Phrases of={OPEN.lead} /></p>
+				<p><Phrases of={OPEN.lead} /> <a class="under" href="#{NEED.id}" bind:this={jump}>{OPEN.jump}</a></p>
 			</div>
 			{#if !still}
 				<div class="open tell moves" data-o="core" style:--o={0}>
@@ -498,6 +501,14 @@
 	.open p {
 		margin-top: clamp(4px, 1cqh, 12px);
 	}
+	.open .under {
+		--ring: var(--lamp-deep);
+		margin-left: 10px;
+		white-space: nowrap;
+		font-size: var(--fs-small);
+		font-weight: var(--fw-item);
+		pointer-events: auto;
+	}
 	.tell {
 		right: auto;
 		max-width: calc(100cqw - 2 * var(--side));
@@ -513,12 +524,8 @@
 		position: absolute;
 		left: 0;
 		top: 100%;
-		margin-top: clamp(6px, 1.2cqh, 12px);
-		white-space: nowrap;
-		font-size: var(--fs-small);
-		font-weight: var(--fw-item);
+		margin: clamp(6px, 1.2cqh, 12px) 0 0;
 		visibility: hidden;
-		pointer-events: auto;
 	}
 
 	/* the two sheets: each covers its own part of the stage, and carries the words about it */
@@ -576,7 +583,7 @@
 	}
 	/* a list: the name, and under it one after the other */
 	:is(.sky, .low, .phone) dl > div {
-		grid-template-columns: 44px minmax(0, 1fr);
+		grid-template-columns: 78px minmax(0, 1fr);
 		margin-top: 6px;
 	}
 	:is(.sky, .low, .phone) dt {

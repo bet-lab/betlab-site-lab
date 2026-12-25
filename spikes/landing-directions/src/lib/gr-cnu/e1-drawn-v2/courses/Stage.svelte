@@ -491,6 +491,16 @@
 			pointer-events: none;
 		}
 	}
+	/* the narrowest of these windows: what a stage adds is said short of the house next door */
+	@media (min-aspect-ratio: 5/4) and (min-width: 1000px) {
+		.steps {
+			column-gap: clamp(12px, 4vw - 29px, 18px);
+		}
+		.plate {
+			--k: min(var(--H) / 900, 100cqw / 1500, (100cqw - 242px) / 1197);
+			margin-left: calc(-1100 * var(--k) + clamp(0px, (1200px - 100cqw) / 12, 16px));
+		}
+	}
 	/* a low window has the whole of it for the picture */
 	@media (min-aspect-ratio: 2/1) and (min-width: 700px) {
 		.first {
@@ -509,24 +519,32 @@
 			width: 23em;
 		}
 	}
-	/* a phone on its side: the words from right under the tabs, and the names two by two */
-	@media (max-height: 480px) and (min-aspect-ratio: 3/2) and (min-width: 700px) {
+	/* narrower yet: the names alone, two by two */
+	@media (min-aspect-ratio: 3/2) and (min-width: 700px) and (max-width: 999px) {
 		.open {
-			top: 68px;
+			top: 74px;
 		}
 		.steps {
 			column-gap: 30px;
-			margin-top: 8px;
 		}
 		.steps li {
 			display: block;
 			grid-column: auto;
 		}
-		.name {
-			min-height: 32px;
-		}
 		.adds {
 			display: none;
+		}
+	}
+	/* a phone on its side: the words from right under the tabs */
+	@media (max-height: 480px) and (min-aspect-ratio: 3/2) and (min-width: 700px) {
+		.open {
+			top: 68px;
+		}
+		.steps {
+			margin-top: 8px;
+		}
+		.name {
+			min-height: 32px;
 		}
 	}
 	@media (max-width: 599px) and (max-aspect-ratio: 1/1) {

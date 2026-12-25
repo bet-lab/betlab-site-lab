@@ -1,9 +1,14 @@
-// What the page says: the two majors, their two rounds of courses, the core and the design studio, told by the building.
-// A line of short words is written as the phrases it may be broken between (../Phrases.svelte).
+// What the page says: the two majors, their two rounds of courses, the core and the capstone, told by the building; then what
+// it takes to complete the programme, and in which order. How many credits, and the names of the courses, are the plan's
+// (../programme.ts). A line of short words is written as the phrases it may be broken between (../Phrases.svelte).
+import { PLAN } from '../programme.js';
 
 export const OPEN = {
 	title: { d: ['이수 체계'], p: ['이수 체계'] },
-	lead: ['두 전공이 기초에서 시작해 심화를 거쳐,', '한 대상지를 두고 함께 하는', '종합설계로 모입니다.'],
+	lead: PLAN
+		? [`교과 ${PLAN.credits.all}학점과 비교과 ${PLAN.points.all}점,`, '지도교수 면담을 채우면', '수료합니다.']
+		: ['두 전공이 저마다', '기초와 심화를 차례로 듣고,', '한 건물을 함께 다룹니다.'],
+	jump: '수료 요건 보기',
 	alt: '길 건너에서 본 오래된 2층 어린이집. 물때가 낀 벽에 좁은 창과 실외기, 배관이 달려 있다. 창살 담장 안 마당에 미끄럼틀과 단풍나무가, 건물 오른쪽에 녹슨 철 계단이 있다.'
 };
 
@@ -31,26 +36,117 @@ export const TRACKS: [Track, Track] = [
 		alt: '같은 어린이집 위의 다른 트레이싱지. 창살 담장과 계단, 미끄럼틀을 걷어 낼 것으로, 툇마루와 발코니, 새 계단과 경사로, 놀이집과 뜰을 새로 놓을 것으로 그렸다.'
 	}
 ];
-export const ROUNDS = ['기초', '심화'] as const;
+export const ROUNDS = PLAN ? [`기초 ${PLAN.credits.base}학점`, `심화 ${PLAN.credits.deep}학점`] : ['기초', '심화'];
 
 export const CORE = {
 	name: ['코어'],
-	line: ['심화 가운데', '그린리모델링의 핵심은', '두 전공이 함께 듣습니다.']
+	line: PLAN
+		? [`심화 가운데 ${PLAN.credits.core}학점 이상은`, '코어 과목입니다.', `${PLAN.shared}는`, '두 전공이 함께 듣습니다.']
+		: ['심화의 핵심인 코어에는', '두 전공이 함께 듣는', '과목이 있습니다.']
 };
 export const LAST = {
-	name: ['종합설계'],
-	line: ['실제 사업 대상지를 두고,', '현장의 실무자와 함께', '개선안을 그리는 캡스톤입니다.'],
+	name: ['캡스톤디자인'],
+	line: ['두 전공이 한 팀을 이루어', '실제 대상지의 건물을 진단하고,', '산업체의 실무자와 함께', '개선안을 만듭니다.'],
 	next: { label: '교과목 보기', path: 'curriculum/courses/' }
 };
 
-/** What goes along with the courses, on the street after the work (./Along.svelte). */
-export const ALONG = {
-	title: ['이수하는', '동안 함께'],
-	items: [
-		{ name: '비교과 프로그램', line: ['특강과 답사, 인턴십,', '학회 발표가', '세 갈래로 이어집니다.'], path: 'curriculum/programs/' },
-		{ name: '단계마다 장학', line: ['이수한 학점이', '단계에 이를 때마다', '장학을 받습니다.'], path: 'apply/scholarship/' }
+/** What it takes to complete the programme, on the street after the work (./Along.svelte). */
+type Need = { name: string; line: string[][]; link?: { label: string; path: string } };
+const COURSES = { label: '교과목 보기', path: 'curriculum/courses/' };
+const PROGRAMS = { label: '비교과 프로그램 보기', path: 'curriculum/programs/' };
+export const NEED: { id: string; title: string[]; items: Need[] } = {
+	/** the first view's link leads here */
+	id: 'curriculum-need',
+	title: ['수료에', '필요한 것'],
+	items: PLAN
+		? [
+				{
+					name: `교과 ${PLAN.credits.all}학점`,
+					line: [
+						[`기초 ${PLAN.credits.base}학점과`, `심화 ${PLAN.credits.deep}학점 이상을 듣습니다.`],
+						['심화 가운데', `${PLAN.credits.core}학점 이상은`, '코어 과목으로 채웁니다.']
+					],
+					link: COURSES
+				},
+				{
+					name: `비교과 ${PLAN.points.all}점`,
+					line: [['이론 · 탐색과', '경험 · 실습, 성과 창출의', '세 갈래에서 저마다', `${PLAN.points.kind}점 이상을 얻습니다.`]],
+					link: PROGRAMS
+				},
+				{
+					name: '지도교수 면담',
+					line: [[`해마다 ${PLAN.talks} 이상 만납니다.`], ['학기 초에 이수 계획을 세우고,', `${PLAN.check}에 함께 점검합니다.`]],
+					link: { label: '교수진 보기', path: 'about/#about-faculty' }
+				}
+			]
+		: [
+				{ name: '교과', line: [['기초와 심화 과목을 듣고,', '심화의 핵심인', '코어 과목을 채웁니다.']], link: COURSES },
+				{ name: '비교과', line: [['이론 · 탐색과', '경험 · 실습, 성과 창출의', '세 갈래에 고루 참여합니다.']], link: PROGRAMS },
+				{ name: '지도교수 면담', line: [['학기 초에 이수 계획을 세우고,', '학기 중간에 함께 점검합니다.']] }
+			]
+};
+
+/** The courses by the term they are given in (./Terms.svelte). */
+export const TERMS = {
+	title: '학기마다 듣는 과목',
+	majors: { eng: '건축공학전공', des: '건축 · 도시설계전공' },
+	/** the rounds a course counts towards, and how much of each is asked for */
+	rounds: [
+		{ id: 'base', name: '기초', asks: PLAN ? `${PLAN.credits.base}학점` : '' },
+		{ id: 'general', name: '심화 일반', asks: PLAN ? `${PLAN.credits.general}학점 이상` : '' },
+		{ id: 'core', name: '심화 코어', asks: PLAN ? `${PLAN.credits.core}학점 이상` : '' }
+	] as const,
+	note: PLAN ? `${PLAN.heavy.name}은 ${PLAN.heavy.credits}학점, 나머지는 모두 ${PLAN.heavy.rest}학점입니다.` : ''
+};
+
+/** How the terms go, one after another (./Way.svelte). */
+export const FLOW = {
+	title: '학기의 흐름',
+	lead: PLAN
+		? ['3학년에 들어오면', `${PLAN.length.third}, 2학년에 들어오면`, `${PLAN.length.second}까지 이수합니다.`]
+		: ['들어온 학년에 따라', '이수하는 학기가 다릅니다.'],
+	of: [
+		{ when: '첫 학기', name: '진입기', line: [['기초 과목을 듣고,', '지도교수와 1:1로 만나', '진로를 상담합니다.'], ['특강과 현장 견학에', '참여합니다.']] },
+		{ when: '둘째 학기', name: '도약기', line: [['에너지 시뮬레이션과', '친환경 설계 같은', '심화 과목을 듣습니다.'], ['지역의 노후 건물을 두고', '프로젝트를 합니다.']] },
+		{ when: '셋째 학기', name: '심화기', line: [['인턴십으로 현장을 겪고,', '두 전공이 섞인 팀으로', '캡스톤디자인을 합니다.'], ['학회와 공모전에서', '결과를 발표합니다.']] }
 	]
 };
+
+/** For one who had some of the core before, on the same paper. */
+export const BEFORE = {
+	title: ['코어를 미리', '들었다면'],
+	lead: PLAN
+		? [
+				['들은 코어 과목은', '다시 듣지 않고,', '그만큼 심화 일반을', '더 듣습니다.'],
+				['들어온 뒤의 심화는', `모두 ${PLAN.credits.deep}학점 이상이고,`, '코어를 한 과목 이상', '새로 들어야 합니다.']
+			]
+		: [
+				['들은 코어 과목은', '다시 듣지 않고,', '그만큼 심화 일반을', '더 듣습니다.'],
+				['코어를 한 과목 이상', '새로 들어야 합니다.']
+			],
+	heads: [
+		['들어오기 전에', '들은 코어'],
+		['들어온 뒤에', '들을 코어'],
+		['들어온 뒤에', '들을 일반']
+	],
+	none: { had: PLAN?.allBefore ?? '모두', say: '지원할 수 없습니다.' }
+};
+
+/** What else to read on about. */
+export const NOTES = [
+	{
+		title: '서로의 전공 과목',
+		line: PLAN
+			? [`${PLAN.open.join(', ')}은`, '두 전공에 모두 열려 있습니다.', '서로의 과목을', '함께 듣기를 권합니다.']
+			: ['두 전공에 모두 열려 있는', '과목이 있습니다.', '서로의 과목을', '함께 듣기를 권합니다.'],
+		link: { label: '교과목 보기', path: 'curriculum/courses/' }
+	},
+	{
+		title: '단계마다 장학',
+		line: ['이수한 학점이', '단계에 이를 때마다', '장학을 받습니다.'],
+		link: { label: '장학 제도 보기', path: 'apply/scholarship/' }
+	}
+];
 
 /** What is on the stage, for one who does not see it. */
 export const ALT = {
