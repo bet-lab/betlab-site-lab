@@ -42,10 +42,12 @@ uniform sampler2D uSrc;
 uniform vec2 uPx;
 uniform float uK;
 out vec4 o;
-vec3 at(float x, float y) { return texture(uSrc, vUv + vec2(x, y) * uPx).rgb; }
+// Nine looks round a point (1 2 1 across and down) take in four texels each way: two looks each way, each between two of
+// those four at the place where they weigh as much as they should, bring the same
 void main() {
-	vec3 c = at(0.0, 0.0) * 4.0 + (at(-1.0, 0.0) + at(1.0, 0.0) + at(0.0, -1.0) + at(0.0, 1.0)) * 2.0 + at(-1.0, -1.0) + at(1.0, -1.0) + at(-1.0, 1.0) + at(1.0, 1.0);
-	o = vec4(c * uK / 16.0, 1.0);
+	vec2 at = vUv / uPx - 0.5, i = floor(at), f = at - i, more = (1.0 + 2.0 * f) * 0.25, a = (i - 0.5 + (2.0 - f) / (3.0 - 2.0 * f)) * uPx, b = (i + 1.5 + f / (1.0 + 2.0 * f)) * uPx;
+	vec3 c = mix(mix(texture(uSrc, a).rgb, texture(uSrc, vec2(b.x, a.y)).rgb, more.x), mix(texture(uSrc, vec2(a.x, b.y)).rgb, texture(uSrc, b).rgb, more.x), more.y);
+	o = vec4(c * uK, 1.0);
 }
 `;
 

@@ -25,6 +25,23 @@ float quiet(vec2 scr, float edge) {
 }
 float quiet(vec2 scr) { return quiet(scr, -1.0e6); }
 `;
+/** For a sheet over the whole view, which has far more points than words: its corners find the box round all that is written,
+ *  and only what lies in that asks how quiet it is (`hushedIn`). */
+export const hushBox = /* glsl */ `
+flat out vec4 vTold;
+void toldIn() {
+	vTold = vec4(1.0e6, 1.0e6, -1.0e6, -1.0e6);
+	for (int i = 0; i < ${HUSH}; i++) {
+		if (uTellA[i].x <= 0.0) break;
+		vec2 far = uTell[i].zw + uTellA[i].y;
+		vTold = vec4(min(vTold.xy, uTell[i].xy - far), max(vTold.zw, uTell[i].xy + far));
+	}
+}
+`;
+export const hushedIn = /* glsl */ `
+flat in vec4 vTold;
+float quietIn(vec2 p) { return p.x > vTold.x && p.y > vTold.y && p.x < vTold.z && p.y < vTold.w ? quiet(p) : 1.0; }
+`;
 
 /** For whatever has `common` (shaders.ts). */
 export const water = /* glsl */ `

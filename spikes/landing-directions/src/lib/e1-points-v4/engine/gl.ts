@@ -9,8 +9,8 @@ import { BEAT as NIGHT, EDGE, grainVert, hourAt, newMornings, PIECE, PIECES, pie
 import { HOURS, MANY, STEPS } from './nights.js';
 import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, WIRES, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { ALL, BEAT as LESSON, HOUSE, KNOTS, netVert, riverVert, ROWS as WAYS, townVert as cityVert, townWallFrag, townWallVert, type TaughtState } from './city.js';
-import { concreteVert, FINE, glowFrag, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
-import { BEAT as FIRE, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
+import { concreteVert, FINE, glowFrag, glowVert, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
+import { BEAT as FIRE, CHANCE, chances, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { byHand, BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
 import { Post } from './post.js';
 import { HUSH, type Hush } from './water.js';
@@ -136,7 +136,7 @@ export type EarthDraw = {
 	/** what is written into it */
 	tell?: Hush[];
 };
-export type FallsGPU = GPU & { tex: WebGLTexture; state?: FallsState };
+export type FallsGPU = GPU & { tex: WebGLTexture; noise: WebGLTexture; state?: FallsState };
 export type FallsDraw = {
 	/** a dot's diameter and the size of a cell of the grain (CSS px) */
 	dot: number;
@@ -161,7 +161,7 @@ export type AirGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; steps: numbe
 const SETS = {
 	air: { wind: [windVert, dotFrag] },
 	mornings: { piece: [pieceVert, dotFrag], slab: [slabVert, slabFrag], thread: [threadVert, threadFrag], grain: [grainVert, dotFrag] },
-	earth: { soil: [soilVert, dotFrag], pipe: [pipeVert, pipeFrag], glow: [veilVert, glowFrag], rain: [rainVert, rainFrag], concrete: [concreteVert, dotFrag] },
+	earth: { soil: [soilVert, dotFrag], pipe: [pipeVert, pipeFrag], glow: [glowVert, glowFrag], rain: [rainVert, rainFrag], concrete: [concreteVert, dotFrag] },
 	falls: { veil: [veilVert, veilFrag], drop: [dropVert, dotFrag], house: [houseVert, dotFrag] },
 	skyline: { tower: [towerVert, dotFrag], wall: [wallVert, wallFrag], line: [lineVert, dotFrag] },
 	suns: { pane: [paneVert, dotFrag], wall: [wallVert, wallFrag], silk: [silkVert, silkFrag], mote: [moteVert, dotFrag] },
@@ -645,14 +645,17 @@ export class DotsGL {
 	/** The falls: everything in them is found from its number; only the building's front is read from a picture. */
 	uploadFalls(picture: ImageBitmap): FallsGPU {
 		const gl = this.gl;
-		const vao = gl.createVertexArray(), tex = gl.createTexture();
-		if (!vao || !tex) throw new Error('vao');
-		gl.bindTexture(gl.TEXTURE_2D, tex);
+		const vao = gl.createVertexArray(), tex = gl.createTexture(), noise = gl.createTexture();
+		if (!vao || !tex || !noise) throw new Error('vao');
 		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+		gl.bindTexture(gl.TEXTURE_2D, noise);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, CHANCE, CHANCE, 0, gl.RED, gl.UNSIGNED_BYTE, chances());
+		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+		gl.bindTexture(gl.TEXTURE_2D, tex);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
 		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
 		gl.bindTexture(gl.TEXTURE_2D, null);
-		const g: FallsGPU = { vao, bufs: [], count: 0, tex };
+		const g: FallsGPU = { vao, bufs: [], count: 0, tex, noise };
 		this.owned.add(g);
 		this.prime(g, { veil: vao, drop: vao, house: vao });
 		return g;
@@ -668,6 +671,7 @@ export class DotsGL {
 			gl.uniform1f(this.loc(pr, 'uK'), l.k);
 			gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
 			this.hush(pr, d.tell);
+			gl.uniform1i(this.loc(pr, 'uNoise'), 1);
 			gl.uniform1f(this.loc(pr, 'uWork'), s.clock);
 			gl.uniform1f(this.loc(pr, 'uUnit'), l.unit);
 			gl.uniform4fv(this.loc(pr, 'uFall'), l.y);
@@ -682,6 +686,8 @@ export class DotsGL {
 			gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
 		}
 		gl.bindVertexArray(g.vao);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, g.noise);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, g.tex);
 		gl.useProgram(hp.p);
@@ -720,6 +726,9 @@ export class DotsGL {
 			dots(5, 26000 * l.k * across, 0);
 			dots(7, 11000 * l.k, 0);
 		}
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 		gl.bindVertexArray(null);
 	}
@@ -1174,6 +1183,7 @@ export class DotsGL {
 		g.bufs.forEach((b) => gl.deleteBuffer(b));
 		if ('tex' in g) gl.deleteTexture((g as AirGPU).tex);
 		if ('pane' in g) gl.deleteTexture((g as AirGPU).pane);
+		if ('noise' in g) gl.deleteTexture((g as FallsGPU).noise);
 		if ('days' in g) gl.deleteTexture((g as SunsGPU).days);
 		if ('none' in g) gl.deleteVertexArray((g as MorningsGPU).none);
 		if ('strings' in g) gl.deleteVertexArray((g as EarthGPU).strings);

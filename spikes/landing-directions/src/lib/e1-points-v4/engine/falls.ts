@@ -19,7 +19,7 @@ import { face } from './building.js';
 import { clamp, mix, smooth, smoother } from './ease.js';
 import type { Kind } from './places.js';
 import { common, wind } from './shaders.js';
-import { water } from './water.js';
+import { hushBox, hushed, hushedIn, water } from './water.js';
 
 // ── what heat is worth ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -54,14 +54,24 @@ const INK: [number, Rgb, Rgb][] = [
 	[90, [1.1, 0.035, 0.045], [2.0, 1.9, 1.85]],
 	[100, [1.3, 0.045, 0.06], [2.7, 2.62, 2.56]]
 ];
-const vec = (c: Rgb) => `vec3(${c.map((x) => x.toFixed(4)).join(', ')})`;
-const ramp = (i: 1 | 2) => INK.slice(1).reduce((all, stop, j) => `mix(${all}, ${vec(stop[i])}, clamp((left - ${INK[j][0].toFixed(1)}) / ${(stop[0] - INK[j][0]).toFixed(1)}, 0.0, 1.0))`, vec(INK[0][i]));
+const list = (xs: number[]) => xs.map((x) => (Number.isInteger(x) ? x.toFixed(1) : String(+x.toFixed(6)))).join(', ');
+/** Straight from stop to stop: the first colour, and as much of each step to the next as `left` has come over it (`k1`, `k2`). */
+const ramp = (i: 1 | 2) => {
+	const steps = INK.slice(1).map((stop, j) => stop[i].map((x, c) => x - INK[j][i][c]));
+	return `vec3(${list(INK[0][i])}) + mat4x3(${list(steps.slice(0, 4).flat())}) * k1 + mat3(${list(steps.slice(4).flat())}) * k2`;
+};
+const over = (from: number, to: number) => {
+	const n = to - from, at = INK.slice(from, to).map(([x]) => x), per = at.map((x, j) => 1 / (INK[from + j + 1][0] - x));
+	return `clamp((left - vec${n}(${list(at)})) * vec${n}(${list(per)}), 0.0, 1.0)`;
+};
 const ink = /* glsl */ `
 // what is left of a hundred parts, where the water lies so thick (0…1)
 vec3 inkOf(float left, float thick) {
 	// (it stays red until it is thick: only the heart of it is white)
 	thick = clamp(thick, 0.0, 1.0);
 	float red = pow(thick, mix(1.0, 3.2, clamp((left - 10.0) / 40.0, 0.0, 1.0)) - 1.0 * clamp((left - 80.0) / 15.0, 0.0, 1.0));
+	vec4 k1 = ${over(0, 4)};
+	vec3 k2 = ${over(4, 7)};
 	return mix(${ramp(1)}, ${ramp(2)}, vec3(thick, red, red));
 }
 `;
@@ -233,7 +243,19 @@ export const plateAt = (t: number) => ({ roof: 1 - smooth(BEAT.clear, BEAT.clear
 
 // ── the shaders ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** `hash` of so many whole numbers across and down, as bytes: the water asks for it dozens of times at every point of it, and
+ *  finds it written down rather than reckons it again. */
+export const CHANCE = 256;
+export function chances(): Uint8Array {
+	const fract = (x: number) => x - Math.floor(x);
+	return Uint8Array.from({ length: CHANCE * CHANCE }, (_, n) => {
+		const x = fract((n % CHANCE) * 0.1031), y = fract(Math.floor(n / CHANCE) * 0.1031), d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33);
+		return Math.round(255 * fract((x + y + 2 * d) * (x + d)));
+	});
+}
+
 const flow = /* glsl */ `
+uniform sampler2D uNoise;  // chance (`+"${CHANCE}"+` numbers across and down, and over again)
 uniform float uWork;       // how far the story has got; what runs all the while goes by uTime
 uniform float uUnit;       // px for one hundredth of height
 uniform vec4 uFall;        // y of the gas, the hot water, the radiator, the room
@@ -255,8 +277,8 @@ float poolAt(float near) { return mix(heatOf(ROOM), useOf(ROOM), smoothstep(near
 // where there is next to nothing left it is dry: dust rather than light
 float dry(float left) { return 1.0 - smoothstep(7.0, 46.0, left); }
 float vnoise(vec2 p) {
-	vec2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+	vec2 i = floor(p), f = p - i;
+	return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${CHANCE.toFixed(1)}, 0.0).r;
 }
 float dropTime() { return sqrt(2.0 * (uFall.y - uFall.x) / uBody.w); }
 /** when the first water reaches a step */
@@ -284,7 +306,14 @@ precision highp float;
 uniform vec4 uSheet;       // x, y, width, height
 uniform vec2 uRes;
 out vec2 vAt;
+${hushed}
+${hushBox}
+uniform float uWork, uK;
+uniform vec4 uBody, uOn;
+flat out float vHead;      // how far down the head of the water has come
 void main() {
+	toldIn();
+	vHead = 0.5 * uBody.w / uK * pow(max(0.0, uWork - uOn.x), 2.0);
 	vAt = uSheet.xy + vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * uSheet.zw;
 	gl_Position = vec4(vAt.x / uRes.x * 2.0 - 1.0, 1.0 - vAt.y / uRes.y * 2.0, 0.0, 1.0);
 }
@@ -303,7 +332,9 @@ float hash(vec2 p) {
 ${wind}
 ${water}
 ${flow}
+${hushedIn}
 in vec2 vAt;
+flat in float vHead;
 out vec4 o;
 
 // silk: what a long exposure makes of falling water. x: across, e: when it left the top
@@ -318,7 +349,7 @@ float sheet(vec2 p, vec2 edge, float y0, float y1, float since) {
 	float tau = sqrt(2.0 * d / uBody.w), e = uTime - tau, side = min(p.x - edge.x, edge.y - p.x) / (7.0 * uK);
 	if (side <= 0.0) return 0.0;
 	float x = p.x / (60.0 * uK), low = d / (y1 - y0), fine = 0.55 * vnoise(vec2(x * 24.0, e * 0.8)) + 0.45 * vnoise(vec2(x * 61.0, e * 1.1)), much = vnoise(vec2(x * 2.3 + y0, e * 0.25));
-	return smoothstep(0.0, 1.0, side) * (0.22 + 1.3 * fine * fine + 0.55 * bolts(x, e, 3.4, 3.0)) * mix(0.45, 1.0, much) * smoothstep(since, since + 0.25, uWork - tau - 0.25 * vnoise(vec2(x * 4.0, 1.0))) * mix(1.0, 0.42, low) * smoothstep(y1, y1 - 5.0 * uK, p.y);
+	return smoothstep(0.0, 1.0, side) * (0.22 + 1.3 * fine * fine + 0.55 * bolts(x, e, 3.4, 3.0)) * mix(0.45, 1.0, much) * (uWork - tau > since + 0.5 ? 1.0 : smoothstep(since, since + 0.25, uWork - tau - 0.25 * vnoise(vec2(x * 4.0, 1.0)))) * mix(1.0, 0.42, low) * smoothstep(y1, y1 - 5.0 * uK, p.y);
 }
 // A step the water lies on: it spreads from where it lands, rings run out over it, and it goes over the front edge all along.
 // (what of it is seen at a point, and the light that its edge catches)
@@ -329,7 +360,7 @@ vec2 basin(vec2 p, vec3 at, float y, float land, float since) {
 	float deep = at.z * pow(1.0 - pow(u, 7.0), 0.5), in1 = 1.0 - (y - p.y) / deep;
 	if (in1 < 0.0) return vec2(0.0);
 	float near = abs(p.x - land) / (p.x < land ? land - at.x : at.y - land), came = smoothstep(near - 0.05, near + 0.2, (uWork - since) / REST * 1.1);
-	float x = p.x / uK, line = came * smoothstep(1.0, 0.9, u) * exp(-pow((p.y - y) / (0.95 * uK), 2.0)) * (0.30 + 0.75 * vnoise(vec2(x / 9.0, uTime * 1.3)));
+	float x = p.x / uK, brink = (p.y - y) / (0.95 * uK), line = brink > -4.0 ? came * smoothstep(1.0, 0.9, u) * exp(-brink * brink) * (0.30 + 0.75 * vnoise(vec2(x / 9.0, uTime * 1.3))) : 0.0;
 	if (in1 > 1.0) return vec2(0.0, line);
 	vec2 r2 = vec2((p.x - land) / (at.z * 3.6), (in1 - 0.5) * 1.5);
 	float r = length(r2), ring = 0.5 + 0.5 * sin(r * 8.5 - uTime * 5.0 + 1.6 * vnoise(vec2(x / 40.0, uTime * 0.4)));
@@ -346,28 +377,31 @@ void main() {
 		float d = p.y - uFall.x - 26.0 * uK * dx * dx / (uBody.y * uBody.y), fall = 0.0, fire = 0.0, mid = exp(-pow(dx / (0.62 * uBody.y), 2.0)), ahead = 0.0;
 		if (d > 0.0) {
 			float q = min(1.0, d / H), tau = sqrt(2.0 * d / g), e = uTime - tau, a = (dx - sway(e, q)) / halfAt(q);
-			if (abs(a) < 1.7) {
-				float s = silk(a, e), torn = vnoise(vec2(a * 6.0 + 2.0, e * 1.5)) - 0.5;
-				float edge = 1.0 - smoothstep(0.10, 1.15, abs(a) + 0.75 * torn * smoothstep(0.0, 0.5, q));
-				// (one strand in the middle holds most of it, the others come and go beside it)
-				float core = exp(-pow((a - 0.22 * (vnoise(vec2(e * 0.9, 21.0)) - 0.5)) / 0.40, 2.0));
+			// (its edge lies nowhere further out than that)
+			float edge = abs(a) < 1.53 ? 1.0 - smoothstep(0.10, 1.15, abs(a) + 0.75 * (vnoise(vec2(a * 6.0 + 2.0, e * 1.5)) - 0.5) * smoothstep(0.0, 0.5, q)) : 0.0;
+			// (the light drains along the strands, in some of them sooner)
+			if (abs(level - uLook.x) < 12.0) ahead = 9.0 * (vnoise(vec2(a * 5.0 + 3.0, 4.0)) + 0.5 * vnoise(vec2(a * 17.0, 9.0)) - 0.75);
+			// (one strand in the middle holds most of it, the others come and go beside it)
+			float core = 0.0;
+			if (edge > 0.0) {
+				float s = silk(a, e), own = (a - 0.22 * (vnoise(vec2(e * 0.9, 21.0)) - 0.5)) / 0.40;
+				core = exp(-own * own);
 				float body = edge * (0.62 * s * s + (0.12 + 0.62 * core + 0.75 * bolts(a, e, 2.3, 1.0)) * (0.14 + 0.75 * s));
 				// up where it burns, flames run through it
 				float burn = 1.0 - smoothstep(0.16, 0.44, q);
-				float lick = vnoise(vec2(a * 2.6 + 0.8 * vnoise(vec2(a * 2.0, d / (40.0 * uK) + uTime * 1.9)), d / (62.0 * uK) + uTime * 1.6));
+				float lick = burn > 0.0 ? vnoise(vec2(a * 2.6 + 0.8 * vnoise(vec2(a * 2.0, d / (40.0 * uK) + uTime * 1.9)), d / (62.0 * uK) + uTime * 1.6)) : 0.0;
 				body = mix(body, edge * (0.12 + 1.9 * lick * lick * lick + 0.45 * s) * mix(0.30, 1.0, smoothstep(0.0, 0.13, q)), 0.6 * burn) * mix(1.0, 0.45 + 0.55 * smoothstep(0.0, 0.13, q), lit);
 				// (under the flames it has no edge of its own)
-				fall = body * poured(tau, vnoise(vec2(a * 5.0, 1.0))) * mix(1.0, smoothstep(0.0, 0.07, q + 0.05 * (lick - 0.6)), lit) * smoothstep(uFall.y + 3.0 * uK, uFall.y - 10.0 * uK, p.y);
-				mid = mix(mid, core, smoothstep(0.0, 0.2, q));
-				// (the light drains along the strands, in some of them sooner)
-				ahead = 9.0 * (vnoise(vec2(a * 5.0 + 3.0, 4.0)) + 0.5 * vnoise(vec2(a * 17.0, 9.0)) - 0.75);
+				fall = body * (uWork - tau > uOn.x + 0.35 ? 1.0 : poured(tau, vnoise(vec2(a * 5.0, 1.0)))) * mix(1.0, smoothstep(0.0, 0.07, q + 0.05 * (lick - 0.6)), lit) * smoothstep(uFall.y + 3.0 * uK, uFall.y - 10.0 * uK, p.y);
 			}
+			mid = mix(mid, core, smoothstep(0.0, 0.2, q));
 		}
 		// ── the flames that stand on it ──
 		float up = (uFall.x + 26.0 * uK - p.y) / uK;
-		if (up > -40.0 && up < 175.0) {
+		float v = max(0.0, up) / 104.0, u = dx / (1.04 * uBody.y);
+		// (as far to the sides as it can lean)
+		if (up > -40.0 && up < 175.0 && lit > 0.0 && abs(u) < 1.6 + 0.475 * v + 0.31 * sqrt(v)) {
 			// (it leans and rolls as it climbs, and its upper edge is torn into tongues that rise and sink each in its own time)
-			float v = max(0.0, up) / 104.0, u = dx / (1.04 * uBody.y);
 			u += (vnoise(vec2(u * 0.9 + 2.0, v * 1.5 - uTime * 1.1)) - 0.5) * 0.95 * v + (vnoise(vec2(u * 2.6 + 7.0, v * 3.2 - uTime * 1.9)) - 0.5) * 0.62 * sqrt(v);
 			float high = 0.10 + (0.34 + 0.85 * smoothstep(0.12, 0.88, vnoise(vec2(u * 2.3 + 3.0, uTime * 0.95))) + 0.34 * vnoise(vec2(u * 5.6 + 11.0, uTime * 1.7))) * exp(-1.7 * u * u);
 			float n = 0.6 * vnoise(vec2(u * 4.2, v * 1.5 - uTime * 1.9)) + 0.4 * vnoise(vec2(u * 9.5 + 4.0, v * 3.1 - uTime * 3.1)), root = clamp(1.0 - v / max(high, 0.05), 0.0, 1.0);
@@ -375,16 +409,21 @@ void main() {
 			mid = max(mid, clamp(0.25 + 0.9 * root + 1.1 * (n - 0.5) - 0.7 * u * u, 0.0, 1.0) * smoothstep(-38.0, 14.0, up));
 		}
 		float left = leftAt(level, ahead), cover = 1.0 - exp(-1.25 * (fall + 1.1 * fire));
-		light += inkOf(left, smoothstep(0.28, 0.92, cover * mix(0.70, 1.14, mid))) * cover * mix(1.0, 0.72, dry(left));
+		if (cover > 0.0) light += inkOf(left, smoothstep(0.28, 0.92, cover * mix(0.70, 1.14, mid))) * cover * mix(1.0, 0.72, dry(left));
 	}
 	// ── the glow in the night's air: as far down as there is light in the water ──
 	float full = smoothstep(0.0, 0.7, uOn.y), pool2 = uLook.w * uLook.w * 1.0e-4;
 	if (lit > 0.001) {
-		float far = abs(dx) / uK, came = smoothstep(uFall.x - 150.0 * uK, uFall.x + 40.0 * uK, p.y) * (1.0 - smoothstep(-90.0, 0.0, (p.y - uFall.x) / uK - 0.5 * g / uK * pow(max(0.0, uWork - uOn.x), 2.0)));
-		float at = clamp(level, HOT, GAS), left = mix(heatOf(at), useOf(at), smoothstep(-26.0, 26.0, at - uLook.x)) / 100.0, under = p.y < uFall.y ? 1.0 : exp(-(p.y - uFall.y) / (46.0 * uK));
-		light += vec3(1.0, 0.030, 0.045) * lit * came * left * left * (0.36 * exp(-far / 46.0) + 0.15 * exp(-far / 150.0) + 0.035 * exp(-far / 420.0)) * under;
+		float far = abs(dx) / uK, came = smoothstep(uFall.x - 150.0 * uK, uFall.x + 40.0 * uK, p.y) * (1.0 - smoothstep(-90.0, 0.0, (p.y - uFall.x) / uK - vHead));
+		if (came > 0.0) {
+			float at = clamp(level, HOT, GAS), left = mix(heatOf(at), useOf(at), smoothstep(-26.0, 26.0, at - uLook.x)) / 100.0, much = lit * came * left * left;
+			if (p.y > uFall.y) much *= exp(-(p.y - uFall.y) / (46.0 * uK));
+			// (at its brightest it is 0.55 of this)
+			if (much > 0.0018) light += vec3(1.0, 0.030, 0.045) * much * dot(vec3(0.36, 0.15, 0.035), exp(far * vec3(${[46, 150, 420].map((x) => (-1 / x).toFixed(8)).join(', ')})));
+		}
 		// (and over the pool, as wide as it is)
-		light += vec3(1.0, 0.030, 0.045) * full * pool2 * 0.10 * exp(-abs(p.y - uFall.w) / ((p.y < uFall.w ? 62.0 : 30.0) * uK)) * (0.55 + 0.45 * exp(-far / 300.0));
+		float off = abs(p.y - uFall.w) / ((p.y < uFall.w ? 62.0 : 30.0) * uK);
+		if (off < 5.5 && full * pool2 > 0.01) light += vec3(1.0, 0.030, 0.045) * full * pool2 * 0.10 * exp(-off) * (0.55 + 0.45 * exp(-far / 300.0));
 	}
 	// ── what the fall throws up where it lands ──
 	float hit = smoothstep(uOn.x + tF, uOn.x + tF + 0.5, uWork), over = (uFall.y - 2.0 * uK - p.y) / uK, mx = dx / uK, spread = uBody.z / uK;
@@ -397,17 +436,22 @@ void main() {
 	if (p.y > uFall.y - uSteps[0].z - 2.0 && p.y < uPool.w + 4.0) {
 		for (int i = 0; i < 2; i++) {
 			float y = i == 0 ? uFall.y : uFall.z, to = i == 0 ? uFall.z - 0.40 * uSteps[1].z : uPool.w - 0.34 * (uPool.w - uPool.z), since = reaches(i), land = uBody.x + (i == 0 ? 0.0 : 0.9 * uBody.y);
-			float u = (p.x - uSteps[i].x) / (uSteps[i].y - uSteps[i].x), round1 = 1.0 - pow(abs(2.0 * u - 1.0), 5.0);
+			float u = (p.x - uSteps[i].x) / (uSteps[i].y - uSteps[i].x);
+			// (nothing of it lies beside it, nor over its far edge, nor under where it lands)
+			if (u <= 0.0 || u >= 1.0 || p.y < y - uSteps[i].z - 7.0 * uK || p.y > to + 14.0 * uK) continue;
+			float round1 = 1.0 - pow(abs(2.0 * u - 1.0), 5.0);
 			// (its edge bends round toward the eye, and no part of it is quite even)
 			vec2 on = p - vec2(0.0, (8.0 * round1 - 5.0 + 3.0 * (vnoise(vec2(p.x / (46.0 * uK), 3.0 + 7.0 * float(i))) - 0.5)) * uK);
 			vec2 lies = basin(on, uSteps[i], y, land, since);
 			float left = leftAt(levelOf(y), 0.0), dull = dry(left), falls = 1.0 - exp(-mix(1.2, 2.2, dull) * sheet(on, uSteps[i].xy, y, to, since + 0.6 * REST)), foot = (on.y - to) / uK;
 			// (one water, not one light over another: the brighter of what lies here)
 			lies.x *= mix(1.0, 0.72 + 0.5 / (0.4 + lies.x), dull);
-			vec3 all = max(inkOf(left, 0.10 + 0.90 * lies.x) * min(1.0, 1.15 * lies.x), inkOf(left, 0.95) * min(mix(1.0, 1.45, dull), mix(1.0, 1.7, dull) * lies.y));
-			all = max(all, inkOf(leftAt(level, 0.0), mix(0.10 + 0.55 * falls, 0.55 + 0.4 * falls, dull)) * falls * mix(0.8, 1.05, dull));
+			vec3 all = vec3(0.0);
+			if (lies.x > 0.0) all = inkOf(left, 0.10 + 0.90 * lies.x) * min(1.0, 1.15 * lies.x);
+			if (lies.y > 0.0002) all = max(all, inkOf(left, 0.95) * min(mix(1.0, 1.45, dull), mix(1.0, 1.7, dull) * lies.y));
+			if (falls > 0.0) all = max(all, inkOf(leftAt(level, 0.0), mix(0.10 + 0.55 * falls, 0.55 + 0.4 * falls, dull)) * falls * mix(0.8, 1.05, dull));
 			// (it foams where it comes down)
-			if (u > 0.0 && u < 1.0) all = max(all, inkOf(leftAt(levelOf(to), 0.0), 0.6) * smoothstep(since + REST + 0.1, since + REST + 0.5, uWork) * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.94, u) * exp(-foot * foot / (foot < 0.0 ? 14.0 : 7.0)) * pow(vnoise(vec2(p.x / (9.0 * uK), uTime * 1.4)), 2.0));
+			if (foot > -12.0 && foot < 9.0) all = max(all, inkOf(leftAt(levelOf(to), 0.0), 0.6) * smoothstep(since + REST + 0.1, since + REST + 0.5, uWork) * smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.94, u) * exp(-foot * foot / (foot < 0.0 ? 14.0 : 7.0)) * pow(vnoise(vec2(p.x / (9.0 * uK), uTime * 1.4)), 2.0));
 			light = max(light, all);
 		}
 	}
@@ -431,13 +475,15 @@ void main() {
 			// (what is let go here ends in the night's cold water)
 			light += inkOf(mix(left, left * max(0.0, level / ROOM), smoothstep(-0.10, 0.16, uLook.y * 1.26 - 0.10 - near)), 0.55 * min(1.0, much)) * in0 * much * 0.75;
 			// (the rim catches what light there is)
-			light += inkOf(left, 0.85) * in0 * 0.55 * exp(-pow(d / (1.2 * uK), 2.0));
+			if (d < 5.0 * uK) light += inkOf(left, 0.85) * in0 * 0.55 * exp(-pow(d / (1.2 * uK), 2.0));
 		}
 	}
+	// (nothing from here on makes more than a seventh more of it)
+	if (max(light.r, light.b) < 0.0013) discard;
 	float nav = 1.0 - smoothstep(uNav, uNav + 48.0, p.y);
 	// (a grain, so that the faint glow has no edges)
 	light *= 0.86 + 0.28 * hash(floor(p * 2.0) + 0.5);
-	light *= (1.0 - 0.8 * nav) * quiet(p) * calm(p) * uAlpha * uOn.w;
+	light *= (1.0 - 0.8 * nav) * quietIn(p) * calm(p) * uAlpha * uOn.w;
 	if (max(light.r, light.b) < 0.0015) discard;
 	o = vec4(light, 0.0);
 }

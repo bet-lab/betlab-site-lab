@@ -536,7 +536,9 @@ void main() {
 	float wide = uWide * (past ? 1.7 : mix(0.75, 1.35, own * own) + 1.2 * mark), a, bright = 1.0;
 	if (uMirror > 0.5) wide = 7.0 * uK;
 	if (uHalo > 0.5) wide = 15.0 * uK * (past ? 1.0 : 0.6 + own);
-	vec2 scr = p + vec2(-d.y, d.x) * side * (wide * 0.5 + 1.0);
+	// (where a night has not come yet, a step and more before its head, there is nothing to lay a ribbon for)
+	bool ahead = past ? hour / ${BEFORE.toFixed(1)} + 1.0 > uPast + 0.02 + 2.0 / last : hour > said(i, 0) + 0.02 + 2.0 * step;
+	vec2 scr = ahead ? p : p + vec2(-d.y, d.x) * side * (wide * 0.5 + 1.0);
 	vec3 col;
 	if (past) {
 		a = 0.95 * smoothstep(0.0, 1.2, hour + ${BEFORE.toFixed(1)}) * (1.0 - smoothstep(uPast - 0.02, uPast + 0.02, hour / ${BEFORE.toFixed(1)} + 1.0));

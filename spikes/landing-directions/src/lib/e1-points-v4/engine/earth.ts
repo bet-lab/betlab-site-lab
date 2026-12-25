@@ -20,7 +20,7 @@ import type { Kind } from './places.js';
 import { common, wind } from './shaders.js';
 import { ACROSS, BOWL, COVER, DEEP, DEPTH, FIELD, GAP, LIFTED, POWER, RANGE, RINGS, SNAPS, STEP, WATER } from './store.js';
 import { Turns } from './turns.js';
-import { water } from './water.js';
+import { hushBox, hushed, hushedIn, water } from './water.js';
 
 const GROUND = -EYE;
 /** how high the eye stands over the ground once it has gone down to it */
@@ -423,10 +423,13 @@ float warmth(float r, float d) {
 }
 // One colour for one temperature, wherever it is met: ice, deep blue, slate, the dark, a dull ember, orange, amber
 vec3 inkAt(float c) {
-	vec3 a = mix(vec3(0.62, 0.81, 1.0), vec3(0.22, 0.42, 0.92), smoothstep(-5.0, 5.0, c));
-	a = mix(a, vec3(0.18, 0.29, 0.54), smoothstep(5.0, 10.0, c));
-	a = mix(a, vec3(0.15, 0.075, 0.06), smoothstep(10.0, 14.0, c));
-	a = mix(a, vec3(0.63, 0.235, 0.085), smoothstep(14.0, 18.0, c));
+	// (dark at 14: one half of the scale is nothing to the other)
+	if (c < 14.0) {
+		vec3 a = mix(vec3(0.62, 0.81, 1.0), vec3(0.22, 0.42, 0.92), smoothstep(-5.0, 5.0, c));
+		a = mix(a, vec3(0.18, 0.29, 0.54), smoothstep(5.0, 10.0, c));
+		return mix(a, vec3(0.15, 0.075, 0.06), smoothstep(10.0, 14.0, c));
+	}
+	vec3 a = mix(vec3(0.15, 0.075, 0.06), vec3(0.63, 0.235, 0.085), smoothstep(14.0, 18.0, c));
 	a = mix(a, vec3(0.94, 0.40, 0.12), smoothstep(18.0, 22.0, c));
 	a = mix(a, vec3(1.0, 0.53, 0.17), smoothstep(22.0, 25.0, c));
 	return mix(a, vec3(1.0, 0.71, 0.33), smoothstep(25.0, 30.0, c));
@@ -442,7 +445,33 @@ float swell(float along) {
 float lag(float house) { return house < 0.5 ? 1.5 : house < 1.5 ? 0.0 : house < 2.5 ? 0.7 : 2.1; }
 `;
 
-/** The light itself, in one sheet: the glow of the sun, of the ground, and of the cold air. */
+/** The light itself, in one sheet: the glow of the sun, of the ground, and of the cold air. What is the same all over it is
+ *  found at its corners. */
+export const glowVert = /* glsl */ `#version 300 es
+precision highp float;
+uniform vec4 uSheet;       // x, y, width, height
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uAlpha;
+${hushed}
+${hushBox}
+${lit}
+out vec2 vAt;
+flat out vec3 vCore;       // the light of the store in the dark round it
+flat out vec3 vCold;       // that of the cold air
+flat out vec3 vLift;       // that at the foot of a column
+flat out vec3 vTone;       // that of the sun
+void main() {
+	toldIn();
+	float core = warmth(2.5, COVER + 0.5 * DEPTH);
+	vCore = inkAt(core) * glowAt(core) * uEye * uOpen;
+	vCold = inkAt(uAir.x) * smoothstep(8.0, -4.0, uAir.x) * uOpen;
+	vLift = inkAt(27.0) * uFront.z * (0.8 + 0.5 * swell(0.0)) * uOpen;
+	vTone = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.70, 0.32), smoothstep(0.3, 0.7, uWeather.w)) * uSun.w;
+	vAt = uSheet.xy + vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * uSheet.zw;
+	gl_Position = vec4(vAt.x / uRes.x * 2.0 - 1.0, 1.0 - vAt.y / uRes.y * 2.0, 0.0, 1.0);
+}
+`;
 export const glowFrag = /* glsl */ `#version 300 es
 precision highp float;
 uniform vec2 uRes;
@@ -457,7 +486,12 @@ float hash(vec2 p) {
 ${wind}
 ${water}
 ${lit}
+${hushedIn}
 in vec2 vAt;
+flat in vec3 vCore;
+flat in vec3 vCold;
+flat in vec3 vLift;
+flat in vec3 vTone;
 out vec4 o;
 void main() {
 	vec2 p = vAt, m = (p - uStore.xy) / uStore.z;
@@ -468,25 +502,26 @@ void main() {
 		float c = warmth(length(vec2(m.x, 3.0)), m.y);
 		light += inkAt(c) * glowAt(c) * uEye * 0.40 * uOpen * smoothstep(0.0, 0.7, m.y);
 		// (and its light in the dark round it, as the sun has it in the air)
-		float core = warmth(2.5, COVER + 0.5 * DEPTH), far = max(length(vec2(m.x / RIM, m.y / (DEPTH + COVER))) - 0.86, 0.0);
-		light += inkAt(core) * glowAt(core) * uEye * (0.12 * exp(-far * 5.0) + 0.05 * exp(-far * 1.6)) * uOpen * smoothstep(0.0, 2.0, m.y);
+		float far = max(length(vec2(m.x / RIM, m.y / (DEPTH + COVER))) - 0.86, 0.0);
+		light += vCore * (0.12 * exp(-far * 5.0) + 0.05 * exp(-far * 1.6)) * smoothstep(0.0, 2.0, m.y);
 	} else {
 		// the cold of a winter night stands over the snow
-		light += inkAt(uAir.x) * smoothstep(8.0, -4.0, uAir.x) * uOpen * (0.085 * exp(m.y / 9.0) + 0.03 * exp(m.y / 22.0));
+		if (uAir.x < 8.0) light += vCold * (0.085 * exp(m.y / 9.0) + 0.03 * exp(m.y / 22.0));
 	}
 	// where a column stands on its string the heat pump lifts the warmth
 	if (abs(m.y) < 3.0 && uFront.z > 0.0) {
-		float x = abs(m.x), k = clamp(floor(x / GAP + 0.5), 1.0, 5.0), house = m.x < 0.0 ? 1.0 : 2.0, there = uFront.z * smoothstep(-1.2, 0.4, uFront.x - lag(house) * 0.5);
+		float x = abs(m.x), k = clamp(floor(x / GAP + 0.5), 1.0, 5.0), house = m.x < 0.0 ? 1.0 : 2.0, there = smoothstep(-1.2, 0.4, uFront.x - lag(house) * 0.5);
 		vec2 d = vec2(x - k * GAP, (m.y + 0.35) * 0.72);
 		// (no more than the concrete itself, or it is a lamp at its foot)
-		light += inkAt(27.0) * there * (0.030 * exp(-dot(d, d) * 2.2) + 0.030 * exp(-length(d) * 1.1)) * (0.8 + 0.5 * swell(0.0)) * uOpen;
+		light += vLift * there * (0.030 * exp(-dot(d, d) * 2.2) + 0.030 * exp(-length(d) * 1.1));
 	}
 	// the sun, and the air round it; what has gone under the lawn is the ground's
-	float r = length((p - uSun.xy) / uSun.z), off = max(r - 1.0, 0.0);
-	vec3 tone = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.70, 0.32), smoothstep(0.3, 0.7, uWeather.w));
-	float air = 0.50 * exp(-off * 0.95) + 0.17 * exp(-off * 0.28) + 0.10 * exp(-off * 0.1);
-	light += tone * uSun.w * (air * mix(0.85, 1.0, uWeather.w) * (1.0 - 0.5 * below) + 0.30 * (1.0 - smoothstep(0.90, 1.03, r)) * (1.0 - smoothstep(-0.10, 0.02, m.y)));
-	light *= uAlpha * quiet(p) * calm(p) * (1.0 - 0.8 * (1.0 - smoothstep(uNav, uNav + 48.0, p.y)));
+	if (uSun.w > 0.0) {
+		float r = length((p - uSun.xy) / uSun.z), off = max(r - 1.0, 0.0);
+		float air = dot(vec3(0.50, 0.17, 0.10), exp(-off * vec3(0.95, 0.28, 0.1)));
+		light += vTone * (air * mix(0.85, 1.0, uWeather.w) * (1.0 - 0.5 * below) + 0.30 * (1.0 - smoothstep(0.90, 1.03, r)) * (1.0 - smoothstep(-0.10, 0.02, m.y)));
+	}
+	light *= uAlpha * quietIn(p) * calm(p) * (1.0 - 0.8 * (1.0 - smoothstep(uNav, uNav + 48.0, p.y)));
 	// (so soft a light would show its steps)
 	light += (hash(p + fract(uTime)) - 0.5) / 255.0 * step(0.004, max(light.r, light.b));
 	o = vec4(max(light, 0.0), 0.0);
@@ -658,9 +693,11 @@ void main() {
 	gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 	if (uOpen <= 0.0) return;
 	bool stands = aPipe.w > 1.5, filling = uStore.w > 0.0;
+	// (the two legs of a borehole, a hand apart, have one light round them: a little wider than each had, and as bright as both)
+	if (uAura > 0.5 && aPipe.w > 0.5 && !stands) return;
 	float s = float(gl_VertexID >> 1) / ${PIPE}.0, edge = float(gl_VertexID & 1) * 2.0 - 1.0, wide = uWide, ring = aPipe.z;
 	float bottom = -COVER - DEPTH * sqrt(1.0 - pow(ring * GAP / ${BOWL.toFixed(1)}, 2.0)), along = mix(bottom, stands ? ${(3 * STOREY).toFixed(2)} : 0.0, s), scale = 1.0 - 0.0045 * aPipe.y;
-	vec2 at = uStore.xy + vec2(aPipe.x * scale + (stands ? 0.0 : (aPipe.w - 0.5) * 0.17), -along * scale) * uStore.z;
+	vec2 at = uStore.xy + vec2(aPipe.x * scale + (stands || uAura > 0.5 ? 0.0 : (aPipe.w - 0.5) * 0.17), -along * scale) * uStore.z;
 	float own = warmth(length(aPipe.xy), -along), wave = swell(along), house = aPipe.x < 0.0 ? 1.0 : 2.0, a, c;
 	// (how far the warmth has come up it)
 	float come = filling ? 1.0 : uFront.z * smoothstep(0.0, 3.0, uFront.x - along);
@@ -672,12 +709,12 @@ void main() {
 		if (!filling) a *= 0.75;
 		if (stands) wide *= 1.5;
 		a *= smoothstep(0.0, 0.06, s) * (stands ? 1.0 : smoothstep(0.0, -2.2, along) * mix(0.62, 1.0, 0.5 - aPipe.y / (2.0 * RIM)));
-		if (uAura > 0.5) { wide = 1.5 * uStore.z; a = (filling ? 1.0 : 0.62) * (stands ? 0.2 : 0.045) * come * (0.25 + wave) * smoothstep(0.0, 0.1, s); }
+		if (uAura > 0.5) { wide = (stands ? 1.5 : 1.584) * uStore.z; a = (filling ? 1.0 : 0.62) * (stands ? 0.2 : 0.0852) * come * (0.25 + wave) * smoothstep(0.0, 0.1, s); }
 	} else {
 		float shine = filling ? wave : uFront.z * smoothstep(0.0, 2.6, uFront.x - along - lag(house)) * (0.62 + 0.5 * wave);
 		c = filling ? 25.0 : mix(${LIFTED.toFixed(1)}, 26.0, along / 7.0);
-		if (uAura > 0.5) wide = 1.5 * uStore.z;
-		a = uAura > 0.5 ? (filling ? 0.06 : 0.09) * shine : 0.0;
+		if (uAura > 0.5) wide = (stands ? 1.5 : 1.584) * uStore.z;
+		a = uAura > 0.5 ? (filling ? 0.06 : 0.09) * (stands ? 1.0 : 1.894) * shine : 0.0;
 	}
 	vHalf = 0.5 * wide * uDpr;
 	vAcross = edge * (vHalf + 1.0);

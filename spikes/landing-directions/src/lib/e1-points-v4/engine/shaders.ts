@@ -38,6 +38,7 @@ uniform float uFocus;
 uniform float uAperture;
 uniform float uMaxPt;
 uniform float uTime;
+uniform float uAdd;      // 0 the dots are paint … 1 they are light
 uniform vec4 uText;      // centre xy, half size xy (CSS px) of the text that must stay readable
 uniform float uTextA;
 uniform float uNav;      // height of the head line (CSS px): lit dots dim a little under it
@@ -110,6 +111,15 @@ vec2 carried(vec2 scr, float t, float r) {
 // how much of its light a dot keeps while the wind carries it (a wall of light that arrives all at once would go white)
 float aloft = 1.0;
 
+void cull() {
+	gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+	gl_PointSize = 0.0;
+	vAlpha = 0.0;
+	vCol = vec3(0.0);
+	vSoft = 0.0;
+	vPx = 1.0;
+}
+
 void finish(vec2 scr, float size, float soft, vec3 col, float alpha, float maskW) {
 	if (uGust.y != 0.0) {
 		float r = hash(vec2(float(gl_VertexID % 4096) * 0.37, float(gl_VertexID / 4096) * 0.73 + 1.7)), t = flown(scr, r);
@@ -131,6 +141,9 @@ void finish(vec2 scr, float size, float soft, vec3 col, float alpha, float maskW
 	float px = min(size * uDpr + 1.0, uMaxPt);
 	float nav = (1.0 - smoothstep(uNav, uNav + 48.0, scr.y)) * 0.8;
 	alpha *= 1.0 - max(0.9 * textMask(scr), nav) * maskW;
+	// (one that would show nothing is not laid on the picture at all: dotFrag throws its every pixel away, or, where dots are
+	// light and not paint, it is less than a third of the smallest step a screen can show)
+	if (alpha <= 0.002 || (uAdd > 0.999 && alpha * max(col.r, max(col.g, col.b)) < 0.0012)) { cull(); return; }
 	gl_Position = vec4(scr.x / uRes.x * 2.0 - 1.0, 1.0 - scr.y / uRes.y * 2.0, 0.0, 1.0);
 	gl_PointSize = px;
 	vCol = col;
@@ -139,14 +152,6 @@ void finish(vec2 scr, float size, float soft, vec3 col, float alpha, float maskW
 	vPx = px;
 }
 
-void cull() {
-	gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-	gl_PointSize = 0.0;
-	vAlpha = 0.0;
-	vCol = vec3(0.0);
-	vSoft = 0.0;
-	vPx = 1.0;
-}
 `;
 
 export const cloudVert = /* glsl */ `#version 300 es
