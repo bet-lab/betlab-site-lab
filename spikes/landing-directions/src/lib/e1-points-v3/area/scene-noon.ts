@@ -367,10 +367,10 @@ export class Noon extends Scene {
 		const { base, rows, pitch } = this.box, use = this.plan(0).use, t = h - 0.5, j = Math.floor(t);
 		return base - Math.max(sun(h % DAY), mix(use[j % DAY], use[(j + 1) % DAY], t - j)) * rows * pitch;
 	}
-	live(dt: number, still: boolean) {
+	live(dt: number, still: boolean, soon = dt) {
 		const s = this.dots, { box, small, named } = this, half = (small ? 17 : 19) + 3, foot = box.base + (small ? 26 : 30);
 		this.now = (this.now + dt * GOES) % (DAY + LAG + 1.5);
-		const { tag, hung } = this, ease = still || !hung ? 1 : 1 - Math.exp(-dt * 6);
+		const { tag, hung } = this, ease = still || !hung ? 1 : 1 - Math.exp(-soon * 6);
 		this.hung = tag && { x: mix(hung?.x ?? tag.x, tag.x, ease), y: mix(hung?.y ?? tag.y, tag.y, ease) };
 		// its place is kept free of the light of the hour and of the ways that nothing goes
 		this.holes.length = 2;

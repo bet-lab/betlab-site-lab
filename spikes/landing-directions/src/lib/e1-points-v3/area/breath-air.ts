@@ -183,8 +183,9 @@ export class Air {
 		p[n + 1] = y;
 		p[n + 2] = z;
 	}
-	/** `dots`: as many as there are now; `out`: how far those who go are gone; `airs`: how strongly each way of airing works */
-	live(dt: number, dots: number, how: number, out: number, airs: readonly number[], still: boolean) {
+	/** `dots`: as many as there are now; `out`: how far those who go are gone; `airs`: how strongly each way of airing
+	 *  works; `soon`: how many s those that come and go go on. Says whether any of them are still on their way. */
+	live(dt: number, dots: number, how: number, out: number, airs: readonly number[], still: boolean, soon = dt): boolean {
 		const { s, room, n, home, life, left, exit, from, k, first } = this, { eye, sight } = room;
 		this.t += dt;
 		const { t } = this;
@@ -196,25 +197,26 @@ export class Air {
 				life[i] = i < dots ? 1 : 0;
 				left[i] = 0;
 			}
-		} else if (dt > 0) {
+		} else if (soon > 0) {
 			// what comes and what goes, and a little of both all the time
-			const most = Math.max(500, 0.5 * n), d = clamp(dots - this.now, -1.4 * most * dt, most * dt), turn = (this.now / STAY) * dt;
+			const most = Math.max(500, 0.5 * n), d = clamp(dots - this.now, -1.4 * most * soon, most * soon), turn = (this.now / STAY) * dt;
 			this.now += d;
 			this.lead += Math.max(0, d) + turn;
 			this.tail = this.lead - this.now;
 		}
 		this.haze.on = this.haze.ton = 0.2 * clamp(this.now / (0.86 * n));
 		const thin = clamp(170 / (this.going + 1), 0.13, 1);
+		let coming = 0;
 		this.going = 0;
 		const size = 1.55 * (eye.s / 616) ** 0.55, lead = Math.floor(this.lead), tail = Math.floor(this.tail);
 		for (let i = 0; i < n; i++) {
 			// whether its turn is on: some number j ≡ i (mod n) lies between the two
 			const on = lead - 1 - ((((lead - 1 - i) % n) + n) % n) >= tail, d = first + i;
-			if (dt > 0 && !still) {
+			if (soon > 0 && !still) {
 				if (left[i] > 0) {
-					left[i] += dt / (OUT * (0.75 + 0.5 * k[i]));
+					left[i] += soon / (OUT * (0.75 + 0.5 * k[i]));
 					if (left[i] >= 1) left[i] = life[i] = 0;
-				} else if (on) life[i] = Math.min(1, life[i] + dt / (IN * (0.7 + 0.6 * k[i])));
+				} else if (on) life[i] = Math.min(1, life[i] + soon / (IN * (0.7 + 0.6 * k[i])));
 				else if (life[i] > 0) {
 					left[i] = 1e-3;
 					exit[i] = how;
@@ -226,6 +228,7 @@ export class Air {
 			}
 			// at its place it sways, on its way there it comes from a mouth and rises first
 			const f = k[i] * 6.283;
+			if (life[i] < 1) coming++;
 			let x = home[3 * i] + 0.07 * Math.sin(t * 0.7 + f), y = home[3 * i + 1] + 0.07 * Math.sin(t * 0.5 + 2 * f), z = home[3 * i + 2] + 0.05 * Math.sin(t * 0.6 + 3 * f), a = 1;
 			if (life[i] < 1) {
 				const m = room.mouths[from[i]], mx = m[0], my = m[1], mz = m[2], u = life[i], v = 1 - u, ux = mx + 0.25 * (k[i] - 0.5), uy = my + 0.3, uz = Math.min(H - 0.15, mz + 0.75 + 0.4 * k[i]), p = v * v * v, q = 3 * v * v * u, r = 3 * v * u * u, w = u * u * u;
@@ -268,5 +271,6 @@ export class Air {
 				line.a[i] = mix(all[i], stay[i], out) * (0.32 + 0.93 * glow);
 			}
 		}
+		return !still && (this.going > 0 || coming > 0 || Math.abs(dots - this.now) > 0.5);
 	}
 }

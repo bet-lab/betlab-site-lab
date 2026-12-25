@@ -73,10 +73,11 @@ export abstract class Scene {
 	 *  window's height is there for the whole of it, 0 on a phone */
 	abstract lay(w: number, pad: number, small: boolean, tall: number): void;
 	abstract aim(v: number): void;
-	/** what moves by itself, `dt` s on; `still`: motion is not wanted */
-	live(dt: number, still: boolean): void {
-		void dt;
+	/** what moves by itself, `dt` s on; `still`: motion is not wanted; `soon`: how many s what is on its way to where the
+	 *  reader has set it goes on, as it also does in a picture that has been stopped */
+	live(dt: number, still: boolean, soon = dt): void {
 		void still;
+		void soon;
 	}
 	/** all that is on its way, `dt` s on; whether any of it still has some way to go */
 	go(dt: number): boolean {

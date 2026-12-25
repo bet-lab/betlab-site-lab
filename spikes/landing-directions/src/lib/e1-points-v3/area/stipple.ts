@@ -4,7 +4,7 @@
 // A dot larger than GLOW_FROM is a glow: it fades out from its middle. The fine lines of ink.ts lie under them, and
 // between the two the dots of a photograph, which have a way of their own (plate.ts).
 import type { Ink } from './ink.js';
-import { clamp } from './math.js';
+import { clamp, mix } from './math.js';
 import { Print, type Plate } from './plate.js';
 
 /** the size from which a dot is a glow, px */
@@ -492,10 +492,14 @@ function plain(canvas: HTMLCanvasElement): Painter {
 				}
 			}
 			c.globalCompositeOperation = 'source-over';
-			c.fillStyle = '#dfe6f2';
+			// a photograph's dots, group after group, in as much of the other light as each of them stands in
+			let of = -1;
 			plate?.each((x, y, g, tone) => {
-				c.globalAlpha = plate.by[4 * g] * (0.24 + 0.76 * tone) * plate.shown(x, y);
-				if (c.globalAlpha > 0.01) c.fillRect(x - plate.most, y - plate.most, 2 * plate.most, 2 * plate.most);
+				const r = mix(plate.least, plate.most, tone) * plate.put[4 * g + 3], a = plate.by[4 * g] * (0.24 + 0.76 * tone) * plate.shown(x, y);
+				if (a <= 0.01) return;
+				if (g !== of) c.fillStyle = `rgb(${tint([223, 230, 242], plate.other, plate.by[4 * (of = g) + 3]).map(Math.round).join()})`;
+				c.globalAlpha = a;
+				c.fillRect(x - r, y - r, 2 * r, 2 * r);
 			}, plate.upto);
 			for (let i = 0; i < s.n; i++) {
 				if (s.a[i] < 0.02 || s.r[i] > GLOW_FROM) continue;

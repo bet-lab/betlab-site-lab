@@ -62,7 +62,8 @@ export class Shade extends Scene {
 		this.heading = null;
 		this.old = -1;
 		this.above = wide ? 36 : 0;
-		const h = Math.max(tall - 1, 600), high = wide ? h - 266 : small ? 300 : 380, top = wide ? -36 : 0;
+		// in a window that is higher than it is wide there would be nothing but sky over the trees
+		const h = Math.max(Math.min(tall - 1, 0.8 * w), 600), high = wide ? h - 266 : small ? 300 : 380, top = wide ? -36 : 0;
 		if (wide) {
 			const at = { x: pad, y: -8, w: clamp(inner * 0.262, 300, 440), size: Math.round(clamp(inner * 0.037, 34, 60)), column: true };
 			this.heading = at;
@@ -71,10 +72,12 @@ export class Shade extends Scene {
 		this.show = { left: -60, right: w + 60, side: wide ? 130 : 70, top: wide ? top - 30 : 0, over: wide ? 60 : 70, low: high + 4, under: 54 };
 		// seen by somebody of a grown person's height who stands at the kerb: all heads are at the height of the far end
 		// in a narrow window from the pavement itself, or the two would be over its edge
-		const deep = (high - top) * 0.335, eye = new Eye(wide ? pad + inner * 0.62 : w * (small ? 0.4 : 0.5), top + (high - top) - deep, wide ? inner * 0.44 : w * (small ? 0.74 : 0.54), 1.55, small ? 2.9 : 1.4), first = 10.5;
+		const px = wide ? pad + inner * 0.62 : w * (small ? 0.4 : 0.5), side = small ? 2.9 : 1.4, up = 1.55, foot = small ? 14 : 28, first = 10.5;
+		// the ground takes a third of it, but in a window that is high for its width no more than lets the two stand in it whole
+		const deep = Math.min((high - top) * 0.335, foot + up * Folk.most(w - px, side)), eye = new Eye(px, high - deep, wide ? inner * 0.44 : w * (small ? 0.74 : 0.54), up, side);
 		this.day.first = first;
 		// the two walk as near as the picture lets them stand on the ground
-		const view = this.seen, near = (eye.f * eye.high) / (deep - (small ? 14 : 28)), size = (eye.f / near / 122) ** 0.85;
+		const view = this.seen, near = (eye.f * eye.high) / (deep - foot), size = (eye.f / near / 122) ** 0.85;
 		this.folk.lay(this.plate, eye, near, size, w, top, high, [ROW, first], small);
 		Object.assign(this.plate, { least: 0.44, most: 0.84, edge: [-2, -1, high - 14, high + 10] });
 		this.field.lay(s, ink, eye, view, w, high, wide ? 8.8 : 6.5, small ? 40 : 76, 5, this.folk, top, small);
@@ -121,18 +124,17 @@ export class Shade extends Scene {
 	}
 	/** While the trees grow it stays three in the afternoon. Once they have stood for a while the day goes on from there,
 	 *  over and over: from evening to morning it can jump, since in neither is there any sun in the street. */
-	live(dt: number, still: boolean) {
+	live(dt: number, still: boolean, soon = dt) {
 		if (still) this.stood = 0;
 		else {
 			this.stood += dt;
 			this.breeze += dt;
 		}
-		if (still) this.hour = THREE;
-		else if (this.stood > WAITS) {
+		if (this.stood > WAITS) {
 			this.hour += (dt / HOUR) * smooth((this.stood - WAITS) / 1.5);
 			if (this.hour >= DUSK) this.hour = DAWN;
-		} else if (this.stood < 1.5) this.hour += (THREE - this.hour) * (1 - Math.exp(-dt * 6));
-		else this.hour = THREE;
+		} else if (still || this.stood >= 1.5 || Math.abs(THREE - this.hour) < 0.01) this.hour = THREE;
+		else this.hour += (THREE - this.hour) * (1 - Math.exp(-soon * 6));
 	}
 	/** the trees at an age, and the light at the hour */
 	private set(y: number, k: number) {
@@ -159,7 +161,7 @@ export class Shade extends Scene {
 	go(dt: number): boolean {
 		const d = this.v - this.old, there = Math.abs(d) < 0.01;
 		this.set(there ? this.v : this.old + d * (1 - Math.exp(-dt * 3.6)), 1 - Math.exp(-dt * 12));
-		return super.go(dt) || !there;
+		return super.go(dt) || !there || (this.stood <= WAITS && this.hour !== THREE);
 	}
 	arrive() {
 		this.set(this.v, 1);

@@ -258,10 +258,10 @@
 				last = 0;
 				return;
 			}
-			// stopped, what moves by itself still goes where the picture goes
-			if (moving || dirty) fig.live(moving ? dt : 0, false);
-			// stopped, what is still on its way gets there soon
-			dirty = fig.go(moving ? dt : 3 * dt);
+			// stopped, nothing moves by itself any more, but what is on its way to where the reader has set it gets there, and soon
+			const soon = moving ? dt : 3 * dt;
+			if (moving || dirty) fig.live(moving ? dt : 0, false, soon);
+			dirty = fig.go(soon);
 			keep();
 			paint();
 			if (moving || dirty || playing) wake();

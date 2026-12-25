@@ -36,7 +36,7 @@ const stillAt = (v: number) => (v === BREAKS ? 10.92 : 11.81);
 const STEEL: RGB = [178, 192, 216];
 /** Where the photograph was taken from, m, and how far that eye is turned to the windows, rad; and how far the photograph
  *  reaches to either side of what it looks at and over it, for every metre that is away. */
-const STOOD = { x: 5.95, y: -1.9, z: 1.8, turn: (22 * Math.PI) / 180 }, SIDE = 0.85, OVER = 0.4;
+const STOOD = { x: 5.95, y: -1.9, z: 1.8, turn: (22 * Math.PI) / 180 }, SIDE = 0.85, OVER = 0.4, UNDER = 0.52;
 /** what a small window shows of it */
 const PART: readonly [number, number] = [-0.56, 0.72];
 
@@ -68,6 +68,8 @@ export class Breath extends Scene {
 	private turn = [0, 0, 0, 0];
 	private high = 0;
 	private warm = 0;
+	/** whether any of this still has some way to go */
+	private going = false;
 	/** the light on the small graph */
 	private light: { x: number; hour: number } | null = null;
 
@@ -84,7 +86,10 @@ export class Breath extends Scene {
 		this.clear = [{ x0: -99, x1: w + 99, y0: -999, y1: 2 - this.above }];
 		const many = MORNINGS.length - 1;
 		if (wide) {
-			const h = Math.max(tall - 1, 600), side = 306, gap = (inner - side) / (many + 0.84), one = 0.84 * gap, two = gap < 176 ? 18 : 0, ground = h - 79 - two, graph = clamp(h * 0.114, 78, 114), left = pad + Math.max(inner * 0.28, 366), low = ground - graph - 25;
+			const side = 306, gap = (inner - side) / (many + 0.84), one = 0.84 * gap, two = gap < 176 ? 18 : 0, left = pad + Math.max(inner * 0.28, 366);
+			// in a window that is high for its width the picture ends not far under what the photograph shows
+			const most = ((OVER + UNDER) * (w - left + 8)) / (2 * SIDE) - this.above + 90 + 114 + 25 + 79 + two;
+			const h = Math.max(Math.min(tall - 1, most), 600), ground = h - 79 - two, graph = clamp(h * 0.114, 78, 114), low = ground - graph - 25;
 			const size = Math.round(clamp(inner * 0.036, 34, 60)), at = { x: pad, y: -8, w: left - pad - 8, size, column: true };
 			while (at.size > 32 && this.measure(at) > low - 190) at.size -= 2;
 			this.heading = at;
@@ -138,7 +143,7 @@ export class Breath extends Scene {
 	private seen(x0: number, x1: number, y0: number, y1: number, from: number) {
 		const { ink, dots: s, plate, small, wide } = this, [l, r] = small ? PART : [-SIDE, SIDE], over = wide ? OVER : 0.28;
 		// as large as the photograph reaches from side to side, but never so large that its front rows lie under the foot
-		const f = Math.min((x1 - x0) / (r - l), (y1 - y0) / (over + 0.52)), eye = new Eye(STOOD.x, STOOD.y, STOOD.z, STOOD.turn, f, x1 - r * f, y0 + over * f), left = eye.px + l * f, size = (f / 616) ** 0.6;
+		const f = Math.min((x1 - x0) / (r - l), (y1 - y0) / (over + UNDER)), eye = new Eye(STOOD.x, STOOD.y, STOOD.z, STOOD.turn, f, x1 - r * f, y0 + over * f), left = eye.px + l * f, size = (f / 616) ** 0.6;
 		plate.lie(eye.px - SIDE * f, eye.py - OVER * f, 2 * SIDE * f);
 		Object.assign(plate, { least: (small ? 0.5 : 0.44) * size, most: (small ? 0.8 : 0.84) * size, edge: [wide ? left : left - 2, wide ? left + 90 : left - 1, y1 - (wide ? 0.16 : 0.13) * f, y1 + (wide ? -18 : 8)] });
 		// what a red dot stands for is said right under the picture, or where it has gone into the dark at its foot
@@ -169,22 +174,29 @@ export class Breath extends Scene {
 		this.mornings.aim(v);
 		this.unit.ton = v === FANNED ? 0.62 : 0;
 	}
-	live(dt: number, still: boolean) {
+	live(dt: number, still: boolean, soon = dt) {
 		const { v, room } = this;
 		if (!still) {
 			this.t = (this.t + dt) % ALL;
 			this.clock += dt;
 		}
-		const { t } = this, hour = still ? stillAt(v) : hourAt(t), last = !still && t >= ALL - REST, away = !lesson(hour) || hour >= TILL - 1e-6, ease = (pace: number) => (still ? 1 : 1 - Math.exp(-dt * pace));
-		this.out += ((away ? 1 : 0) - this.out) * ease(3.6);
-		for (let i = 0; i < this.airs.length; i++) this.airs[i] += ((i === v && (v > BREAKS || (v === BREAKS && away)) ? 1 : 0) - this.airs[i]) * ease(4);
+		const { t } = this, hour = still ? stillAt(v) : hourAt(t), last = !still && t >= ALL - REST, away = !lesson(hour) || hour >= TILL - 1e-6;
+		this.going = false;
+		// one of them on its way: what has been set is reached in a picture that has been stopped, too
+		const goes = (is: number, to: number, pace: number) => {
+			if (still || Math.abs(to - is) < 0.002) return to;
+			this.going = true;
+			return is + (to - is) * (1 - Math.exp(-soon * pace));
+		};
+		this.out = goes(this.out, away ? 1 : 0, 3.6);
+		for (let i = 0; i < this.airs.length; i++) this.airs[i] = goes(this.airs[i], i === v && (v > BREAKS || (v === BREAKS && away)) ? 1 : 0, 4);
 		const lean = 0.115;
 		for (let i = 0; i < 4; i++) {
-			this.tilt[i] += ((v === BOTH || (v === ONE && i === 1) ? lean : 0) - this.tilt[i]) * ease(6);
-			this.turn[i] += ((v === BREAKS && away ? 1.25 : 0) - this.turn[i]) * ease(6);
+			this.tilt[i] = goes(this.tilt[i], v === BOTH || (v === ONE && i === 1) ? lean : 0, 6);
+			this.turn[i] = goes(this.turn[i], v === BREAKS && away ? 1.25 : 0, 6);
 		}
-		this.high += ((v === BOTH ? 0.42 : 0) - this.high) * ease(6);
-		this.warm += (MORNINGS[v].heat / HOT - this.warm) * ease(4);
+		this.high = goes(this.high, v === BOTH ? 0.42 : 0, 6);
+		this.warm = goes(this.warm, MORNINGS[v].heat / HOT, 4);
 		room.open(this.tilt, this.turn, this.high);
 		room.there(this.out, this.airs[FANNED], this.clock, still);
 		this.breaths.live(this.clock, this.out, still);
@@ -194,10 +206,13 @@ export class Breath extends Scene {
 		room.time(hour);
 		const { share } = MORNINGS[v], m = clamp((hour - FROM) * 60, 0, share.length - 1), i = Math.min(share.length - 2, Math.floor(m)), now = mix(share[i], share[i + 1], m - i);
 		// before the morning begins again the room empties
-		this.air.live(dt, last ? 0 : litres(now) / this.each, v, this.out, this.airs, still);
+		if (this.air.live(dt, last ? 0 : litres(now) / this.each, v, this.out, this.airs, still, soon)) this.going = true;
 		this.lungs.live(dt, now, still);
 		const x = this.mornings.run(hour, still ? 1 : smooth(t * 5) * smooth((ALL - t) / 0.4));
 		this.light = { x, hour };
+	}
+	go(dt: number): boolean {
+		return super.go(dt) || this.going;
 	}
 	hit(x: number, y: number) {
 		return this.mornings.hit(x, y);

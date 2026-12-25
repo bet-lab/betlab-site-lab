@@ -23,6 +23,9 @@ const TURNS = [6.75, 21.75], TAKES = 1.5;
  *  lies behind comes back out of the dark, across and up, px */
 const LINE = 19, OVER = 13, SOFT = [74, 34] as const;
 
+/** how far to the east of the street's middle the two walk, m */
+const WALK = 4.73;
+
 /** by time what the name says, half its width, and how far it stands to the right of them, clear of the tree beside them, px */
 type Name = { lines: string[]; half: number; by: number };
 const NAMES: readonly Name[] = [
@@ -89,8 +92,12 @@ export class Folk {
 	/** by group how much of what is behind it shows */
 	private readonly off = new Float32Array(FIRST + PASS.length).fill(1);
 
-	/** sets them out, before the street that lies behind them is drawn */
-	/** `near`: how far away the two walk, m; `size`: how large the dots are of which they are made; `tree`: where the
+	/** How large a metre may be at most where the two walk, px, for them to be whole at each of the three times: `room` px
+	 *  from the point everything goes away to to the edge of the window; `side`: how far to the east the eye is, m. */
+	static most(room: number, side: number) {
+		return (room - 4) / (WALK - side + 0.5 * Math.max(SIZE[TODAY][0], SIZE[LATER][0], SIZE[LATEST][0]));
+	}
+	/** Sets them out, before the street that lies behind them is drawn. `near`: how far away the two walk, m; `size`: how large the dots are of which they are made; `tree`: where the
 	 *  nearest tree beside them stands */
 	lay(plate: Plate, eye: Eye, near: number, size: number, w: number, top: number, low: number, tree: readonly [number, number], small: boolean) {
 		const h = Math.ceil(low - top) + 40;
@@ -100,11 +107,11 @@ export class Folk {
 		this.crest = Infinity;
 		plate.by.fill(0);
 		plate.other = tint(RED, [255, 176, 136], 0.5);
-		const two = [TODAY, LATER, LATEST].map((like, time) => ({ like, who: like, time, x: 4.73, z: near, size }));
+		const two = [TODAY, LATER, LATEST].map((like, time) => ({ like, who: like, time, x: WALK, z: near, size }));
 		for (const { size: dot, ...p } of [...two, ...PASS.map((q, i) => ({ like: q.like, who: FIRST + i, time: q.time, x: q.x, z: q.z, size: size * q.size }))]) {
 			const m = eye.f / p.z, [px, foot] = eye.at(p.x, 0, p.z), side = 0.5 * SIZE[p.like][0] * m;
-			// nobody is cut by the edge of the window, or stands right behind that tree
-			if (px < side + 4 || px > w - side - 4 || (p.z > tree[1] && Math.abs(px - trunk) < side + thick)) continue;
+			// nobody who passes by is cut by the edge of the window, or stands right behind that tree
+			if (p.who >= FIRST && (px < side + 4 || px > w - side - 4 || (p.z > tree[1] && Math.abs(px - trunk) < side + thick))) continue;
 			plate.lie(px - MIDDLE * SHEET * m, foot - FEET * SHEET * m, SHEET * m, dot, p.who);
 			half[p.who] = Math.max(1.4, 0.036 * m);
 			this.all.push({ ...p, px, foot, m, sun: -1 });
@@ -154,7 +161,7 @@ export class Folk {
 		this.now = TURNS.findIndex((t) => y < t + TAKES / 2);
 		if (this.now < 0) this.now = TURNS.length;
 		const o = this.all.find((p) => p.who === TODAY + this.now)!, { by: right, half } = this.names[this.now];
-		this.name = [Math.min(o.px + right, Math.max(o.px, this.w - half - 24)), this.over(o)];
+		this.name = [Math.min(o.px + right, Math.max(o.px, this.w - half - 24), this.w - half - 10), this.over(o)];
 	}
 	/** which of the three times it is that they are seen at */
 	private now = 0;
