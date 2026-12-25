@@ -85,9 +85,12 @@
 		line-height: 1.5;
 		text-wrap: balance;
 	}
-	summary:hover .q {
-		text-decoration: underline var(--lamp-deep) 1px;
-		text-underline-offset: 0.3em;
+	/* a pointer's, not a finger's: it would stay on the question last tapped */
+	@media (hover: hover) {
+		summary:hover .q {
+			text-decoration: underline var(--lamp-deep) 1px;
+			text-underline-offset: 0.3em;
+		}
 	}
 	/* open and shut: a pencil cross that loses its upright */
 	.mark {

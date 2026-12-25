@@ -96,6 +96,10 @@
 		z-index: 1;
 		padding-bottom: clamp(48px, 5vw, 80px);
 	}
+	/* the ring of the keyboard, dark enough for a light wall */
+	.wall :global(:focus-visible) {
+		outline-color: var(--lamp-deep);
+	}
 	/* it stands where it is while the answers are read */
 	.view {
 		grid-area: 1 / 1 / 3 / 2;
