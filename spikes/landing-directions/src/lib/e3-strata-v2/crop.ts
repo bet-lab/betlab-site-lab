@@ -10,7 +10,9 @@ export const SUBJECT: Record<SceneId, { box: [number, number, number, number]; c
 	open: { box: [0, 0.3, 1, 0.88], cx: 0.3, cy: 0.56 },
 	prob: { box: [0.07, 0.555, 0.95, 0.9], cx: 0.27, cy: 0.74 },
 	ai: { box: [0, 0.375, 1, 1], cx: 0.5, cy: 0.6 },
-	exergy: { box: [0, 0.16, 1, 0.9], cx: 0.36, cy: 0.45 },
+	// the kitchen from the boiler to the lamp, down to the pipes' end; a strip too low for all of it keeps the height of
+	// the gas pipe, the kettle and the toaster, between the boiler's flames and the hob
+	exergy: { box: [0, 0.1, 1, 0.76], cx: 0.42, cy: 0.41 },
 	// the building from its roof's panels to the basement's floor; a strip too low for all of it keeps the plant room
 	// and the pipes in the ground beside it (of a strip more than some 2,000 px wide, as much of the room as goes in)
 	renew: { box: [0, 0.155, 1, 0.87], cx: 0.49, cy: 0.74 },

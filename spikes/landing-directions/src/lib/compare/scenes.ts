@@ -46,7 +46,12 @@ export const ownScenes: Record<string, { scenes: [title: string, at: number][] }
 		]
 	},
 	'o1-objects-v2': { scenes: [['어두운 방의 문 하나와 도시 블록 표본', 5]] },
-	'e3-strata-v2': { scenes: [['앞이 걷히며 열리는 건물과 땅속의 관', 5.65]] },
+	'e3-strata-v2': {
+		scenes: [
+			['쓸모만큼 붉어지는 부엌의 전선과 배관', 4.55],
+			['앞이 걷히며 열리는 건물과 땅속의 관', 5.65]
+		]
+	},
 	'ember-v2': {
 		scenes: [
 			['불꽃에서 연기로 풀리는 열', 2.2],

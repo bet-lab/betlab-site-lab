@@ -19,8 +19,8 @@ const sceneLabel: Record<SceneId, Text> = {
 		ko: '위에서 본 사무 건물 단지. 지붕의 기기들이 하늘의 네트워크로 신호를 보내고, 네트워크는 예측을 내어 결정을 다시 기기로 보냅니다.'
 	},
 	exergy: {
-		en: 'A terraced building. A grey band of one width runs down its terraces, the energy; the red core inside it, the exergy, narrows at every step, from electricity at the top to none at the ground.',
-		ko: '계단처럼 물러나는 건물. 같은 폭의 회색 띠(에너지)가 테라스를 따라 내려오고, 그 안의 붉은 심(엑서지)이 단마다 가늘어져 맨 위의 전기에서 땅에 이르면 사라집니다.'
+		en: 'A kitchen on an overcast winter day, with everything on: a lamp, a toaster, a gas flame under a kettle and a gas boiler that warms the floor. The room keeps its own colours. Only what carries energy turns red, as deep as that energy is useful. Electricity comes in along its wire at 100%, the deepest, and becomes the light of the lamp, 88%, and the hot wire of the toaster, 72%. Gas comes in along its yellow pipe at 93% and burns; its blue flames have 66%. What they heat is paler again: the steam of the kettle 27% and its boiling water 15%, the heating water that the boiler sends down to the floor 13%, the warm floor 10%. Then all is used. Everything goes off, and the red leaves the wires, the pipes and the lamp. What was in them is spread through the room now, as heat at 20 °C: only 7% of it is useful, too little to be seen as a colour. The air outside, at 0 °C, has 0%. At the end the fan of a heat pump starts to turn outside the window, and the floor warms again. Heated by a boiler, the room keeps 7% of the usefulness of the gas; heated by a heat pump, 24% of the usefulness of the electricity.',
+		ko: '흐린 겨울날의 부엌. 전등, 토스터, 주전자 밑의 가스불, 바닥을 데우는 가스보일러가 모두 켜져 있습니다. 방은 제 색 그대로이고, 에너지를 나르는 것만 그 쓸모만큼 붉어집니다. 전기는 전선을 따라 100%로 들어와 가장 붉고, 88%인 전등 빛과 72%인 토스터의 달군 열선이 됩니다. 가스는 노란 배관을 따라 93%로 들어와 타고, 파란 불꽃은 66%입니다. 불꽃이 데운 것은 더 옅습니다. 주전자의 수증기는 27%, 끓는 물은 15%, 보일러가 바닥으로 보내는 난방수는 13%, 따뜻한 바닥은 10%입니다. 이어서 모두 쓰입니다. 모든 것이 꺼지고, 전선과 배관과 전등에서 붉은 기가 빠집니다. 그 에너지는 20 °C의 열이 되어 방에 퍼졌지만, 쓸모 있는 몫은 7%뿐이어서 색으로는 보이지 않습니다. 0 °C인 바깥 공기는 0%입니다. 끝으로 창밖에서 히트펌프의 팬이 돌고 바닥이 다시 데워집니다. 방에 남는 쓸모는 보일러로 데우면 가스의 7%, 히트펌프로 데우면 전기의 24%입니다.'
 	},
 	renew: {
 		en: 'A three-storey concrete office building on a lawn, cut open to show its rooms, a heat pump in the basement and pipes in boreholes 150 metres deep. In winter heat drawn from the ground warms the rooms floor by floor; in summer the rooms’ heat goes back down, and the soil by the pipes goes from 11 degrees at the end of winter to 19 at the end of summer.',
@@ -120,33 +120,6 @@ const PROB = {
 	}
 } satisfies Partial<Record<Trial, Text>>;
 
-const EXERGY = {
-	a: {
-		en: 'A terraced concrete building as night falls. Same energy, less exergy: one after another, from the top down, the four concrete bands along its terraces begin to glow red, as if heated through. The top one, electricity, comes on all at once, then heat at 90, 45 and 22 °C, spreading slowly along each band. Each glows as strongly as the share of its energy that is exergy: 100, 22, 11 and 4%, the last like a dying ember. The base the building stands on, at 10 °C like the air outside, has 0% and stays dark.',
-		ko: '저녁이 내리는 계단꼴 콘크리트 건물. 같은 에너지라도 남은 엑서지는 다릅니다. 테라스를 따라 두른 콘크리트 띠 넷이 속까지 달궈진 듯 위에서부터 하나씩 붉게 빛납니다. 맨 위의 전기는 한 번에 켜지고, 그 아래 90 °C, 45 °C, 22 °C의 열은 띠를 따라 천천히 번집니다. 띠의 빛은 그 에너지 가운데 엑서지가 차지하는 몫만큼 셉니다. 위에서부터 100 · 22 · 11 · 4%이고, 마지막 띠는 꺼져 가는 숯처럼 붉은 기만 남습니다. 건물을 받친 기단은 바깥과 같은 10 °C이고, 0%라 어둡습니다.'
-	},
-	'18a': {
-		en: 'Six windows of a concrete building on a winter evening. Behind five of them a lamp, a gas boiler, a television, a gas flame under a kettle and an electric heater are on: electricity, 100% useful, and gas, 93%. One after another they go out and leave their rooms full of the same red warmth, until the five windows look alike: heat at 22 °C, of which 7% is useful. The air outside, at 0 °C, has 0%. Then the fan of a heat pump starts to turn under the sixth window, and that room fills with the same warmth: 3.5 times as much heat from the same electricity.',
-		ko: '겨울 저녁 콘크리트 건물의 여섯 창. 다섯 방에 전등, 가스보일러, 텔레비전, 주전자 밑의 가스불, 전기난로가 켜져 있습니다. 전기는 100%, 가스는 93%가 쓸모 있습니다. 하나씩 꺼지면서 방마다 붉은 온기가 가득해지고, 다섯 창이 똑같아집니다. 22 °C의 열에서 쓸모 있는 몫은 7%, 0 °C인 바깥 공기는 0%입니다. 이어 여섯째 창 앞에서 히트펌프의 팬이 돌고, 그 방에도 같은 온기가 가득해집니다. 같은 전기로 3.5배의 열입니다.'
-	},
-	'18b': {
-		en: 'A kitchen in the evening, a gas flame under a kettle, a boiler, a toaster and a lamp on: of the gas 93% is useful, of the electricity 100%. Then everything goes out, and in the dark the room shows its heat. The kettle, the pipes, the toaster, the loops of warm water under the floor and the print of a hand on the wall glow red, each as strongly as it is warm: 27% useful at 100 °C, 10% at 29 °C. The heat spreads and fades until the whole room is at 20 °C, with 7%; the air outside, at 0 °C, has 0%. Then the fan of a heat pump starts to turn outside the window, and the floor warms again: of the usefulness of the electricity it takes, 24% is left in the room.',
-		ko: '저녁 부엌. 주전자 밑의 가스불, 보일러, 토스터, 전등이 켜져 있습니다. 가스는 93%, 전기는 100%가 쓸모 있습니다. 모두 꺼지면 어둠 속에서 방의 열이 드러납니다. 주전자, 배관, 토스터, 바닥 밑을 도는 온수관, 벽에 남은 손자국이 저마다 따뜻한 만큼 붉게 빛납니다. 100 °C에서는 27%, 29 °C에서는 10%가 쓸모 있습니다. 열이 번지며 옅어져 방 전체가 20 °C가 되면 7%, 0 °C인 바깥 공기는 0%입니다. 이어 창밖에서 히트펌프의 팬이 돌고 바닥이 다시 데워집니다. 이때는 히트펌프가 쓴 전기의 쓸모 가운데 24%가 방에 남습니다.'
-	},
-	room: {
-		en: 'A kitchen on an overcast winter day, with everything on: a lamp, a toaster, a gas flame under a kettle and a gas boiler that warms the floor. The room keeps its own colours. Only what carries energy turns red, as deep as that energy is useful. Electricity comes in along its wire at 100%, the deepest, and becomes the light of the lamp, 88%, and the hot wire of the toaster, 72%. Gas comes in along its yellow pipe at 93% and burns; its blue flames have 66%. What they heat is paler again: the steam of the kettle 27% and its boiling water 15%, the heating water that the boiler sends down to the floor 13%, the warm floor 10%. Then all is used. Everything goes off, and the red leaves the wires, the pipes and the lamp. What was in them is spread through the room now, as heat at 20 °C: only 7% of it is useful, too little to be seen as a colour. The air outside, at 0 °C, has 0%. At the end the fan of a heat pump starts to turn outside the window, and the floor warms again. Heated by a boiler, the room keeps 7% of the usefulness of the gas; heated by a heat pump, 24% of the usefulness of the electricity.',
-		ko: '흐린 겨울날의 부엌. 전등, 토스터, 주전자 밑의 가스불, 바닥을 데우는 가스보일러가 모두 켜져 있습니다. 방은 제 색 그대로이고, 에너지를 나르는 것만 그 쓸모만큼 붉어집니다. 전기는 전선을 따라 100%로 들어와 가장 붉고, 88%인 전등 빛과 72%인 토스터의 달군 열선이 됩니다. 가스는 노란 배관을 따라 93%로 들어와 타고, 파란 불꽃은 66%입니다. 불꽃이 데운 것은 더 옅습니다. 주전자의 수증기는 27%, 끓는 물은 15%, 보일러가 바닥으로 보내는 난방수는 13%, 따뜻한 바닥은 10%입니다. 이어서 모두 쓰입니다. 모든 것이 꺼지고, 전선과 배관과 전등에서 붉은 기가 빠집니다. 그 에너지는 20 °C의 열이 되어 방에 퍼졌지만, 쓸모 있는 몫은 7%뿐이어서 색으로는 보이지 않습니다. 0 °C인 바깥 공기는 0%입니다. 끝으로 창밖에서 히트펌프의 팬이 돌고 바닥이 다시 데워집니다. 방에 남는 쓸모는 보일러로 데우면 가스의 7%, 히트펌프로 데우면 전기의 24%입니다.'
-	},
-	eve: {
-		en: 'Evening falls over a kitchen on a winter day, with everything on: a lamp, a toaster, a gas flame under a kettle and a gas boiler that warms the floor. The room keeps its own colours in the light of the lamp. Only what carries energy glows red, as bright as that energy is useful. Electricity comes in along its wire at 100%, the brightest, and becomes the light of the lamp, 88%, and the hot wire of the toaster, 72%. Gas comes in along its yellow pipe at 93% and burns; its blue flames have 66%. What they heat is dimmer again: the steam of the kettle 27% and its boiling water 15%, the heating water that the boiler sends down to the floor 13%, the warm floor 10%. Then all is used. Everything goes off, the glow spreads out from the wires and the pipes and thins until the room is dark. What was in them is spread through the room now, as heat at 20 °C: only 7% of it is useful, too little to be seen as a glow. The air outside, at 0 °C, has 0%. At the end the fan of a heat pump starts to turn outside the window, and the floor warms again. Heated by a boiler, the room keeps 7% of the usefulness of the gas; heated by a heat pump, 24% of the usefulness of the electricity.',
-		ko: '모두 켜 둔 겨울날의 부엌에 저녁이 옵니다. 전등, 토스터, 주전자 밑의 가스불, 바닥을 데우는 가스보일러입니다. 방은 전등 빛을 받은 제 색 그대로이고, 에너지를 나르는 것만 그 쓸모만큼 붉게 빛납니다. 전기는 전선을 따라 100%로 들어와 가장 밝고, 88%인 전등 빛과 72%인 토스터의 달군 열선이 됩니다. 가스는 노란 배관을 따라 93%로 들어와 타고, 파란 불꽃은 66%입니다. 불꽃이 데운 것은 더 어둡습니다. 주전자의 수증기는 27%, 끓는 물은 15%, 보일러가 바닥으로 보내는 난방수는 13%, 따뜻한 바닥은 10%입니다. 이어서 모두 쓰입니다. 모든 것이 꺼지고, 전선과 배관의 빛이 방으로 번지며 옅어져 방이 어두워집니다. 그 에너지는 20 °C의 열이 되어 방에 퍼졌지만, 쓸모 있는 몫은 7%뿐이어서 빛으로는 보이지 않습니다. 0 °C인 바깥 공기는 0%입니다. 끝으로 창밖에서 히트펌프의 팬이 돌고 바닥이 다시 데워집니다. 방에 남는 쓸모는 보일러로 데우면 가스의 7%, 히트펌프로 데우면 전기의 24%입니다.'
-	},
-	'18c': {
-		en: 'A snow-covered roof before dawn, with an electric box and a gas boiler on a wall and a heat pump beside them, and a path under the snow in front of each. They start together, the electricity 100% useful and the gas 93%, and the snow melts away from the wall: two short stretches, and in front of the heat pump one 3.5 times as long, in which the morning sky is mirrored. They stop together. The water that is left, at 0 °C, has 2%, and the air outside, at −5 °C, 0%. Then snow falls and covers all three alike.',
-		ko: '동트기 전 눈 덮인 옥상. 벽에 전기함과 가스보일러가, 그 옆에 히트펌프가 있고, 저마다 앞의 눈 밑에 길이 있습니다. 셋이 함께 켜집니다. 전기는 100%, 가스는 93%가 쓸모 있습니다. 눈이 벽에서부터 녹아 두 길은 짧게, 히트펌프 앞의 길은 3.5배 길게 드러나고, 거기에 아침 하늘이 비칩니다. 셋이 함께 멈춥니다. 남은 0 °C의 물에서 쓸모 있는 몫은 2%, −5 °C인 바깥 공기는 0%입니다. 이어 눈이 내려 세 길을 똑같이 덮습니다.'
-	}
-} satisfies Partial<Record<Trial, Text>>;
-
 const ENV = {
 	a: {
 		en: 'A street between two mid-rise buildings, with the wind drawn as fine threads of smoke across the sky. At first it blows across the street: the threads pass over the roofs side by side, and the air between the buildings stays, warm, turning slowly on itself. Then the wind turns to blow along the street. The threads bend one after another, until the whole sky runs to the far end of the street, and the warm air is pushed out. What it feels like in the street goes from 30° to 27°. The wind turns back, and the street grows warm again.',
@@ -158,7 +131,6 @@ const ENV = {
 const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
 	prob: PROB,
 	ai: every(AI, AI_A),
-	exergy: EXERGY,
 	env: ENV
 };
 /** The same, where the story goes with the reader's scroll (scenes.ts `tells`): told once, to its end, and not round and round.

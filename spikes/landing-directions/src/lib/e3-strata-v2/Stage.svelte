@@ -114,7 +114,7 @@
 		const air = id === 'open' || id === 'env';
 		let painter: Painter | undefined;
 		let made: FrameId | undefined;
-		// the language the painter writes its words in (the exergy readout)
+		// the language the painter writes its words in (the names and figures at its things)
 		let madeIn: string | undefined;
 		let madeAs: string | undefined;
 		// set when the stage is taken down: an observer's entry queued before that must not start it again

@@ -22,10 +22,12 @@ export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${
  * (`FRAMES`). `focus` and `keep` below hold for it as for any scene's.
  *
  * `strip`: the one whole picture (`<stem>-<strip>-1200.webp`, `-2336`) the strips show, where the two layers are not
- * what the cards show. The renewables' building is closed in its layers, as its scene begins; the cards and the strips
- * show it open.
+ * what the cards show. The kitchen of exergy has its own colours in its layers, as its scene begins; the cards and the
+ * strips show it with its wires, pipes, flames and water in the red of their use. The renewables' building is closed in
+ * them; the cards and the strips show it open.
  */
 export const chosenPhoto: Partial<Record<SceneId, { stem: string; strip?: string }>> = {
+	exergy: { stem: 'exergy-kitchen-2', strip: 'still' },
 	renew: { stem: 'renew-one', strip: 'open' }
 };
 
@@ -58,7 +60,7 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
 	open: { L: [0.5, 0.04], V: [0.5, 0.6] },
 	prob: { L: [0.5, 0.72], V: [0.5, 0.7] },
 	ai: { L: [0.5, 0.62], V: [0.5, 0.6] },
-	exergy: { L: [0.42, 0.5], V: [0.3, 0.5] },
+	exergy: { L: [0.1, 0.4], V: [0.1, 0.4] },
 	renew: { L: [0.42, 0.85], V: [0.4, 0.6] },
 	env: { L: [0.5, 0.45], V: [0.5, 0.45] }
 };
@@ -68,20 +70,20 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
  * from left to right where the box may crop the photograph's sides too. A box much wider than the
  * photograph crops it top and bottom, and the focus alone can push a part of it out (900 × 700:
  * the renewables' roof stood 92px above a 420px box); a box narrower than the photograph crops its
- * sides, and the terraces' lowest steps and their names went past the right edge (1440 × 900, `a`: the
- * 22 °C step began 17px before the edge, its name was left out). Only the `field` layer keeps it.
+ * sides, and the focus alone can push the far one out (the kitchen's heat pump, outside its window at the right).
+ * Only the `field` layer keeps it.
  *
  * `mid` in place of `y`: the place down the photograph that a box too low for it has in its middle, as near as the
  * photograph lets it.
  */
 export type Keep = { y: [number, number]; mid?: undefined; x?: [number, number] } | { mid: number; y?: undefined; x?: [number, number] };
 export const keep: Partial<Record<SceneId, Record<FrameId, Keep>>> = {
-	// the terraces from the top roof to the lowest step with exergy left (the ground's leg may go), and
-	// across, from past the top roof's start to the end of the lowest step and the name above it
 	// the roofs with their machines (the lowest first) and some sky above the highest, room for the
 	// forecast: a low box (820 × 600) had cropped that sky and brought the highest roof up into the chart
 	ai: { L: { y: [0.2, 0.7] }, V: { y: [0.2, 0.7] } },
-	exergy: { L: { y: [0.15, 0.76], x: [0.25, 0.965] }, V: { y: [0.3, 0.75], x: [0.1, 0.97] } },
+	// a kitchen by what its energy is good for (physics/exergy-room.ts): from the boiler at the left to the heat pump
+	// outside the window; a lower box gives up the wall's top and the front of the floor alike
+	exergy: { L: { mid: 0.48, x: [0.03, 0.81] }, V: { mid: 0.46, x: [0.005, 0.835] } },
 	// one building cut open (physics/renew-one.ts): from the roof's panels to the basement's floor, and from the
 	// boreholes to the building's right wall; what a low box has over goes to the ground and not to the sky. The tall
 	// photograph keeps the plain building whole, to its front's right corner, before the cut has passed; it has the
@@ -100,7 +102,7 @@ const hold = (size: number, d: number, f: number, [a, b]: [number, number]) => {
 
 /**
  * The focus moved, if it has to be, so that the kept part stays in a W × H box: the far end first
- * (the section's bottom, the lowest step), then the near one as far as there is room.
+ * (the section's bottom, the heat pump at the right), then the near one as far as there is room.
  */
 export const fit = (W: number, H: number, frame: FrameId, f: Pt, part?: Keep): Pt => {
 	if (!part || W < 2 || H < 2) return f;
@@ -174,11 +176,11 @@ export type Painter = {
 export type Layer = 'line' | 'field';
 
 /**
- * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, `?ex=` for exergy, `?env=` for the
- * indoor and urban environment, on the landing and on the areas' pages), shown side by side before one is kept. '' is the default.
+ * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, `?env=` for the indoor and
+ * urban environment, on the landing and on the areas' pages), shown side by side before one is kept. '' is the default.
  */
-/** the names a trial version may have in the address, a letter, a letter and its second version, a film’s own number or a word (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', '18a', '18b', '18c', 'room', 'eve'] as const;
+/** the names a trial version may have in the address, a letter, or a letter and its second version (a scene uses the ones it has drawn) */
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /**
@@ -187,14 +189,7 @@ export type Trial = '' | (typeof TRIAL_LETTERS)[number];
  * photograph. Its own `focus` and `keep` take the place of the scene's when given.
  */
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
-/** A kitchen by what its energy is good for (physics/exergy-room.ts), by day and in the evening: kept, from the boiler at the
- *  left to the heat pump outside the window; a lower box gives up the wall's top and the front of the floor alike. */
-const KITCHEN: OwnPhoto = { stem: 'exergy-kitchen-2', focus: { L: [0.1, 0.4], V: [0.1, 0.4] }, keep: { L: { mid: 0.48, x: [0.03, 0.81] }, V: { mid: 0.46, x: [0.005, 0.835] } } };
 export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
-	exergy: {
-		room: KITCHEN,
-		eve: KITCHEN
-	},
 	ai: {
 		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
 		// s2 — the same two buildings (physics/ai-transfer-2.ts), the sky between them cut again
@@ -231,7 +226,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
 	prob: { a: 2 },
 	ai: { t2: 1.8, s2: 2 },
-	exergy: { room: 3.7, eve: 4 },
+	exergy: { '': 3.7 },
 	renew: { '': 2.6 },
 	env: { a: 1.4 }
 };
