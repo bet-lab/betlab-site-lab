@@ -13,10 +13,10 @@ export const HOLDS = 0.6; // then it holds;
 // is in to a little before the next area
 export const EARLY = 0.08;
 const RESTS = 0.16;
-/** how much of a story's length (scenes.ts `tells`) it is told in, for what the stories go by */
+/** how much of a story's length (scenes.ts `tells`) it is told in, and of its early start, for what the stories go by */
 export const PACES: Record<By, number> = { '': 0, scroll: 1, quick: 2 / 3 };
-/** how long an area holds whose story takes so much scrolling (0: it has none to tell) */
-export const holdOf = (long: number) => (long ? long - EARLY + RESTS : HOLDS);
+/** how long an area holds whose story takes so much scrolling at that pace (0: it has none to tell) */
+export const holdOf = (long: number, pace: number) => (long ? long - EARLY * pace + RESTS : HOLDS);
 
 export type Script = { at: number[]; end: number };
 /** where each area begins to come in, and where the last one ends, for how long they hold */
@@ -39,6 +39,6 @@ export const EARLY_LONG = (() => {
 		const scene = sceneOf[id];
 		return [TRIALS[scene] ?? '', Object.entries(tells[scene] ?? {})];
 	});
-	const run = `const q=new URLSearchParams(location.search);const pace=new Map(${JSON.stringify(Object.entries(PACES))}).get(q.get('by')??'');if(!pace)return;let end=${START + 1};for(const[key,tells]of ${JSON.stringify(holds)}){const long=new Map(tells).get((key&&q.get(key))||'');end+=${WIPE}+(long?long*pace+${RESTS - EARLY}:${HOLDS})}const s=document.createElement('style');s.id='${LONG}';s.textContent='.${SECTION}{--end:'+end+'!important}';document.head.append(s)`;
+	const run = `const q=new URLSearchParams(location.search);const pace=new Map(${JSON.stringify(Object.entries(PACES))}).get(q.get('by')??'');if(!pace)return;let end=${START + 1};for(const[key,tells]of ${JSON.stringify(holds)}){const long=new Map(tells).get((key&&q.get(key))||'');end+=${WIPE}+(long?(long-${EARLY})*pace+${RESTS}:${HOLDS})}const s=document.createElement('style');s.id='${LONG}';s.textContent='.${SECTION}{--end:'+end+'!important}';document.head.append(s)`;
 	return `<script>(()=>{${run}})()</script>`;
 })();

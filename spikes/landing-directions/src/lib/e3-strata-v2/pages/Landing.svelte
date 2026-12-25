@@ -28,8 +28,9 @@
 
 	const BANDS = 6;
 	/** how much scrolling each area's story takes, where it goes with it */
-	const long = $derived(topics.map((x) => PACES[site.by] * (tells[sceneOf[x.id]]?.[site.trials[sceneOf[x.id]] ?? ''] ?? 0)));
-	const told = $derived(scriptOf(long.map(holdOf)));
+	const pace = $derived(PACES[site.by]);
+	const long = $derived(topics.map((x) => pace * (tells[sceneOf[x.id]]?.[site.trials[sceneOf[x.id]] ?? ''] ?? 0)));
+	const told = $derived(scriptOf(long.map((x) => holdOf(x, pace))));
 	// (nothing is told where less motion is asked for)
 	const still = scriptOf(topics.map(() => HOLDS));
 
@@ -82,7 +83,7 @@
 	/** how far into its hold the current area is (for the line under its name) */
 	const held = $derived(current < 0 ? 0 : clamp(since(current) / holds(current)));
 	/** how far its story is told, where it goes with the scroll */
-	const tell = (k: number) => (long[k] ? clamp((since(k) + EARLY) / long[k]) : undefined);
+	const tell = (k: number) => (long[k] ? clamp((since(k) + EARLY * pace) / long[k]) : undefined);
 	/** px the sky moves apart from the buildings, over its hold and before it */
 	const slid = (k: number) => since(k) * 34 * (since(k) > 0 ? HOLDS / holds(k) : 1);
 
