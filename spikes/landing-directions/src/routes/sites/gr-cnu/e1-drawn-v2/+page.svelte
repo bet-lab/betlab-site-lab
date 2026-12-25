@@ -22,7 +22,9 @@
 	{#if view.reduced || failed}
 		<Still />
 	{:else}
-		<Stage onfail={() => (failed = true)} />
+		<div class="moves"><Stage onfail={() => (failed = true)} /></div>
+		<!-- without a script nothing follows the scroll -->
+		<noscript><Still drawn={false} /></noscript>
 	{/if}
 	{#if page.state.grWalk}
 		<div class="return">
@@ -36,6 +38,11 @@
 <style>
 	[data-stage-end] {
 		position: relative;
+	}
+	@media (scripting: none) {
+		.moves {
+			display: none;
+		}
 	}
 	.return {
 		position: absolute;

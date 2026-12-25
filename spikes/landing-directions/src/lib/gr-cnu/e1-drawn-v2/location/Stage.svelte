@@ -139,6 +139,7 @@
 				if (was.get(e) === o) continue;
 				was.set(e, o);
 				e.style.setProperty('--o', o);
+				if (e === words) e.inert = v < 0.5;
 			}
 		};
 
@@ -291,7 +292,8 @@
 			</ul>
 
 			{#if !still}
-				<div class="here moves" bind:this={panel} data-o="here" style:--o={0}><Place /></div>
+				<!-- not to be reached before it is seen: there is a link in it -->
+				<div class="here moves" bind:this={panel} data-o="here" style:--o={0} inert><Place /></div>
 			{/if}
 		</div>
 	</div>

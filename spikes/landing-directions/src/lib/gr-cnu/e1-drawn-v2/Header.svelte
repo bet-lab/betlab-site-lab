@@ -224,7 +224,8 @@
 	bind:this={bar}
 	onmouseleave={leave}
 	onfocusout={(e) => {
-		if (!bar?.contains(e.relatedTarget as Node | null)) hide();
+		// to nowhere it goes too when what is pressed takes none: the panel's own blank, and in Safari any link of it
+		if (e.relatedTarget && !bar?.contains(e.relatedTarget as Node)) hide();
 	}}
 >
 	<header class:solid class:papered class:panel-open={shown} bind:this={head}>
