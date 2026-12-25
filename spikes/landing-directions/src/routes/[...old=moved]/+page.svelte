@@ -3,7 +3,7 @@
 	// page turns its query into the tab's; a removed page's query is dropped, its anchor kept). The link is there for
 	// a browser without scripts.
 	import { onMount } from 'svelte';
-	import { boardTab } from '#lib/board-v6/forward.js';
+	import { boardTab } from '#lib/board/forward.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

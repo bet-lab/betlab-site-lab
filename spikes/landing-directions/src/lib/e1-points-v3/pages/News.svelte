@@ -1,11 +1,16 @@
 <script lang="ts">
 	// News and blog in one list, newest first, by year. News is what the lab did (conferences,
 	// visits and shared work, awards); a blog post is a piece of writing with a page of its own.
-	// One choice tightens the list: All, News, Blog.
+	// One choice tightens the list: All, News, Blog. It is written into the address (`?kind=blog`), so
+	// that a reader who opens a post and comes back finds the list as they left it.
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { kindOf, posts, t } from '#lib/site/copy.js';
 	import { day, yearOf } from '#lib/site/dates.js';
 	import { news } from '#lib/site/facts.js';
-	import { getSite } from '../context.js';
+	import { getSite, moved } from '../context.js';
+	import Choices from '../Choices.svelte';
+	import { keepPlace } from '../place.js';
 	import Short from '../Short.svelte';
 
 	const site = getSite();
@@ -18,7 +23,33 @@
 	].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
 	const kinds = ['all', 'news', 'blog'] as const;
-	let kind = $state<(typeof kinds)[number]>('all');
+	type Kind = (typeof kinds)[number];
+	let kind = $state<Kind>('all');
+	let list = $state<HTMLElement>();
+
+	// The address is read in the browser only: a prerendered page has no query (an effect does not run
+	// while the page is written out). A value the page does not know stands for All.
+	const kindIn = (q: string | null): Kind => kinds.find((k) => k === q) ?? 'all';
+	keepPlace(
+		() => list,
+		'.year',
+		() => kindIn(page.url.searchParams.get('kind')) !== 'all'
+	);
+	// the list follows the address however it changes, as the publications' does
+	$effect(() => {
+		kind = kindIn(page.url.searchParams.get('kind'));
+	});
+	/** The choice goes into the address too, in place of the current history entry; other parts of the query stay. */
+	const choose = (next: Kind) => {
+		// a link pressed just before, still fetching its page, gives way to this choice
+		moved();
+		if (next === kind) return;
+		kind = next;
+		const url = new URL(location.href);
+		if (kind === 'all') url.searchParams.delete('kind');
+		else url.searchParams.set('kind', kind);
+		void goto(url, { replace: true, reset: false });
+	};
 
 	const shown = $derived(all.filter((r) => kind === 'all' || (kind === 'blog') === (r.kind === 'blog')));
 	const years = $derived.by(() => {
@@ -41,21 +72,23 @@
 	<p class="lead"><Short text={t.newsLead[lang]} /></p>
 </section>
 
-<div class="wrap bar">
-	<div class="seg" role="group" aria-label={t.show[lang]}>
-		{#each kinds as k (k)}
-			<button type="button" aria-pressed={kind === k} onclick={() => (kind = k)}>{t.kinds[k][lang]}</button>
-		{/each}
-	</div>
+<div class="wrap pick">
+	<Choices
+		plain
+		label={t.show[lang]}
+		items={kinds.map((id) => ({ id, name: t.kinds[id][lang] }))}
+		value={kind}
+		{choose}
+	/>
 </div>
 
-<div class="wrap list">
+<div class="wrap list" bind:this={list}>
 	{#each years as group (group.year)}
 		<section class="year">
 			<h2>{group.year}</h2>
 			<ul class="rows">
 				{#each group.items as r (r.date + r.title)}
-					<li class:post={!!r.slug}>
+					<li>
 						<p class="when">{day(r.date, lang, r.until)}</p>
 						<div class="what" lang="en">
 							{#if r.slug}
@@ -77,11 +110,17 @@
 	.opening {
 		padding-bottom: clamp(24px, 3vw, 40px);
 	}
-	.bar {
-		padding-bottom: 20px;
+	.pick {
+		display: flow-root;
+		margin-top: -8px;
+		padding-bottom: 14px;
 	}
 	.list {
 		padding-top: 8px;
+	}
+	/* clear of the head line, where the year stays */
+	.list .year {
+		scroll-margin-top: calc(var(--head) + 16px);
 	}
 	li {
 		display: grid;
@@ -105,13 +144,22 @@
 	a.title {
 		font-weight: 520;
 		text-decoration: underline;
-		text-decoration-color: var(--amber);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
-		transition: color 0.2s;
+		transition:
+			color 0.2s,
+			text-decoration-color 0.2s;
 	}
-	a.title:hover {
+	a.title:active {
 		color: var(--amber);
+		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		a.title:hover {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	.about {
 		margin-top: 6px;

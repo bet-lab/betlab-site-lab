@@ -37,5 +37,15 @@ export const say = {
 	/** the heads of the Publications and Software panels of the head line */
 	pubsPanel: { en: 'Papers and writing from the lab', ko: '연구실의 논문과 글' },
 	latest: { en: 'Latest', ko: '최근' },
+	/** the kinds of publication in one word each, for the row over a long list on a phone */
+	kinds: {
+		journal: { en: 'Journal', ko: '학술지' },
+		conference: { en: 'Conference', ko: '학술대회' },
+		other: { en: 'Other', ko: '기타' }
+	},
+	/** the link at the end of a post: it opens the News list with the posts alone */
+	allPosts: { en: 'All posts', ko: '글 전체' },
+	/** the page where one of the two ways to write is chosen (it goes with the shared `otherWay`) */
+	contactLead: { en: 'What are you writing about?', ko: '어떤 일로 연락하시나요?' },
 	toolsPanel: { en: 'Tools the lab builds and shares as open source', ko: '연구실이 만들어 오픈소스로 공개한 도구' }
 } as const;

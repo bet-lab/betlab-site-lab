@@ -12,6 +12,43 @@ let entries = $state.raw<BasketEntry[]>([]);
 const ids = $derived(entries.map((entry) => entry.id));
 export const ui = $state({ get basket() { return ids; }, notice: '' });
 
+// The request being written: kept for the project as the basket is, so closing the panel, a reload or
+// a save that failed never loses it. `sending` stands here too: the panel can close and open meanwhile.
+let requestKey = 'betlab-board-request';
+export function useRequestKey(key: string) {
+	requestKey = key;
+}
+export const request = $state({ text: '', sending: false });
+export function loadRequestText() {
+	try {
+		request.text = localStorage.getItem(requestKey) ?? '';
+	} catch {
+		// Storage unavailable: it lives for this visit only.
+	}
+}
+export function setRequestText(text: string) {
+	request.text = text;
+	try {
+		if (text) localStorage.setItem(requestKey, text);
+		else localStorage.removeItem(requestKey);
+	} catch {
+		// Not fatal: it lives for this visit only.
+	}
+}
+
+/**
+ * The server has the request `text`: empty the field and what is kept of it, each only if it still
+ * holds that text (this tab or another may have gone on writing).
+ */
+export function requestSent(text: string) {
+	if (request.text === text) request.text = '';
+	try {
+		if (localStorage.getItem(requestKey) === text) localStorage.removeItem(requestKey);
+	} catch {
+		// Nothing was kept.
+	}
+}
+
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 export function notify(text: string) {
 	ui.notice = text;
@@ -54,12 +91,14 @@ export async function copy(text: string): Promise<boolean> {
 		await navigator.clipboard.writeText(text);
 		return true;
 	} catch {
+		// (inside the dialog that is open, which would take the keyboard back from anywhere else)
+		const at = document.activeElement as HTMLElement | null;
 		const ta = document.createElement('textarea');
 		ta.value = text;
 		ta.setAttribute('readonly', '');
 		ta.style.position = 'fixed';
 		ta.style.opacity = '0';
-		document.body.appendChild(ta);
+		(at?.closest('[role="dialog"]') ?? document.body).appendChild(ta);
 		ta.select();
 		let ok = false;
 		try {
@@ -68,6 +107,7 @@ export async function copy(text: string): Promise<boolean> {
 			ok = false;
 		}
 		ta.remove();
+		at?.focus({ preventScroll: true });
 		return ok;
 	}
 }

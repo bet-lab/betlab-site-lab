@@ -1,7 +1,6 @@
-// betlab's list for the board's 비교 tab (compare/registry.ts holds each project's; the old /k/ page forwards there).
-// Side-by-side overview of the concept landings (every round): one full-scroll recording each,
-// with a link to the live page. Recordings are private clips kept out of git (static/sites/betlab/k/media/).
-// A revision is a separate card ("v2") next to the study it revises; the original stays as built.
+// What each of betlab's landings is, for the board's 시안 and 비교 tabs: its short name, its story and its
+// scenes, by round (the board's route passes the list of its project). A revision has its own entry, and says
+// in `status` what it changed.
 import { betlab } from '../board/projects/betlab.js';
 import { isBuilt } from '../board/data.js';
 
@@ -70,6 +69,15 @@ const all: Concept[] = [
 		flow: ['차례로 붉어지는 실외기 줄', '창마다 켜질 확률', '그물로 이어진 아파트의 예측 부하', '붉은색이 빠지는 김', '태양광 지붕과 땅의 열', '방 안을 도는 찬 공기', '종이 위의 문장과 논문 · 소식', '다섯 문과 사이트맵 발치']
 	},
 	{
+		id: 'E2 v3',
+		slug: 'e2-film-v3',
+		round: 11,
+		status: '11차 — E2 v2의 결함을 고친 판',
+		title: '낮의 도시에 입힌 물리량, 다듬은 판',
+		story: 'E2 v2와 같은 화면에서, 키보드로 거꾸로 짚을 때 머리줄에 가려지던 링크와 휴대폰 메뉴의 어긋난 글을 고쳤다. 톤과 장면의 새 안은 이 판 위에 지었다.',
+		flow: ['차례로 붉어지는 실외기 줄', '창마다 켜질 확률', '그물로 이어진 아파트의 예측 부하', '붉은색이 빠지는 김', '태양광 지붕과 땅의 열', '방 안을 도는 찬 공기', '종이 위의 문장과 논문 · 소식', '다섯 문과 사이트맵 발치']
+	},
+	{
 		id: 'E3',
 		slug: 'e3-strata',
 		round: 11,
@@ -77,6 +85,15 @@ const all: Concept[] = [
 		title: '사진의 층',
 		story: '흐린 날의 건축 사진을 하늘과 건물로 갈라, 그 사이와 건물 위에서 그 분야의 계산이 움직이고, 주제의 장면이 한 틀에 땅에서부터 차례로 쌓인다.',
 		flow: ['지붕 위를 지나는 바람', '오른쪽 틀로 물러나는 사진', '두 집 위에 쌓이는 표본', '지붕의 기기와 하늘의 그물', '테라스를 따라 바래는 붉은 흐름', '보어홀 위로 데워지고 식는 땅', '길의 틈을 빠져나가는 따뜻한 공기', '논문 · 소식과 전체 폭 발치']
+	},
+	{
+		id: 'E3 v2',
+		slug: 'e3-strata-v2',
+		round: 11,
+		status: '11차 — E3의 결함을 고친 판',
+		title: '사진의 층, 다듬은 판',
+		story: 'E3의 결함을 고치고, 골목을 지나는 바람과 열을 다시 그렸다. 엑서지는 부엌의 전선과 배관, 불꽃과 물을 그 에너지의 쓸모만큼 붉게 물들여, 쓸모가 단계마다 줄어드는 것을 보인다. 재생에너지는 건물 한 채를 잘라 열어, 땅에 맡긴 열이 한 해를 도는 것을 보인다. 다른 장면들의 새 안도 이 판 위에 지었다.',
+		flow: ['지붕 위를 지나는 바람', '오른쪽 틀로 물러나는 사진', '두 집 위에 쌓이는 표본', '지붕의 기기와 하늘의 그물', '쓸모만큼 붉어지는 부엌의 전선과 배관', '앞이 걷히며 열리는 건물과 땅속의 관', '길의 틈을 빠져나가는 따뜻한 공기', '논문 · 소식과 전체 폭 발치']
 	},
 	{
 		id: 'R1',

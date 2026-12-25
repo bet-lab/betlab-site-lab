@@ -78,7 +78,7 @@
 				<span class="ml-auto flex gap-1.5">
 					<Button variant="outline" size="sm" class="h-7 gap-1 text-xs" onclick={run}><RotateCcw class="size-3.5" />처음부터</Button>
 					<Button variant="ghost" size="sm" class="h-7 gap-1 text-xs" href="../{target.study}/" target="_blank" rel="noopener"
-						>새 창으로<ExternalLink class="size-3.5" /></Button
+						><ExternalLink class="size-3.5" />새 탭에서 열기</Button
 					>
 				</span>
 			</Dialog.Header>

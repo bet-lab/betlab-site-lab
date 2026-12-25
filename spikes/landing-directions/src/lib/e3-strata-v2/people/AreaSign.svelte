@@ -13,7 +13,7 @@
 
 <span class="sign" data-area={area} aria-hidden="true"
 	><img
-		src={media(`${scene}-photo-800.webp`)}
+		src={media(scene, 'photo-800.webp')}
 		alt=""
 		decoding="async"
 		style:object-position="{fx * 100}% {fy * 100}%"

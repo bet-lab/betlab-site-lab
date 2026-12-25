@@ -33,6 +33,13 @@
 		else if (at.right > box.right - gut) strip.scrollBy({ left: at.right - box.right + gut });
 	};
 
+	/** A door's picture, bare or with its reading: a trial version (TRIALS) may have pictures of its own, and the page is
+	 *  written out without the query, so they are named again once the browser has read it. */
+	const shot = (id: Topic['id'], bare = false) => {
+		void site.search;
+		return media(bare ? photo(id, true) : still(id, 'p'));
+	};
+
 	/** The row lights once, the first time most of it is in view (or at once, without motion). */
 	const light: Attachment<HTMLElement> = (el) => {
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
@@ -63,14 +70,14 @@
 			>
 				<span class="shot">
 					<span class="pan">
-						<img class="bare" src={media(photo(topic.id, true))} alt="" loading="lazy" decoding="async" />
-						<img class="read" src={media(still(topic.id, 'p'))} alt="" loading="lazy" decoding="async" />
+						<img class="bare" src={shot(topic.id, true)} alt="" loading="lazy" decoding="async" />
+						<img class="read" src={shot(topic.id)} alt="" loading="lazy" decoding="async" />
 						{#if look.tone === 'b' && GLOW[topic.id] > 0}
 							<!-- look b: the coloured thing's light, spilled round it (e2.css) -->
 							<span class="read glow" aria-hidden="true">
-								<img src={media(photo(topic.id, true))} alt="" loading="lazy" decoding="async" />
-								<img src={media(still(topic.id, 'p'))} alt="" loading="lazy" decoding="async" />
-								<img src={media(still(topic.id, 'p'))} alt="" loading="lazy" decoding="async" />
+								<img src={shot(topic.id, true)} alt="" loading="lazy" decoding="async" />
+								<img src={shot(topic.id)} alt="" loading="lazy" decoding="async" />
+								<img src={shot(topic.id)} alt="" loading="lazy" decoding="async" />
 							</span>
 						{/if}
 					</span>

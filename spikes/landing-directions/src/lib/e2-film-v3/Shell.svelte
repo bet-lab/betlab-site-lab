@@ -9,12 +9,14 @@
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
-	import { addressOf, read, setSite } from './context.js';
+	import { read, setSite, withTrials } from './context.js';
 	import { say } from './copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 	import { depart, forget } from './motion.js';
 	import { EARLY_TONE, dropTone, readTone } from './tone.svelte.js';
+	import { EARLY_PANEL, dropPanel, readPanel } from './panel.svelte.js';
+	import { EARLY_BOX, dropBox, readBox } from './box.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -24,6 +26,8 @@
 	afterNavigate(() => {
 		search = location.search;
 		readTone();
+		readPanel();
+		readBox();
 	});
 	// This follows the reader from one language to the other, and hands the document back as it was
 	// on leaving the site.
@@ -34,6 +38,8 @@
 		};
 	});
 	$effect(() => dropTone);
+	$effect(() => dropPanel);
+	$effect(() => dropBox);
 	setSite({
 		get lang() {
 			return at.lang;
@@ -44,7 +50,7 @@
 		get search() {
 			return search;
 		},
-		to: (path = '') => addressOf(at.lang, path)
+		to: (path = '') => withTrials(at.lang, path, search)
 	});
 
 	// A link to another part of the page already open (a kind of papers, a tool, the skip link) is a
@@ -136,6 +142,10 @@
 	<link rel="icon" href="data:," />
 	<!-- the look of ?tone=, on the document before the page is drawn (tone.svelte.ts) -->
 	{@html EARLY_TONE}
+	<!-- the panel's way of ?panel=, on the document likewise (panel.svelte.ts) -->
+	{@html EARLY_PANEL}
+	<!-- the shell's way of ?box=, on the document likewise (box.svelte.ts) -->
+	{@html EARLY_BOX}
 </svelte:head>
 
 <div class="e2 e2v3" lang={at.lang}>

@@ -11,16 +11,20 @@
 	// study page exists.
 	import { onMount, tick, untrack } from 'svelte';
 	import '#lib/specs-draft/fonts.js';
-	import Copy from '@lucide/svelte/icons/copy';
 	import MonitorPlay from '@lucide/svelte/icons/monitor-play';
 	import Search from '@lucide/svelte/icons/search';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import { toast } from 'svelte-sonner';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
+	import { rowOn } from '#lib/hub/row.js';
 	import { cn } from '#lib/utils.js';
-	import { elementById, studies, studyBySlug } from '#lib/board/studies.js';
+	import { commandOf, keyBelongsElsewhere } from '#lib/board/view/keys.js';
+	import { LONGEST_FIND } from '#lib/board/facets.js';
+	import { ask, entryOf, finds } from '#lib/board/find.js';
+	import { titleOf as titleOnBoard } from '#lib/board/families.js';
+	import { elementById, project, studies, studyBySlug } from '#lib/board/studies.js';
 	import { handleOf } from '#lib/board/types.js';
 	import Clip from '#lib/specs-draft/Clip.svelte';
 	import Demo from '#lib/specs-draft/Demo.svelte';
@@ -28,7 +32,8 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { clipOf, clipSrc, studyBuilt, type ClipRec } from '#lib/specs-draft/clips.js';
-	import { isOnBoard, specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
+	import { specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
+	import { termEntry } from '#lib/specs-draft/glossary.js';
 	import { terms } from '#lib/specs-draft/terms.js';
 	import { proposedTerms } from '#lib/specs-draft/terms-proposed.js';
 	import { groupKo, type StudySpec, type Term, type TermGroup } from '#lib/specs-draft/types.js';
@@ -56,6 +61,7 @@
 	const allTerms: Term[] = [...terms, ...proposedTerms];
 	for (const t of studyProposedTerms) if (!allTerms.some((x) => x.id === t.id)) allTerms.push(t);
 	const termById = new Map(allTerms.map((t) => [t.id, t]));
+	const termFound = new Map(allTerms.map((t) => [t.id, termEntry(t)]));
 	const groups = Object.keys(groupKo) as TermGroup[];
 	const short = (t: Term) => t.en.replace(/\s*\(.*\)\s*$/, '');
 
@@ -67,7 +73,7 @@
 		return `${slug.split('-')[0].toUpperCase()}${v ? ` v${v}` : ''}`;
 	};
 	const compact = (s: string) => s.replace(/\s+/g, '');
-	const titleOf = (slug: string) => (isOnBoard(slug) ? (studyBySlug.get(slug)?.nameKo ?? slug).split(' — ')[0] : '보드에 아직 없음');
+	const titleOf = (slug: string) => titleOnBoard(project, slug) || '보드에 아직 없음';
 	const fmt = (x: number) => (Math.round(x * 100) / 100).toString();
 
 	const endOf = (s: StudySpec) => Math.max(1, ...s.sequence.map((st) => st.span?.[1] ?? 0));
@@ -119,11 +125,15 @@
 
 	let cur = $state(specs[0].study);
 	let lit = $state('');
+	/** A term the address asks for that the glossary does not have: said at its top until one is opened, or the specs are. */
+	let unknown = $state('');
 	let group = $state<'all' | TermGroup>('all');
 	let usedOnly = $state(false);
 	let q = $state('');
 	let live = $state<{ study: string; title: string; from: number; to?: number } | null>(null);
 	let mainEl: HTMLElement | undefined = $state();
+	let findEl = $state<HTMLInputElement | null>(null);
+	let termEl = $state<HTMLInputElement | null>(null);
 	/** Recordings are linked only in the browser (see Clip.svelte); covers that fail fall back. */
 	let mounted = $state(false);
 	let coverFailed = $state<string[]>([]);
@@ -137,26 +147,25 @@
 	const railItems = [...specs].sort((a, b) => rank(a.study) - rank(b.study));
 	let find = $state('');
 	/** What a study answers to in the list's search: its label, both names, its round, its fonts. */
-	const railText = new Map(
+	const railFound = new Map(
 		railItems.map((s) => {
 			const b = studyBySlug.get(s.study);
-			const words = [labelOf(s.study), compact(labelOf(s.study)), titleOf(s.study), b?.nameKo ?? '', b?.name ?? ''];
-			if (b) words.push(`${b.round}차`);
-			return [s.study, [...words, ...s.fonts.map((f) => f.family)].join(' ').toLowerCase()];
+			const names = [labelOf(s.study), compact(labelOf(s.study)), ...(b ? [`${b.round}차`] : []), ...s.fonts.map((f) => f.family)];
+			return [s.study, entryOf({ names, text: [titleOf(s.study), b?.nameKo ?? '', b?.name ?? ''].join('\n') })];
 		})
 	);
 	const shownRail = $derived.by(() => {
-		const k = find.trim().toLowerCase();
-		return k ? railItems.filter((s) => railText.get(s.study)!.includes(k)) : railItems;
+		const asked = ask(find);
+		return railItems.filter((s) => finds(asked, railFound.get(s.study)!));
 	});
 
 	const shownTerms = $derived.by(() => {
-		const k = q.trim().toLowerCase();
+		const asked = ask(q);
 		return allTerms.filter(
 			(t) =>
 				(group === 'all' || t.group === group) &&
 				(!usedOnly || uses.has(t.id)) &&
-				(!k || [t.en, t.ko, t.def, ...(t.aka ?? [])].some((x) => x.toLowerCase().includes(k)))
+				finds(asked, termFound.get(t.id)!)
 		);
 	});
 	const groupCount = (g: 'all' | TermGroup) =>
@@ -165,6 +174,7 @@
 	// ── navigation ──
 	async function flash(id: string) {
 		lit = id;
+		unknown = '';
 		await tick();
 		document.getElementById(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 	}
@@ -196,15 +206,6 @@
 	function watch(study: string, from: number, to: number | undefined, title: string) {
 		live = { study, from, to, title };
 	}
-	async function copyName(t: Term) {
-		const text = `${t.ko}(${short(t)})`;
-		try {
-			await navigator.clipboard.writeText(text);
-			toast.success(`복사함: ${text}`);
-		} catch {
-			toast.error('복사하지 못했습니다');
-		}
-	}
 
 	onMount(() => {
 		mounted = true;
@@ -213,14 +214,16 @@
 		if (tab === 'terms') {
 			const t = place?.term;
 			if (t && termById.has(t)) void flash(t);
+			else unknown = t ?? '';
 		} else {
 			// The list is long, so the chosen study can sit far down: bring it into view.
 			void tick().then(() => document.querySelector('nav [data-cur]')?.scrollIntoView({ block: 'center' }));
 		}
 	});
-	// Report the place (a lit study spot is not a term, so it reports none).
+	// Report the place (a lit study spot is not a term, so it reports none; one that is not there, the address goes on
+	// asking for).
 	$effect(() => {
-		const p = { s: cur, term: lit && termById.has(lit) ? lit : '' };
+		const p = { s: cur, term: lit && termById.has(lit) ? lit : unknown };
 		if (mounted) untrack(() => onplace?.(p));
 	});
 	// Back and forward move the board's place while this view stays open: follow it. A place this view
@@ -240,10 +243,13 @@
 				lit = '';
 				mainEl?.scrollTo({ top: 0 });
 			}
-			if (!onTerms) return;
+			if (!onTerms) return void (unknown = '');
 			if (term && termById.has(term)) {
 				if (term !== lit || entered) openTerm(term);
-			} else if (termById.has(lit)) lit = '';
+				return;
+			}
+			unknown = term;
+			if (termById.has(lit)) lit = '';
 		});
 	});
 
@@ -291,6 +297,10 @@
 	] as const;
 </script>
 
+{#snippet copyTerm(t: Term, look: 'button' | 'icon' = 'button', className = '')}
+	<CopyLink {look} name="{t.ko}({short(t)})" href="?v=terms&term={encodeURIComponent(t.id)}" class={className} />
+{/snippet}
+
 {#snippet chip(id: string)}
 	{@const t = termById.get(id)}
 	{#if t}
@@ -309,7 +319,7 @@
 			<Popover.Content class="w-80 gap-0 overflow-hidden p-0" align="start">
 				{#if t.demo}
 					<Demo kind={t.demo} />
-					<span class="px-3 pt-2 text-[11px] text-muted-foreground">공통 예시</span>
+					<span class="px-3 pt-2 text-xs text-muted-foreground">공통 예시</span>
 				{/if}
 				<div class="grid gap-1.5 p-3 pt-1.5">
 					<div class="flex items-baseline gap-2">
@@ -319,7 +329,7 @@
 					<p class="text-[13px] leading-relaxed">{t.def}</p>
 					<div class="mt-1 flex gap-1.5">
 						<Button variant="outline" size="sm" class="h-7 text-xs" onclick={() => openTerm(t.id)}>용어 사전에서 보기</Button>
-						<Button variant="ghost" size="sm" class="h-7 gap-1 text-xs" onclick={() => copyName(t)}><Copy class="size-3.5" />이름 복사</Button>
+						{@render copyTerm(t)}
 					</div>
 				</div>
 			</Popover.Content>
@@ -341,10 +351,10 @@
 {/snippet}
 
 {#snippet clipMeta(rec: ClipRec | undefined, study: string, from: number, to: number | undefined, title: string)}
-	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
 		{#if rec}<span class="tabular-nums">{rec.captured.slice(5).replace('-', '.')} 기록</span>{/if}
 		{#if studyBuilt.has(study)}
-			<button class="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline" onclick={() => watch(study, from, to, title)}
+			<button class="inline-flex min-h-6 items-center gap-1 text-foreground underline-offset-4 hover:underline" onclick={() => watch(study, from, to, title)}
 				><MonitorPlay class="size-3.5" />지금 시안에서 보기</button
 			>
 		{:else}
@@ -365,6 +375,14 @@
 	</ul>
 {/snippet}
 
+<svelte:window
+	onkeydown={(e) => {
+		if (e.defaultPrevented || keyBelongsElsewhere(e) || commandOf(e)?.k !== 'search') return;
+		e.preventDefault();
+		(tab === 'terms' ? termEl : findEl)?.focus();
+	}}
+/>
+
 <LiveDialog bind:target={live} />
 
 <div class="flex min-h-0 flex-1 flex-col" data-specs-view>
@@ -375,10 +393,10 @@
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<div class="relative mb-2">
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input bind:value={find} placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
+					<Input bind:ref={findEl} bind:value={find} type="search" maxlength={LONGEST_FIND} aria-label="시안 찾기" aria-keyshortcuts="/" placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				{#if !shownRail.length}
-					<p class="px-1.5 py-2 text-[13px] text-muted-foreground">맞는 시안이 없다.</p>
+					<p class="px-1.5 py-2 text-[13px] text-muted-foreground">맞는 시안이 없습니다.</p>
 				{/if}
 				<ul class="grid gap-1 max-[900px]:flex max-[900px]:overflow-x-auto">
 					{#each shownRail as s (s.study)}
@@ -388,7 +406,7 @@
 								variant="ghost"
 								class={cn(
 									'h-auto w-full justify-start gap-2.5 p-[5px] text-left font-normal hover:bg-accent',
-									cur === s.study && 'bg-background shadow-sm ring-1 ring-foreground/10 hover:bg-background'
+									cur === s.study && rowOn
 								)}
 								onclick={() => pickStudy(s.study)}
 								data-cur={cur === s.study ? '' : undefined}
@@ -407,7 +425,7 @@
 								{/if}
 								<span class="grid min-w-0">
 									<span class="text-[13px] font-semibold">{labelOf(s.study)}</span>
-									<span class="truncate text-[12px] text-muted-foreground">{titleOf(s.study)}</span>
+									<span class="truncate text-[12px] text-muted-foreground" title={titleOf(s.study)}>{titleOf(s.study)}</span>
 								</span>
 							</Button>
 						</li>
@@ -415,7 +433,7 @@
 				</ul>
 			</nav>
 
-			<main bind:this={mainEl} class="min-h-0 flex-1 overflow-y-auto">
+			<div bind:this={mainEl} class="min-h-0 flex-1 overflow-y-auto">
 				<!-- section bar -->
 				<div class="sticky top-0 z-10 border-b bg-background">
 					<div class="mx-auto flex max-w-[1180px] items-center gap-1 overflow-x-auto px-6 py-1.5 max-[600px]:px-4">
@@ -430,7 +448,7 @@
 				<article class="mx-auto grid max-w-[1180px] gap-14 px-6 pt-7 pb-24 max-[600px]:px-4">
 					<header class="grid gap-3">
 						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-							<h2 class="text-[26px] font-semibold tracking-tight">{labelOf(spec.study)}</h2>
+							<h2 class="text-[24px] font-semibold tracking-tight">{labelOf(spec.study)}</h2>
 							<span class="text-[16px] text-muted-foreground">{titleOf(spec.study)}</span>
 							{#if studyBuilt.has(spec.study)}
 								<Button variant="outline" size="sm" class="ml-auto h-8 gap-1.5 text-[13px]" onclick={() => watch(spec.study, 0, undefined, `${labelOf(spec.study)} ${titleOf(spec.study)}`)}
@@ -451,17 +469,17 @@
 					<section class="grid gap-5">
 						{@render secHead('motion', '움직임', '스크롤 순서대로 · 영상은 그 구간을 스크롤하며 기록한 것')}
 						<div class="grid gap-1.5 pr-9">
-							<div class="relative" style:height="{tl.count * 26}px">
+							<div class="relative" style:height="{tl.count * 28}px">
 								{#each tl.placed as x (x.i)}
 									{@const key = `${spec.study}-sequence-${x.i}`}
 									<button
 										class={cn(
-											'absolute flex h-[22px] items-center overflow-hidden border px-1.5 text-[11px] font-medium whitespace-nowrap',
+											'absolute flex h-6 items-center overflow-hidden border px-1.5 max-md:px-0.5 text-xs font-medium whitespace-nowrap',
 											lit === key ? 'border-brand bg-brand text-brand-foreground' : 'border-foreground/15 bg-muted hover:border-foreground/40'
 										)}
 										style:left="{(x.a / tl.end) * 100}%"
 										style:width="max(28px, {((x.b - x.a) / tl.end) * 100}%)"
-										style:top="{x.lane * 26}px"
+										style:top="{x.lane * 28}px"
 										onclick={() => flash(key)}
 										title="{fmt(x.a)}–{fmt(x.b)}화면"
 									>
@@ -469,7 +487,7 @@
 									</button>
 								{/each}
 							</div>
-							<div class="relative h-4 border-t text-[11px] text-muted-foreground tabular-nums">
+							<div class="relative h-4 border-t text-xs text-muted-foreground tabular-nums">
 								{#each Array(Math.floor(tl.end) + 1) as _, k (k)}
 									<span class="absolute top-0.5 -translate-x-1/2" style:left="{(k / tl.end) * 100}%">{k}</span>
 								{/each}
@@ -485,7 +503,7 @@
 								<li
 									id={key}
 									class={cn(
-										'grid grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-5 rounded-md p-2 transition-colors max-[860px]:grid-cols-1',
+										'grid grid-cols-[minmax(0,400px)_minmax(14rem,1fr)] gap-5 rounded-md p-2 transition-colors max-[860px]:grid-cols-1',
 										lit === key && 'bg-brand-soft'
 									)}
 								>
@@ -517,7 +535,7 @@
 								<li
 									id={key}
 									class={cn(
-										'grid grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-5 rounded-md p-2 transition-colors max-[860px]:grid-cols-1',
+										'grid grid-cols-[minmax(0,400px)_minmax(14rem,1fr)] gap-5 rounded-md p-2 transition-colors max-[860px]:grid-cols-1',
 										lit === key && 'bg-brand-soft'
 									)}
 								>
@@ -556,7 +574,7 @@
 										{#each weightList(f.weights) as w (w)}
 											<span class="grid justify-items-start">
 												<span class="text-[34px] leading-none" style:font-family={f.css} style:font-weight={w} style:font-stretch={stretchOf(f.axes)}>Ag</span>
-												<span class="text-[11px] text-muted-foreground tabular-nums">{w}</span>
+												<span class="text-xs text-muted-foreground tabular-nums">{w}</span>
 											</span>
 										{/each}
 										<span class="pb-4 text-[17px]" style:font-family={f.css} style:font-weight={weightList(f.weights)[0]} style:font-stretch={stretchOf(f.axes)}>Read the research 0123</span>
@@ -602,7 +620,7 @@
 						</section>
 					{/if}
 				</article>
-			</main>
+			</div>
 		</Tabs.Content>
 
 		<!-- ── 용어 사전 ── -->
@@ -610,7 +628,7 @@
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<div class="relative mb-2">
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input bind:value={q} placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
+					<Input bind:ref={termEl} bind:value={q} type="search" maxlength={LONGEST_FIND} aria-label="용어 찾기" aria-keyshortcuts="/" placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				<div class="mb-2 flex items-center gap-2 px-1.5">
 					<Checkbox id="terms-used-only" bind:checked={usedOnly} />
@@ -623,7 +641,7 @@
 								variant="ghost"
 								class={cn(
 									'h-8 w-full justify-between gap-3 px-2 text-left text-[13px] font-normal hover:bg-accent',
-									group === g && 'bg-background font-medium shadow-sm ring-1 ring-foreground/10 hover:bg-background'
+									group === g && cn('font-medium', rowOn)
 								)}
 								aria-pressed={group === g}
 								onclick={() => (group = g as 'all' | TermGroup)}
@@ -636,10 +654,15 @@
 				</ul>
 			</nav>
 
-			<main class="min-h-0 flex-1 overflow-y-auto">
+			<!-- (`relative`: what is placed by the box around it stays in what scrolls, and does not make the document as long as
+			     the list) -->
+			<div class="relative min-h-0 flex-1 overflow-y-auto">
 				<!-- Built only while open: its demos and clips stay out of the page on the other tab. -->
 				{#if tab === 'terms'}
 				<div class="mx-auto grid max-w-[1400px] gap-14 px-6 pt-7 pb-24 max-[600px]:px-4">
+					<div class="contents" role="status">
+						{#if unknown}<p class="-mt-3 -mb-9 text-xs leading-6 text-muted-foreground" data-named-line>용어 사전에 없는 용어입니다: <span class="text-foreground [overflow-wrap:anywhere]">{unknown}</span></p>{/if}
+					</div>
 					{#each groups.filter((g) => shownTerms.some((t) => t.group === g)) as g (g)}
 						<section class="grid gap-5">
 							{@render secHead(`g-${g}`, groupKo[g])}
@@ -653,7 +676,7 @@
 										{#if t.demo}
 											<figure class="grid">
 												<Demo kind={t.demo} />
-												<figcaption class="border-b px-3 py-1 text-[11px] text-muted-foreground">공통 예시</figcaption>
+												<figcaption class="border-b px-3 py-1 text-xs text-muted-foreground">공통 예시</figcaption>
 											</figure>
 										{/if}
 										<div class="grid gap-2 p-3">
@@ -662,7 +685,7 @@
 													<span class="text-[16px] font-semibold">{t.ko}</span>
 													<span class="text-[13px] text-muted-foreground">{t.en}</span>
 												</div>
-												<Button variant="ghost" size="icon" class="ml-auto size-7 shrink-0 text-muted-foreground" aria-label="이름 복사: {t.ko}({short(t)})" onclick={() => copyName(t)}><Copy class="size-3.5" /></Button>
+												{@render copyTerm(t, 'icon', '-mt-0.5 -mr-1.5 ml-auto shrink-0 justify-end')}
 											</div>
 											<p class="text-[13px] leading-relaxed">{t.def}</p>
 											{#if t.aka?.length}
@@ -673,7 +696,7 @@
 													헷갈리기 쉬운 것
 													{#each t.vs as v (v)}
 														{@const o = termById.get(v)}
-														{#if o}<button class="rounded-md border px-1.5 py-px text-foreground hover:bg-accent" onclick={() => openTerm(v)}>{o.ko}</button>{/if}
+														{#if o}<button class="inline-flex h-6 items-center rounded-md border px-1.5 text-foreground hover:bg-accent" onclick={() => openTerm(v)}>{o.ko}</button>{/if}
 													{/each}
 												</div>
 											{/if}
@@ -684,7 +707,7 @@
 														{#each withClip.slice(0, 6) as u (u.study + u.where + u.i)}
 															<button class="grid gap-0.5 text-left" onclick={() => openUse(u)} title="{u.handle}로 가기">
 																<Clip rec={u.clip} hover area={u.where === 'effects' ? specs.find((s) => s.study === u.study)?.effects[u.i].clip?.area : undefined} />
-																<span class="font-mono text-[11px]">{u.handle}</span>
+																<span class="font-mono text-xs">{u.handle}</span>
 															</button>
 														{/each}
 													</div>
@@ -695,11 +718,11 @@
 												<div class="flex flex-wrap items-center gap-1 text-[12px] text-muted-foreground" data-term-uses>
 													{withClip.length ? '그 밖에' : '쓴 곳'}
 													{#each open ? rest : rest.slice(0, FOLD) as u (u.study + u.where + u.i)}
-														<button class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-foreground hover:bg-accent" onclick={() => openUse(u)}>{u.handle}</button>
+														<button class="inline-flex h-6 items-center rounded-md bg-muted px-1.5 font-mono text-foreground hover:bg-accent" onclick={() => openUse(u)}>{u.handle}</button>
 													{/each}
 													{#if rest.length > FOLD}
 														<button
-															class="rounded-md border px-1.5 py-px text-foreground tabular-nums hover:bg-accent"
+															class="inline-flex h-6 items-center rounded-md border px-1.5 text-foreground tabular-nums hover:bg-accent"
 															aria-expanded={open}
 															onclick={() => (unfolded = open ? unfolded.filter((x) => x !== t.id) : [...unfolded, t.id])}
 															data-term-fold>{open ? '접기' : `+${rest.length - FOLD}`}</button
@@ -717,7 +740,7 @@
 					{/each}
 				</div>
 				{/if}
-			</main>
+			</div>
 		</Tabs.Content>
 	</Tabs.Root>
 </div>

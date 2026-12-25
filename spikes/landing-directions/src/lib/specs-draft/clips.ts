@@ -1,8 +1,7 @@
 // Draft v2: the recorded clips (clips.json, written by scripts/specs-clips.mjs) and the studies whose
 // page still exists, so a "see it in the study now" button is only offered when it can work.
 import raw from './clips.json';
-import { isBuilt } from '../board/data.js';
-import { ROOT } from '../board-v2/model.js';
+import { ROOT, isBuilt } from '../board/data.js';
 
 export type ClipRec = {
 	file: string;

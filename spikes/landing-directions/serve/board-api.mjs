@@ -1,7 +1,7 @@
 // Board state API for the preview server: GET/POST /<kind>/<project>/api/board, one state per
 // project, kept outside the repository in <stateDir>/<kind>/<project>/:
 //   revs/<n>.json       every saved revision; the board is the one with the highest n
-//   board-events.jsonl  one line per change
+//   board-events.jsonl  one line per change, with whoever made it (see who.mjs)
 //   board.json          a mark saying the board is in revs/ (in a folder from before revisions, the board)
 // A change reads the newest revision n, applies itself and makes revision n+1. A revision is
 // written whole under a temporary name and linked into place, and a link fails when the name is
@@ -51,6 +51,10 @@
 // read and write).
 // The shape is BoardState in src/lib/board/types.ts; the op rules mirror src/lib/board/ops.ts.
 //
+// On the state folder the installer gives the preview's servers (isReal), a change that no person made on a
+// page and no session says it writes down is refused (strayOf in who.mjs): a test's or a script's, sent there
+// by mistake.
+//
 // Before projects there was one board, betlab's, in <stateDir>/board.json. The first start of this
 // version copies it (and its history) to <stateDir>/backup/before-projects-<time>-<pid>-<n>/, puts it in
 // <stateDir>/sites/betlab/, and leaves in the old place a file an older server cannot read as a
@@ -60,12 +64,14 @@
 // would land where this version does not read it. Going back to an older version means stopping this
 // one and copying the newest revs/<n>.json to the board.json that version reads; coming back means
 // making the board it saved last the next revision by hand (numbered above the newest revision and no lower than its
-// highest request number, as README says) and putting the mark back, with every server on the folder stopped (a revision
+// highest request number, as STATE.md says) and putting the mark back, with every server on the folder stopped (a revision
 // put in by hand while a server saves can hide that save; see change).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
+import { historyIn, namesIn, senderOf, strayOf, whoOf } from './who.mjs';
 
 const MAX_BODY = 64 * 1024;
 const MAX_TEXT = 4000;
@@ -1144,7 +1150,7 @@ function moveLegacy(base, seen) {
 		// move, and its revisions are not where betlab is read, whatever board.json says (taken away, or a move's mark):
 		// nothing is marked or moved, left for a person to put in place.
 		if (revsAtRoot(base) || (isObj(parsed) && parsed.moved !== undefined && !isMoveMark(parsed))) {
-			console.error(`board api: ${legacy} left as it is: the ${LEGACY_KEY} board was saved in ${base} itself (revisions in ${path.join(base, 'revs')}, by a server of an earlier version), not moved: with no server running, copy the state folder elsewhere first; then, only where ${path.dirname(target)} and ${target} are both folders of their own, not links (make them if they are not there), and ${target} is empty, move the revision files (<n>.json) in ${path.join(base, 'revs')} into ${path.join(target, 'revs')} (made) and board-events.jsonl (if there) from ${base} into ${target} — anything else in ${path.join(base, 'revs')} (a project folder of the kind named revs, say) stays —, and board.json with them only where it is a revisions mark ("moved": "revs/") — where it holds a board (saved beside the revisions), put that in ${target}/revs/ by hand as a revision numbered above the highest there and no lower than its own highest request number (r<n>), its rev set to that number (see README), and take it away from ${base}; a move's mark stays —, then start again; where anything is in ${target} (a board saved there meanwhile, say), move nothing, and choose which board to keep`);
+			console.error(`board api: ${legacy} left as it is: the ${LEGACY_KEY} board was saved in ${base} itself (revisions in ${path.join(base, 'revs')}, by a server of an earlier version), not moved: with no server running, copy the state folder elsewhere first; then, only where ${path.dirname(target)} and ${target} are both folders of their own, not links (make them if they are not there), and ${target} is empty, move the revision files (<n>.json) in ${path.join(base, 'revs')} into ${path.join(target, 'revs')} (made) and board-events.jsonl (if there) from ${base} into ${target} — anything else in ${path.join(base, 'revs')} (a project folder of the kind named revs, say) stays —, and board.json with them only where it is a revisions mark ("moved": "revs/") — where it holds a board (saved beside the revisions), put that in ${target}/revs/ by hand as a revision numbered above the highest there and no lower than its own highest request number (r<n>), its rev set to that number (see serve/STATE.md), and take it away from ${base}; a move's mark stays —, then start again; where anything is in ${target} (a board saved there meanwhile, say), move nothing, and choose which board to keep`);
 			deferred = true;
 			return;
 		}
@@ -1541,7 +1547,7 @@ function moveLegacy(base, seen) {
 			if (stoppedThere) {
 				// Not shown as the board (an empty one, which a change would build on without the old board): the move is
 				// left for one person (the board waits), who, from the check to the start, alone, moves that mark away with
-				// every server on the folder stopped, once it is seen to be still that mark (README); the next start then
+				// every server on the folder stopped, once it is seen to be still that mark (STATE.md); the next start then
 				// moves the old board. Moved, not removed: a board put there since is kept wherever it goes.
 				console.error(`board api: ${legacy} left as it is: ${targetBoard} is only the first mark of a first save that stopped (no revision, no history): one person, alone from the check to the start: with every server on this folder stopped, check that it still holds only that mark ("began": "empty") and that ${target}/ still holds no revision, move it out of the state folder (keep it), then start again`);
 				deferred = true;
@@ -1629,9 +1635,11 @@ function moveLegacy(base, seen) {
 }
 
 class BadRequest extends Error {
-	constructor(message, status = 400) {
+	/** `state`: the board as it is, for a page whose change was refused because it had not seen it. */
+	constructor(message, status = 400, state = undefined) {
 		super(message);
 		this.status = status;
+		this.state = state;
 	}
 }
 const fail = (msg) => {
@@ -1702,6 +1710,17 @@ function itemFields(p, where) {
 	if ('note' in p) str(p.note, MAX_TEXT, `${where}.note`);
 }
 
+/**
+ * `was`: the text a changed note (or request) was written over, null where there was none. With it the change is
+ * refused if the board holds another by now (see refuseUnseen); a page or a hand that leaves it out writes over
+ * whatever is there.
+ */
+function wasText(body, field) {
+	if (!('was' in body)) return;
+	if (!isObj(body.patch) || !(field in body.patch)) fail(`was goes with patch.${field}`);
+	if (body.was !== null) str(body.was, MAX_TEXT, 'was');
+}
+
 /** Validate a POST body for the store `key` (a project's board, or COMMON) and return the op, or throw BadRequest. */
 export function validate(body, key) {
 	if (!isObj(body)) fail('body must be a JSON object');
@@ -1716,10 +1735,11 @@ export function validate(body, key) {
 	}
 	switch (body.op) {
 		case 'item': {
-			onlyKeys(body, ['op', 'id', 'patch', 'seed'], 'body');
+			onlyKeys(body, ['op', 'id', 'patch', 'was', 'seed'], 'body');
 			id(body.id, ITEM_ID, 'id');
 			// null clears the element's own bucket (it then follows its study again).
 			itemFields(body.patch, 'patch');
+			wasText(body, 'note');
 			// `seed`: pages built while verdicts were still saved along with a change send it. It is
 			// accepted, so those pages keep working, and not used.
 			delete body.seed;
@@ -1737,13 +1757,14 @@ export function validate(body, key) {
 			return body;
 		}
 		case 'request.set': {
-			onlyKeys(body, ['op', 'id', 'patch'], 'body');
+			onlyKeys(body, ['op', 'id', 'patch', 'was'], 'body');
 			id(body.id, REQUEST_ID, 'id');
 			const p = body.patch;
 			onlyKeys(p, ['status', 'reply', 'text'], 'patch');
 			if ('status' in p && !STATUSES.includes(p.status)) fail('bad patch.status');
 			if ('reply' in p) str(p.reply, MAX_REPLY, 'patch.reply');
 			if ('text' in p) str(p.text, MAX_TEXT, 'patch.text');
+			wasText(body, 'text');
 			return body;
 		}
 		case 'request.remove': {
@@ -1771,6 +1792,13 @@ export function validate(body, key) {
 	}
 }
 
+/** A text sent with what it was written over goes only over that (or where it is already): the board holds another by
+ * now, so somebody else's, which whoever wrote this one has not seen. */
+function refuseUnseen(s, op, there, text) {
+	const now = there ?? null;
+	if (op.was !== undefined && now !== op.was && now !== text) throw new BadRequest('the text was changed meanwhile', 409, s);
+}
+
 /** Apply a validated op to a state, in place. Returns extra fields for the event line. */
 function apply(s, op, now) {
 	const rev = s.rev + 1;
@@ -1786,6 +1814,7 @@ function apply(s, op, now) {
 			// that: before any verdict). Otherwise a like or a note would make an old bucket look
 			// newly chosen. (The page's rule: `kept` in merge.ts.)
 			const cur = s.items[op.id];
+			refuseUnseen(s, op, cur?.note, op.patch.note);
 			const from = cur && cur.bucket !== undefined && cur.bt === undefined ? { ...cur, bt: cur.t ?? '' } : cur;
 			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;
@@ -1794,10 +1823,10 @@ function apply(s, op, now) {
 		}
 		case 'request.add': {
 			const req = { id: `r${rev}`, t: now, targets: op.targets, text: op.text, status: 'open' };
-			// Taken only on a board put in by hand under too low a revision number (README says how to number it): refused,
+			// Taken only on a board put in by hand under too low a revision number (STATE.md says how to number it): refused,
 			// rather than saved as a board no read accepts (two requests under one id).
 			if (s.requests.some((x) => x.id === req.id)) {
-				throw new Error(`request id ${req.id} is taken already on revision ${s.rev} (a board put in by hand under too low a number?): renumber that revision as README says`);
+				throw new Error(`request id ${req.id} is taken already on revision ${s.rev} (a board put in by hand under too low a number?): renumber that revision as serve/STATE.md says`);
 			}
 			s.requests.push(req);
 			s.rev = rev;
@@ -1806,6 +1835,7 @@ function apply(s, op, now) {
 		case 'request.set': {
 			const r = s.requests.find((x) => x.id === op.id);
 			if (!r) throw new BadRequest('no such request', 404);
+			refuseUnseen(s, op, r.text, op.patch.text);
 			Object.assign(r, op.patch);
 			break;
 		}
@@ -1833,6 +1863,19 @@ function apply(s, op, now) {
 	return {};
 }
 
+/** Whether a state folder is the one the installer gives the preview's servers (serve/install.sh): the boards people
+ * decide on. Asked at each change, by the folder itself, so a link to it is it too. */
+function isReal(dir) {
+	const [here, real] = [dir, path.join(os.homedir(), 'Library/Application Support/betlab-site')].map((p) => {
+		try {
+			return fs.statSync(p);
+		} catch {
+			return undefined;
+		}
+	});
+	return !!here && !!real && here.dev === real.dev && here.ino === real.ino;
+}
+
 export function createBoardApi(stateDir) {
 	const base = path.resolve(stateDir);
 	fs.mkdirSync(base, { recursive: true });
@@ -1855,6 +1898,7 @@ export function createBoardApi(stateDir) {
 		sweptAt = pending ? -Infinity : performance.now();
 	};
 	sweepIfDue();
+	const nameOf = namesIn(path.join(base, 'people.json'));
 	const seen = {};
 	const moveDeferred = migrateLegacy(base, seen);
 	markRevisionsBeside(base);
@@ -2014,6 +2058,10 @@ export function createBoardApi(stateDir) {
 
 	/** Handle one project's board API. Resolves to the HTTP status written. */
 	const handle = async function handle(req, res, from, key = LEGACY_KEY) {
+		const sent = senderOf(req.headers, from);
+		/** The board as it is answered: with who made its choices (see who.mjs), and how whoever asks is shown. Neither is
+		 * part of what is saved, so what a board put in by hand has under these names is not what is answered. */
+		const shown = (s) => ({ ...s, who: stores.get(key)?.who(s, nameOf), me: nameOf(sent) });
 		try {
 			// A bad key or folder is refused before the body is read; looked at again right before use. What this look saw (the
 			// kind and project folders) is kept for a first save (see storeOf).
@@ -2021,7 +2069,7 @@ export function createBoardApi(stateDir) {
 			storeOf(key, look);
 			if (req.method === 'GET' || req.method === 'HEAD') {
 				const s = await serial(() => storeOf(key).read());
-				send(res, 200, s);
+				send(res, 200, shown(s));
 				return 200;
 			}
 			if (req.method !== 'POST') {
@@ -2033,6 +2081,8 @@ export function createBoardApi(stateDir) {
 			if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) {
 				throw new BadRequest('content-type must be application/json');
 			}
+			const stray = isReal(base) && strayOf(req.headers, from);
+			if (stray) throw new BadRequest(stray, 403);
 			const buf = await readBody(req);
 			let body;
 			try {
@@ -2064,7 +2114,7 @@ export function createBoardApi(stateDir) {
 					s = await serial(() => {
 						sweepIfDue();
 						due();
-						return storeOf(key, look).change(op, from, look, due);
+						return storeOf(key, look).change(op, sent, look, due);
 					});
 					break;
 				} catch (e) {
@@ -2076,11 +2126,11 @@ export function createBoardApi(stateDir) {
 					await new Promise((r) => setTimeout(r, 10));
 				}
 			}
-			send(res, 200, s);
+			send(res, 200, shown(s));
 			return 200;
 		} catch (e) {
 			if (e instanceof BadRequest) {
-				send(res, e.status, { error: e.message });
+				send(res, e.status, { error: e.message, ...(e.state && { state: shown(e.state) }) });
 				return e.status;
 			}
 			console.error('board api:', e);
@@ -2233,7 +2283,7 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 						Number.isSafeInteger(old.rev) &&
 						fs.lstatSync(revFile(old.rev), { throwIfNoEntry: false })?.isFile() === true &&
 						bytesOf(revFile(old.rev))?.equals(raw) === true;
-					if (!madeFirst) throw new Error(`${file} holds a board saved beside ${revs} (by an older server?): make it the next revision by hand (see README for its number), or remove it`);
+					if (!madeFirst) throw new Error(`${file} holds a board saved beside ${revs} (by an older server?): make it the next revision by hand (see serve/STATE.md for its number), or remove it`);
 					// A read goes on unmarked (it is still that revision byte for byte, judged so again next
 					// time). A change does not: an older server could still save there and part from it.
 					try {
@@ -2289,6 +2339,9 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 		throw new Error(`board state: could not read ${revs}`);
 	};
 	const read = () => load(false).s;
+	const history = historyIn(events);
+	/** Who made the choices this board holds (see whoOf). */
+	const who = (s, nameOf) => whoOf(history(), s, nameOf);
 
 	/** Whether board.json holds a mark now (not gone, nor a board an older server saved since). */
 	const markIn = () => {
@@ -2475,7 +2528,7 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 		// above still (not a board restored by hand in their place, say: refused), and revs/ holds no revision (another
 		// first save's, or a restored board's put in before revs/ was taken: read again, and go on top of it); then a
 		// waiting save's second is not past (see change), looked at last. What a person puts in after this look, before the
-		// link, is not seen: README says to stop the servers before putting revisions or folders in by hand.
+		// link, is not seen: STATE.md says to stop the servers before putting revisions or folders in by hand.
 		const again = new Error('read again');
 		const stillHere = () => {
 			const moved = [
@@ -2510,9 +2563,9 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 	 * another first save's revision is past its second (see handle). A server puts in only the
 	 * number after the newest it read, so between servers a revision above another is always built
 	 * on it; a person who puts one in by hand while a server saves can hide that save (answered 200,
-	 * read under the hand's revision): README says to stop the servers first.
+	 * read under the hand's revision): STATE.md says to stop the servers first.
 	 */
-	const change = (op, from, before = {}, due = () => {}) => {
+	const change = (op, sent, before = {}, due = () => {}) => {
 		// What this request saw before (storeOf, see createBoardApi), as it read (load) or as a first save looked (begin,
 		// beginIn), on any try: a folder seen is not made again, by a later try either, nor by this request's next call
 		// (a first save tried again out of the queue, see FirstPending): kept in the request's record itself.
@@ -2546,7 +2599,8 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 			// A board no read accepts is never saved (a request id past nine digits, say, on a board numbered so by hand):
 			// the change is refused, the board stays as it was.
 			if (!whole(s)) throw new Error(`board state: this change would make revision ${s.rev} a board no read accepts: not saved`);
-			const line = JSON.stringify({ t: now, from, ...op, ...extra, rev: s.rev }) + '\n';
+			const { was: _seen, ...change } = op;
+			const line = JSON.stringify({ t: now, ...sent, ...change, ...extra, rev: s.rev }) + '\n';
 			if (!revision) {
 				if (!begin(s, line, seen, dueHere)) {
 					pause(attempt);
@@ -2581,5 +2635,5 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 		throw new Error('board state: other saves kept coming first; not saved');
 	};
 
-	return { read, change };
+	return { read, change, who };
 }

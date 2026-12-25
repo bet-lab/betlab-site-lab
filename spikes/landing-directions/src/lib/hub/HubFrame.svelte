@@ -28,11 +28,13 @@
 		icon: Component;
 		/** Progress, as the board's tabs show it ('6/32'); a view with nothing to judge has none. */
 		count?: string;
-		/** What the count counts, for the screen reader ('판정한 사이트'). */
+		/** What the count counts ('판정한 사이트'): said on the tab when it is pointed at, and by a screen reader. */
 		countLabel?: string;
 		/** One line under the header bar, as the board's 시안 tab has. A view with a toolbar of its own
 		 * says it there instead. */
 		lead?: string;
+		/** It shows nothing of the owner's marks, and need not wait for them. */
+		unmarked?: boolean;
 	};
 </script>
 
@@ -46,9 +48,15 @@
 	import { onMount, setContext, tick, type Snippet } from 'svelte';
 	import { browser } from '$app/env';
 	import { replaceState } from '$app/navigation';
+	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import appCss from '#lib/board-v6/app.css?url';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import { cn } from '#lib/utils.js';
+	import appCss from '#lib/board/view/app.css?url';
 	import { hubTitle } from './registry.js';
+	import Reading from './Reading.svelte';
+	import SaveLine from './SaveLine.svelte';
+	import Saving from './Saving.svelte';
 
 	let {
 		base,
@@ -56,6 +64,8 @@
 		tabs,
 		tab = $bindable(tabs[0].id),
 		fromHash,
+		store,
+		nameOf,
 		children
 	}: {
 		/** Path from this page to the site's root ('./', '../'). */
@@ -67,6 +77,11 @@
 		tab?: string;
 		/** The view an address with no ?v= but this anchor opens (an anchor from before the tabs). */
 		fromHash?: (hash: string) => string | undefined;
+		/** The store of the owner's marks, for a page that has them: the views and the tabs' counts wait until it has been
+		 * read, and what could not be saved is said under the bar. */
+		store?: BoardStore;
+		/** What the page calls an entry of that store (nothing for one that is not the page's). */
+		nameOf?: (id: string) => string | undefined;
 		children: Snippet;
 	} = $props();
 
@@ -79,6 +94,11 @@
 	const cssHref = browser ? appCss : appCss.startsWith('/') ? `${base}${appCss.slice(1)}` : appCss;
 
 	const current = $derived(tabs.find((t) => t.id === tab) ?? tabs[0]);
+	const reading = $derived(!!store?.awaited && !current.unmarked);
+	/** The header's height: what stays in view under it stands below it (--top-h). */
+	let topH = $state(53);
+	/** (a text kept from the board, which this browser sends from any page of the project, is none of this page's) */
+	const names = (ids: string[]) => [...new Set(ids.map((id) => nameOf?.(id) ?? '보드에서 쓰던 것'))].join(', ');
 
 	/** The view the address names: ?v=, else what its anchor belongs to, else the first. */
 	function fromAddress() {
@@ -193,22 +213,38 @@
 	<link rel="stylesheet" href={cssHref} />
 </svelte:head>
 
-<Tabs.Root value={current.id} onValueChange={choose} class="flex min-h-dvh flex-col gap-0 bg-background text-[13px] text-foreground" data-sveltekit-reload data-hub>
-	<header class="sticky top-0 z-30 border-b bg-background">
+<Tooltip.Provider delayDuration={300}>
+<Tabs.Root value={current.id} onValueChange={choose} class="flex min-h-dvh flex-col gap-0 bg-background text-[13px] text-foreground" style="--top-h: {topH}px" data-sveltekit-reload data-hub>
+	<header class="sticky top-0 z-30 border-b bg-background" bind:offsetHeight={topH}>
 		<div class="flex h-13 min-w-0 items-center gap-3 px-4 max-md:h-12 max-md:gap-1.5 max-md:px-2">
 			<h1 class="sr-only" data-hub-title>{title}</h1>
 			<Tabs.List class="h-8 min-w-0">
 				{#each tabs as t (t.id)}
-					<Tabs.Trigger value={t.id} class="h-7 min-w-0 gap-1.5 px-3 text-[13px] whitespace-nowrap md:flex-none max-md:px-2">
-						<t.icon class="size-3.5" />
-						{t.label}
-						{#if t.count}<span class="text-[11px] text-muted-foreground tabular-nums" aria-label="{t.countLabel ?? ''} {t.count}">{t.count}</span>{/if}
-					</Tabs.Trigger>
+					{@const known = !store || store.known}
+					{@const said = known && t.count && t.countLabel ? `${t.countLabel} ${t.count}` : ''}
+					<Tooltip.Root disabled={!said}>
+						<Tooltip.Trigger>
+							{#snippet child({ props })}
+								<Tabs.Trigger {...props} value={t.id} class="h-7 min-w-0 gap-1.5 px-3 text-[13px] whitespace-nowrap md:flex-none max-md:px-2">
+									<t.icon class="size-3.5" />
+									{t.label}
+									{#if t.count}<span class={cn('text-[11px] text-muted-foreground tabular-nums', !known && 'invisible')} aria-label={said || undefined}>{t.count}</span>{/if}
+								</Tabs.Trigger>
+							{/snippet}
+						</Tooltip.Trigger>
+						<Tooltip.Content>{said}</Tooltip.Content>
+					</Tooltip.Root>
 				{/each}
 			</Tabs.List>
+			{#if store}
+				<span class="flex-1 max-md:hidden"></span>
+				<Saving {store} />
+			{/if}
 		</div>
+		{#if store}<SaveLine {store} nameOf={names} />{/if}
 	</header>
-	<main class="flex flex-1 flex-col">
+	{#if store && reading}<Reading {store} />{/if}
+	<main class={cn('flex flex-1 flex-col', reading && 'invisible')}>
 		{#each tabs as t (t.id)}
 			<Tabs.Content value={t.id} class="mt-0 grid content-start gap-3 px-4 py-3 max-md:px-2">
 				{#if t.id === current.id}
@@ -219,3 +255,4 @@
 		{/each}
 	</main>
 </Tabs.Root>
+</Tooltip.Provider>

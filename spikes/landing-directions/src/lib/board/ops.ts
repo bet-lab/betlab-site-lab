@@ -5,7 +5,7 @@ import type { BoardRequest, BoardState, ItemState, TasteVerdict } from './types.
 import { kept } from './merge.js';
 
 export type ItemPatch = Partial<Pick<ItemState, 'like' | 'reasons' | 'note'>> & {
-	/** null clears the bucket (board v5: the element follows its study again). */
+	/** null clears the bucket (the element follows its study again). */
 	bucket?: ItemState['bucket'] | null;
 };
 export type RequestPatch = Partial<Pick<BoardRequest, 'status' | 'reply' | 'text'>>;

@@ -196,5 +196,21 @@ export const sets: RefSet[] = [
 			{ id: 'ideas-2', name: '둘째 묶음' },
 			{ id: 'ideas-landing', name: '랜딩 완성본' }
 		]
+	},
+	{
+		id: 'scenes-e1v4',
+		kind: 'idea',
+		name: 'E1 v4 랜딩 장면',
+		about: [
+			['볼 것', 'E1 v4 랜딩의 다섯 장면을 고르며 지었지만 고르지 않은 장면'],
+			['화면', '장면의 녹화 한 편, 페이지를 열면 그때의 랜딩이 그 장면에서 시작'],
+			['코드', '태그 e1-points-v4-scenes의 커밋 fa86127c · 801ff25c · 07852a5b · 95e50c6d']
+		],
+		sections: [
+			{ id: 'scene-probabilistic', name: '확률' },
+			{ id: 'scene-ai', name: 'AI' },
+			{ id: 'scene-exergy', name: '엑서지' },
+			{ id: 'scene-renewable', name: '재생에너지' }
+		]
 	}
 ];

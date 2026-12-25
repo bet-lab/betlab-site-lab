@@ -4,6 +4,7 @@
 	// One choice narrows the list: All, News, Blog.
 	import Band from '../Band.svelte';
 	import { getSite } from '../context.js';
+	import { say } from '../lines.js';
 	import { kindOf, posts, t } from '#lib/site/copy.js';
 	import { day, yearOf } from '#lib/site/dates.js';
 	import { news } from '#lib/site/facts.js';
@@ -38,7 +39,7 @@
 
 <section class="pad pg-top">
 	<h1 class="page-h hg" lang="en">News &amp; Blog</h1>
-	<p class="lead hg">{t.newsLead[lang]}</p>
+	<p class="lead hg">{say(t.newsLead, lang)}</p>
 </section>
 
 <div class="pad">

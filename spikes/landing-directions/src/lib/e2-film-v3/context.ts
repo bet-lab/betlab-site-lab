@@ -12,7 +12,8 @@ const address = resolve as unknown as (path: string) => string;
 
 export type Site = {
 	readonly lang: Lang;
-	/** The address of a page in the current language ('' is the landing). */
+	/** The address of a page in the current language ('' is the landing), with the versions and looks the open one asks
+	 *  for. The page may have a query or a part of its own ('publications/?area=…', 'software/#datasets'). */
 	to: (path?: string) => string;
 	/** The page under the root that is open, without the language ('research/', ''). */
 	readonly path: string;
@@ -39,13 +40,24 @@ export const OWN_ROOT = '/sites/betlab/e2-film-v3/media/';
  *  it takes its photograph, film, data textures and stills from OWN_ROOT. */
 export const OWN = 'own/';
 
-/** The address's trial versions of the film's scenes (`?open=`, `?ai=`, `?env=`): the site's
- *  own links do not carry them on. */
-export const TRIALS = ['open', 'ai', 'env'] as const;
-/** The trial versions a query asks for, as one string (equal strings: the same versions). */
+/** The address's trial versions of the film's scenes (`?open=`, `?prob=`, `?ai=`, `?renew=`, `?env=`). */
+export const TRIALS = ['open', 'prob', 'ai', 'renew', 'env'] as const;
+/** What the site's own links carry on: those, whether their stories go with the scroll (film/story.ts), how the panel stands, how the film is graded and how the shell is dressed. */
+const CARRIED: readonly string[] = [...TRIALS, 'by', 'panel', 'tone', 'box'];
+/** The address of a page, with those of them that a query asks for. */
+export const withTrials = (lang: Lang, path: string, search: string) => {
+	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
+	const q = new URLSearchParams(own);
+	// in the order the address has them, so that a link to the page that is open is its address letter for letter (the
+	// same name twice in an address: the pages read the first, and so do the links)
+	for (const [k, v] of new URLSearchParams(search)) if (CARRIED.includes(k) && !q.has(k)) q.set(k, v);
+	const s = q.toString();
+	return addressOf(lang, page) + (s ? `?${s}` : '') + part;
+};
+/** The trial versions a query asks for and how they are told, as one string (equal strings: the same versions, told alike). */
 export const trialsOf = (search: string) => {
 	const q = new URLSearchParams(search);
-	return TRIALS.map((k) => `${k}=${q.get(k) ?? ''}`).join('&');
+	return [...TRIALS, 'by'].map((k) => `${k}=${q.get(k) ?? ''}`).join('&');
 };
 
 /** A file of the film (photographs, their data textures, stills). */

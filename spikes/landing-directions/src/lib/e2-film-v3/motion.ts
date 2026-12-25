@@ -5,9 +5,11 @@ import type { Attachment } from 'svelte/attachments';
 /** `word`: a whole line over the film fades as one. `sheet`: a block on paper or slate is masked
  *  away line by line, so a long block keeps what still stands below. */
 const watched = new Map<HTMLElement, 'word' | 'sheet'>();
-/** A sheet is gone a little before the head line, and thins over this much below that. */
-const MARGIN = 4;
+/** What thins is gone a little before the head line; a sheet over this much below that, a word over that much: the words of
+ *  a frame rest no higher than 100 px, and there they are whole. */
+export const MARGIN = 4;
 const FADE = 28;
+export const FADE_WORD = 32;
 let raf = 0;
 let head = 64;
 let sizes: ResizeObserver | null = null;
@@ -18,7 +20,7 @@ const set = () => {
 	const tops = [...watched].map(([el, how]) => [el, how, el.getBoundingClientRect().top] as const);
 	for (const [el, how, top] of tops) {
 		if (how === 'word') {
-			const o = Math.min(1, Math.max(0, (top - head - 4) / 40));
+			const o = Math.min(1, Math.max(0, (top - head - MARGIN) / FADE_WORD));
 			el.style.opacity = o < 1 ? o.toFixed(3) : '';
 			el.style.visibility = o <= 0 ? 'hidden' : '';
 		} else {
@@ -47,9 +49,14 @@ const watch = (el: HTMLElement, how: 'word' | 'sheet') => {
 		sizes.observe(document.body);
 	}
 	watched.set(el, how);
+	// …or when it changes height itself (a panel that opens upward)
+	sizes?.observe(el);
 	measure();
 	return () => {
 		watched.delete(el);
+		sizes?.unobserve(el);
+		// what it set goes with it (the same element may be watched again the other way)
+		for (const p of ['opacity', 'visibility', '-webkit-mask-image', 'mask-image']) el.style.removeProperty(p);
 		if (!watched.size) {
 			removeEventListener('scroll', on);
 			removeEventListener('resize', measure);

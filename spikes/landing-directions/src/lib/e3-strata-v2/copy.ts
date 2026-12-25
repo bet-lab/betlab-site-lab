@@ -2,9 +2,10 @@
 // readers who cannot see it, and the few lines of the landing. Written for this site; the notes
 // (notes/e3-strata-v2.md) list them.
 import type { Lang, Text } from '#lib/site/topics.js';
+import type { By } from './context.js';
 import { TRIAL_LETTERS, type SceneId, type Trial } from './scenes.js';
 
-export const sceneLabel: Record<SceneId, Text> = {
+const sceneLabel: Record<SceneId, Text> = {
 	open: {
 		en: 'A row of pale mid-rise buildings on a paved square under an overcast sky, with wind streaming over the roofs.',
 		ko: '흐린 하늘 아래 포장된 광장에 선 밝은 중층 건물들, 그 지붕 위로 바람이 흐릅니다.'
@@ -18,27 +19,16 @@ export const sceneLabel: Record<SceneId, Text> = {
 		ko: '위에서 본 사무 건물 단지. 지붕의 기기들이 하늘의 네트워크로 신호를 보내고, 네트워크는 예측을 내어 결정을 다시 기기로 보냅니다.'
 	},
 	exergy: {
-		en: 'A terraced building. Energy runs down its terraces; its red fades at every step, from electricity at the top to grey at the ground.',
-		ko: '계단처럼 물러나는 건물. 에너지가 테라스를 따라 내려오며, 단마다 붉은색이 옅어져 맨 위의 전기에서 땅의 회색이 됩니다.'
+		en: 'A kitchen on an overcast winter day, with everything on: a lamp, a toaster, a gas flame under a kettle and a gas boiler that warms the floor. The room keeps its own colours. Only what carries energy turns red, as deep as that energy is useful. Electricity comes in along its wire at 100%, the deepest, and becomes the light of the lamp, 88%, and the hot wire of the toaster, 72%. Gas comes in along its yellow pipe at 93% and burns; its blue flames have 66%. What they heat is paler again: the steam of the kettle 27% and its boiling water 15%, the heating water that the boiler sends down to the floor 13%, the warm floor 10%. Then all is used. Everything goes off, and the red leaves the wires, the pipes and the lamp. What was in them is spread through the room now, as heat at 20 °C: only 7% of it is useful, too little to be seen as a colour. The air outside, at 0 °C, has 0%. At the end the fan of a heat pump starts to turn outside the window, and the floor warms again. Heated by a boiler, the room keeps 7% of the usefulness of the gas; heated by a heat pump, 24% of the usefulness of the electricity.',
+		ko: '흐린 겨울날의 부엌. 전등, 토스터, 주전자 밑의 가스불, 바닥을 데우는 가스보일러가 모두 켜져 있습니다. 방은 제 색 그대로이고, 에너지를 나르는 것만 그 쓸모만큼 붉어집니다. 전기는 전선을 따라 100%로 들어와 가장 붉고, 88%인 전등 빛과 72%인 토스터의 달군 열선이 됩니다. 가스는 노란 배관을 따라 93%로 들어와 타고, 파란 불꽃은 66%입니다. 불꽃이 데운 것은 더 옅습니다. 주전자의 수증기는 27%, 끓는 물은 15%, 보일러가 바닥으로 보내는 난방수는 13%, 따뜻한 바닥은 10%입니다. 이어서 모두 쓰입니다. 모든 것이 꺼지고, 전선과 배관과 전등에서 붉은 기가 빠집니다. 그 에너지는 20 °C의 열이 되어 방에 퍼졌지만, 쓸모 있는 몫은 7%뿐이어서 색으로는 보이지 않습니다. 0 °C인 바깥 공기는 0%입니다. 끝으로 창밖에서 히트펌프의 팬이 돌고 바닥이 다시 데워집니다. 방에 남는 쓸모는 보일러로 데우면 가스의 7%, 히트펌프로 데우면 전기의 24%입니다.'
 	},
 	renew: {
-		en: 'Houses with solar roofs above a cut-away ground. Short boreholes under each share one pipe; the ground warms under some and cools under others.',
-		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 짧은 보어홀이 하나의 배관을 나눠 쓰고, 땅은 어떤 집 아래에서 따뜻해지고 어떤 집 아래에서 식습니다.'
+		en: 'A three-storey concrete office building on a lawn, cut open to show its rooms, a heat pump in the basement and pipes in boreholes 150 metres deep. In winter heat drawn from the ground warms the rooms floor by floor; in summer the rooms’ heat goes back down, and the soil by the pipes goes from 11 degrees at the end of winter to 19 at the end of summer.',
+		ko: '잔디밭 위에 선 삼 층 콘크리트 사무 건물의 단면. 지하에는 히트펌프가 있고, 땅속으로는 깊이 150미터의 보어홀을 따라 관이 내려갑니다. 겨울에는 땅에서 가져온 열이 아래층부터 방을 덥히고, 여름에는 방의 열이 다시 땅으로 내려가, 관 옆의 땅은 겨울 끝의 11도와 여름 끝의 19도 사이를 오갑니다.'
 	},
 	env: {
 		en: 'A street between mid-rise buildings. Wind passes over the roofs and warm air rises out of the street, coloured from cool to warm.',
 		ko: '중층 건물 사이의 길. 바람이 지붕 위를 지나고, 길에서 따뜻한 공기가 올라옵니다. 찬 공기에서 따뜻한 공기까지 색으로 보입니다.'
-	}
-};
-
-/**
- * What a scene shows where the landing draws its computed layer as fields and bands (the landing's
- * areas); a scene not named here reads as everywhere else.
- */
-export const fieldLabel: Partial<Record<SceneId, Text>> = {
-	exergy: {
-		en: 'A terraced building. A grey band of one width runs down its terraces, the energy; the red core inside it, the exergy, narrows at every step, from electricity at the top to none at the ground.',
-		ko: '계단처럼 물러나는 건물. 같은 폭의 회색 띠(에너지)가 테라스를 따라 내려오고, 그 안의 붉은 심(엑서지)이 단마다 가늘어져 맨 위의 전기에서 땅에 이르면 사라집니다.'
 	}
 };
 
@@ -52,6 +42,14 @@ const AI: Partial<Record<Exclude<Trial, ''>, Text>> = {
 	s: {
 		en: 'Two buildings across an empty paved square on an overcast day: an old limestone building on the left, a new white one on the right. The old building’s windows hold a warm light, its metered rooms, and day after day a brightening crosses them. Each column of windows keeps what its part of the day has been, and so does a field of fine points of light at the building’s foot, reaching toward the viewer as far as that part of the day is full. The points then move slab by slab across the square to the new building, leaving a thinning trail of light behind them. There only a few windows hold the light; they brighten, the points ease to what they show and turn warmer, and the light rises into the new building’s other windows, the ground floor first, in the shape the points brought.',
 		ko: '흐린 날, 빈 광장을 사이에 둔 두 건물. 왼쪽은 오래된 석회암 건물, 오른쪽은 새 흰 건물입니다. 오래된 건물은 창마다 잰 방의 따뜻한 빛을 품고 있고, 날마다 그 창들 위로 밝음이 지나갑니다. 창의 세로줄마다 그 시간대가 어땠는지를 간직하고, 건물 발치의 바닥에 깔린 고운 빛 점들도 같은 모양을 잡습니다. 하루 중 붐비는 시간대일수록 점들이 보는 쪽으로 더 길게 뻗습니다. 이어서 빛 점들이 판 하나씩 광장을 건너 새 건물로 가고, 지나온 자리에는 가늘어지는 빛의 자취가 남습니다. 새 건물에는 그 빛을 품은 창이 몇 안 됩니다. 그 창들이 밝아지면 점들이 거기에 맞춰 모양을 고치며 더 따뜻해지고, 그 빛이 점들이 가져온 모양대로 1층부터 새 건물의 나머지 창으로 올라갑니다.'
+	},
+	s2: {
+		en: 'Two buildings across an empty paved square on an overcast day: an old limestone building on the left, a new white one on the right. Over the old one stands that it has been measured for 10 years; over the new one, that after 3 days its forecast is off by 15%. In the old building a day passes and another begins: its windows light up from the left, the lower floors first, go out from the top right, and a few rooms stay lit late. With the second morning, slab after slab of the paving at its foot brightens, as if in sunlight. The brightness goes from slab to slab across the square to the new building, whose windows have been dark, and they light up as fully as the old building’s and in the same habit, from the left, the lower floors first. As they do, the new building’s forecast comes closer, with what was learnt from the old one: it is off by 9%. Evening and morning then pass in both buildings at once, the same few rooms lit late in each.',
+		ko: '흐린 날, 빈 광장을 사이에 둔 두 건물. 왼쪽은 오래된 석회암 건물, 오른쪽은 새 흰 건물입니다. 오래된 건물 위에는 재어 온 지 10년, 사흘 잰 새 건물 위에는 예측이 빗나가는 폭 15%라고 적혀 있습니다. 오래된 건물에서 하루가 지나고 또 하루가 시작됩니다. 창은 왼쪽 아래층부터 켜지고 오른쪽 위층부터 꺼지며, 방 몇 개는 늦게까지 켜져 있습니다. 둘째 날 아침이 되면 건물 발치의 바닥 판석이 한 장씩 볕이 든 듯 밝아집니다. 그 밝음이 판석에서 판석으로 광장을 건너 새 건물에 닿습니다. 어둡던 새 건물의 창이 오래된 건물만큼 환하게, 같은 버릇대로 왼쪽 아래층부터 켜집니다. 오래된 건물에서 배운 것 덕에 새 건물의 예측이 빗나가는 폭도 9%로 줄어듭니다. 이어서 두 건물에 저녁과 아침이 함께 지나가고, 두 곳 모두 같은 자리의 방들이 늦게까지 켜져 있습니다.'
+	},
+	t2: {
+		en: 'A long, low limestone building at the far edge of a still reflecting pool, seen square on from just above the water. The building’s windows are dark, but in its reflection, its digital twin, lights come on in half of the rooms, pale, in one arrangement after another, as many windows each time, and under it stand the name of the arrangement and the heat it is forecast to take: rooms scattered over the building, 263 kWh; two floors, its lower ones, 205; one end of it, all its floors, 188. That one takes the least and is kept. Its light turns warm, floor after floor up to the water line, and goes on at the same pace up the real building, in the same rooms, where the heat measured counts up to 193 kWh. Then both go dark, and the reflection tries again for a milder day that needs fewer rooms: scattered, 186; one floor, 155; and the building’s other end, 128, against 125 measured.',
+		ko: '잔잔한 반사 연못 끝에 선 길고 낮은 석회석 건물을 물 바로 위에서 정면으로 본 모습. 건물의 창은 어두운데, 물에 비친 건물, 곧 디지털 트윈에 먼저 불이 들어옵니다. 절반의 방에 옅은 빛이 켜지며 배치를 하나씩 시험합니다. 켜지는 창의 수는 배치마다 같고, 그 아래에 배치의 이름과 그 배치로 들 난방열의 예측이 함께 적힙니다. 건물 곳곳에 흩어진 방이면 263kWh, 아래 두 층이면 205kWh, 한쪽 끝의 모든 층이면 188kWh입니다. 가장 적게 드는 이 배치가 남습니다. 그 빛이 층층이 수면까지 따뜻하게 바뀌고, 같은 걸음으로 실제 건물의 같은 방들을 1층부터 밝히며 올라갑니다. 실제로 잰 난방열은 193kWh까지 올라가 예측과 가깝습니다. 그러고는 둘 다 어두워지고, 물에 비친 건물은 덜 춥고 방도 덜 필요한 날을 두고 다시 시험합니다. 이번에는 흩어진 방이 186kWh, 한 층이 155kWh, 반대쪽 끝이 128kWh이고, 잰 값은 125kWh입니다.'
 	},
 	t: {
 		en: 'A long, low limestone building at the far edge of a still reflecting pool, seen square on from just above the water. Its reflection is traced in fine points, its windows and roofline, as the building’s twin. In the twin, blinds come down over a few rooms and go up again, one arrangement after another; the third is kept and turns amber. Then those rooms fold up out of the water, about the water line, onto the same rooms of the real building, which keeps their blinds down a while. The building lets the setting go, and the twin tries again for another part of it.',
@@ -112,89 +110,62 @@ const AI: Partial<Record<Exclude<Trial, ''>, Text>> = {
 	}
 };
 
-const GEO = {
-	x: {
-		en: 'Five pale buildings round a broad lawn, seen from a neighbouring roof on an overcast day: an office and a studio block behind, and three housing blocks, two with solar thermal collectors on their roofs and one with solar panels. The ground round them lies a little in shade, and under it the buildings’ shared heat network shows as two fine threads of light, one pale warm and one pale cool, with a faint glow spreading round them on the paving: a ring round the lawn, and a short branch climbing to each building. Heat moves along the warm thread in short dashes that brighten toward the way they go. The office and the studio, which cool all year, send their heat out along their branches, round the ring and into the homes that need it, while the cool thread carries the water back. In summer what is left over, and the collectors’ heat, crosses from the ring into the ground under the lawn; in winter it comes back out of the lawn and goes round to the homes.',
-		ko: '흐린 날 이웃 건물 옥상에서 본, 넓은 잔디밭을 둘러선 밝은 건물 다섯 채. 뒤로 사무 건물과 작업동이 있고, 집 세 동 가운데 두 동은 지붕에 태양열 집열기를, 한 동은 태양광판을 얹었습니다. 건물 둘레의 땅은 조금 그늘져 있고, 그 아래로 건물들이 함께 쓰는 열망이 옅게 따뜻한 빛과 옅게 차가운 빛의 가는 실 두 가닥으로 비칩니다. 실 둘레의 바닥에는 빛이 은은히 번집니다. 잔디밭을 두른 고리가 있고, 건물마다 짧은 가지가 벽을 타고 오릅니다. 열은 따뜻한 실을 따라 짧은 토막으로 흐르고, 토막은 가는 쪽 끝이 밝습니다. 한 해 내내 냉방하는 사무 건물과 작업동의 열이 가지를 나와 고리를 돌아 그 열이 필요한 집들로 들어가고, 차가운 실은 물을 되돌려 보냅니다. 여름에는 남는 열과 집열기 열이 고리에서 잔디밭 아래 땅으로 건너가고, 겨울에는 그 열이 잔디밭에서 다시 나와 집들로 돌아갑니다.'
-	},
-	y: {
-		en: 'Five pale buildings round a broad lawn, seen from a neighbouring roof on an overcast day: an office and a studio block behind, and three housing blocks, two with solar thermal collectors on their roofs and one with solar panels. The buildings share one heat network, which shows on the paving as a pair of fine lanes, one warm and one blue-grey: a ring round the lawn, and a short branch to each building. Where the heat is going now, from the buildings that give it to the ones that take it, the warm lane is deeper and wider, and the heat moves along it slowly in long dashes, broad at the head and thin at the tail; the rest of the network is drawn faintly. The office and the studio, which cool all year, send their heat out along their branches, round the ring and into the homes that need it, while the blue-grey lane carries the water back. In summer what is left over, and the collectors’ heat, crosses from the ring into the ground under the lawn; in winter it comes back out of the lawn and goes round to the homes, and the stressed part of the network turns with it.',
-		ko: '흐린 날 이웃 건물 옥상에서 본, 넓은 잔디밭을 둘러선 밝은 건물 다섯 채. 뒤로 사무 건물과 작업동이 있고, 집 세 동 가운데 두 동은 지붕에 태양열 집열기를, 한 동은 태양광판을 얹었습니다. 건물들은 열망 하나를 함께 쓰며, 그 열망은 포장된 바닥 위에 따뜻한 빛과 청회색의 고운 줄 한 쌍으로 보입니다. 잔디밭을 두른 고리가 있고, 건물마다 짧은 가지가 이어집니다. 지금 열이 가는 길, 곧 열을 내주는 건물에서 받는 건물로 가는 길은 따뜻한 줄이 더 짙고 넓습니다. 그 길에서 열은 긴 토막으로 천천히 흐르고, 토막은 머리가 넓고 꼬리가 가늡니다. 나머지 망은 옅게 그려집니다. 한 해 내내 냉방하는 사무 건물과 작업동의 열이 가지를 나와 고리를 돌아 그 열이 필요한 집들로 들어가고, 청회색 줄은 물을 되돌려 보냅니다. 여름에는 남는 열과 집열기 열이 고리에서 잔디밭 아래 땅으로 건너가고, 겨울에는 그 열이 잔디밭에서 다시 나와 집들로 돌아가며, 짙게 드러나는 길도 함께 바뀝니다.'
-	},
-	r: {
-		en: 'Five pale buildings round a broad lawn, seen from a neighbouring roof on an overcast day: an office and a studio block behind, and three housing blocks, two with solar thermal collectors on their roofs and one with solar panels. The buildings share one heat network, which shows on the paving as a pair of fine lanes, one warm and one blue-grey: a ring round the lawn, and a short branch to each building. Heat moves along the warm lane in short dashes that brighten toward the way they go. The office and the studio, which cool all year, send their heat out along their branches, round the ring and into the homes that need it, while the blue-grey lane carries the water back. In summer what is left over, and the collectors’ heat, crosses from the ring into the ground under the lawn; in winter it comes back out of the lawn and goes round to the homes.',
-		ko: '흐린 날 이웃 건물 옥상에서 본, 넓은 잔디밭을 둘러선 밝은 건물 다섯 채. 뒤로 사무 건물과 작업동이 있고, 집 세 동 가운데 두 동은 지붕에 태양열 집열기를, 한 동은 태양광판을 얹었습니다. 건물들은 열망 하나를 함께 쓰며, 그 열망은 포장된 바닥 위에 따뜻한 빛과 청회색의 고운 줄 한 쌍으로 보입니다. 잔디밭을 두른 고리가 있고, 건물마다 짧은 가지가 이어집니다. 열은 따뜻한 줄을 따라 짧은 토막으로 흐르고, 토막은 가는 쪽 끝이 밝습니다. 한 해 내내 냉방하는 사무 건물과 작업동의 열이 가지를 나와 고리를 돌아 그 열이 필요한 집들로 들어가고, 청회색 줄은 물을 되돌려 보냅니다. 여름에는 남는 열과 집열기 열이 고리에서 잔디밭 아래 땅으로 건너가고, 겨울에는 그 열이 잔디밭에서 다시 나와 집들로 돌아갑니다.'
-	},
-	p: {
-		en: 'A Korean neighbourhood seen from high above: low apartment blocks and a school with solar panels on their roofs, villas with solar thermal collectors, an office and shops, the school’s playing field, and two streets crossing. The buildings share one heat network under the streets. The office and the shops, which cool all year, give off their heat as grains that drift across the street and gather on the homes that need it; what is left over, and the summer heat of the collectors, goes into the ground under the playing field, which warms from its middle. In winter the stored heat rises from the field and gathers on the homes and the school, and the field cools. The streets show faintly warm or cool over the water running beneath them, and the solar panels glint white in the sun, more in summer than in winter.',
-		ko: '높은 곳에서 내려다본 한국의 동네. 지붕에 태양광판을 얹은 낮은 아파트와 학교, 태양열 집열기를 얹은 빌라, 사무 건물과 상가, 학교 운동장, 그리고 엇갈리는 두 길이 보입니다. 건물들은 길 아래의 열망 하나를 함께 씁니다. 한 해 내내 냉방하는 사무 건물과 상가의 열이 알갱이가 되어 길을 건너가, 그 열이 필요한 집들에 모입니다. 남는 열과 여름의 집열기 열은 운동장 아래 땅으로 들어가, 운동장이 가운데부터 데워집니다. 겨울에는 저장한 열이 운동장에서 올라와 집과 학교에 모이고, 운동장은 식어 갑니다. 길은 그 아래를 흐르는 물을 따라 은은히 따뜻하거나 차갑게 비치고, 태양광 지붕은 햇빛에 하얗게 반짝입니다. 반짝임은 여름에 많고 겨울에 적습니다.'
-	},
-	n: {
-		en: 'A house on its lawn, on a block of ground seen from above at three quarters; toward their foot and their edges the cut faces come apart into fine grains. Boreholes go down through the ground, two in the front cut and one in the side, each with its pipe loop, and pipes under the lawn join them to the heat pump in the house. In summer the house puts its heat into the ground: the pipes run warm and warm grains gather round each borehole. In winter it takes the heat back: the pipes run cool, cool grains gather, and frost settles on the lawn. The ground answers later than the season, the change spreading outwards from each borehole, and loose grains drift slowly off the faces and fade.',
-		ko: '잔디밭 위의 집과 그 아래 땅 덩어리를 위에서 비스듬히 본 모습. 땅의 잘린 면은 아래와 가장자리로 갈수록 고운 알갱이로 흩어집니다. 보어홀이 땅속으로 내려가는데, 둘은 앞 단면에, 하나는 옆 단면에 있고, 저마다 U자 관이 들어 있습니다. 잔디 아래의 관이 이들을 집 안의 히트펌프와 잇습니다. 여름에는 집의 열을 땅에 넣어 관이 따뜻한 색으로 흐르고, 보어홀 둘레에 따뜻한 알갱이가 모입니다. 겨울에는 그 열을 꺼내 써 관이 찬 색으로 흐르고, 찬 알갱이가 모이며 잔디에 서리가 내립니다. 땅은 계절보다 늦게 답하고, 그 변화는 보어홀에서 바깥으로 번져 나갑니다. 흩어진 알갱이는 잘린 면에서 천천히 떨어져 나와 옅어집니다.'
-	},
-	a: {
-		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. Each season the pipes fill with its colour, orange in summer as the houses put their heat into the ground, blue in winter as they take it back, and the ground round each borehole warms or cools after them.',
-		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 계절이 바뀔 때마다 관이 그 계절의 색으로 차오릅니다. 여름에는 집의 열을 땅에 넣어 주황, 겨울에는 그 열을 꺼내 써 파랑입니다. 보어홀 둘레의 땅이 뒤따라 데워지고 식습니다.'
-	},
-	b: {
-		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. Heat spreads out from the boreholes through the ground: the warmth put in over the summer and the cold left by the winter move outwards in turn, so the ground holds rings of the seasons before.',
-		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 열이 보어홀에서 땅으로 번져 나갑니다. 여름에 넣은 열과 겨울에 남긴 냉기가 차례로 바깥으로 퍼져, 땅에 지난 계절들이 고리처럼 남습니다.'
-	},
-	c: {
-		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. The ground under the houses turns warm in summer, when they put their heat into it, and cool in winter, when they take it back; the season is named above the cut.',
-		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 여름에는 집의 열을 땅에 넣어 땅이 따뜻해지고, 겨울에는 그 열을 꺼내 써 땅이 식습니다. 지금의 계절이 땅 위에 적혀 있습니다.'
-	},
-	i: {
-		en: 'A house cut open beside its lawn, standing on a block of ground drawn in the same view. A pipe runs from the heat pump in the house under the lawn to two deep boreholes. In summer the rooms cool and the ground round each borehole warms; in winter the rooms warm and the ground cools. The ground answers late and spreads the change outwards, and the boreholes go on down out of sight.',
-		ko: '잔디밭 옆에 잘라 연 집과, 같은 시점으로 그린 땅 덩어리. 집 안의 히트펌프에서 나온 관이 잔디밭 아래로 이어져 깊은 보어홀 둘로 내려갑니다. 여름에는 방이 시원해지고 보어홀 둘레의 땅이 데워지며, 겨울에는 방이 따뜻해지고 땅이 식습니다. 땅은 늦게 답하며 그 변화를 바깥으로 넓게 퍼뜨리고, 보어홀은 보이지 않는 깊이까지 이어집니다.'
-	},
-	j: {
-		en: 'A house and its lawn on a block of ground drawn in the same view, the lawn opened over a shallow trench with two coiled pipes along its floor. Fine lines of equal temperature ring the coils and run through the cut faces of the ground: warm in summer, when the house puts its heat into the ground, cool in winter, when it takes it back, the outer lines turning later than the inner ones.',
-		ko: '같은 시점으로 그린 땅 덩어리 위의 집과 잔디밭. 잔디밭을 얕은 도랑으로 열어, 그 바닥에 둥글게 감은 관 두 줄을 놓았습니다. 같은 온도를 잇는 가는 선들이 관을 둘러싸고 땅의 잘린 면을 지납니다. 집의 열을 땅에 넣는 여름에는 따뜻한 색, 그 열을 꺼내 쓰는 겨울에는 찬 색이고, 바깥 선은 안쪽 선보다 늦게 바뀝니다.'
-	},
-	k: {
-		en: 'A house on a lawn, seen from above at the corner of a block of ground cut away beneath it. Boreholes go down through the ground, two in the front cut and one in the side, each with its pipe loop, and pipes under the lawn join them to the house. In summer the pipes run orange as the house puts its heat into the ground, and the cut faces warm round each borehole; in winter they run blue as it takes the heat back, the ground cools round them, and frost settles on the lawn. Each season’s warmth or cold spreads out slowly from the boreholes, later than the season.',
-		ko: '잔디밭 위의 집과, 그 아래 모서리를 잘라 보인 땅 덩어리를 위에서 비스듬히 본 모습. 보어홀이 땅속으로 내려가는데, 둘은 앞 단면에, 하나는 옆 단면에 있고, 저마다 U자 관이 들어 있습니다. 잔디 아래의 관이 이들을 집과 잇습니다. 여름에는 집의 열을 땅에 넣어 관이 주황으로 흐르고, 단면의 땅이 보어홀 둘레부터 데워집니다. 겨울에는 그 열을 꺼내 써 관이 파랗게 흐르고, 둘레의 땅이 식으며 잔디에 서리가 내립니다. 계절의 온기와 냉기는 계절보다 늦게, 보어홀에서 천천히 번져 나갑니다.'
-	},
-	m: {
-		en: 'A house and its plot of ground in the low evening sun, cut by one vertical section like an architectural model: the cut opens its rooms and goes on down through the layers of the ground, and a second cut opens the plot’s corner. From the heat pump in the plant room, pipes go down under the lawn and along the cuts to three boreholes that go on down out of sight, each with its U-tube. In summer the rooms cool, the pipes fill with amber from the house down, and the ground round each borehole warms; in winter the rooms warm, the pipes run blue, the ground cools and frost settles on the lawn. The ground answers later than the season and spreads each change outwards.',
-		ko: '낮은 저녁 해 아래의 집과 그 땅을 건축 단면 모형처럼 하나의 수직 단면으로 자른 모습. 단면은 집의 방들을 열고 그대로 땅의 지층까지 내려가며, 또 하나의 단면이 땅의 모서리를 엽니다. 기계실의 히트펌프에서 나온 관이 잔디 아래로 내려가 단면을 따라 보어홀 셋에 닿고, U자 관이 든 보어홀은 보이지 않는 깊이까지 이어집니다. 여름에는 방이 시원해지고 관이 집에서부터 호박색으로 차오르며 보어홀 둘레의 땅이 데워집니다. 겨울에는 방이 따뜻해지고 관이 파랗게 흐르며 땅이 식고 잔디에 서리가 내립니다. 땅은 계절보다 늦게 답하며 그 변화를 바깥으로 퍼뜨립니다.'
-	},
-	o: {
-		en: 'A small block of a city neighbourhood seen from above on an overcast day, its ground cut along the street and round the corner like a section model, the cuts going on down through the layers of the ground. Along the street stand three small houses, behind them a low block of flats, at the corner a park with a playground, and on the corner’s cut an office opened to show its floors and, in its basement, a heat pump. Solar water heaters stand on the houses and on half of the flats; photovoltaic panels on the office and on the other half. A pair of pipes, a warm one over a cool one, runs under the street along the cut and round the corner into the office’s heat pump, with short branches toward the houses and the flats; under the park, boreholes go down from them through the ground. The office cools its floors and gives their heat to the pipes, and a thin white line from its photovoltaic roof down to its heat pump brightens now and then. The houses take heat from the pipes, most in winter, and the foot of each glows warm; in summer the solar water heaters glow and give heat back. The pipes are strongest between the buildings that give heat and those that take it. In summer the heat left over goes down the boreholes and the ground round them warms; in winter it is taken back: the ground cools from the boreholes outwards while the summer’s warmth is still round them, and frost lies on the park.',
-		ko: '흐린 날 위에서 내려다본 도시 동네의 작은 블록. 땅을 거리와 모퉁이를 따라 단면 모형처럼 잘라, 잘린 면이 지층을 지나 아래로 이어집니다. 거리를 따라 작은 집 셋이 서 있고, 그 뒤에 낮은 아파트가, 모퉁이에 놀이터가 있는 공원이 있습니다. 모퉁이 단면에 선 사무동은 잘려 열려 층들이 보이고, 지하 기계실에 히트펌프가 있습니다. 집들과 아파트의 절반에는 태양열 집열기가, 사무동과 아파트의 나머지 절반에는 태양광 패널이 있습니다. 따뜻한 관과 그 아래 차가운 관, 한 쌍의 관이 거리 아래 단면을 따라 지나 모퉁이를 돌아 사무동의 히트펌프에 닿고, 집들과 아파트 쪽으로 짧은 가지를 냅니다. 공원 아래에서는 그 관에서 보어홀이 땅속으로 내려갑니다. 사무동은 층들을 식히며 그 열을 관에 내주고, 태양광 지붕에서 히트펌프로 내려오는 가는 흰 선이 이따금 밝아집니다. 집들은 관에서 열을 받아 쓰는데 겨울에 가장 많이 쓰고, 그때 집마다 밑동이 따뜻하게 빛납니다. 여름에는 태양열 집열기가 빛나며 열을 관에 돌려줍니다. 관은 열을 내주는 건물과 받는 건물 사이에서 가장 진합니다. 여름에 남는 열은 보어홀로 내려가 그 둘레의 땅이 데워지고, 겨울에는 그 열을 다시 꺼내 씁니다. 그러면 여름의 온기가 아직 둘레에 남아 있는 동안 땅이 보어홀에서부터 바깥으로 식고, 공원에 서리가 내립니다.'
-	},
-	q: {
-		en: 'A small block of a city neighbourhood seen from above on a pale overcast day, its ground cut along the street and round the corner like a section model, the cuts going on down through the layers of the ground. Along the street stand two small white houses, behind them a low block of flats, at the corner a park with a playground, and on the corner’s cut a concrete office opened to show its floors and, in its basement, a heat pump. Solar collectors stand on the houses and on half of the flats; photovoltaic panels on the office and on the other half. A pair of fine pipes, a warm one over a cool one, runs under the street along the cut and round the corner into the office’s heat pump, with short branches toward the houses and the flats; under the park, boreholes go down from them through the ground. The office cools its floors and gives their heat to the pipes, and a fine dark line runs from its photovoltaic roof down to its heat pump. The houses take heat from the pipes, most in winter, when a pale warm tint gathers at the foot of each; in summer the solar collectors take on that tint and give heat back. The pipes are strongest between the buildings that give heat and those that take it. In summer the heat left over goes down the boreholes and the ground round them warms; in winter it is taken back: the ground cools from the boreholes outwards while the summer’s warmth is still round them, and frost lies on the park.',
-		ko: '옅게 흐린 날 위에서 내려다본 도시 동네의 작은 블록. 땅을 거리와 모퉁이를 따라 단면 모형처럼 잘라, 잘린 면이 지층을 지나 아래로 이어집니다. 거리를 따라 흰 작은 집 둘이 서 있고, 그 뒤에 낮은 아파트가, 모퉁이에 놀이터가 있는 공원이 있습니다. 모퉁이 단면에 선 콘크리트 사무동은 잘려 열려 층들이 보이고, 지하 기계실에 히트펌프가 있습니다. 집들과 아파트의 절반에는 태양열 집열판이, 사무동과 아파트의 나머지 절반에는 태양광 패널이 있습니다. 따뜻한 관과 그 아래 차가운 관, 가는 한 쌍의 관이 거리 아래 단면을 따라 지나 모퉁이를 돌아 사무동의 히트펌프에 닿고, 집들과 아파트 쪽으로 짧은 가지를 냅니다. 공원 아래에서는 그 관에서 보어홀이 땅속으로 내려갑니다. 사무동은 층들을 식히며 그 열을 관에 내주고, 태양광 지붕에서 히트펌프로 가는 가늘고 짙은 선이 내려옵니다. 집들은 관에서 열을 받아 쓰는데 겨울에 가장 많이 쓰고, 그때 집마다 밑동에 옅은 따뜻한 빛깔이 고입니다. 여름에는 태양열 집열판이 그 빛깔을 띠며 열을 관에 돌려줍니다. 관은 열을 내주는 건물과 받는 건물 사이에서 가장 진합니다. 여름에 남는 열은 보어홀로 내려가 그 둘레의 땅이 데워지고, 겨울에는 그 열을 다시 꺼내 씁니다. 그러면 여름의 온기가 아직 둘레에 남아 있는 동안 땅이 보어홀에서부터 바깥으로 식고, 공원에 서리가 내립니다.'
-	},
-	v: {
-		en: 'A small block of a city neighbourhood seen from above on a pale overcast day, its ground cut along the street and round the corner like a section model, the cuts going on down through the layers of the ground. Along the street stand two small white houses, behind them a low block of flats, at the corner a park with a playground, and on the corner’s cut a concrete office opened to show its floors and, in its basement, a heat pump. Solar collectors stand on the houses and on half of the flats; photovoltaic panels on the office and on the other half. The soil of the cuts lies a shade darker, and a pair of fine pipes drawn as pale light, a warm one over a cool one, runs under the street along the cut and round the corner into the office’s heat pump, with short branches toward the houses and the flats; under the park, boreholes go down from them through the ground, their pipes faint lines of light. The office cools its floors and gives their heat to the pipes, and a fine dark line runs from its photovoltaic roof down to its heat pump. The houses take heat from the pipes, most in winter, when a pale warm tint gathers at the foot of each; in summer the solar collectors take on that tint and give heat back. The pipes are strongest between the buildings that give heat and those that take it. In summer the heat left over goes down the boreholes and the ground round them warms; in winter it is taken back: the ground cools from the boreholes outwards while the summer’s warmth is still round them, and frost lies on the park.',
-		ko: '옅게 흐린 날 위에서 내려다본 도시 동네의 작은 블록. 땅을 거리와 모퉁이를 따라 단면 모형처럼 잘라, 잘린 면이 지층을 지나 아래로 이어집니다. 거리를 따라 흰 작은 집 둘이 서 있고, 그 뒤에 낮은 아파트가, 모퉁이에 놀이터가 있는 공원이 있습니다. 모퉁이 단면에 선 콘크리트 사무동은 잘려 열려 층들이 보이고, 지하 기계실에 히트펌프가 있습니다. 집들과 아파트의 절반에는 태양열 집열판이, 사무동과 아파트의 나머지 절반에는 태양광 패널이 있습니다. 단면의 흙은 한 톤 어둡게 가라앉고, 옅은 빛으로 그린 가는 한 쌍의 관, 따뜻한 관과 그 아래 차가운 관이 거리 아래 단면을 따라 지나 모퉁이를 돌아 사무동의 히트펌프에 닿고, 집들과 아파트 쪽으로 짧은 가지를 냅니다. 공원 아래에서는 그 관에서 보어홀이 땅속으로 내려가고, 그 속의 관도 가는 빛의 선입니다. 사무동은 층들을 식히며 그 열을 관에 내주고, 태양광 지붕에서 히트펌프로 가는 가늘고 짙은 선이 내려옵니다. 집들은 관에서 열을 받아 쓰는데 겨울에 가장 많이 쓰고, 그때 집마다 밑동에 옅은 따뜻한 빛깔이 고입니다. 여름에는 태양열 집열판이 그 빛깔을 띠며 열을 관에 돌려줍니다. 관은 열을 내주는 건물과 받는 건물 사이에서 가장 진합니다. 여름에 남는 열은 보어홀로 내려가 그 둘레의 땅이 데워지고, 겨울에는 그 열을 다시 꺼내 씁니다. 그러면 여름의 온기가 아직 둘레에 남아 있는 동안 땅이 보어홀에서부터 바깥으로 식고, 공원에 서리가 내립니다.'
-	},
-	w: {
-		en: 'A small block of a city neighbourhood seen from above on a pale overcast day, its ground cut along the street and round the corner like a section model, the cuts going on down through the layers of the ground. Along the street stand two small white houses, behind them a low block of flats, at the corner a park with a playground, and on the corner’s cut a concrete office opened to show its floors and, in its basement, a heat pump. Solar collectors stand on the houses and on half of the flats; photovoltaic panels on the office and on the other half. As the scene comes in, the network draws itself: first the boreholes under the park, down from their tops, then a pair of fine pipes edged in pale, a warm one over a cool one, out from them under the street along the cut and round the corner into the office’s heat pump, with short branches toward the houses and the flats; each building lights up as its branch reaches it. In each borehole the pipe’s two legs are a pair, one warm and one cool, the fluid going down and coming back, and long slow pulses run along the warm pipe in the way the heat goes. The office cools its floors and gives their heat to the pipes, and a fine dark line runs from its photovoltaic roof down to its heat pump. The houses take heat from the pipes, most in winter, when a pale warm tint gathers at the foot of each; in summer the solar collectors take on that tint and give heat back. The pipes are strongest between the buildings that give heat and those that take it. In summer the heat left over goes down the boreholes and the ground round them warms; in winter it is taken back: the ground cools from the boreholes outwards while the summer’s warmth is still round them, and frost lies on the park.',
-		ko: '옅게 흐린 날 위에서 내려다본 도시 동네의 작은 블록. 땅을 거리와 모퉁이를 따라 단면 모형처럼 잘라, 잘린 면이 지층을 지나 아래로 이어집니다. 거리를 따라 흰 작은 집 둘이 서 있고, 그 뒤에 낮은 아파트가, 모퉁이에 놀이터가 있는 공원이 있습니다. 모퉁이 단면에 선 콘크리트 사무동은 잘려 열려 층들이 보이고, 지하 기계실에 히트펌프가 있습니다. 집들과 아파트의 절반에는 태양열 집열판이, 사무동과 아파트의 나머지 절반에는 태양광 패널이 있습니다. 장면이 들어오면 관망이 스스로 그려집니다. 먼저 공원 아래 보어홀이 위에서부터 내려가고, 이어 옅은 테두리를 두른 가는 한 쌍의 관, 따뜻한 관과 그 아래 차가운 관이 거기서 거리 아래 단면을 따라 뻗어 모퉁이를 돌아 사무동의 히트펌프에 닿고, 집들과 아파트 쪽으로 짧은 가지를 냅니다. 건물마다 가지가 닿으면 불이 들어옵니다. 보어홀마다 U자 관의 두 다리는 내려가는 것과 올라오는 것, 따뜻한 것과 찬 것의 한 쌍이고, 따뜻한 관을 따라 길고 느린 맥이 열이 가는 쪽으로 흐릅니다. 사무동은 층들을 식히며 그 열을 관에 내주고, 태양광 지붕에서 히트펌프로 가는 가늘고 짙은 선이 내려옵니다. 집들은 관에서 열을 받아 쓰는데 겨울에 가장 많이 쓰고, 그때 집마다 밑동에 옅은 따뜻한 빛깔이 고입니다. 여름에는 태양열 집열판이 그 빛깔을 띠며 열을 관에 돌려줍니다. 관은 열을 내주는 건물과 받는 건물 사이에서 가장 진합니다. 여름에 남는 열은 보어홀로 내려가 그 둘레의 땅이 데워지고, 겨울에는 그 열을 다시 꺼내 씁니다. 그러면 여름의 온기가 아직 둘레에 남아 있는 동안 땅이 보어홀에서부터 바깥으로 식고, 공원에 서리가 내립니다.'
-	},
-	l: {
-		en: 'A house on a lawn, seen from above at the corner of a block of ground cut away beneath it. Below the topsoil the cut gives way to a drawing of the same ground: its strata as fine lines along the two faces, four boreholes with their pipe loops going down, one of them inside the block, and round each, on the faces, lines of equal temperature. In summer the pipes run orange and warm lines gather round them; in winter they run blue, cold lines gather instead, frost settles on the lawn, and the last season’s lines move slowly outwards.',
-		ko: '잔디밭 위의 집과, 그 아래 모서리를 잘라 보인 땅 덩어리를 위에서 비스듬히 본 모습. 겉흙 아래에서 단면은 같은 땅을 그린 선화로 바뀝니다. 두 단면을 따라 지층이 가는 선으로 이어지고, U자 관이 든 보어홀 넷이 내려가며, 그 가운데 하나는 덩어리 안쪽에 있습니다. 단면 위 보어홀마다 둘레에는 온도가 같은 곳을 잇는 선들이 있습니다. 여름에는 관이 주황으로 흐르고 따뜻한 선들이 관 둘레에 모입니다. 겨울에는 관이 파랗게 흐르고 차가운 선들이 대신 모이며 잔디에 서리가 내립니다. 지난 계절의 선들은 천천히 바깥으로 물러납니다.'
-	}
-};
-
-/** What a trial version of a scene shows on the landing (scenes.ts `Trial`; '' is the default) */
 /** every letter of the address, each the label of the version it draws: a letter the scene has not drawn is drawn as `a` */
 const every = (drawn: Partial<Record<Exclude<Trial, ''>, Text>>, a: Text): Record<Trial, Text> =>
 	Object.fromEntries([['', a], ...TRIAL_LETTERS.map((l) => [l, drawn[l] ?? a])]) as Record<Trial, Text>;
-export const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
+const PROB = {
+	a: {
+		en: 'Two white houses in a field, one view in four weathers at once. Clear sky, cloud, rain and snow stand side by side, each as wide as it is likely, with its name and chance written in its sky; above them stands how many days ahead the forecast looks. As the day comes nearer the widths shift, until one weather has the whole picture. When rain or snow is as likely as not, wooden shutters close over the windows of the houses. From that day the next forecast sets out: the picture divides into upright strips, one for each run of the forecast, every strip turns to the weather its run brings, and the strips slide together by weather.',
+		ko: '들판에 선 흰 집 두 채. 한자리에서 본 풍경 하나에 네 날씨가 함께 있습니다. 맑은 하늘, 구름, 비, 눈이 저마다 일어날 확률만큼 폭을 차지하고, 그 하늘에 이름과 확률이 적힙니다. 왼쪽 위에는 며칠 뒤의 예보인지 적힙니다. 그날이 가까워질수록 폭이 바뀌다가 한 날씨가 화면을 다 채웁니다. 비나 눈이 올 확률이 절반에 이르면 두 집의 창에 나무 덧문이 닫힙니다. 그날에서 다음 예보가 시작됩니다. 화면이 예보의 계산 수만큼 세로 조각으로 나뉘고, 조각마다 제 계산이 내놓은 날씨로 바뀐 뒤, 같은 날씨끼리 모입니다.'
+	}
+} satisfies Partial<Record<Trial, Text>>;
+
+const ENV = {
+	a: {
+		en: 'A street between two mid-rise buildings, with the wind drawn as fine threads of smoke across the sky. At first it blows across the street: the threads pass over the roofs side by side, the air between the buildings stays, warm, turning slowly on itself, and the rooms behind the open windows of the top floor are warm too. Then the wind turns to blow along the street. The threads bend one after another, until the whole sky runs to the far end of the street, and the warm air is pushed out. A few threads come down over the roof and go in by the open windows, and room after room the warmth goes. What it feels like in the street goes from 30° to 27°, and in the rooms from 28° to 24°. The wind turns back, and the street and the rooms grow warm again.',
+		ko: '중층 건물 사이의 길. 하늘에 바람이 가는 연기 실로 그려집니다. 처음에는 바람이 길을 가로질러 붑니다. 실은 나란히 지붕 위를 지나고, 건물 사이의 공기는 따뜻한 채로 남아 천천히 맴돌고, 맨 위층의 열린 창 안쪽 방도 덥습니다. 이어서 바람이 길을 따라 부는 쪽으로 돕니다. 실이 차례로 휘어 온 하늘이 길 끝으로 달리고, 따뜻한 공기는 길 밖으로 밀려 나갑니다. 실 몇 올은 지붕 앞으로 내려와 열린 창으로 들고, 방마다 차례로 더운 기운이 걷힙니다. 길의 체감 온도는 30°에서 27°로, 방은 28°에서 24°로 내려갑니다. 바람이 되돌아가면 길과 방은 다시 더워집니다.'
+	}
+} satisfies Partial<Record<Trial, Text>>;
+
+/** what a trial version of a scene shows (scenes.ts `Trial`; '' is the default) */
+const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
+	prob: PROB,
 	ai: every(AI, AI_A),
-	renew: every(GEO, GEO.a)
+	env: ENV
 };
+/** The same, where the story goes with the reader's scroll (scenes.ts `tells`): told once, to its end, and not round and round.
+ *  (Those that are told alike either way have none.) */
+const once: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
+	prob: {
+		a: {
+			en: 'Two white houses in a field on a clear day. As a forecast looks further ahead, day by day up to five, the picture divides into upright strips, one for each run of the forecast, and every strip turns to the weather its run brings: clear, cloudy, rain or snow. The strips slide together by weather, and the four stand side by side, each as wide as it is likely, with its name and chance written in its sky. Then the day comes nearer and the widths shift. Once rain or snow is as likely as not, wooden shutters close over the windows of the houses. On the day before, snow has about six tenths of the picture, and the other three still stand beside it.',
+			ko: '맑은 날, 들판에 선 흰 집 두 채. 예보가 하루씩 닷새 뒤까지 멀어지면서 화면이 예보의 계산 수만큼 세로 조각으로 나뉘고, 조각마다 제 계산이 내놓은 날씨로 바뀝니다. 맑은 하늘, 구름, 비, 눈입니다. 조각들은 같은 날씨끼리 모여, 네 날씨가 저마다 일어날 확률만큼 폭을 차지하고 나란히 섭니다. 그 하늘에 이름과 확률이 적힙니다. 이어서 그날이 가까워지며 폭이 바뀝니다. 비나 눈이 올 확률이 절반에 이르면 두 집의 창에 나무 덧문이 닫힙니다. 하루 전에는 눈이 화면의 열에 여섯쯤을 차지하고, 나머지 셋도 아직 곁에 남아 있습니다.'
+		}
+	},
+	ai: {
+		s2: {
+			en: 'Two buildings across an empty paved square on an overcast day: an old limestone building on the left, a new white one on the right. Over the old one stands that it has been measured for 10 years. In it a day passes: its windows light up from the left, the lower floors first. Once they are lit, it stands over the new one that after 3 days its forecast is off by 15%. The old one’s windows go out from the top right, and a few rooms stay lit late. Then slab after slab of the paving at its foot brightens, as if in sunlight, and the brightness goes from slab to slab across the square to the new building, whose windows have been dark. A day passes in both at once: the new building’s windows light up as fully as the old one’s and in the same habit, from the left, the lower floors first, and go out from the top right. As they light up, the new building’s forecast comes closer, with what was learnt from the old one: it is off by 9%. In the evening the same few rooms are lit in each.',
+			ko: '흐린 날, 빈 광장을 사이에 둔 두 건물. 왼쪽은 오래된 석회암 건물, 오른쪽은 새 흰 건물입니다. 오래된 건물 위에는 재어 온 지 10년이라고 적혀 있고, 그 건물에서 하루가 지납니다. 창이 왼쪽 아래층부터 켜지고, 다 켜지면 사흘 잰 새 건물 위에 예측이 빗나가는 폭 15%라고 적힙니다. 오래된 건물의 창은 오른쪽 위층부터 꺼지고, 방 몇 개는 늦게까지 켜져 있습니다. 이어서 그 발치의 바닥 판석이 한 장씩 볕이 든 듯 밝아지고, 그 밝음이 판석에서 판석으로 광장을 건너 창이 어둡던 새 건물에 닿습니다. 그러면 두 건물에 하루가 함께 지나갑니다. 새 건물의 창이 오래된 건물만큼 환하게, 같은 버릇대로 왼쪽 아래층부터 켜지고 오른쪽 위층부터 꺼집니다. 창이 켜지는 동안, 오래된 건물에서 배운 것 덕에 새 건물의 예측이 빗나가는 폭이 9%로 줄어듭니다. 저녁에는 두 곳 모두 같은 자리의 방 몇 개가 켜져 있습니다.'
+		},
+		t2: {
+			en: 'A long, low limestone building at the far edge of a still reflecting pool, seen square on from just above the water. The building’s windows are dark, but in its reflection, its digital twin, lights come on in half of the rooms, pale, in one arrangement after another, as many windows each time, and under it stand the name of the arrangement and the heat it is forecast to take: rooms scattered over the building, 263 kWh; two floors, its lower ones, 205; one end of it, all its floors, 188. That one takes the least and is kept. Its light turns warm, floor after floor up to the water line, and goes on at the same pace up the real building, in the same rooms, where the heat measured counts up to 193 kWh, close to the forecast.',
+			ko: '잔잔한 반사 연못 끝에 선 길고 낮은 석회석 건물을 물 바로 위에서 정면으로 본 모습. 건물의 창은 어두운데, 물에 비친 건물, 곧 디지털 트윈에 먼저 불이 들어옵니다. 절반의 방에 옅은 빛이 켜지며 배치를 하나씩 시험합니다. 켜지는 창의 수는 배치마다 같고, 그 아래에 배치의 이름과 그 배치로 들 난방열의 예측이 함께 적힙니다. 건물 곳곳에 흩어진 방이면 263kWh, 아래 두 층이면 205kWh, 한쪽 끝의 모든 층이면 188kWh입니다. 가장 적게 드는 이 배치가 남습니다. 그 빛이 층층이 수면까지 따뜻하게 바뀌고, 같은 걸음으로 실제 건물의 같은 방들을 1층부터 밝히며 올라갑니다. 실제로 잰 난방열은 193kWh까지 올라가 예측과 가깝습니다.'
+		}
+	},
+	env: {
+		a: {
+			en: 'A street between two mid-rise buildings, with the wind drawn as fine threads of smoke across the sky. At first it blows across the street: the threads pass over the roofs side by side, the air between the buildings stays, warm, turning slowly on itself, and the rooms behind the open windows of the top floor are warm too. Then the wind turns to blow along the street. The threads bend one after another, until the whole sky runs to the far end of the street, and the warm air is pushed out. A few threads come down over the roof and go in by the open windows, and room after room the warmth goes. What it feels like in the street goes from 30° to 27°, and in the rooms from 28° to 24°.',
+			ko: '중층 건물 사이의 길. 하늘에 바람이 가는 연기 실로 그려집니다. 처음에는 바람이 길을 가로질러 붑니다. 실은 나란히 지붕 위를 지나고, 건물 사이의 공기는 따뜻한 채로 남아 천천히 맴돌고, 맨 위층의 열린 창 안쪽 방도 덥습니다. 이어서 바람이 길을 따라 부는 쪽으로 돕니다. 실이 차례로 휘어 온 하늘이 길 끝으로 달리고, 따뜻한 공기는 길 밖으로 밀려 나갑니다. 실 몇 올은 지붕 앞으로 내려와 열린 창으로 들고, 방마다 차례로 더운 기운이 걷힙니다. 길의 체감 온도는 30°에서 27°로, 방은 28°에서 24°로 내려갑니다.'
+		}
+	}
+};
+
+/** what a scene shows as it is drawn, wherever it stands: a trial version its own way */
+export const labelOf = (id: SceneId, trial: Trial = '', by: By = ''): Text => (by && once[id]?.[trial]) || (trialLabel[id]?.[trial] ?? sceneLabel[id]);
 
 export const e3 = {
 	moreOn: { en: 'More on this area', ko: '이 분야 더 보기' },
-	latest: { en: 'Latest from the lab', ko: '연구실의 최근' },
+	latest: { en: 'Latest from the lab', ko: '연구실 소식' },
 	toAreas: { en: 'Research areas', ko: '연구 분야' },
 	approach: { en: 'How we work on it', ko: '이렇게 연구합니다' },
 	byYear: { en: 'By year', ko: '연도별' },

@@ -428,3 +428,120 @@
 	mix-blend-mode: color;
 	opacity: 0.82;
 }
+
+/* ---- the shell without boxes (?box=b|c|d, box.svelte.ts) ---- */
+/* What only one of the two dresses shows. The pages are written out with both, so the first paint is right. */
+:root:not([data-e2-box]) .e2v3 .when-b,
+:root[data-e2-box] .e2v3 .when-now {
+	display: none !important;
+}
+
+/* Choices that filter a list are words, a finger tall. How the chosen one is told from the rest is each
+   way's own (below); in all of them the rest stand back and come up under the pointer. */
+:root[data-e2-box] .e2v3 .pick {
+	--gap: 26px;
+	gap: 0 var(--gap);
+}
+:root[data-e2-box] .e2v3 .pick button {
+	position: relative;
+	flex: none;
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	font-size: 15.5px;
+	line-height: 1.3;
+	color: var(--ink-3);
+	white-space: nowrap;
+}
+:root[data-e2-box] .e2v3 {
+	/* the words that stand back: 4.6:1 on the paper */
+	--ink-3: #66707a;
+}
+:root[data-e2-box] .e2v3 .pick button:is(:hover, :focus-visible, [aria-pressed='true']) {
+	color: var(--ink);
+}
+/* b: the head line's line under the page that is open, laid here in the colour the area's frame lays on
+   its things (red, the opening's, for every area at once). */
+:root[data-e2-box='b'] .e2v3 .pick button::after {
+	content: '';
+	position: absolute;
+	inset: auto 0 6px;
+	height: 2.5px;
+	background: var(--accent);
+	transform: scaleX(0);
+	transform-origin: left;
+	transition: transform 0.3s var(--ease);
+}
+:root[data-e2-box='b'] .e2v3 .pick button[aria-pressed='true']::after {
+	transform: scaleX(1);
+}
+/* c: a hairline over every row of words, as along a film's edge; the chosen word's length of it is heavy. */
+:root[data-e2-box='c'] .e2v3 .pick {
+	row-gap: 4px;
+	background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 48px repeat-y;
+}
+:root[data-e2-box='c'] .e2v3 .pick button::before {
+	content: '';
+	position: absolute;
+	inset: 0 0 auto;
+	height: 4px;
+	background: var(--ink);
+	transform: scaleY(0);
+	transform-origin: top;
+	transition: transform 0.22s var(--ease);
+}
+:root[data-e2-box='c'] .e2v3 .pick button[aria-pressed='true']::before {
+	transform: scaleY(1);
+}
+/* d: no mark. The chosen word is heavier, and its place is kept for it, so nothing beside it moves. */
+:root[data-e2-box='d'] .e2v3 .pick button {
+	display: inline-grid;
+	align-content: center;
+	justify-items: start;
+}
+:root[data-e2-box='d'] .e2v3 .pick button::after {
+	content: attr(data-word) / '';
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+}
+:root[data-e2-box='d'] .e2v3 .pick button:is(::after, [aria-pressed='true']) {
+	font-weight: 600;
+}
+/* Where the six areas do not fit one row, they stand in two of three rather than leave one alone. */
+@media (min-width: 901px) and (max-width: 1270px) {
+	:root[data-e2-box] .e2v3 .filters .pick {
+		max-width: 620px;
+	}
+}
+/* On a narrow window the words keep to one row that slides sideways, as the doors do: it runs to the
+   window's edges and thins out where more of it waits (row.ts tells which side). */
+@media (max-width: 900px) {
+	:root[data-e2-box] .e2v3 .pick {
+		flex-wrap: nowrap;
+		margin: -5px calc(-1 * var(--gut));
+		padding: 5px var(--gut);
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-padding-inline: calc(var(--gut) + 28px);
+		scrollbar-width: none;
+		mask-image: linear-gradient(to right, transparent, #000 calc(var(--more-l, 0) * 44px), #000 calc(100% - var(--more-r, 0) * 44px), transparent);
+	}
+	:root[data-e2-box] .e2v3 .pick::-webkit-scrollbar {
+		display: none;
+	}
+	:root[data-e2-box] .e2v3 .tools-bar {
+		display: block;
+	}
+	:root[data-e2-box='c'] .e2v3 .pick {
+		background-position: 0 5px;
+		background-repeat: no-repeat;
+	}
+}
+
+/* The one filled control has the corner of the film's frames. */
+:root[data-e2-box] .e2v3 .btn {
+	border-radius: 4px;
+}

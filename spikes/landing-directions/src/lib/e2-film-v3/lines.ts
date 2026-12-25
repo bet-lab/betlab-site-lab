@@ -20,6 +20,37 @@ export const lastTwo = (text: string): [string, string] => {
 	return cut > 1 && cut < before.length ? [head + before.slice(0, cut), `${before.slice(cut)} ${last}`] : [head, `${before} ${last}`];
 };
 
+/** The opening's title in Korean: "… 하는 일을 | 눈에 보이게", never "… 에너지로 하는 | 일을 …". */
+export const openTitleKo: readonly string[] = ['건물이', '에너지로 하는 일을', '눈에 보이게'];
+
+/** Korean lines short enough that a phone would leave a word or two of them alone, in the pieces their
+ *  meaning holds together. */
+const phrases: Record<string, readonly string[]> = {
+	'설계와 운영은 누구도 정확히 알지 못하는 값에 기댑니다. 지반, 날씨, 그리고 안에 있는 사람. 그 불확실성을 수로 나타내고 의사결정까지 이어 갑니다.': [
+		'설계와 운영은',
+		'누구도 정확히 알지 못하는',
+		'값에 기댑니다.',
+		'지반, 날씨,',
+		'그리고 안에 있는 사람.',
+		'그 불확실성을 수로 나타내고',
+		'의사결정까지 이어 갑니다.'
+	],
+	'건물, 에너지, 도시를 위한 방법과 시스템. 분야마다 건물과 도시가 지닌 양 하나를 읽습니다.': [
+		'건물, 에너지, 도시를 위한',
+		'방법과 시스템.',
+		'분야마다',
+		'건물과 도시가 지닌',
+		'양 하나를 읽습니다.'
+	],
+	'건물의 에너지 사용을 예측하고, 그 예측으로 운전합니다': ['건물의 에너지 사용을 예측하고,', '그 예측으로 운전합니다'],
+	'지열, 히트펌프, 그리고 서로 보완하는 네트워크': ['지열, 히트펌프,', '그리고 서로 보완하는 네트워크'],
+	'연구실의 학술지 논문, 학술대회 논문, 그 밖의 글.': ['연구실의', '학술지 논문,', '학술대회 논문,', '그 밖의 글.'],
+	'연구에 쓰려고 만들고 GitHub에 오픈소스로 공개한 도구.': ['연구에 쓰려고 만들고', 'GitHub에', '오픈소스로 공개한 도구.'],
+	'연구실의 소식과, 연구하며 만든 도구에 대한 글.': ['연구실의 소식과,', '연구하며 만든', '도구에 대한 글.']
+};
+/** The pieces of a running text, where it has them. */
+export const phrasesOf = (text: string): readonly string[] | undefined => phrases[text];
+
 /** The parts of each research area's name: "Indoor and | urban environment", never "… | environment". */
 const names: Record<TopicId, readonly string[]> = {
 	probabilistic: ['Probabilistic', 'decision making'],

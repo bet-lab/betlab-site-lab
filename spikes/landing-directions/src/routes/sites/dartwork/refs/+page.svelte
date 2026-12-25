@@ -34,6 +34,7 @@
 	/** What the 「버린 것」 tab lists, with the picture each row shows. */
 	const droppedRows = $derived([...droppedJudged(store, sites, siteGroups, '사이트'), ...droppedJudged(store, ideas, ideaGroups, '구상')]);
 	const posters = $derived(new Map(droppedRows.map((r) => [r.id, r.poster])));
+	const names = new Map([...sites, ...ideas].map((s) => [s.id, s.name]));
 	const tabs: FrameTab[] = $derived([
 		{ id: 'sites', label: '사이트', icon: AppWindow, count: `${marked(live(sites))}/${live(sites).length}`, countLabel: '판정한 사이트' },
 		{ id: 'ideas', label: '구상', icon: Lightbulb, count: `${marked(live(ideas))}/${live(ideas).length}`, countLabel: '판정한 구상' },
@@ -66,7 +67,7 @@
 	});
 </script>
 
-<HubFrame base={root} title="dartwork · 참고" {tabs} bind:tab>
+<HubFrame base={root} title="dartwork · 참고" {tabs} {store} nameOf={(id) => names.get(id)} bind:tab>
 	{#if tab === 'sites'}
 		<RefsJudge
 			{store}
@@ -86,11 +87,10 @@
 			hint="녹화를 보고 좋아요·싫어요를 누르면, 다음 구상을 그쪽으로 잡습니다."
 		/>
 	{:else}
-		<Discarded rows={droppedRows} ready={store.mode !== 'loading'} onrestore={restore}>
+		<Discarded rows={droppedRows} ready={store.known} onrestore={restore}>
 			{#snippet thumb(r: DiscardedRow)}
 				<img src={posters.get(r.id)} alt="" loading="lazy" class="size-full object-cover" />
 			{/snippet}
 		</Discarded>
-		{#if store.error}<p role="status" class="text-xs text-destructive">{store.error}</p>{/if}
 	{/if}
 </HubFrame>

@@ -4,15 +4,21 @@
 	// Software each open a panel under the line: the research areas, each with a still of its scene;
 	// the three kinds of publication, each with its latest paper; the lab's open-source tools and its
 	// datasets. Contact opens a small panel with the two ways to write to the lab, each leading to its
-	// own page. The line has no band of its own: the words of the page fade before they reach it
-	// (e3.css).
+	// own page. The line stands on the page's own paper, and the words of the page fade before they
+	// reach it (e3.css); only over the landing's opening picture has it no ground, and lies on the sky.
+	// Without boxes (?box=, box.svelte.ts) the five names stand in the middle of the line, Contact is a word
+	// like them at its right end, and a narrow window's menu is six names in one column (Menu).
+	import { tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
+	import { shell } from './box.svelte.js';
 	import { fill } from './crop.js';
 	import { photo, sceneOf } from './scenes.js';
 	import { addressOf, getSite, startFrom, toolId } from './context.js';
 	import { e3 } from './copy.js';
+	import { tie } from './lines.js';
+	import Menu from './Menu.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { repos } from '#lib/site/facts.js';
 	import { recent, topics } from '#lib/site/topics.js';
@@ -49,9 +55,10 @@
 		const head = words.slice(0, -n).join(' ');
 		return { head: head ? `${head} ` : '', end: words.slice(-n).join(' ') };
 	};
-	/** An English head of a panel keeps each small joining word with the word after it, so no line ends on one. */
+	/** The head of a panel: a Korean one with its phrases joined; an English one keeps each small joining word
+	 *  with the word after it, so no line ends on one. */
 	const joined = (text: string) =>
-		lang === 'en' ? text.replace(/(?<=^|[ \u00a0])(a|an|and|as|by|for|from|in|of|on|or|the|to|with) /gi, '$1\u00a0') : text;
+		lang === 'ko' ? tie(text) : text.replace(/(?<=^|[ \u00a0])(a|an|and|as|by|for|from|in|of|on|or|the|to|with) /gi, '$1\u00a0');
 
 	// the latest paper of each kind, in the order of the Publications page
 	const kinds = (['journal', 'conference', 'other'] as const).map((id) => {
@@ -192,6 +199,11 @@
 		toggle('contact');
 		contactButton?.focus({ preventScroll: true });
 	};
+	/** The page under the six names cannot hold the focus, so the button takes it. */
+	const pressMenu = () => {
+		toggle('menu');
+		if (shell.box) menuButton?.focus({ preventScroll: true });
+	};
 
 	const head: Attachment<HTMLElement> = (node) => {
 		const onKey = (e: KeyboardEvent) => {
@@ -202,12 +214,19 @@
 			// the focus goes back to the name only from inside what closes, never from the page
 			const area = isDrop(open) ? panelOf(open) : open === 'contact' ? contactWrap : node;
 			const now = document.activeElement;
-			const held = now === back || !!area?.contains(now);
+			// (under the six names nothing else can hold it: with the focus nowhere, it is the menu's)
+			const lone = !!shell.box && open === 'menu' && now === document.body;
+			const held = now === back || lone || !!area?.contains(now);
 			close();
 			if (held) back?.focus();
 		};
 		const onDown = (e: PointerEvent) => {
-			if (open && !node.contains(e.target as Node)) close();
+			const at = e.target as Element;
+			const mine = node.contains(at);
+			// (a press on the page, or on the bare part of the head line, lets the focus go, and nothing tells of it: a
+			// change of width is not to bring it back)
+			if (!mine || !at.closest('a, button')) held = null;
+			if (open && !mine) close();
 		};
 		// Keyboard focus that lands outside what is open closes it, so the focus never rests on
 		// something a panel covers. This looks at where the focus arrives, anywhere in the document:
@@ -224,17 +243,38 @@
 		};
 		// The wide and the narrow window have different things to open.
 		const narrow = matchMedia('(max-width: 900px)');
-		const onWidth = () => close();
+		// Without boxes, a control that goes with its layout hands the focus to what answers to it in the other.
+		const shows = (x: Element | undefined | null) => !!x && x.getClientRects().length > 0;
+		let held: HTMLElement | null = null;
+		const keep = (e: FocusEvent) => {
+			held = e.target instanceof HTMLElement && node.contains(e.target) ? e.target : null;
+		};
+		const onWidth = async () => {
+			const now = document.activeElement;
+			const was = now instanceof HTMLElement && now !== document.body ? (node.contains(now) ? now : null) : held;
+			close();
+			if (!shell.box || !was) return;
+			await tick();
+			if (was.isConnected && shows(was)) return was.focus();
+			if (narrow.matches) return menuButton?.focus();
+			const id = (was.getAttribute('href') ?? '').match(/\/(research|publications|software|people|news|contact)\//)?.[1];
+			const same = [...node.querySelectorAll<HTMLElement>('.main > .item')].find(
+				(x) => id && (x.id === `e3-to-${id}` || x.getAttribute('href')?.includes(`/${id}/`))
+			);
+			(id === 'contact' ? contactButton : (same ?? node.querySelector<HTMLElement>('.main > .item')))?.focus();
+		};
 		node.addEventListener('pointerleave', leaveHead);
 		narrow.addEventListener('change', onWidth);
 		addEventListener('keydown', onKey);
 		addEventListener('focusin', onFocusIn);
+		addEventListener('focusin', keep);
 		addEventListener('pointerdown', onDown);
 		return () => {
 			node.removeEventListener('pointerleave', leaveHead);
 			narrow.removeEventListener('change', onWidth);
 			removeEventListener('keydown', onKey);
 			removeEventListener('focusin', onFocusIn);
+			removeEventListener('focusin', keep);
 			removeEventListener('pointerdown', onDown);
 			settle();
 		};
@@ -270,6 +310,19 @@
 		};
 	};
 </script>
+
+{#snippet langs()}
+	{#each ['en', 'ko'] as const as l (l)}
+		{#if l === lang}
+			<b aria-current="true">{l.toUpperCase()}</b>
+		{:else}
+			<!-- (the same page in other words: the reader stays where they are in it) -->
+			<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} data-sveltekit-reset="false" aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
+				>{l.toUpperCase()}</a
+			>
+		{/if}
+	{/each}
+{/snippet}
 
 <header class="top" class:open={open !== null} {@attach head}>
 	<div class="bar">
@@ -307,10 +360,10 @@
 									<ul class="areas">
 										{#each topics as topic (topic.id)}
 											{@const scene = sceneOf[topic.id]}
-											{@const about = ending(topic.about[lang])}
+											{@const about = lang === 'ko' ? { head: tie(topic.about.ko), end: '' } : ending(topic.about.en)}
 											<li>
-												<a href={site.to(`research/${topic.slug}/`)}>
-													<span class="tile" {@attach fill(scene)}><img src={photo(scene).src} alt="" loading="lazy" decoding="async" /></span>
+												<a href={site.toArea(topic.slug)}>
+													<span class="tile" {@attach fill(scene)}><img {...photo(scene)} sizes="220px" alt="" loading="lazy" decoding="async" /></span>
 													<span class="txt"><strong lang="en">{topic.name}</strong><em>{about.head}<span class="nw">{about.end}</span></em></span>
 												</a>
 											</li>
@@ -324,7 +377,7 @@
 									<ul class="rows kinds">
 										{#each kinds as k (k.id)}
 											<li>
-												<a href="{site.to('publications/')}#{k.id}">
+												<a href={site.to(`publications/#${k.id}`)}>
 													<strong class="hover-u">{t.pubKinds[k.id][lang]}</strong>
 													{#if k.title}
 														<span class="when">{e3.newest[lang]} · {k.year}</span>
@@ -339,14 +392,14 @@
 										<p class="say">{joined(e3.toolsPanel[lang])}</p>
 										<p class="also">
 											<a class="act" href={site.to('software/')}>{t.allSoftware[lang]}</a>
-											<a class="act" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>
+											{#if !shell.box}<a class="act" href={site.to('software/#datasets')}>{t.datasets[lang]}</a>{/if}
 										</p>
 									</div>
 									<ul class="rows tools" lang="en">
 										{#each repos as r (r.name)}
 											{@const about = ending(r.about)}
 											<li>
-												<a href="{site.to('software/')}#{toolId(r.name)}">
+												<a href={site.to(`software/#${toolId(r.name)}`)}>
 													<strong class="hover-u">{r.name}</strong>
 													<em>{about.head}<span class="nw">{about.end}</span></em>
 												</a>
@@ -371,17 +424,7 @@
 		</nav>
 
 		<div class="right">
-			<span class="lang" role="group" aria-label={t.language[lang]}>
-				{#each ['en', 'ko'] as const as l (l)}
-					{#if l === lang}
-						<b aria-current="true">{l.toUpperCase()}</b>
-					{:else}
-						<a href={addressOf(l, site.path) + site.langSearch} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
-							>{l.toUpperCase()}</a
-						>
-					{/if}
-				{/each}
-			</span>
+			<span class="lang" role="group" aria-label={t.language[lang]}>{@render langs()}</span>
 			<div class="cwrap" bind:this={contactWrap}>
 				<button
 					bind:this={contactButton}
@@ -389,6 +432,7 @@
 					class="contact"
 					lang="en"
 					class:on={section === 'contact' || open === 'contact'}
+					aria-current={shell.box ? here('contact') : undefined}
 					aria-expanded={open === 'contact'}
 					aria-controls={open === 'contact' ? 'e3-contact' : undefined}
 					onclick={pressContact}>Contact</button
@@ -406,13 +450,15 @@
 			</div>
 			<button bind:this={menuButton} type="button" class="menu" aria-expanded={open === 'menu'}
 				aria-controls={open === 'menu' ? 'e3-menu' : undefined}
-				onclick={() => toggle('menu')}
+				onclick={pressMenu}
 				>{open === 'menu' ? t.close[lang] : t.menuButton[lang]}</button
 			>
 		</div>
 	</div>
 
-	{#if open === 'menu'}
+	{#if open === 'menu' && shell.box}
+		<Menu {here} taken={panel} {langs} />
+	{:else if open === 'menu'}
 		<div class="sheet" id="e3-menu">
 			<ul class="big" lang="en">
 				{#each menu as m (m.id)}
@@ -421,7 +467,7 @@
 			</ul>
 			<ul class="small" lang="en">
 				{#each topics as topic (topic.id)}
-					<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
+					<li><a href={site.toArea(topic.slug)}>{topic.name}</a></li>
 				{/each}
 			</ul>
 			<ul class="small" lang="en">
@@ -429,17 +475,7 @@
 					<li><a href={site.to(w.path)}>{w.name}</a></li>
 				{/each}
 			</ul>
-			<p class="lang in">
-				{#each ['en', 'ko'] as const as l (l)}
-					{#if l === lang}
-						<b aria-current="true">{l.toUpperCase()}</b>
-					{:else}
-						<a href={addressOf(l, site.path) + site.langSearch} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
-							>{l.toUpperCase()}</a
-						>
-					{/if}
-				{/each}
-			</p>
+			<p class="lang in">{@render langs()}</p>
 		</div>
 	{/if}
 </header>
@@ -453,15 +489,16 @@
 		inset: 0 0 auto 0;
 		z-index: 30;
 		color: var(--ink);
-	}
-	/* where the words cannot fade on their own, the line keeps a band */
-	@supports not (animation-timeline: view()) {
-		.top {
-			background: var(--paper);
-		}
-	}
-	.top.open {
 		background: var(--paper);
+	}
+	/* the opening picture reaches the window's top until it has drawn in to its frame, 8px under the line:
+	   the paper comes back when nothing but paper is left there, so its coming is never seen */
+	:global(.e3:has(.bare)) .top:not(.open) {
+		background: none;
+	}
+	/* the sky is darker than the paper: the quiet ink of the other language would read 3.6 : 1 on it */
+	:global(.e3:has(.bare)) .top:not(.open) .lang a:not(:hover) {
+		color: var(--ink-2);
 	}
 	.bar {
 		display: flex;
@@ -835,6 +872,80 @@
 		}
 		.menu {
 			display: inline-block;
+		}
+	}
+
+	/* ---- without boxes (?box=) ----
+	   The mark at the left margin, the five names in the middle of the window, the languages and Contact at
+	   the right margin. Contact and Menu are words in the hand of the five names, with the same line under
+	   the one that is open or pointed at; every word is a finger tall, and the last ends on the margin. */
+	:global(:root[data-e3-box]) .bar {
+		display: grid;
+		grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+		gap: 24px;
+	}
+	:global(:root[data-e3-box]) .mark {
+		justify-self: start;
+	}
+	:global(:root[data-e3-box]) .main {
+		margin-left: 0;
+	}
+	:global(:root[data-e3-box]) .right {
+		justify-self: end;
+		gap: 16px;
+		margin-left: 0;
+	}
+	:global(:root[data-e3-box]) .top :is(.item, .contact, .menu) {
+		min-height: 44px;
+	}
+	:global(:root[data-e3-box]) .top :is(.contact, .menu) {
+		position: relative;
+		margin-right: -12px;
+		padding: 0 12px;
+		border-radius: 0;
+		background: none;
+		color: inherit;
+		letter-spacing: -0.005em;
+		white-space: nowrap;
+		box-shadow: none;
+	}
+	:global(:root[data-e3-box]) .top :is(.contact, .menu)::after {
+		content: '';
+		position: absolute;
+		left: 12px;
+		right: 12px;
+		height: 1px;
+		background: currentColor;
+		transform: scaleX(0);
+		transform-origin: 0 50%;
+		transition: transform 0.28s var(--ease);
+	}
+	:global(:root[data-e3-box]) .top :is(.item, .contact, .menu)::after {
+		bottom: 9px;
+	}
+	:global(:root[data-e3-box]) .top .contact:is(:hover, .on)::after {
+		transform: none;
+	}
+	@media (hover: hover) {
+		:global(:root[data-e3-box]) .top .menu:hover::after {
+			transform: none;
+		}
+	}
+	/* the other language is a finger wide and tall too, and looks as it did */
+	:global(:root[data-e3-box]) .right > .lang a {
+		position: relative;
+	}
+	:global(:root[data-e3-box]) .right > .lang a::before {
+		content: '';
+		position: absolute;
+		inset: -12px -13px;
+	}
+	:global(:root[data-e3-box]) .cpanel {
+		top: calc(100% + 9px);
+	}
+	@media (max-width: 900px) {
+		:global(:root[data-e3-box]) .bar {
+			grid-template-columns: 1fr auto;
 		}
 	}
 </style>

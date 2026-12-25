@@ -393,6 +393,7 @@ export const terms: Term[] = [
 		id: 'particle-system',
 		en: 'Particle system',
 		ko: '입자 시스템',
+		aka: ['파티클'],
 		group: 'particle',
 		def: '수천 개의 점(입자)을 규칙 하나로 한꺼번에 움직인다.',
 		demo: 'particles'

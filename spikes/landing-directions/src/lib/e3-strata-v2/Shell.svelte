@@ -10,7 +10,8 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { addressOf, read, setSite, startFrom, withoutTrials } from './context.js';
+	import { EARLY_BOX, dropBox, readBox } from './box.svelte.js';
+	import { byOf, read, setSite, startFrom, trialsOf, withTrials } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -22,12 +23,16 @@
 	 *  Profile); the site's is left out there, so a page has one. */
 	const ownAbout = $derived(page.status < 400 && /^(research|news|people)\/[^/]+\/$/.test(at.path));
 	// The query is read in the browser: the pages are written out ahead of time, without one. It is
-	// there from the first render in the browser, so a landing given a trial (`?geo=`, `?ai=`) draws
+	// there from the first render in the browser, so a page given a trial (`?ai=`, `?env=`) draws
 	// that version from its first frame.
 	let search = $state(typeof location === 'undefined' ? '' : location.search);
 	afterNavigate(() => {
 		search = location.search;
+		readBox();
 	});
+	$effect(() => dropBox);
+	const trials = $derived(trialsOf(search));
+	const by = $derived(byOf(search));
 	$effect(() => {
 		document.documentElement.lang = at.lang;
 		return () => {
@@ -39,6 +44,8 @@
 		// only between this site's own pages, and not within one (an area chosen on Publications)
 		if (!nav.to?.url.pathname.includes('/e3-strata-v2/') || nav.to.url.pathname === nav.from?.url.pathname) return;
 		return new Promise((done) => {
+			// what the browser leaves out of the picture it takes of this page (a film) puts one of its own in its place
+			document.dispatchEvent(new Event('turning'));
 			document.startViewTransition(async () => {
 				done();
 				await nav.complete;
@@ -85,10 +92,14 @@
 		get search() {
 			return search;
 		},
-		get langSearch() {
-			return withoutTrials(search);
+		get trials() {
+			return trials;
 		},
-		to: (path = '') => addressOf(at.lang, path)
+		get by() {
+			return by;
+		},
+		to: (path = '') => withTrials(at.lang, path, search),
+		toArea: (slug) => withTrials(at.lang, `research/${slug}/`, search)
 	});
 </script>
 
@@ -97,6 +108,8 @@
 		<meta name="description" content={t.siteAbout[at.lang]} />
 	{/if}
 	<link rel="icon" href="data:," />
+	<!-- the shell's way of ?box=, on the document before the page is drawn (box.svelte.ts) -->
+	{@html EARLY_BOX}
 </svelte:head>
 
 <div class="e3" lang={at.lang} {@attach parts}>
