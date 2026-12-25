@@ -11,6 +11,9 @@
 
 import { hushed } from './water.js';
 
+/** how far the building in the middle of the second place leans in its photograph (across, for each step up) */
+export const LEAN = 0.03;
+
 /** The wind between two places, for whatever has uRes and uGust. */
 export const wind = /* glsl */ `
 // Between two places a wind goes over the view, from its right side to its left. It takes the dots of the one along and
@@ -196,8 +199,9 @@ void main() {
 	if (uMove.w > 0.0) {
 		float zone = aAux.y;
 		if (zone > 1.5 && zone < 2.5 && !ground) {
-			// (the sky behind it stays where it was)
+			// (the sky behind it stays where it was; and it is set upright: it leans a little in the photograph)
 			if (aPos.z > 8.4) { cull(); return; }
+			q.x += ${LEAN.toFixed(3)} * (q.y + 0.18);
 			q.xz += uMove.xy;
 		} else if (uWet.y > 0.0) { cull(); return; }
 		else if (zone > 0.5 && zone < 1.5) {
@@ -298,7 +302,7 @@ void main() {
 				// (its walls are blue with the night, and the frames of its windows take no light that is not there)
 				float lit = smoothstep(-0.6, 0.8, uTaught.x - storey), warm = smoothstep(0.02, 0.10, tint.r - tint.b) * smoothstep(0.12, 0.26, lum);
 				if (aAux.x < 0.0) {
-					shine *= mix(1.25 * (1.0 - 0.9 * warm), 1.0, lit);
+					shine *= mix(1.7 * (1.0 - 0.9 * warm), 1.0, lit);
 					tint = mix(mix(tint, vec3(lum) * vec3(0.72, 0.95, 1.4), 0.8), tint, lit);
 				}
 			}

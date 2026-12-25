@@ -9,7 +9,7 @@ import { BEAT as NIGHT, EDGE, grainVert, hourAt, newMornings, PIECE, PIECES, pie
 import { HOURS, MANY, STEPS } from './nights.js';
 import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, WIRES, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { ALL, BEAT as LESSON, HOUSE, KNOTS, netVert, riverVert, ROWS as WAYS, townVert as cityVert, townWallFrag, townWallVert, type TaughtState } from './city.js';
-import { flowVert, hideFrag, hideVert, HOUSE as TEACHER, houseVert as teacherVert, joinsAt, KNOTS as PASSES, MOST, BEAT as TAUGHT, ROWS as PASSED, webVert, type LessonState } from './taught.js';
+import { flowVert, hideFrag, hideVert, HOUSE as TEACHER, houseVert as teacherVert, joinsAt, KNOTS as PASSES, MOST, BEAT as TAUGHT, ROWS as PASSED, THIN, webVert, type LessonState } from './taught.js';
 import { concreteVert, FINE, glowFrag, glowVert, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { BEAT as FIRE, CHANCE, chances, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { byHand, BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
@@ -1235,10 +1235,10 @@ export class DotsGL {
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, g.tex);
 		gl.uniform1i(this.loc(tp, 'uFace'), 0);
-		gl.uniform1f(this.loc(tp, 'uDot'), d.dot * 0.8);
+		gl.uniform1f(this.loc(tp, 'uDot'), d.dot * 0.8 * s.fine);
 		gl.uniform1f(this.loc(tp, 'uAlpha'), d.alpha);
 		gl.uniform1f(this.loc(tp, 'uAdd'), 1);
-		gl.uniform1f(this.loc(tp, 'uRim'), d.rim);
+		gl.uniform1f(this.loc(tp, 'uRim'), d.rim * s.fine);
 		gl.uniform1f(this.loc(tp, 'uFar'), s.lay.city.rows.at(-1)?.[0] ?? 1);
 		this.hush(tp, [...(d.tell ?? []), ...s.before]);
 		// (each with its own number: they are of very different sizes)
@@ -1259,7 +1259,7 @@ export class DotsGL {
 		for (let i = 0; i < houses; i++) {
 			if (!dots(i) || at(i, 8) <= 0.01) continue;
 			from(i);
-			gl.drawArraysInstanced(gl.POINTS, 0, Math.floor((at(i, 12) * Math.ceil(at(i, 13) * Math.min(1, 2 / at(i, 5)))) / 1.7), 1);
+			gl.drawArraysInstanced(gl.POINTS, 0, Math.floor((at(i, 12) * Math.ceil(at(i, 13) * Math.min(1, 2 / at(i, 5)))) / THIN), 1);
 		}
 		from(0);
 		gl.depthMask(true);
@@ -1319,6 +1319,7 @@ export class DotsGL {
 		flow(1);
 		gl.useProgram(wp.p);
 		gl.uniform2f(this.loc(wp, 'uMind'), s.front, s.know);
+		gl.uniform1f(this.loc(wp, 'uScale'), s.lay.scale);
 		const web = (kind: number, many: number, dots: number, much: number, mirror = 0) => {
 			gl.uniform1f(this.loc(wp, 'uKind'), kind);
 			gl.uniform2f(this.loc(wp, 'uGrid'), dots, much);

@@ -248,24 +248,24 @@ export const say = {
 	taught: {
 		en: {
 			line: 'A new building, taught by a whole city',
-			scene: 'Night. A new building stands without a single light: it has not lived a day. By it is a building that has run for a year. The light of its days streams out of its windows, thousands of dots in amber and blue, and runs into a large neural network. What the network keeps of them streams on into the windows of the new building, which lights up from the ground floor. Then the city around them begins to teach as well, one building after another. Learning alone, the new building takes 180 days before it forecasts its own tomorrow as well as after half a year. Taught by one building it takes 151, by eight 43, and by all forty-five a single day. The days come from a simulation of 46 buildings.',
-			those: ['a building with a year behind it', 'buildings with a year behind them'],
+			scene: 'Night. A new building stands without a single light: there is no data from it yet. Across from it is one building with a year of data. That year streams out of its windows as thousands of amber and blue dots and runs through a large neural network. What the network has learned streams on into the new building, whose windows light up from the ground floor. Then the city around the first building begins to teach as well, one building after another, until every floor of the new one is lit. On its own, the new building needs 180 days to learn to forecast tomorrow’s power. Taught by one building it is as accurate after 151 days, by eight after 43, and by all forty-five after a single day. The days come from a simulated city of 46 buildings.',
+			those: ['a building with a year of data', 'buildings with a year of data'],
 			common: ['what it has learned', 'what they have in common'],
-			fresh: 'a new building',
+			fresh: ['a new building, no data yet', 'a new building'],
 			days: (n: number) => (n === 1 ? '1 day' : `${n} days`),
-			till: ['for a new building to forecast tomorrow', 'as well as after half a year alone'],
+			till: (n: number) => ['to learn to forecast tomorrow’s power', n ? 'as accurately as in 180 days alone' : 'on its own'],
 			of: (n: number) => `in a simulated city of ${n} buildings`,
 			slider: 'Buildings that teach the new one',
-			by: (n: number) => (n === 0 ? 'learning alone' : n === 1 ? 'taught by one building' : `taught by ${n} buildings`)
+			by: (n: number) => (n === 0 ? 'learning alone' : `taught by ${n} building${n === 1 ? '' : 's'}`)
 		},
 		ko: {
 			line: '도시 전체에게 배우는 새 건물',
-			scene: '밤입니다. 새 건물 한 채가 불빛 하나 없이 서 있습니다. 아직 하루도 살아 보지 않은 건물입니다. 그 곁에 한 해를 지낸 건물이 있습니다. 그 건물이 보낸 나날의 빛이 창에서 쏟아져 나와, 호박색과 푸른색 점 수천 개로 커다란 신경망에 흘러듭니다. 신경망이 간직한 것은 다시 빛이 되어 새 건물의 창으로 흘러들고, 창은 아래층부터 켜집니다. 이어 둘레의 도시도 한 채씩 가르치기 시작합니다. 새 건물이 혼자 배우면 180일이 걸리는 일입니다. 한 채가 가르치면 151일, 여덟 채면 43일, 마흔다섯 채가 모두 가르치면 하루 만에 제 내일을 그만큼 잘 예측합니다. 건물 46채를 모의한 결과입니다.',
-			those: ['한 해를 지낸 건물', '저마다 한 해를 지낸 건물들'],
+			scene: '밤입니다. 새 건물 한 채가 불빛 하나 없이 서 있습니다. 아직 자료가 없는 건물입니다. 맞은편에는 한 해 자료가 있는 건물이 있습니다. 그 한 해가 호박색과 푸른색 점 수천 개로 창에서 쏟아져 나와 커다란 신경망을 지납니다. 신경망이 배운 것은 새 건물로 흘러들고, 창은 아래층부터 켜집니다. 이어 둘레의 도시도 한 채씩 가르치기 시작해, 새 건물의 모든 층에 불이 들어옵니다. 새 건물이 혼자 배우면 내일 쓸 전력을 예측하기까지 180일이 걸립니다. 그만큼 정확해지는 데 한 채가 가르치면 151일, 여덟 채면 43일, 마흔다섯 채가 모두 가르치면 하루가 걸립니다. 건물 46채의 도시를 모의한 결과입니다.',
+			those: ['한 해 자료가 있는 건물', '한 해 자료가 있는 건물들'],
 			common: ['그 건물이 배운 것', '건물끼리 닮은 점'],
-			fresh: '새 건물',
+			fresh: ['아직 자료가 없는 새 건물', '새 건물'],
 			days: (n: number) => (n === 1 ? '하루' : `${n}일`),
-			till: ['새 건물이 내일을', '반년 혼자 배운 만큼 예측하기까지'],
+			till: (n: number) => [n ? '혼자 180일 배운 만큼 정확하게' : '혼자 배워서', '내일 쓸 전력을 예측하기까지'],
 			of: (n: number) => `건물 ${n}채의 도시를 모의한 결과`,
 			slider: '새 건물을 가르치는 건물 수',
 			by: (n: number) => (n === 0 ? '혼자 배울 때' : `건물 ${['', '한 ', '두 '][n] ?? n}채가 가르칠 때`)

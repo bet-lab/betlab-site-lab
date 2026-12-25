@@ -31,7 +31,7 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 		}
 		if (placeOf('ai').taught) {
 			const words = say.taught[lang];
-			return { count: ['', words.days(daysAfter(ALL - 1)), ''], lines: [...words.till, words.of(ALL)] };
+			return { count: ['', words.days(daysAfter(ALL - 1)), ''], lines: [...words.till(ALL - 1), words.of(ALL)] };
 		}
 		const words = say.skyline[lang], day = dayOf(24);
 		return { count: ['', words.share(Math.round((1 - day.cap / day.peak) * 100)), ''], lines: [words.mean, words.how] };

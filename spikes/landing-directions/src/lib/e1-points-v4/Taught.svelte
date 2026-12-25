@@ -8,20 +8,22 @@
 	import type { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import type { Kind } from './engine/places.js';
-	import { ALL, BEAT, daysAfter, footOf, frontOf, MOST, roofOf, seenAt, type LessonState } from './engine/taught.js';
+	import { ALL, BEAT, countsAt, daysAfter, footOf, frontOf, MOST, roofOf, seenAt, type LessonState } from './engine/taught.js';
 	import type { Hush } from './engine/water.js';
 	import { boxOf, cues, fade, onFaces, put, unmarked } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.taught[site.lang]);
 	/** how quiet the picture goes behind each piece of writing */
-	const QUIET: Record<string, number> = { first: 0.94, those: 0.88, learned: 0.85, common: 0.85, fresh: 0.75, tell: 0.9, by: 0.9 };
+	const QUIET: Record<string, number> = { first: 0.94, those: 0.88, learned: 0.85, common: 0.85, fresh: 0.75, known: 0.75, tell: 0.9, by: 0.9 };
 
-	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), track = $state<HTMLElement>();
-	const at: Partial<Record<'first' | 'those' | 'learned' | 'common' | 'fresh' | 'by', HTMLElement>> = $state({});
+	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), row = $state<HTMLElement>(), track = $state<HTMLElement>();
+	const at: Partial<Record<'first' | 'those' | 'learned' | 'common' | 'fresh' | 'known' | 'by', HTMLElement>> = $state({});
 	/** how many teach */
 	let teachers = $state(0);
 	const days = $derived(daysAfter(teachers));
+	/** what the number stands for: while it learns alone, and once it is taught */
+	const till = $derived([words.till(0), words.till(1)]);
 
 	let told: LessonState | undefined, key = '', held = false, ends = [0, 0], left = 0;
 	/** how many the number stood for when it was measured, and how wide it has been taken to be since (half of it, px) */
@@ -58,12 +60,14 @@
 			const over = !phone && !!name && to - from < 200;
 			if (over && name) [from, to] = [name.x, name.x + 0.44 * w];
 			box.style.setProperty('--hand', over && name ? `${(h - name.y + 20).toFixed(1)}px` : 'var(--foot)');
-			ends = [from, to];
+			// (there is a dot for every teacher, and to the left of them a place for none)
+			ends = [from - (to - from) / (MOST - 1), to];
 			if (at.by) at.by.style.left = `${from.toFixed(1)}px`;
 			for (const [id, el] of Object.entries(at)) if (el) {
 				el.style.transform = '';
 				boxes[id] = boxOf(el, box);
 			}
+			if (row) Object.assign(row.style, { left: `${(from - 2).toFixed(1)}px`, width: `${(to - from + 4).toFixed(1)}px` });
 			if (track) Object.assign(track.style, { left: `${(ends[0] - 22).toFixed(1)}px`, width: `${(ends[1] - ends[0] + 44).toFixed(1)}px` });
 			key = size;
 		}
@@ -88,7 +92,9 @@
 		const high = 72, l = s.lay, wide = (id: string) => 2 * (boxes[id]?.[2] ?? 0);
 		// (where the network stands over its roof, its name is on its front for as long as that is dark)
 		const [rx, ry] = seenAt(s, l.down ? frontOf(s) : roofOf(s));
-		write('fresh', rx, Math.max(ry, high + 30), cue.of('fresh', t >= 0.1 && (!l.down || t < BEAT.one + BEAT.come + BEAT.think)), 30);
+		const known = t >= countsAt(1) - (l.down ? BEAT.give : 0), sign = Math.max(ry, high + 30);
+		write('fresh', rx, sign, cue.of('fresh', t >= 0.1 && !known), 30);
+		write('known', rx, sign, l.down ? 0 : cue.of('known', known), 30);
 		// (one teaches at first, then more and more of them)
 		// (who teaches stands over the city, or under it; what the network keeps over that)
 		const many = t >= BEAT.more, top = l.down ? high : Math.max(0.135 * h, high), under = l.down ? seenAt(s, footOf(s))[1] + 14 : top;
@@ -100,10 +106,15 @@
 
 		const hand = cue.of('hand', t >= BEAT.told), x = mix(ends[0], ends[1], s.n / MOST), stands = cue.of('tell', t >= 0.15);
 		fade(track, hand);
-		track?.style.setProperty('--at', `${(x - ends[0]).toFixed(1)}px`);
+		box.style.setProperty('--at', `${(x - ends[0]).toFixed(1)}px`);
 		fade(at.by, cue.of('by', t >= 0.3));
+		fade(row, cue.of('by', t >= 0.3));
 		fade(tell, stands);
-		if (boxes.by) all.push({ at: boxes.by, a: QUIET.by * a, soft: 40 });
+		if (boxes.by) {
+			// (and the dots under it)
+			const [, y, , up] = boxes.by, end = ends[1], from = boxes.by[0] - boxes.by[2];
+			all.push({ at: boxes.by, a: QUIET.by * a, soft: 40 }, { at: [(from + end) / 2, y + up + 22, (end - from) / 2, 8], a: QUIET.by * a, soft: 26 });
+		}
 		// (the number stands before the building's image in the wet ground, the lines under it on the ground alone)
 		if (stands > 0.02 && boxes.number && boxes.lines) {
 			const [x, y, wide, up] = boxes.number, k = QUIET.tell * stands * a * (phone ? 0.8 : 1);
@@ -141,8 +152,10 @@
 	<p class="at those" bind:this={at.those}><span>{words.those[1]}</span></p>
 	<p class="at common" bind:this={at.learned}><span>{words.common[0]}</span></p>
 	<p class="at common" bind:this={at.common}><span>{words.common[1]}</span></p>
-	<p class="at fresh" bind:this={at.fresh}><span>{words.fresh}</span></p>
+	<p class="at fresh" bind:this={at.fresh}><span>{words.fresh[0]}</span></p>
+	<p class="at fresh" bind:this={at.known}><span>{words.fresh[1]}</span></p>
 	<p class="by" bind:this={at.by}>{words.by(teachers)}</p>
+	<div class="row" aria-hidden="true" style:--steps={MOST - 1} bind:this={row}></div>
 	<div
 		class="track"
 		role="slider"
@@ -152,7 +165,6 @@
 		aria-valuemax={MOST}
 		aria-valuenow={teachers}
 		aria-valuetext="{words.by(teachers)}, {words.days(days)}"
-		style:--steps={MOST}
 		bind:this={track}
 		onpointerdown={onDown}
 		onmousedown={unmarked}
@@ -166,7 +178,14 @@
 	</div>
 	<p class="tell" style:--tint="#ffcf92" bind:this={tell}>
 		<strong bind:this={number}><b>{words.days(days)}</b></strong>
-		<span bind:this={lines}>{#each words.till as line, i (i)}{#if i}<br />{/if}{line}{/each}</span>
+		<span bind:this={lines}>
+			{#each till[1] as line, i (i)}
+				<span class="line">
+					<span class:off={!teachers && till[0][i] !== line} aria-hidden={!teachers && till[0][i] !== line}>{line}</span>
+					{#if till[0][i] !== line}<span class:off={!!teachers} aria-hidden={!!teachers}>{till[0][i]}</span>{/if}
+				</span>
+			{/each}
+		</span>
 		<small>{words.of(ALL)}</small>
 	</p>
 </div>
@@ -190,7 +209,18 @@
 	.tell small {
 		margin-top: 2px;
 		font-size: clamp(15px, min(1.12vw, 1.85vh), 20px);
-		color: rgb(235 230 220 / 0.76);
+		color: rgb(235 230 220 / 0.86);
+	}
+	/* (what it says while it learns alone stands where it says the rest once it is taught) */
+	.line {
+		display: grid;
+	}
+	.line > span {
+		grid-area: 1 / 1;
+		transition: opacity 0.4s;
+	}
+	.line > .off {
+		opacity: 0;
 	}
 	:global(.track.phone) .tell small {
 		margin-top: 0;
@@ -200,28 +230,28 @@
 	.tell strong {
 		font-variant-numeric: normal;
 	}
-	/* a dot for every building that can teach, and the hand on the last that does */
+	/* a dot for every building that can teach: those that do are lit, and once all of them do there is a hand on the last */
 	.track {
 		bottom: calc(var(--hand, var(--foot)) - 8px);
 		height: 44px;
 	}
-	.track::before,
-	.track::after {
+	.row {
+		position: absolute;
+		bottom: calc(var(--hand, var(--foot)) + 12px);
+		height: 4px;
+	}
+	.row::before,
+	.row::after {
 		content: '';
 		position: absolute;
-		left: 22px;
-		top: 20px;
-		width: calc(100% - 44px);
-		height: 4px;
-		margin-left: -2px;
+		inset: 0;
 		background: radial-gradient(circle at 2px 2px, #ffcf92 1.4px, transparent 2px) 0 0 / calc((100% - 4px) / var(--steps)) 4px;
-		padding-right: 4px;
 	}
-	.track::before {
-		opacity: 0.42;
+	.row::before {
+		opacity: 0.36;
 	}
-	.track::after {
-		clip-path: inset(0 calc(100% - var(--at, 100%) - 4px) 0 0);
+	.row::after {
+		clip-path: inset(-2px calc(100% - var(--at, 100%) + (100% - 4px) / var(--steps) - 4px) -2px 0);
 	}
 	.track i {
 		left: 22px;

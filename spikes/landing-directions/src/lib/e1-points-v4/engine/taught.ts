@@ -15,7 +15,7 @@ import { face } from './building.js';
 import type { Win } from './cloud.js';
 import { clamp, mix, smooth, smoother } from './ease.js';
 import type { Kind } from './places.js';
-import { common } from './shaders.js';
+import { common, LEAN } from './shaders.js';
 import { hushed, type Hush } from './water.js';
 import { hall } from './windows.js';
 
@@ -103,8 +103,11 @@ const PANES = 56, STOREYS = 7;
 /** storey of a window (0 the ground floor) and its column */
 const storeyOf = (i: number) => (i < 48 ? 6 - Math.floor(i / 8) : 0);
 const paneOf = (storey: number, column: number) => (storey ? (6 - storey) * 8 : 48) + column;
-/** the middle of a window, where the photograph has it */
-const paneAt = (storey: number, column: number): V3 => [(hall.x0 + column * hall.dx - 0.5) * (16 / 9) * 0.6 * HALL.z, -((storey ? hall.y0 + (6 - storey) * hall.dy : LOW.v) - 0.685) * 0.6 * HALL.z, HALL.z];
+/** the middle of a window, where the photograph has it (but for the way it leans there) */
+const paneAt = (storey: number, column: number): V3 => {
+	const y = -((storey ? hall.y0 + (6 - storey) * hall.dy : LOW.v) - 0.685) * 0.6 * HALL.z;
+	return [(hall.x0 + column * hall.dx - 0.5) * (16 / 9) * 0.6 * HALL.z + LEAN * (y - GROUND), y, HALL.z];
+};
 
 /** 1 the building on the left and the ground before it, 2 the new one, 3 what else there is on the right */
 export const zoneOf = (u: number, v: number) => {
@@ -172,8 +175,8 @@ export function layOf(w: number, h: number, f: number, mid: number, kind: Kind, 
 	return {
 		key, w, h, f, level, mid, down,
 		move: move(right - wide, (HALL.w * f) / wide),
-		layers: [layer(0, 0.335, 0.19, 0.65, 1.9), layer(1, 0.386, 0.228, 0.6, 2.2), layer(2, 0.437, 0.312, 0.52, 2.55), layer(3, 0.488, 0.258, 0.585, 2.95), layer(4, 0.539, 0.282, 0.668, 3.4)],
-		city: { spans: [{ from: -0.03 * w, to: 0.25 * w, high: [0.32 * h, 0.13 * h] }], rows: [[16, 4], [21, 6], [28, 8], [37, 11], [48, 15]] },
+		layers: [layer(0, 0.345, 0.19, 0.65, 1.9), layer(1, 0.394, 0.228, 0.6, 2.2), layer(2, 0.443, 0.312, 0.52, 2.55), layer(3, 0.492, 0.258, 0.585, 2.95), layer(4, 0.541, 0.282, 0.668, 3.4)],
+		city: { spans: [{ from: -0.03 * w, to: 0.242 * w, high: [0.33 * h, 0.13 * h] }], rows: [[16, 4], [21, 6], [28, 8], [37, 11], [48, 15]] },
 		share: half ? 0.75 : 1,
 		scale: Math.min(w / 1440, h / 900)
 	};
@@ -235,20 +238,26 @@ export function waysOf(l: Lay): Ways {
 	const W = lanes[0] + lanes[1] + lanes[2], table = new Float32Array(W * ROWS * 4), rand = rng(17);
 	const put = (row: number, i: number, v: number[]) => table.set(v, (row * W + i) * 4);
 	let lane = 0;
-	/** a way: four points that draw it on the view (px, and how far off), over how wide a patch its dots set out, or land, and what
-	 *  share of them it has (a short one would be crowded) */
-	const lay = (four: [V3, V3, V3, V3], knots: number[], patch: [number, number], many: number, own: [tone: number, late: number, seed: number, kind: number]) => {
+	/** a way: four points that draw it on the view (px, and how far off), over how wide a patch its dots set out, or land, what
+	 *  share of them it has (a short one would be crowded), and how far along it is clear of the city */
+	const lay = (four: [V3, V3, V3, V3], knots: number[], patch: [number, number], many: number, own: [tone: number, late: number, seed: number, kind: number], free = 0) => {
 		const [a, b, c, d] = four.map(([x, y, z]): V3 => [(x - l.mid) / l.f, (l.level - y) / l.f, Math.log(z)]);
 		knots.forEach((u, i) => {
 			const v = 1 - u, on = (k: 0 | 1 | 2) => v * v * v * a[k] + 3 * v * v * u * b[k] + 3 * v * u * u * c[k] + u * u * u * d[k];
 			const run = (k: 0 | 1 | 2) => 3 * (v * v * (b[k] - a[k]) + 2 * v * u * (c[k] - b[k]) + u * u * (d[k] - c[k]));
-			put(i * 2, lane, [on(0), on(1), on(2), i === 0 ? patch[0] / l.f : i === 1 ? patch[1] / l.f : i === 2 ? many : 0]);
+			put(i * 2, lane, [on(0), on(1), on(2), i === 0 ? patch[0] / l.f : i === 1 ? patch[1] / l.f : i === 2 ? many : i === 3 ? free : 0]);
 			put(i * 2 + 1, lane, [run(0), run(1), run(2), 0]);
 		});
 		put(ROW.lane, lane, own);
 		lane++;
 	};
 	const { layers, down } = l, many = layers[0].n;
+	/** when a way (its two middle points this far along it) has come so far across */
+	const passes = (far: number, b: number, c: number) => {
+		let u = 0;
+		while (u < 1 && 3 * (1 - u) * (1 - u) * u * b + 3 * (1 - u) * u * u * c + u * u * u < far) u += 0.02;
+		return u;
+	};
 	const seen = (p: V3): [number, number] => [l.mid + (p[0] / p[2]) * l.f, l.level - ((p[1] - RISE) / p[2]) * l.f];
 	/** what comes from higher on the view (or, over the new building, from farther to the left) goes into the network higher:
 	 *  the strands lie side by side, and do not cross */
@@ -262,10 +271,11 @@ export function waysOf(l: Lay): Ways {
 		if (down) {
 			// (up beside the new building, over the network, and into it from above)
 			const over = 0.04 * l.h + 0.34 * lift, out = Math.sign(sx - l.mid) || 1, aside = Math.abs(far) > 0.14 * l.w ? 0.4 * far : -out * 0.11 * l.w;
-			lay([[sx, sy, z], [sx + 0.03 * l.w * out, mix(sy, ny, 0.9), z ** 0.55 * n[2] ** 0.45], [nx - aside, ny - over, n[2] * 0.86], [nx, ny, n[2]]], KNOTS.into, patch, share((sy - ny + 0.5 * Math.abs(far)) / (0.36 * l.h), 0.3), own);
+			lay([[sx, sy, z], [sx + 0.03 * l.w * out, mix(sy, ny, 0.9), z ** 0.55 * n[2] ** 0.45], [nx - aside, ny - over, n[2] * 0.86], [nx, ny, n[2]]], KNOTS.into, patch, share((sy - ny + 0.5 * Math.abs(far)) / (0.36 * l.h), 0.3), own, 0.16);
 			return;
 		}
-		lay([[sx, sy, z], [sx + 0.16 * far, sy - lift, z ** (1 - near) * n[2] ** near], [nx - 0.46 * far, ny - 0.12 * lift, n[2] * 0.84], [nx, ny, n[2]]], KNOTS.into, patch, share(far / (0.31 * l.w), 0.26), own);
+		const edge = (l.city.spans[0].to - sx) / far;
+		lay([[sx, sy, z], [sx + 0.16 * far, sy - lift, z ** (1 - near) * n[2] ** near], [nx - 0.46 * far, ny - 0.12 * lift, n[2] * 0.84], [nx, ny, n[2]]], KNOTS.into, patch, share(far / (0.31 * l.w), 0.26), own, passes(edge, 0.16, 0.54));
 	};
 	// the first teacher: out of each of its lit windows
 	const to = nodesFor(windows.map(([p]) => p));
@@ -347,6 +357,8 @@ function townOf(l: Lay): House[] {
 const firstOf = (b: House): [V3, number][] =>
 	Array.from({ length: b.bays * b.floors }, (_, i): [V3, number] => [[b.x + ((i % b.bays) + 0.5) * BAY, b.foot + (Math.floor(i / b.bays) + 0.5) * STOREY, b.z], 0.7 + 0.3 * hash(i, 1.9)]);
 
+/** (houses this far off are drawn finer than what stands near: their windows are small) */
+const FINE = 0.7;
 /** numbers written for each house: x, z, width, depth · foot, height, bays, storeys · how far it is lit, how far it stands, its
  *  flash, its seed · dots across the front, up, across the side, which side is seen */
 export const HOUSE = 16;
@@ -387,6 +399,8 @@ export type LessonState = {
 	aperture: number;
 	/** what the city is quieter behind */
 	before: Hush[];
+	/** how much finer than the rest its houses are drawn */
+	fine: number;
 };
 export type Look = { cam: V3; f: number; shift: [number, number]; focus: number; aperture: number };
 
@@ -396,13 +410,14 @@ const PACE = 7;
 const ORDER = Array.from({ length: PANES }, (_, i) => ({ i, at: storeyOf(i) + 0.98 * hash(i, 3.7) }))
 	.sort((a, b) => a.at - b.at)
 	.reduce((all, { i }, rank) => ((all[i] = rank), all), new Array<number>(PANES).fill(0));
-/** how many of them the days it still needs leave dark */
-export const litBy = (teachers: number) => PANES * clamp(1 - (daysAfter(teachers) - 1) / 179);
+/** How many of them burn when so many teach: each further teacher brings a little less than the one before, but there is
+ *  something left for the last of them to light. */
+export const litBy = (teachers: number) => PANES * clamp(Math.log(1 + teachers) / Math.log(ALL)) ** 1.1;
 
 /** `now`: how far the story has got; `run`: how long the place has been seen. */
 export function lessonAt(s: LessonState | undefined, now: number, run: number, kind: Kind, w: number, h: number, lens: Look, head: boolean, cell: number): LessonState {
 	const t = now, l = layOf(w, h, lens.f, w / 2 + lens.shift[0], kind, head);
-	s ??= { clock: -1, run, n: 0, joined: 0, askedAt: 0, own: false, lay: l, ways: waysOf(l), panes: new Float32Array(64), storeys: 0, houses: new Float32Array(MOST * HOUSE), risen: 0, shed: 0, dark: 0, mind: 0, front: 0, know: 0, cam: [0, 0, 0], f: 1, shift: [0, 0], focus: 6, aperture: 0, before: [] };
+	s ??= { clock: -1, run, n: 0, joined: 0, askedAt: 0, own: false, lay: l, ways: waysOf(l), panes: new Float32Array(64), storeys: 0, houses: new Float32Array(MOST * HOUSE), risen: 0, shed: 0, dark: 0, mind: 0, front: 0, know: 0, cam: [0, 0, 0], f: 1, shift: [0, 0], focus: 6, aperture: 0, before: [], fine: kind === 'door' ? 1 : FINE };
 	if (s.lay.key !== l.key) {
 		s.lay = l;
 		s.ways = waysOf(l);
@@ -436,7 +451,7 @@ export function lessonAt(s: LessonState | undefined, now: number, run: number, k
 	s.mind = smooth(l.down ? 0.8 : 0.3, 1.5, t);
 	s.front = Math.max(0, ((t - BEAT.one - BEAT.come) / BEAT.think) * 4);
 	if (s.front > 4) s.front = 4 + clamp((t - BEAT.one - BEAT.come - BEAT.think) / BEAT.give);
-	// the new building: as many of its windows burn as it is ahead of the half year
+	// the new building: the more teach it, the more of its windows burn
 	const whole = Math.floor(s.n), lit = own ? mix(litBy(whole), litBy(Math.min(MOST, whole + 1)), s.n - whole) : litBy(clocked), was = own || clocked < 1 ? lit : mix(litBy(clocked - 1), lit, smooth(0, 0.28, t - countsAt(clocked)));
 	s.know = clamp(was / PANES);
 	s.storeys = was / 8;
@@ -447,7 +462,7 @@ export function lessonAt(s: LessonState | undefined, now: number, run: number, k
 	s.ways.town.forEach((b, i) => {
 		// (the building by the plaza has gone into the streams by the time the handle can be turned: the first who teaches is the first of these)
 		const no = i < MOST - 1 ? i + 2 : 1, on = no === 1 ? (own ? clamp(s!.n) : 1) : own ? clamp(s!.n - i) : smooth(-0.35, 0.35, t - joinsAt(no)), there = no === 1 ? smooth(0, 0.5, t) : smooth(BEAT.shed[0] + 0.15, BEAT.shed[1] - 0.2, t - 0.1 * Math.log(b.z / 10));
-		const px = s!.f / Math.max(0.1, b.z - s!.cam[2]) / cell, side = b.x + b.w / 2 > s!.cam[0] ? -1 : 1, sx = Math.max(0, side < 0 ? b.x - s!.cam[0] : s!.cam[0] - b.x - b.w) / (b.z + b.d);
+		const px = s!.f / Math.max(0.1, b.z - s!.cam[2]) / (cell * s!.fine), side = b.x + b.w / 2 > s!.cam[0] ? -1 : 1, sx = Math.max(0, side < 0 ? b.x - s!.cam[0] : s!.cam[0] - b.x - b.w) / (b.z + b.d);
 		s!.houses.set([b.x, b.z, b.w, b.d, b.foot, b.high, b.bays, b.floors, on, there, on * (1 - on) * 4, b.seed, Math.ceil(b.w * px), Math.ceil(b.high * px), Math.ceil(Math.min(b.d, sx * b.d) * px + 1), side], i * HOUSE);
 	});
 	const { a, b } = l.layers[0], [bx, by] = l.layers[4].b;
@@ -536,7 +551,9 @@ void main() {
 	// it sets out from all over the windows, drifts wide, and draws together; and from the network it spreads until it settles
 	vec2 patch_ = vec2(texelFetch(uWays, ivec2(col, 0), 0).w, texelFetch(uWays, ivec2(col, 2), 0).w);
 	if (fract(r4 * 41.3 + r1 * 3.1) > texelFetch(uWays, ivec2(col, 4), 0).w) { cull(); return; }
-	float open = out_ ? smoothstep(0.0, 0.3, s) * (1.0 - smoothstep(0.7, 1.0, s)) : smoothstep(0.0, 0.22, s) * pow(1.0 - s, 1.15) * 1.25;
+	// (what comes from the city is a thread over its houses, and swells as it leaves them)
+	float free = own.w > 0.5 && !out_ ? texelFetch(uWays, ivec2(col, 6), 0).w : 0.0, clear = own.w > 0.5 && !out_ ? smoothstep(free - 0.18, free + 0.12, s) : 1.0;
+	float open = out_ ? smoothstep(0.0, 0.3, s) * (1.0 - smoothstep(0.7, 1.0, s)) : smoothstep(0.0, 0.22, s) * pow(1.0 - s, 1.15) * 1.25 * mix(0.3, 1.0, clear);
 	float wide = (out_ ? (kind < 0.5 ? 10.0 : kind < 1.5 ? 13.0 : 26.0) : (kind < 0.5 ? 40.0 : kind < 1.5 ? 50.0 : 96.0)) * uScale;
 	v.xy += (vec2(r1, r2) * 2.0 - 1.0) * patch_ * (out_ ? smoothstep(0.62, 1.0, s) : 1.0 - smoothstep(0.0, 0.3, s));
 	v.xy += g.xy * (wide * open + (out_ ? 4.0 : 7.0) * uScale) / uF;
@@ -567,7 +584,7 @@ void main() {
 	} else {
 		float swell = 0.5 + 0.5 * sin(s * 13.0 - uTime * 1.7 + leaf * 1.8);
 		hue = mix(kind < 0.5 && tone > 0.30 ? blue : amber, white, 0.8 * smoothstep(0.84, 1.0, s));
-		al = own.x * (kind < 0.5 ? 0.82 : 0.95) * mix(0.62, 1.12, swell * swell) * (own.w > 0.5 ? mix(0.12, 1.0, smoothstep(0.02, 0.24, s)) : smoothstep(0.0, 0.05, s)) * mix(1.0, 0.42, smoothstep(0.72, 1.0, s));
+		al = own.x * (kind < 0.5 ? 0.82 : 0.95) * mix(0.62, 1.12, swell * swell) * (own.w > 0.5 ? smoothstep(0.0, 0.10, s) * mix(0.2, 1.0, clear) : smoothstep(0.0, 0.05, s)) * mix(1.0, 0.42, smoothstep(0.72, 1.0, s));
 		core *= kind < 0.5 ? 0.55 : kind < 1.5 ? mix(0.80, 1.15, r1) : mix(1.4, 2.0, r1);
 	}
 	core *= clamp(pow(2.4 / q.z, 0.4), 0.62, 1.7);
@@ -581,12 +598,15 @@ void main() {
 
 /** how long (s) one of its thoughts takes to begin after another, and how far (in beats) each layer is behind the one before */
 const THINK = 2.3;
+/** how large a node is (on the view, over the length of the lens and the root of how far off it is) */
+const RAD = 0.0098;
 /** The network: its lines and its nodes. What comes in goes through it layer by layer, each time through other nodes. */
 export const webVert = /* glsl */ `#version 300 es
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D uWays;
 uniform float uKind;      // 0 a line · 1 a node
+uniform float uScale;     // px of the view for one of the design
 uniform vec2 uGrid;       // dots in each · how much of it there is
 uniform vec2 uMind;       // how far the days have come through it, and how much it knows
 uniform float uDot;
@@ -614,12 +634,16 @@ void main() {
 	float al, size = uDot;
 	if (uKind < 0.5) {
 		vec4 a = texelFetch(uWays, ivec2(int(i), ${ROW.from}), 0), b = texelFetch(uWays, ivec2(int(i), ${ROW.to}), 0), c = texelFetch(uWays, ivec2(int(i), ${ROW.line}), 0);
-		float v = (n + 0.5) / uGrid.x, layer = a.w + v, on = smoothstep(0.0, 0.35, uMind.x - layer);
+		// (it goes from the rim of the one to the rim of the other)
+		vec2 pa = a.xy / a.z, pb = b.xy / b.z, to = pb - pa;
+		float long_ = length(to), v = mix(${RAD} / sqrt(a.z) * a.z / b.z / long_, 1.0 - ${RAD} / sqrt(b.z) * b.z / a.z / long_, (n + 0.5) / uGrid.x), layer = a.w + v, on = smoothstep(0.0, 0.35, uMind.x - layer);
 		p = mix(a.xyz, b.xyz, v);
 		// (at first every line carries a little; what it learns is which of them to use)
 		float much = mix(0.30 + 0.25 * b.w, 1.5 * c.z * c.z * c.z * c.z + 0.12 * b.w, uMind.y);
 		vec2 now = thought(layer);
 		float lit = now.x * says(c.x, now.y) * much * on;
+		// (one that carries something is a strand of light)
+		p.xy += vec2(-to.y, to.x) / long_ * (r1 + r2 - 1.0) * (0.5 + 3.4 * min(1.0, 1.6 * lit) + 1.1 * min(1.0, much) * on) * sqrt(max(0.0, 4.0 * v * (1.0 - v))) * uScale / uF * p.z;
 		col = mix(cool, mix(white, warm, 1.0 - smoothstep(0.0, 1.6, layer)), min(1.0, 2.5 * lit + 0.3 * on * much));
 		al = 0.10 + 0.34 * much * mix(0.35, 1.0, on) + 1.5 * lit;
 		size *= mix(0.42, 0.62, min(1.0, 2.0 * lit + 0.6 * much * on));
@@ -629,7 +653,7 @@ void main() {
 		vec2 now = thought(a.w);
 		float lit = now.x * (0.25 + 0.75 * says(i, now.y)) * on;
 		float ph = rim > 0.5 ? 6.2832 * (n - many) / (uGrid.x - many) : n * 2.39996, rad = rim > 0.5 ? 1.0 : 0.74 * sqrt((n + 0.5) / many);
-		p = a.xyz + vec3(cos(ph), sin(ph), 0.0) * rad * 0.0098 * sqrt(a.z) * (1.0 + 0.16 * lit);
+		p = a.xyz + vec3(cos(ph), sin(ph), 0.0) * rad * ${RAD} * sqrt(a.z) * (1.0 + 0.16 * lit);
 		col = mix(cool, mix(white, warm, 1.0 - smoothstep(0.0, 1.6, a.w)), max(0.35 * on, min(1.0, 1.6 * lit)));
 		al = rim > 0.5 ? 0.45 + 0.5 * on + 0.6 * lit : 0.10 + 0.26 * on + 1.5 * lit;
 		size *= rim > 0.5 ? 0.56 : 0.66;
@@ -657,6 +681,8 @@ layout(location = 3) in vec4 iGrid;    // dots across the front, up, across the 
 `;
 const rooms = (want: string) => Array.from({ length: face.cols * face.rows }, (_, i) => i).filter((i) => face.lit[i] === want);
 const LIT = rooms('1'), DARK = rooms('0');
+/** the ground mirrors one in so many of its dots */
+export const THIN = 1.7 / FINE ** 2;
 
 /** The houses of the city, their walls and windows read from the photographed facade. */
 export const houseVert = /* glsl */ `#version 300 es
@@ -676,7 +702,7 @@ const int LIT[${LIT.length}] = int[${LIT.length}](${LIT.join(', ')});
 const int DARK[${DARK.length}] = int[${DARK.length}](${DARK.join(', ')});
 
 void main() {
-	float id = float(gl_VertexID) * (uMirror > 0.5 ? ${(1.7).toFixed(2)} : 1.0), wide = iGrid.x * iGrid.y, all = wide + iGrid.z * iGrid.y;
+	float id = float(gl_VertexID) * (uMirror > 0.5 ? ${THIN.toFixed(2)} : 1.0), wide = iGrid.x * iGrid.y, all = wide + iGrid.z * iGrid.y;
 	if (iOn.y <= 0.002 || id >= all) { cull(); return; }
 	bool side = id >= wide;
 	float across = side ? iGrid.z : iGrid.x, own = side ? id - wide : id, seed = iOn.w;
@@ -710,7 +736,7 @@ void main() {
 		vec3 lamp = mix(vec3(lum), shot, 0.7) * mix(vec3(1.06, 0.84, 0.58), vec3(1.0, 0.94, 0.86), r6 * r6) * mix(0.55, 1.15, r7);
 		// (as it gives, its light goes up and down)
 		float breath = 0.5 + 0.5 * sin(uTime * 1.1 - iAt.x * 0.4 + seed * 1.7);
-		col = lamp * on * (0.72 + 1.2 * iOn.z + 0.32 * breath * breath);
+		col = lamp * on * (1.05 + 1.2 * iOn.z + 0.32 * breath * breath);
 	} else {
 		if (r1 > mix(0.42, 1.0, smoothstep(0.02, 0.13, lum))) { cull(); return; }
 		col = (shot + 0.012) * mix(vec3(0.55, 0.78, 1.15), vec3(1.05, 0.90, 0.76), min(1.0, iOn.x * 1.4)) * mix(0.7, 1.05, iOn.x);
@@ -718,7 +744,7 @@ void main() {
 	// (each has a light of its own, and an edge that the sky draws)
 	col *= mix(vec3(1.0, 0.86, 0.70), vec3(1.0, 1.04, 1.12), hash(vec2(seed, 4.7))) * mix(0.75, 1.15, hash(vec2(seed, 8.3)));
 	float edge = max(step(1.0 - 1.4 / iGrid.y, p.y), side ? 0.0 : max(step(p.x, 1.2 / across), step(1.0 - 1.2 / across, p.x)));
-	col = mix(col, vec3(0.13, 0.19, 0.31), edge * 0.8);
+	col = mix(col, mix(vec3(0.13, 0.19, 0.31), vec3(0.30, 0.34, 0.44), min(1.0, iOn.x)), edge * 0.8);
 	col *= side ? 0.5 : 1.0;
 	// (far off the night lies between)
 	al *= mix(1.0, 0.58, smoothstep(0.25, 1.0, far)) * (0.5 + 0.5 * smoothstep(0.0, 0.5, up - ${GROUND.toFixed(2)}));
