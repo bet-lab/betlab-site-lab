@@ -18,7 +18,7 @@ const E1 = /^[dp]\/k6f\.webp$/;
 
 /** A picture of the landing. */
 export const media = (name: string) =>
-	file(OWN.test(name) ? `/sites/gr-cnu/e1-drawn-v2/media/land/${name}` : E1.test(name) ? `/sites/gr-cnu/e1-drawn/media/walk/${name}` : `/sites/gr-cnu/drawn/media/${name}`);
+	file(OWN.test(name) ? `sites/gr-cnu/e1-drawn-v2/media/land/${name}` : E1.test(name) ? `sites/gr-cnu/e1-drawn/media/walk/${name}` : `sites/gr-cnu/drawn/media/${name}`);
 
 /**
  * One cut of the walk. The wide cut is the film as it was shot (16:9); the upright one is a 4:5

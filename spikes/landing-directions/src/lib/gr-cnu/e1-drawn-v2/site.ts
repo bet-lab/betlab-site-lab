@@ -24,7 +24,7 @@ export const pathOf = (pathname: string) => {
 /** The pictures of the walk (the five buildings, the window, the neighbourhood). */
 export const walk = media;
 /** A picture of E1's news, for a story on the landing. */
-export const own = (name: string) => file(`/sites/gr-cnu/e1-drawn/media/${name}`);
+export const own = (name: string) => file(`sites/gr-cnu/e1-drawn/media/${name}`);
 
 export type Link = { label: string; path: string };
 /** A page under a part of the menu, with the one line the open menu shows beneath its name. */
@@ -46,8 +46,8 @@ export const MENU: Part[] = [
 	{
 		label: '교육과정',
 		pages: [
-			{ label: '이수 체계', line: '두 전공이 함께 밟는 기초 · 심화 · 종합설계', path: 'curriculum/' },
-			{ label: '교과목', line: '단계마다 듣는 과목', path: 'curriculum/courses/' },
+			{ label: '이수 체계', line: '수료 요건과 학기마다 듣는 과목', path: 'curriculum/' },
+			{ label: '교과목', line: '과목마다 배우는 것', path: 'curriculum/courses/' },
 			{ label: '비교과 프로그램', line: '특강 · 현장 답사 · 인턴십 · 학회 발표', path: 'curriculum/programs/' }
 		]
 	},
@@ -55,7 +55,7 @@ export const MENU: Part[] = [
 		label: '모집',
 		pages: [
 			{ label: '모집 안내', line: '지원 자격과 선발 절차', path: 'apply/' },
-			{ label: '장학 제도', line: '이수 단계마다 받는 장학과 성과 장려', path: 'apply/scholarship/' },
+			{ label: '장학 제도', line: '이수 단계마다 받는 장학과 성과 장려금', path: 'apply/scholarship/' },
 			{ label: '자주 묻는 질문', line: '지원 전에 많이 묻는 것들', path: 'faq/' }
 		]
 	},
