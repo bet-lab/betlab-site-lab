@@ -12,7 +12,7 @@ const END = 170;
 /** along so many metres of it, 63 % of its colour is there */
 const THICK = 44;
 /** its colour, and how much of the photograph that covers at the most */
-const COLOUR = [232, 116, 42] as const;
+export const COLOUR = [232, 116, 42] as const;
 const MOST = 0.47;
 /** it is so much thicker and thinner in places, and those go round once in so many seconds (twice the story's round: two of
  *  each lie across from one another, so half a turn closes it) */

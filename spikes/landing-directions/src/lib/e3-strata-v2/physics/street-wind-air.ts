@@ -23,6 +23,8 @@ const [TAKES, TAKES_BACK] = [2.6, 2.4];
 export const BEGINS = TURNS - 2.4;
 /** 0, square across the street; 1, along it */
 const turned = (u: number) => ease((u - TURNS) / TAKES) - ease((u - TURNS_BACK) / TAKES_BACK);
+/** whether the wind may be said to blow along the street, 0–1: it is soon said */
+export const alongAt = (t: number) => ease((turned(t % ROUND) - 0.44) / 0.16);
 /** how fast the smoke goes, m/s, at times of the round: briskly while the wind turns, so that the sky is soon its own again */
 const PACE = [
 	[0, 3.4],
@@ -73,6 +75,11 @@ export type Wind = {
 	since(t: number, along: number): number;
 	/** the time its small waves go by, s */
 	beat(t: number): number;
+};
+/** how far it has gone along the street, m */
+export const goneAlong = (wind: Wind, t: number) => {
+	wind.look(t, THEN);
+	return THEN[ALONG];
 };
 /** at any time, before this round and after it too */
 const look = (t: number, to: Float64Array) => {
@@ -163,6 +170,9 @@ const farOf = (rank: number) => 1.5 / (rank + 0.06);
 const [ROOFS, LEE, TOP, SIDE, INTO] = [54, 17, 54, 26, 15];
 /** how high the left block's roof is, m */
 const ROOF = 20.9;
+/** seen from the vanishing point, so far to the right for each metre up: from the one to the other the sky is left to the threads
+ *  that go down to the open windows (street-wind-rooms.ts) */
+const LEFT_TO_ROOMS = [0.93, 3.2] as const;
 /** those that run into the street itself: seen from the vanishing point they lie between the two rows' eaves, and are gone so
  *  far off, m */
 const [LEFT_EAVE, RIGHT_EAVE, INTO_FAR] = [-0.29, 0.58, 95];
@@ -183,6 +193,7 @@ export const nozzlesOf = (): Nozzle[] => {
 	// along the upper edge and down the right one, in one row
 	for (let i = 0; i < TOP + SIDE; i++) {
 		const [right, up] = i < TOP ? [-0.93 + 1.86 * even(i, TOP, 0.5, 2), 1.05] : [0.97, 1 - 0.8 * even(i - TOP, SIDE, 0.5, 3)];
+		if (right / up > LEFT_TO_ROOMS[0] && right / up < LEFT_TO_ROOMS[1]) continue;
 		out.push(nozzle(false, right, up, 12.5 + 5 * golden(i * 4 + 3), i + 80, rankOf(i), farOf(rankOf(i)), false));
 	}
 	// and lower than the roofs, down the street, once the wind blows straight into it
@@ -236,7 +247,7 @@ export const smokeAt = (n: Nozzle, t: number, age: number, wind: Wind) => {
 
 // ---- down in the street -----------------------------------------------------------------------------------------------------
 /** the wind back across it, the street begins to warm up from here on, and takes so long */
-const [SHUT, WARMS] = [18.8, 6.2];
+export const [SHUT, WARMS] = [18.8, 6.2];
 /** how far the street has been aired, 0–1: it feels cool soon after the wind has come into it, and warms up slowly */
 export const airedAt = (t: number) => {
 	const u = t % ROUND;
