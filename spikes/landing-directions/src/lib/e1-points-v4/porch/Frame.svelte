@@ -48,6 +48,11 @@
 	.one .clip {
 		height: var(--one);
 	}
+	/* (it ends in the page's own dark, without a line; on a light page a way's picture has its edge) */
+	.porch:not(.one) .clip,
+	:global(html[data-e1v4-theme='dark']) .clip {
+		mask-image: linear-gradient(#000 calc(100% - 84px), transparent);
+	}
 	.sheet {
 		position: absolute;
 		inset: 0 0 auto;

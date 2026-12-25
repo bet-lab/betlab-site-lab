@@ -20,7 +20,7 @@
 	import { back, DOTS, ink, OPENING, ROOTS } from './drawn.js';
 	import { Lights } from './lights.js';
 	import Places from './Places.svelte';
-	import { roomAt, roomMap, SHEET, VIEWS, WHOLE, type View } from './plan.js';
+	import { farOff, roomAt, roomMap, SHEET, VIEWS, WHOLE, type View } from './plan.js';
 	import { Tomorrow } from './tomorrow.js';
 	import { NO_WAYS, readWays } from './ways.js';
 
@@ -41,7 +41,7 @@
 
 	let run = $state<HTMLElement>();
 	let pane = $state<HTMLElement>();
-	let pics = $state<HTMLElement[]>([]);
+	let pics = $state<HTMLElement[]>([]), heads = $state<HTMLElement[]>([]);
 	let stage = $state<HTMLElement>();
 	let shot = $state<HTMLImageElement>();
 	let text = $state<HTMLElement>();
@@ -61,7 +61,7 @@
 	const pick: Record<TopicId, number> = { ...HOME };
 	const view = { x: WHOLE.at[0], y: WHOLE.at[1], k: 1, vx: 0, vy: 0, vk: 0 };
 	const lean = { x: 0, y: 0, tx: 0, ty: 0 };
-	const at = { x: 0, y: 0, s: 1, side: [-2, -1] as [number, number], band: [-2, -1, 1e6, 2e6] as [number, number, number, number], list: [0, 0, 0, 0], phone: false, share: 1 };
+	const at = { x: 0, y: 0, s: 1, side: [-2, -1] as [number, number], band: [-2, -1, 1e6, 2e6] as [number, number, number, number], list: [0, 0, 0, 0], heads: [0, 0, 0, 0, 0, 0, 0, 0], phone: false, share: 1 };
 	const go = { open: -OPENING.from, dawn: 0, dim: 0.1, walls: 0.8, since: 0, left: OPENING.done + 0.8, next: 0, touched: -1 };
 	/** where the page is (px): the top and the height of all this, the window's height, how far the page has gone up under the
 	 *  drawing, and how far it has taken the drawing with it */
@@ -128,7 +128,8 @@
 				uCome: doors.come,
 				uParts: [across(), doors.net[0], doors.net[1], 0],
 				uStack: doors.stack ? 1 : 0,
-				uList: [at.list[0], at.list[1] - page.up, at.list[2], at.list[3] - page.up]
+				uList: [at.list[0], at.list[1] - page.up, at.list[2], at.list[3] - page.up],
+				uHeads: at.heads.map((x, i) => (i % 2 ? x - page.up : x))
 			};
 		}
 	});
@@ -154,6 +155,10 @@
 			at.band = [-2, -1, o.height - 96, o.height - 4];
 		}
 		const all = run.getBoundingClientRect(), boxes = pics.map((x) => x.getBoundingClientRect()), cell = GRAIN.cell[at.phone ? 1 : 0];
+		at.heads = heads.flatMap((x) => {
+			const r = x.getBoundingClientRect();
+			return [r.left - all.left, r.top - all.top, r.right - all.left, r.bottom - all.top];
+		});
 		page.top = all.top + scrollY;
 		page.high = all.height - pane.clientHeight;
 		page.win = innerHeight;
@@ -390,6 +395,7 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<section class="opened" data-sky="night" data-e1v4-under data-e1v4-stage bind:this={stage} onpointermove={point} onpointerdown={point} onpointerleave={leave}>
 		<div class="frame">
+			<span class="far" style:background={farOff} aria-hidden="true"></span>
 			<img
 				class="shot"
 				bind:this={shot}
@@ -427,7 +433,7 @@
 			</ul>
 		</nav>
 	</section>
-	<Places bind:pics />
+	<Places bind:pics bind:heads />
 </div>
 
 <style>
@@ -481,6 +487,35 @@
 		height: auto;
 		/* (it is seen only where there are no dots to draw it: the words keep a ground of their own) */
 		mask-image: linear-gradient(90deg, transparent 12%, #000 20.4%);
+	}
+	/* the building out of focus, until its dots are there to come up over it */
+	.far {
+		--s: min(100cqw / 1130, 100cqh / 922);
+		position: absolute;
+		left: calc(50cqw - var(--s) * 565);
+		top: calc(50cqh - var(--s) * 461);
+		width: calc(var(--s) * 1130);
+		height: calc(var(--s) * 922);
+		filter: blur(calc(var(--s) * 17));
+		pointer-events: none;
+		transition: opacity 0.35s 0.2s;
+	}
+	/* (a picture that is there almost at once comes up alone) */
+	@starting-style {
+		.far {
+			opacity: 0;
+		}
+	}
+	.on .far {
+		opacity: 0;
+		visibility: hidden;
+		transition:
+			opacity 0.7s 0.5s,
+			visibility 0s 1.2s;
+	}
+	.bare .far,
+	:global(html:not([data-e1v4-theme])) .far {
+		display: none;
 	}
 	.bare .behind {
 		display: none;

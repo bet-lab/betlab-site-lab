@@ -159,9 +159,13 @@ vec4 skyAt(vec2 dh, float clear, out float night) {
 float off(vec2 p, vec4 box) {
 	return length(max(max(box.xy - p, p - box.xy - box.zw), 0.0));
 }
-// how much the air clears for the title told
+// How much the air clears for the title told: whole behind its words, and from there less and less, unevenly, into the
+// day around it, so that it has neither edge nor corner
 float cleared(vec2 p) {
-	return uTold > 0.0 ? uTold * (1.0 - smoothstep(3.0, 20.0, off(p, uTell))) : 0.0;
+	if (uTold <= 0.0) return 0.0;
+	vec2 half_ = uTell.zw * 0.5, q = abs(p - uTell.xy - half_) / (half_ + 26.0);
+	float d = pow(dot(q * q, q), 1.0 / 3.0) * mix(0.84, 1.16, noise(p / 19.0 + 5.0));
+	return uTold * (1.0 - smoothstep(0.86, 1.5, d));
 }
 // Each night's moon, at the hour it stands highest over the lab: the disc as it is lit then, its right side while it
 // waxes and its left while it wanes. The light, and how much of the place the disc covers. A new moon passes at noon.

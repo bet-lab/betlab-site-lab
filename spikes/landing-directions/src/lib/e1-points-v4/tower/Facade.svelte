@@ -117,7 +117,7 @@
 </script>
 
 <div class="band" {@attach lost} class:live class:failed bind:clientWidth={w} bind:clientHeight={h} data-sky="night" aria-hidden="true" style:background-image="url({media('v4/facade.webp')})">
-	{#if year}<span class="written"><LitYear {year} panes /></span>{/if}
+	{#if year}<span class="lamps"><LitYear {year} panes /></span>{/if}
 	{#if alive && narrow.current}<Field {spec} {step} {ready} class="front" still={3} />{/if}
 </div>
 
@@ -141,21 +141,19 @@
 		visibility: visible;
 	}
 	/* with no script, or no drawing, the year is lit on the still */
-	.written {
+	.lamps {
 		position: absolute;
 		display: none;
-		/* (the study's sheet hides another thing of this name) */
-		visibility: visible;
 		left: var(--bay);
 		top: calc(44% - 3.5 * 0.896 * var(--bay));
 		width: calc(23 * var(--bay));
 		height: calc(7 * 0.896 * var(--bay));
 	}
-	.failed .written {
+	.failed .lamps {
 		display: block;
 	}
 	@media (scripting: none) {
-		.written {
+		.lamps {
 			display: block;
 		}
 	}

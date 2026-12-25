@@ -188,6 +188,12 @@
 		color: var(--soft);
 		text-wrap: pretty;
 	}
+	/* (a phrase nearly as wide as a phone's column, held whole, would leave the word before it alone on its line) */
+	@media (max-width: 480px) {
+		.intro :global(span) {
+			white-space: normal;
+		}
+	}
 	.main {
 		grid-area: 2 / 1;
 		min-width: 0;

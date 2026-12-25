@@ -36,6 +36,7 @@ uniform float uTop;
 uniform float uAway;
 uniform float uFall;
 uniform vec4 uList;
+uniform float uHeads[8];
 const float SPEED = ${(1050 / OPENING.over).toFixed(1)};
 const float TAU = 6.2831853;
 
@@ -450,11 +451,12 @@ vec2 fall(vec2 a, vec2 b, float u, vec3 r) {
 }
 vec4 door(int i) { return vec4(uDoor[i * 4], uDoor[i * 4 + 1], uDoor[i * 4 + 2], uDoor[i * 4 + 3]); }
 vec3 told(int i, vec2 uv, float lod) { return textureLod(uDoors, vec2((float(i) + clamp(uv.x, 0.02, 0.98)) / 5.0, uv.y), lod).rgb * 0.84; }
-// the names keep their ground: what comes down behind them is hardly lit there
+// the names keep their ground: what comes down behind them is hardly lit there, and none of it lies on the words that head
+// the pictures (they are lit up to a little way off them)
+float off(vec2 p, vec4 b) { return length(max(max(b.xy - p, p - b.zw), 0.0)); }
 float quiet(vec2 p) {
-	float a = mix(1.0, 0.16, within(p, uList, 26.0));
-	a *= mix(1.0, 0.3, within(p, vec4(uDoor[0], uDoor[1] - 66.0, uDoor[0] + 190.0, uDoor[1] - 30.0), 14.0));
-	if (uStack < 0.5) a *= mix(1.0, 0.3, within(p, vec4(uDoor[16] + uDoor[18] - 96.0, uDoor[1] - 60.0, uDoor[16] + uDoor[18], uDoor[1] - 30.0), 14.0));
+	float a = mix(uStack > 0.5 ? 0.1 : 0.03, 1.0, smoothstep(2.0, 40.0, off(p, uList)));
+	for (int i = 0; i < 8; i += 4) a *= smoothstep(5.0, 30.0, off(p, vec4(uHeads[i], uHeads[i + 1], uHeads[i + 2], uHeads[i + 3])));
 	// (in a list the words stand on the right of the pictures)
 	if (uStack > 0.5) a *= mix(1.0, mix(1.0, 0.14, smoothstep(uDoor[0] + uDoor[2], uDoor[0] + uDoor[2] + 16.0, p.x)), smoothstep(uDoor[1] - 90.0, uDoor[1] - 20.0, p.y));
 	return a;

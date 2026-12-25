@@ -491,6 +491,8 @@ Dot recordScene(float a, float b, vec3 r, float t) {
 	d.w.xz = turn(d.w.xz, mix(0.20, 0.12, uBand));
 	d.w.yz = turn(d.w.yz, -uTip);
 	d.w.y -= 0.12;
+	// (upright, the record that stands behind to the right would touch the picture's edge)
+	d.w.x -= 0.085 * step(uBox.x, 0.95) * (1.0 - uBand);
 	d.a = uFine;
 	d.m = 0.0;
 	return d;

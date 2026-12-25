@@ -36,11 +36,13 @@
 		/** cut close: the scene fills nine tenths of the width, from the left edge on */
 		close?: boolean;
 		/** what is written into the picture of enex-analysis-engine */
-		names?: { steps: readonly string[]; note: string };
+		names?: { steps: readonly string[]; note: readonly string[] };
 		/** called where nothing can be drawn */
 		failed?: () => void;
 	} = $props();
 
+	/** px a picture cut close reaches past its column on the dark page */
+	const OUT = 20;
 	let box = $state<HTMLElement>();
 	let play = $state.raw<Play>();
 	let drawn: Drawn | null = null;
@@ -103,8 +105,9 @@
 		if (!box || !play) return;
 		const w = box.clientWidth, h = box.clientHeight;
 		if (!w || !h) return;
-		// (on a light page the picture's own edge is seen: there the scene stands a little in from it)
-		play.size({ w, h, band, fade, close: close ? (theme.mode === 'light' ? { share: 0.88, left: w * 0.06 } : { share: 0.92, left: 0 }) : null });
+		// (on a light page the picture's own edge is seen: there the scene stands a little in from it; on the dark one the
+		// picture reaches past its column, where its glow ends without an edge: `.close`)
+		play.size({ w, h, band, fade, close: close ? (theme.mode === 'light' ? { share: 0.88, left: w * 0.06 } : { share: 0.92 * (1 - (2 * OUT) / w), left: OUT }) : null });
 		if (names) row = play.row;
 		if (!drawn || !tools.includes('reference-validator')) return;
 		const unit = play.unitOf(tools.indexOf('reference-validator')), face = getComputedStyle(box).fontFamily, now = `${w} ${h} ${unit}`;
@@ -148,12 +151,12 @@
 	});
 </script>
 
-<div class="show" class:begun bind:this={box} data-at={tools[at]}>
+<div class="show" class:begun class:close style:--out="{OUT}px" bind:this={box} data-at={tools[at]}>
 	{#if play}
 		<Field class="fill" spec={play.spec} live={!quiet} still={rest} {step} {ready} />
 		{#if names && row}
 			<div class="names" class:on={begun && tools[at] === 'enex-analysis-engine'} aria-hidden="true">
-				<p class="note" style:top="{(row.under + row.top) / 2}px">{names.note}</p>
+				<p class="note" style:top="{(row.under + row.top) / 2}px">{#each names.note as line, i (i)}{i ? ' ' : ''}<b>{line}</b>{/each}</p>
 				{#each names.steps as name, i (i)}
 					<span class:here={i === stage} style:left="{row.x[i]}px" style:top="{row.foot}px">{name}</span>
 				{/each}
@@ -168,6 +171,12 @@
 		width: 100%;
 		height: 100%;
 		font-family: var(--display);
+	}
+	:global(html[data-e1v4-theme='dark']) .close {
+		width: calc(100% + 2 * var(--out));
+		margin-inline: calc(-1 * var(--out));
+		mask-image: linear-gradient(90deg, transparent, #000 var(--out), #000 calc(100% - var(--out)), transparent), linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent);
+		mask-composite: intersect;
 	}
 	.show:not(.begun) :global(canvas) {
 		visibility: hidden;
@@ -211,5 +220,10 @@
 		text-align: center;
 		text-wrap: balance;
 		color: var(--ink-2);
+	}
+	/* (a sentence goes to the next line whole) */
+	.note b {
+		display: inline-block;
+		font-weight: inherit;
 	}
 </style>

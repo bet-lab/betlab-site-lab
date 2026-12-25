@@ -90,7 +90,7 @@
 <Year entries={all} {shown} {lang} bind:over bind:reading>
 	{#snippet words()}
 		<h1 class="h-page" lang="en">News &amp; Blog</h1>
-		<p class="lead"><Short text={t.newsLead[lang]} /></p>
+		<p class="lead"><Short text={t.newsLead[lang]} max={46} soft /></p>
 	{/snippet}
 
 	<div class="wrap pick">
@@ -101,7 +101,7 @@
 			value={kind}
 			{choose}
 		/>
-		<p class="note">{#each YEAR[lang] as piece, i (i)}{i ? ' ' : ''}<span>{piece}</span>{/each}</p>
+		<p class="note">{#each YEAR[lang] as piece, i (i)}{i ? ' ' : ''}<span class:moon={i === 2} class:gold={i === 3}>{piece}</span>{/each}</p>
 	</div>
 
 	<div class="wrap list" bind:this={list}>
@@ -141,7 +141,7 @@
 	/* (over the shared type, whichever sheet comes last) */
 	p.lead.lead {
 		margin-top: 14px;
-		max-width: 40ch;
+		max-width: 52ch;
 		color: var(--ink);
 	}
 	.pick {
@@ -163,6 +163,15 @@
 	}
 	.note span {
 		display: inline-block;
+	}
+	/* (the year as a drawing of lines has no moons: nothing is said of them there) */
+	:global(.almanac.bare) .moon,
+	:global(html:not([data-e1v4-theme])) .moon {
+		display: none;
+	}
+	:global(.almanac.bare) .gold::first-letter,
+	:global(html:not([data-e1v4-theme])) .gold::first-letter {
+		text-transform: uppercase;
 	}
 	/* clear of the head line and of the sky that stays under it */
 	.list .year {

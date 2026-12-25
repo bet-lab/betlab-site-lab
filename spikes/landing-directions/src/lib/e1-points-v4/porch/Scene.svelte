@@ -10,6 +10,7 @@
 	import type { FieldSpec } from '../dots/field.js';
 	import { getPorch } from './ask.svelte.js';
 	import { ink, LAMPS } from './drawn.js';
+	import Far from './Far.svelte';
 	import { band, between, DOOR, lens, MID, near, whole, type Lay, type View, type WayId } from './view.js';
 
 	let { here, phone, mid }: { here: WayId | null; phone: boolean; mid: boolean } = $props();
@@ -199,7 +200,7 @@
 			if (gone) return;
 			measure();
 			pictures = x;
-		}, () => (bare = true));
+		}, () => (bare = porch.shown = true));
 		const point = (e: PointerEvent) => {
 			if (e.pointerType !== 'mouse') return;
 			const r = box!.getBoundingClientRect();
@@ -221,8 +222,9 @@
 <div class="scene" class:on class:bare class:one={here} class:right={here === 'collaboration'} bind:this={box}>
 	<img class="shot" src={media('v4/porch-face.webp')} width="1344" height="640" alt="" decoding="async" loading="lazy" />
 	{#if pictures}
-		<Field spec={spec(pictures[0], pictures[1], pictures[2])} still={4} {step} ready={(f, w) => ((wake = w), (on = !!f), (bare = !f))} />
+		<Field spec={spec(pictures[0], pictures[1], pictures[2])} still={4} {step} ready={(f, w) => ((wake = w), (on = !!f), (bare = !f), (porch.shown = true))} />
 	{/if}
+	<Far gone={porch.shown} />
 </div>
 
 <style>
@@ -236,10 +238,12 @@
 	}
 	/* The photograph the hall is drawn from stands in for it where there is no script or nothing to draw the dots with:
 	   laid as they lay it (Frame.svelte). Where there is a script it is on its way, and the photograph does not run ahead. */
-	.shot {
+	.scene {
 		--k: var(--u);
 		--at: 0px;
 		--px: var(--x);
+	}
+	.shot {
 		position: absolute;
 		left: calc(var(--at) - var(--px) * var(--k));
 		top: calc(var(--foot) - 585 * var(--k));
@@ -249,41 +253,64 @@
 		mask-image: linear-gradient(#000 91%, transparent);
 	}
 	/* (at a door's page: that end of the hall, clear of the words) */
-	.one .shot {
+	.scene.one {
 		--k: calc(var(--one) / 290);
 		--foot: calc(var(--one) - 72px);
 		--at: 76vw;
 		--px: 198.4;
 	}
-	.right .shot {
+	.scene.right {
 		--px: 567.9;
 	}
-	/* (the menu stands on the dark there too) */
-	.scene:not(.on)::after {
+	/* (the menu stands on the dark there too, as it does in the drawing) */
+	.scene::after {
 		content: '';
 		position: absolute;
 		inset: 0 0 auto;
 		height: 122px;
 		background: linear-gradient(rgb(6 13 22 / 0.9) 40%, rgb(6 13 22 / 0));
+		transition: opacity 0.5s 0.85s;
 	}
-	.one:not(.on) {
+	.on::after {
+		opacity: 0;
+	}
+	.one.bare,
+	:global(html:not([data-e1v4-theme])) .one {
 		mask-image: linear-gradient(90deg, transparent 42%, #000 70%);
+	}
+	/* (out of focus it is seen from where the walk to the door starts: view.ts `near`) */
+	.one > :global(.far) {
+		--foot: calc(var(--one) - min(120px, 0.19 * var(--one)));
+		--k: calc(0.88 * min(100cqw / 340, (var(--foot) - 86px) / 92.6));
+		--at: max(71cqw, 100cqw - 128 * var(--k));
+		--left: calc(var(--px) * var(--k) - var(--at));
+		mask-image: linear-gradient(90deg, transparent calc(42cqw + var(--left)), #000 calc(70cqw + var(--left)));
 	}
 	:global(html[data-e1v4-theme]) .scene:not(.bare) .shot {
 		display: none;
 	}
 	@media (max-width: 700px) {
-		.scene:not(.one) .shot {
+		.scene:not(.one) {
 			--k: 0.72px;
 			--foot: calc(var(--title-top) + 320px);
 		}
-		.one .shot {
+		.scene.one {
 			--k: 1.3px;
 			--foot: calc(var(--one) - 250px);
 			--at: 50vw;
 		}
-		.one:not(.on) {
+		.one.bare,
+		:global(html:not([data-e1v4-theme])) .one {
 			mask-image: none;
+		}
+		.one > :global(.far) {
+			--foot: calc(var(--one) - 214px);
+			--k: calc(0.88 * min(100cqw / 140, (var(--foot) - 68px) / 92.6));
+			--at: 50cqw;
+			mask-image: linear-gradient(transparent, #000 60%);
+		}
+		.scene:not(.one) > :global(.far) {
+			display: none;
 		}
 	}
 </style>

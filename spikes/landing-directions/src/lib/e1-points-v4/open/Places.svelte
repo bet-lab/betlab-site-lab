@@ -7,11 +7,14 @@
 	import { topics, worksOf, type TopicId } from '#lib/site/topics.js';
 	import { linkOf, type Work } from '#lib/site/works.js';
 	import { getSite, still } from '../context.js';
-	import { titleParts, venueParts } from '../paper.js';
+	import { titleParts, venueParts, type Part } from '../paper.js';
 	import Parts from '../Parts.svelte';
 	import { sceneOf } from '../results.js';
 
-	let { pics = $bindable([]) }: { /** the frames of the five pictures */ pics?: HTMLElement[] } = $props();
+	let {
+		pics = $bindable([]),
+		heads = $bindable([])
+	}: { /** the frames of the five pictures */ pics?: HTMLElement[]; /** the words over them */ heads?: HTMLElement[] } = $props();
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -22,12 +25,14 @@
 		const w = worksOf(id).find((w) => w.type === 'journal' && ![...papers.values()].includes(w));
 		if (w) papers.set(id, w);
 	}
+	/** (in the narrowest columns, where a phrase may break, a word is still not cut at its hyphen) */
+	const whole = (parts: Part[]): Part[] => parts.map((p) => ({ ...p, text: p.text.replace(/-(?=\S)/g, '-\u2060'), inner: p.inner && whole(p.inner) }));
 </script>
 
 <section class="wrap places">
 	<div class="sec-head">
-		<h2 class="h-sec">{t.areas[lang]}</h2>
-		<a class="link" href={site.to('publications/')}>{t.allPapers[lang]}</a>
+		<h2 class="h-sec" bind:this={heads[0]}>{t.areas[lang]}</h2>
+		<a class="link" href={site.to('publications/')} bind:this={heads[1]}>{t.allPapers[lang]}</a>
 	</div>
 	<ul>
 		{#each topics as x, i (x.id)}
@@ -43,11 +48,11 @@
 					{@const href = linkOf(w)}
 					<div class="paper" lang="en">
 						{#if href}
-							<a class="title" {href} rel="external"><Parts parts={titleParts(keepUnits(w.title), lang)} /></a>
+							<a class="title" {href} rel="external"><Parts parts={whole(titleParts(keepUnits(w.title), lang))} /></a>
 						{:else}
-							<span class="title"><Parts parts={titleParts(keepUnits(w.title), lang)} /></span>
+							<span class="title"><Parts parts={whole(titleParts(keepUnits(w.title), lang))} /></span>
 						{/if}
-						<p><Parts parts={venueParts(venueName(w.venue), undefined, lang)} /></p>
+						<p><Parts parts={whole(venueParts(venueName(w.venue), undefined, lang))} /></p>
 					</div>
 				{/if}
 			</li>
@@ -211,8 +216,9 @@
 	@media (max-width: 599px) {
 		li {
 			grid-template-rows: auto 1fr;
-			grid-template-columns: 128px minmax(0, 1fr);
-			column-gap: 18px;
+			/* (on the narrowest phones the picture gives the names the width of "AI-driven forecasting") */
+			grid-template-columns: clamp(100px, 47.8vw - 58.5px, 128px) minmax(0, 1fr);
+			column-gap: clamp(13px, 4.6vw, 18px);
 		}
 		.door {
 			grid-area: 1 / 1 / span 2 / span 2;

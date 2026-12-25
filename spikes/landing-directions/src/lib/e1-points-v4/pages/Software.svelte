@@ -36,20 +36,26 @@
 		// third of the window; under it, the place right below the picture where the words stop.
 		const look = () => {
 			frame = 0;
-			const y = scrollY, from = high * (small ? 0.93 : 0.8), to = small ? stop : high * 0.36;
+			const y = scrollY, to = small ? stop : high * 0.36;
+			// (beside the picture the names are far apart: when the one before has gone up under the menu, the next that is in
+			// the window is the one read, a little lower than elsewhere too, so that no name stands by another one's picture)
+			const start = (i: number) => (small ? high * 0.93 : Math.min(high * 0.96, Math.max(high * 0.8, tops[i] - (tops[i - 1] ?? tops[i]) + under)));
 			let k = 0;
-			for (let i = 1; i < tops.length; i++) if (tops[i] - y < from) k = i;
+			for (let i = 1; i < tops.length; i++) if (tops[i] - y < start(i)) k = i;
 			if (k !== at) {
 				up = k < at;
 				at = k;
 			}
+			const from = start(up && k + 1 < tops.length ? k + 1 : k);
 			const come = up && k + 1 < tops.length ? (tops[k + 1] - y - from) / (high * 0.24) : (from - (tops[k] - y)) / (from - to);
 			reach = Math.min(1, Math.max(0, come));
 		};
-		let stop = 0;
+		let stop = 0, under = 0;
 		const measure = () => {
 			high = innerHeight;
 			small = phone.matches;
+			// (where a name's foot is level with the menu's)
+			under = parseFloat(getComputedStyle(el).getPropertyValue('--head')) - 30 || 34;
 			tops = [...el.children].map((r) => r.getBoundingClientRect().top + scrollY);
 			const first = el.children[0]?.querySelector<HTMLElement>('.words');
 			stop = small && first ? parseFloat(getComputedStyle(first).top) || high * 0.65 : 0;
@@ -98,7 +104,8 @@
 				<div class="words" class:on={i === at}>
 				<div class="what" lang="en">
 					<h2>{r.name}</h2>
-					<p><Short text={r.about} /></p>
+					<!-- (no line ends at a hyphen inside a word) -->
+					<p><Short text={r.about.replace(/-(?=\S)/g, '-\u2060')} /></p>
 				</div>
 				{#if areas.length}
 					<p class="areas" lang="en">
@@ -344,6 +351,8 @@
 	/* A phone: the picture stays under the head line, and the words go by beneath it */
 	@media (scripting: enabled) and (max-width: 759px) {
 		.tools:not(.flat) {
+			/* the room of the last tool's words */
+			--last: 290px;
 			display: block;
 
 			.opening {
@@ -354,13 +363,15 @@
 				--high: clamp(240px, calc(100svh - var(--head) - 282px), 500px);
 				z-index: 1;
 				height: var(--high);
-				margin-top: 18px;
+				/* (it goes up with the last tool's words, not after they have gone behind it) */
+				margin: 18px 0 var(--last);
 			}
 			nav {
 				display: none;
 			}
 			.list {
 				--high: clamp(240px, calc(100svh - var(--head) - 282px), 500px);
+				margin-top: calc(-1 * var(--last));
 				padding: 16px var(--pad) 0;
 			}
 			/* The words come up from below, stop under the picture while the reader goes on, and are gone before the
@@ -382,7 +393,7 @@
 				transition: opacity 0.4s 0.1s;
 			}
 			li:last-child {
-				min-height: 290px;
+				min-height: var(--last);
 			}
 			h2 {
 				font-size: clamp(30px, 8.6vw, 38px);

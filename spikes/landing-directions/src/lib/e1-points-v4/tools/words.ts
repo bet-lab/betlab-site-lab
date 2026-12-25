@@ -2,15 +2,15 @@
 import type { Lang } from '#lib/site/topics.js';
 import type { Part } from './scenes.js';
 
-/** the five steps of `enex-analysis-engine`, and what the ball over them says */
-export const worthNames: Record<Lang, { steps: string[]; note: string }> = {
+/** the five steps of `enex-analysis-engine`, and what the ball over them says, a sentence a piece */
+export const worthNames: Record<Lang, { steps: string[]; note: string[] }> = {
 	en: {
 		steps: ['Electricity', 'Flame', '100 °C', '40 °C', '20 °C'],
-		note: 'The energy is always the same. Only the burning part can still do work.'
+		note: ['The energy is always the same.', 'Only the burning part can still do work.']
 	},
 	ko: {
 		steps: ['전기', '불꽃', '100 °C', '40 °C', '20 °C'],
-		note: '에너지의 양은 늘 같습니다. 타고 있는 만큼만 일을 할 수 있습니다.'
+		note: ['에너지의 양은 늘 같습니다.', '타고 있는 만큼만 일을 할 수 있습니다.']
 	}
 };
 

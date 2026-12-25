@@ -13,7 +13,7 @@
 	// carries the signs of its areas (and those of its keywords, see Signs), and the sign of the area chosen
 	// (or pointed at) takes the light down the list. Before the list is reached the building draws it too, in
 	// its windows, and shows the five of them once by itself; in a wide window the areas stand beside it there,
-	// each a link to its papers, and go down into the list's bar as the building draws back. The choice is
+	// each a link to its papers, and go over into the list's bar once that has come up to them. The choice is
 	// written into the address as `?area=<an area's address>` (the link an area's own page uses).
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -182,12 +182,16 @@
 	/** From its place beside the building each area goes to its own word in the bar over the list: how far (px), and how
 	 *  small its name is there. */
 	let ways: { el: HTMLElement; name: HTMLElement; x: number; y: number; k: number; dx: number; dy: number }[] = [];
+	/** How far the page goes until they leave (px): the list's heading has come up near the last of them, and the bar is
+	 *  close by. … and until the bar has stopped under the head line. */
+	let due = 200, rest = 1e6;
 	const measure = () => {
 		ways = [];
 		if (!names || !bar || !names.offsetWidth) return;
 		const foot = (names.closest('section')?.getBoundingClientRect().bottom ?? 0) + scrollY, over = bar.getBoundingClientRect().top;
+		rest = foot - (parseFloat(getComputedStyle(bar).top) || 64);
 		// (they are held in the window at this height)
-		const top = names.getBoundingClientRect().top - parseFloat(getComputedStyle(names).top);
+		const held = parseFloat(getComputedStyle(names).top), top = names.getBoundingClientRect().top - held;
 		const mid = (r: DOMRect) => r.top + r.height / 2;
 		for (const el of names.querySelectorAll<HTMLElement>('a')) el.style.transform = '';
 		for (const el of names.querySelectorAll<HTMLElement>('a')) {
@@ -199,29 +203,55 @@
 			// (the bar may be stopped under the head line: its own place is where the opening ends)
 			ways.push({ el, name, x: b.left - a.left, y: b.top - over + foot - (a.top - top), k: m.width / n.width, dx: m.left - b.left - (n.left - a.left), dy: mid(m) - b.top - (mid(n) - a.top) });
 		}
+		due = foot + bar.offsetHeight - (held + names.offsetHeight) - 30;
 	};
 	let gone = 0, led = false;
-	/** How far the camera has drawn back (Tower): with it the areas go to their places in the bar, which comes up to them
-	 *  and takes them over there. Where the building is a still they go up with the page. */
+	/** how far the areas are on their way into the bar, and where they are to be */
+	let way = 0, to = 0, ahead = 0, flight = 0, last = 0;
+	/** How far the camera has drawn back (Tower). The areas stand beside the building until the bar has come up close to
+	 *  them; then they go over into it by themselves, all at once, whether the page moves on or not: wherever it is left,
+	 *  they stand in the one place or the other. Where the building is a still they go up with the page. */
 	const leave = (back: number) => {
+		const fresh = !led || back < 0 || matchMedia('(prefers-reduced-motion: reduce)').matches;
 		gone = back;
 		if (!house || !names) return;
 		house.classList.add('led');
 		house.classList.toggle('still', back < 0);
-		const part = (a: number, b: number) => {
-			const t = Math.min(1, Math.max(0, (back - a) / (b - a)));
-			return t * t * (3 - 2 * t);
+		// (as far as the building has made room for them; a little earlier on the way back up, so that they do not waver)
+		const at = Math.min(0.96, Math.max(0.36, due / (0.52 * innerHeight)));
+		to = back < 0 ? 0 : back > (to ? at - 0.06 : at) ? 1 : 0;
+		// (a page that runs on takes them along, before the list has come up under them)
+		ahead = to ? Math.min(1, ((back - at) * 0.52 * innerHeight) / 110) : 0;
+		if (fresh) way = to;
+		if (way !== to && !flight) {
+			last = performance.now();
+			flight = requestAnimationFrame(fly);
+		}
+		lay();
+	};
+	const fly = (now: number) => {
+		const d = Math.min(50, now - last) / 560;
+		last = now;
+		way = to > way ? Math.min(to, Math.max(way + d, Math.min(ahead, way + 3 * d))) : Math.max(to, way - d);
+		flight = way === to ? 0 : requestAnimationFrame(fly);
+		lay();
+	};
+	const lay = () => {
+		if (!house || !names) return;
+		const part = (a: number, b: number, t = way) => {
+			const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
+			return x * x * (3 - 2 * x);
 		};
-		// apart first, each to its own column, then down into the bar's lines, so that on the way no name runs over
-		// another; where all five go into one line they wait for the building to make room
-		const one = ways.length > 1 && ways[0].y - ways[ways.length - 1].y > 60;
-		const x = one ? part(0.04, 0.54) : part(0.04, 0.32), y = one ? part(0.24, 0.56) : part(0.16, 0.56), there = part(0.56, 0.6);
-		house.classList.toggle('coming', back >= 0 && there < 1);
+		// (across a little ahead of down, so that on the way no name runs over another)
+		const x = part(0, 0.74), y = part(0.12, 0.9), there = part(0.9, 1), clear = Math.min(there, part(0.5, 0.6, gone));
+		house.classList.toggle('coming', gone >= 0 && clear < 1);
 		house.style.setProperty('--come', y.toFixed(3));
 		house.style.setProperty('--there', there.toFixed(3));
+		house.style.setProperty('--clear', clear.toFixed(3));
 		names.style.opacity = there ? (1 - there).toFixed(3) : '';
 		names.style.visibility = there === 1 ? 'hidden' : '';
-		const at = scrollY;
+		if (there === 1) return;
+		const at = Math.min(scrollY, rest);
 		for (const w of ways) {
 			w.el.style.transform = x ? `translate(${(w.x * x).toFixed(2)}px, ${((w.y - at) * y).toFixed(2)}px)` : '';
 			w.name.style.transform = x ? `translate(${(w.dx * x).toFixed(2)}px, ${(w.dy * x).toFixed(2)}px) scale(${(1 + (w.k - 1) * x).toFixed(4)})` : '';
@@ -235,7 +265,10 @@
 		const size = new ResizeObserver(again);
 		for (const el of [house, bar, names]) if (el) size.observe(el);
 		void document.fonts.ready.then(again);
-		return () => size.disconnect();
+		return () => {
+			size.disconnect();
+			cancelAnimationFrame(flight);
+		};
 	});
 	/** A link of the opening is taken by the router (Shell); on its way down to the list the page glides, so that the
 	 *  building can be seen to draw back. */
@@ -486,8 +519,12 @@
 			.house:global(.coming) .to-kind {
 				opacity: var(--come, 0);
 			}
-			.house:global(.coming) :is(.bar :global(.row > button), .list :global(.rows .in)) {
+			.house:global(.coming) .bar :global(.row > button) {
 				opacity: var(--there, 0);
+				transition: none;
+			}
+			.house:global(.coming) .list :global(.rows .in) {
+				opacity: var(--clear, 0);
 				transition: none;
 			}
 		}

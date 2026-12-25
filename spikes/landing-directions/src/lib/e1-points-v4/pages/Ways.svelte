@@ -7,6 +7,7 @@
 	import { getSite } from '../context.js';
 	import { say } from '../copy.js';
 	import { getPorch } from '../porch/ask.svelte.js';
+	import Far from '../porch/Far.svelte';
 	import { thin } from '../porch/thin.js';
 	import Short from '../Short.svelte';
 
@@ -29,21 +30,21 @@
 	</div>
 	<ul onpointerleave={(e) => e.pointerType === 'mouse' && ask(null)} onfocusout={(e) => !(e.currentTarget as Element).contains(e.relatedTarget as Node) && ask(null)}>
 		{#each ways as w (w.id)}
-			<li class={w.id} class:lit={porch.asked === w.id}>
+			<li class={w.id} class:lit={porch.asked === w.id} {@attach thin}>
 				<a
 					href={site.to(w.path)}
 					onpointerenter={(e) => e.pointerType === 'mouse' && ask(w.id)}
 					onpointerleave={(e) => e.pointerType === 'mouse' && ask(null)}
 					onfocus={(e) => e.currentTarget.matches(':focus-visible') && ask(w.id)}
 				>
-					<span class="view" data-porch={w.id}></span>
+					<span class="view" data-porch={w.id}><Far gone={porch.shown} /></span>
 					<strong lang="en">{w.name}</strong>
 					<span class="what"><Short text={w.about[lang]} /></span>
 				</a>
 			</li>
 		{/each}
 	</ul>
-	<div class="address"><Address /></div>
+	<div class="address" {@attach thin}><Address /></div>
 </section>
 
 <style>
@@ -89,6 +90,11 @@
 		display: block;
 		width: calc(42.2 * var(--u));
 		height: calc(92.6 * var(--u) + 26px);
+	}
+	@media (min-width: 700.02px) {
+		.view > :global(.far) {
+			display: none;
+		}
 	}
 	strong {
 		justify-self: start;
@@ -163,6 +169,7 @@
 			height: auto;
 			/* what the two doors have between them of the first window: all that the words leave */
 			--doors: 100svh - 398px;
+			--tall: clamp(138px, (var(--doors)) * 0.67 - 40px, 320px);
 			padding: var(--title-top) var(--pad) 44px;
 		}
 		.say {
@@ -183,9 +190,19 @@
 			width: calc(100% + 2 * var(--pad));
 			height: clamp(128px, (var(--doors)) * 0.33 + 40px, 240px);
 			margin-inline: calc(-1 * var(--pad));
+			/* (the hall before its picture is in: as view.ts `band` lays it) */
+			--k: max((var(--tall) - 26px) / 240, 100vw / 478);
+			--foot: 100% - 26px;
+			--at: 100%;
+			--px: 694;
+			position: relative;
+			overflow: hidden;
+			mask-image: linear-gradient(transparent, #000 34px, #000 calc(100% - 22px), transparent);
 		}
 		.students .view {
-			height: clamp(138px, (var(--doors)) * 0.67 - 40px, 320px);
+			--at: 0px;
+			--px: 62;
+			height: var(--tall);
 		}
 		strong {
 			font-size: 25px;

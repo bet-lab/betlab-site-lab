@@ -180,11 +180,12 @@
 		at.line = parseFloat(css.getPropertyValue('--line')) || 80;
 		at.foot = row.offsetHeight;
 		// the line stays to the foot of the page: its box reaches down behind what follows the list (drawn in while it is
-		// measured, so that a page that has grown shorter is not held open by it)
+		// measured, so that a page that has grown shorter is not held open by it). Where the page's foot is as high as the
+		// window it would lie over the foot's first lines: there it goes up with the list
 		const whole = box.parentElement!;
 		whole.style.setProperty('--after', '0px');
 		const tall = document.documentElement.scrollHeight, after = tall - whole.getBoundingClientRect().bottom - scrollY;
-		whole.style.setProperty('--after', `${Math.max(0, after)}px`);
+		whole.style.setProperty('--after', `${after + at.head + at.line > innerHeight ? 0 : Math.max(0, after)}px`);
 		at.end = tall - innerHeight;
 		if (text) {
 			const r = text.getBoundingClientRect();
@@ -463,7 +464,7 @@
 	};
 </script>
 
-<div class="almanac" class:on>
+<div class="almanac" class:on class:bare>
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="sky" data-sky="night" data-e1v4-under bind:this={box} onpointermove={point} onpointerdown={touch} onpointerup={lift} onpointercancel={lift} onpointerleave={away} onclick={press}>
 		<Field
@@ -660,11 +661,11 @@
 		white-space: nowrap;
 		line-height: 1.25;
 	}
-	/* (where there are no dots to part, it brings its own ground) */
+	/* (where there are no dots to part, it brings its own ground, without an edge) */
 	.almanac:not(.on) .title {
-		box-sizing: content-box;
-		padding: 6px 10px;
+		border-radius: 24px;
 		background: #8fd2f7;
+		box-shadow: 0 0 34px 22px #8fd2f7;
 	}
 	.words {
 		position: absolute;

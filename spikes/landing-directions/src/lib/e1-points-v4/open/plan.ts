@@ -32,6 +32,23 @@ export const ROOMS: readonly Room[] = [
 	[6, 413, 780, 1], [6, 786, 953, 1], [6, 967, 1063, 2], [6, 1070, 1271, 1], [6, 1279, 1342, 0], [6, 1350, 1507, 0],
 	[7, 967, 1271, 1]
 ];
+/** the front wall's windows as they are lit when it is still there: storey, window, how brightly (0…1) */
+const PANES = [
+	[0, 0, 1], [0, 3, 1], [0, 5, 1], [0, 6, 1], [1, 2, 0.9], [1, 4, 1], [1, 8, 1], [2, 0, 1], [2, 2, 1], [2, 5, 1], [2, 7, 0.4], [2, 9, 1], [3, 1, 1], [3, 3, 0.35],
+	[3, 6, 1], [3, 8, 1], [4, 1, 1], [4, 2, 1], [4, 4, 1], [4, 8, 0.7], [4, 9, 1], [5, 3, 1.1], [5, 6, 1.1], [5, 7, 0.75], [5, 8, 0.95], [5, 9, 0.6]
+] as const;
+/** the wall, and what of the building lies under the ground: left, top, right, bottom, colour */
+const MASSES = [[395, 128, 1525, 776, '#1b1b19'], [395, 776, 1525, 880, '#100f0e'], [950, 880, 1290, 1000, '#100f0e']] as const;
+/** the building as it is seen out of focus, before its picture is in: a background for a box as large as HOUSE */
+export const farOff = (() => {
+	const [l, t, r, b] = HOUSE, w = r - l, h = b - t, of = (x: number) => `${+(x * 100).toFixed(1)}%`;
+	const piece = (c: string, x: number, y: number, pw: number, ph: number) =>
+		`linear-gradient(${c},${c}) ${of(pw < w ? (x - l) / (w - pw) : 0)} ${of((y - t) / (h - ph))}/${of(pw / w)} ${of(ph / h)} no-repeat`;
+	return [
+		...PANES.map(([f, i, k]) => piece(`rgb(${[205, 162, 108].map((c) => Math.round(c * k)).join(' ')})`, 417 + 111.2 * i, 154 + 106 * f, 83, f === 5 ? 76 : 56)),
+		...MASSES.map(([x, y, x2, y2, c]) => piece(c, x, y, x2 - x, y2 - y))
+	].join(',');
+})();
 /** the office whose screens do the thinking, and the plant */
 export const OFFICE = 24;
 export const PLANT = 46;

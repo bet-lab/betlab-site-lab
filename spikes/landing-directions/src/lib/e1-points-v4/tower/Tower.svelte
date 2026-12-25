@@ -326,7 +326,7 @@
 <div class="tower" class:live class:failed bind:this={root}>
 	<!-- until the drawing is there (or where it cannot be): the same facade as a still, dark -->
 	<div class="still" data-sky="night" style:background-image="url({media('v4/facade.webp')})" aria-hidden="true">
-		{#if latest}<span class="written"><LitYear year={latest} panes /></span>{/if}
+		{#if latest}<span class="lamps"><LitYear year={latest} panes /></span>{/if}
 	</div>
 	<div class="run">
 		<div class="pane" bind:this={pane} {@attach lost}>{#if alive && wide.current}<Field {spec} {step} {ready} class="wall" still={3} />{/if}</div>
@@ -416,21 +416,19 @@
 		transition: visibility 0s 0.4s;
 	}
 	/* with no script, or no drawing, the year is lit on the still */
-	.written {
+	.lamps {
 		position: absolute;
 		display: none;
-		/* (the study's sheet hides another thing of this name) */
-		visibility: visible;
 		left: calc(2.165 * var(--bay));
 		top: calc(36vh - var(--under) - 3 * 0.896 * var(--bay));
 		width: calc(23 * var(--bay));
 		height: calc(7 * 0.896 * var(--bay));
 	}
-	.failed .written {
+	.failed .lamps {
 		display: block;
 	}
 	@media (scripting: none) {
-		.written {
+		.lamps {
 			display: block;
 		}
 	}
