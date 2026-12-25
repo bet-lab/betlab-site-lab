@@ -4,15 +4,15 @@
 	// the dots are ready, and stays where they cannot be drawn or motion is not wanted. As the page
 	// moves up, the words thin out before they reach the clear head line (`thin`).
 	import type { Attachment } from 'svelte/attachments';
-	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
-	import { arrived, getSite, media, PHONE, SQUARE, still } from './context.js';
+	import { arrived, getSite, media, PHONE } from './context.js';
 	import { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { around, linesOf } from './engine/lines.js';
 	import { placeOf, type Pose } from './engine/places.js';
 	import { watchRatio } from './engine/ratio.js';
+	import Place from './far/Place.svelte';
 	import { sceneOf } from './results.js';
 
 	let { topic }: { topic: Topic } = $props();
@@ -235,11 +235,7 @@
 
 <!-- the place stays at night on either ground: the head stands on the night's -->
 <section class="hero" data-e1v4-under data-e1v4-hero data-sky="night" {@attach scene}>
-	<picture class="poster">
-		<source media={PHONE} srcset={still(topic.id, 'tall', true)} {@attach pinned} />
-		<source media={SQUARE} srcset={still(topic.id, 'square', true)} {@attach pinned} />
-		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={sceneOf(topic.id, lang)} fetchpriority="high" decoding="async" />
-	</picture>
+	<Place id={topic.id} alt={sceneOf(topic.id, lang)} />
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}" {@attach thin}>
 		<div class="ink">
@@ -259,26 +255,11 @@
 		background: var(--bg);
 		view-transition-name: e1v4-scene;
 	}
-	.poster,
-	.poster img,
 	canvas {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
-	}
-	.poster img {
-		object-fit: cover;
-	}
-	/* the still is dimmed under the head line as the dots are (engine/shaders.ts) */
-	.poster::after {
-		content: '';
-		position: absolute;
-		inset: 0 0 auto;
-		height: calc(var(--head) + 48px);
-		background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0.8) var(--head), rgb(var(--bg-rgb) / 0));
-	}
-	canvas {
 		display: block;
 		opacity: 0;
 		transition: opacity 0.7s;

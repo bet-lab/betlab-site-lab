@@ -47,19 +47,26 @@ export const media = (name: string) => file(`sites/betlab/${name.startsWith('v4/
  *  their names. The CSS that follows the same form writes this query out (Hero.svelte). */
 export const PHONE = '(max-width: 559px), (max-width: 700px) and (orientation: portrait)';
 
-/** The areas whose page has a view of its own at its head on a wide window (places.ts `head`), and so a still of its own. */
-const HEADS: readonly TopicId[] = ['probabilistic', 'renewable', 'environment'];
+/** The areas whose page has stills of its own at its head on a wide window: it has a view of its own there (places.ts
+ *  `head`), or its work stands elsewhere in that lower picture (the fall). They have one for `FOLD` too. */
+const HEADS: readonly TopicId[] = ['probabilistic', 'exergy', 'renewable', 'environment'];
 
 /** About as wide as it is high: a foldable opened, a tablet held upright. The places set themselves out anew there
  *  (their houses closer together, a fall further to the right), so an area's head has a still of its own for it. */
 export const SQUARE = '(max-aspect-ratio: 5/4)';
+/** Of those, the ones a little wider than high (a foldable opened): the head is a good deal wider than high there, its
+ *  picture smaller than on one held upright, and the place set out for it. */
+export const FOLD = '(min-aspect-ratio: 1/1) and (max-aspect-ratio: 5/4)';
 
 /**
  * The still picture of an area's place, taken from the place itself at its moment (places.ts): the small upright one,
- * the wide one, the tall one; for the head of the area's page (`head`) also a square one.
+ * the wide one, the tall one; for the head of the area's page (`head`) also a square one, and one for `FOLD`.
  */
-export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall' | 'square', head = false) =>
-	media(`v4/${cut === 'square' || (head && cut === 'wide' && HEADS.includes(id)) ? 'head-' : ''}${cut}-${id}.webp`);
+export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall' | 'square' | 'fold', head = false) => {
+	const own = HEADS.includes(id);
+	if (cut === 'fold' && !own) cut = 'square';
+	return media(`v4/${cut === 'square' || cut === 'fold' || (head && cut === 'wide' && own) ? 'head-' : ''}${cut}-${id}.webp`);
+};
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;

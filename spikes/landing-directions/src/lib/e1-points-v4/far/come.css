@@ -1,0 +1,17 @@
+/* A picture that comes up over the same one out of focus (come.ts writes how far it is). Without a script the soft one
+   lies under the picture, which covers it as it loads. */
+[data-e1v4-far='wait'] img,
+[data-e1v4-far='lost'] img {
+	opacity: 0;
+}
+[data-e1v4-far='rise'] img {
+	animation: e1v4-far 0.45s ease-out;
+}
+[data-e1v4-far='gone'] .far {
+	display: none;
+}
+@keyframes e1v4-far {
+	from {
+		opacity: 0;
+	}
+}

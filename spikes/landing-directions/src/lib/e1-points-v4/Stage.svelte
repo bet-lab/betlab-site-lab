@@ -16,6 +16,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { topics, type TopicId } from '#lib/site/topics.js';
 	import { getSite, media, onCarry, PHONE, still } from './context.js';
+	import Opening from './far/Opening.svelte';
 	import Air from './Air.svelte';
 	import { say } from './copy.js';
 	import City from './City.svelte';
@@ -674,7 +675,8 @@
 				// the last place keeps the larger still until it has drawn most of the way into its door
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
-				if (el.getAttribute('src') !== src) el.src = src;
+				// (the first place's lies under the photograph: it is fetched once the reader starts to leave it)
+				if (el.getAttribute('src') !== src && (i > 0 || p > 0)) el.src = src;
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 
@@ -713,6 +715,30 @@
 	};
 </script>
 
+{#snippet place(topic: (typeof topics)[number])}
+	{@const result = resultOf(topic.id, lang)}
+	<section class="p-place">
+		<!-- its size is known before it loads, so the page has its final shape from the start (on a phone the upright
+		     one: the lower part of the tall still is left to the words that stand there on the stage) -->
+		<picture>
+			<source media={PHONE} srcset={still(topic.id, 'door')} width="780" height="975" />
+			<img src={still(topic.id, 'wide')} alt={sceneOf(topic.id, lang)} width="1920" height="1056" loading="lazy" decoding="async" />
+		</picture>
+		<div class="wrap">
+			<div>
+				<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
+				<p><Short text={lineOf(topic.id, lang)} max={34} /></p>
+			</div>
+			{#if result}
+				<p class="tell">
+					<strong>{result.count[0]}<b>{result.count[1]}</b>{result.count[2]}</strong>
+					{#each result.lines as line (line)}<span>{line}</span>{/each}
+				</p>
+			{/if}
+		</div>
+	</section>
+{/snippet}
+
 {#snippet list()}
 	<section class="wrap end">
 		<div class="sec-head">
@@ -727,42 +753,13 @@
 {#if plain}
 	<div class="plain">
 		<section class="p-open" data-e1v4-under data-sky="night">
-			<picture>
-				<source media={PHONE} srcset={media('open-phone.webp')} />
-				<img class="bg" src={media('open-desk.webp')} alt={say.opening[lang]} />
-			</picture>
+			<Opening {lang} plain />
 			<div class="wrap">
 				<h1>{t.heroTitle[lang]}</h1>
 				<p class="lead">{t.heroLead[lang]}</p>
 			</div>
 		</section>
-		{#each topics as topic (topic.id)}
-			{@const result = resultOf(topic.id, lang)}
-			<section class="p-place">
-				<!-- its size is known before it loads, so the page has its final shape from the start (on a phone the upright
-				     one: the lower part of the tall still is left to the words that stand there on the stage) -->
-				<img
-					src={still(topic.id, phone ? 'door' : 'wide')}
-					alt={sceneOf(topic.id, lang)}
-					width={phone ? 780 : 1920}
-					height={phone ? 975 : 1056}
-					loading="lazy"
-					decoding="async"
-				/>
-				<div class="wrap">
-					<div>
-						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
-						<p><Short text={lineOf(topic.id, lang)} max={34} /></p>
-					</div>
-					{#if result}
-						<p class="tell">
-							<strong>{result.count[0]}<b>{result.count[1]}</b>{result.count[2]}</strong>
-							{#each result.lines as line (line)}<span>{line}</span>{/each}
-						</p>
-					{/if}
-				</div>
-			</section>
-		{/each}
+		{#each topics as topic (topic.id)}{@render place(topic)}{/each}
 	</div>
 	<div data-e1v4-rest>{@render children?.()}</div>
 	{@render list()}
@@ -772,10 +769,7 @@
 		<!-- the places stay at night on either ground: the stage stands on the night's -->
 		<div class="track" class:e1v4-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} data-sky="night" {@attach run}>
 			<div class="pin">
-				<picture>
-					<source media={PHONE} srcset={media('open-phone.webp')} />
-					<img class="photo" src={media('open-desk.webp')} alt={say.opening[lang]} fetchpriority="high" decoding="async" />
-				</picture>
+				<Opening {lang} />
 				<canvas aria-hidden="true"></canvas>
 				{#each topics as topic (topic.id)}
 					<img class="stand" alt="" decoding="async" />
@@ -820,6 +814,8 @@
 					</ul>
 				</div>
 			</div>
+			<!-- with no script the places stand here one after the other, each as its still with what it comes to -->
+			<noscript>{#each topics as topic (topic.id)}{@render place(topic)}{/each}</noscript>
 			<div class="flow">
 				<!-- the head line stands clear over the stage; once the stage starts to leave at its end, it takes its own ground -->
 				<div class="run" data-e1v4-under={phone ? undefined : ''}>
@@ -940,17 +936,6 @@
 		object-fit: cover;
 		pointer-events: none;
 		visibility: hidden;
-	}
-	.photo {
-		position: absolute;
-		z-index: 2;
-		left: 0;
-		top: 0;
-		width: 100%;
-		height: 100%;
-		max-width: none;
-		object-fit: cover;
-		pointer-events: none;
 	}
 	.open {
 		position: absolute;
@@ -1132,6 +1117,13 @@
 		height: 100%;
 		object-fit: cover;
 	}
+	/* (they stand at the far end of the page: they are not fetched before the opening picture and the first dots are in) */
+	@media (scripting: enabled) {
+		:global(.track:not(.live)) .pic img,
+		.pin:has(:global([data-e1v4-far='wait'])) .pic img {
+			display: none;
+		}
+	}
 	/* what the stage was drawing in the door when its link was pressed */
 	.pic canvas {
 		z-index: auto;
@@ -1213,16 +1205,25 @@
 	}
 
 	/* ---- the phone window: the picture above, the words below it ---- */
-	.phone .open {
-		top: calc(var(--head) + 3.5vh);
-		bottom: auto;
-	}
-	.phone .open h1 {
-		font-size: clamp(36px, 10.4vw, 48px);
-	}
-	.phone .open .lead {
-		margin-top: 14px;
-		font-size: 16.5px;
+	/* (the opening words by the window itself (context.ts `PHONE`): they stand there before the page knows it is a phone's) */
+	@media (max-width: 559px), (max-width: 700px) and (orientation: portrait) {
+		.open {
+			top: calc(var(--head) + 3.5vh);
+			bottom: auto;
+		}
+		.open h1 {
+			font-size: clamp(36px, 10.4vw, 48px);
+		}
+		.open .lead {
+			margin-top: 14px;
+			font-size: 16.5px;
+		}
+		.open::before {
+			top: calc(-1 * (var(--head) + 3.5vh));
+			bottom: -22vh;
+			background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0.95) 0%, rgb(var(--bg-rgb) / 0.9) 56%, rgb(var(--bg-rgb) / 0) 100%);
+			mask-image: none;
+		}
 	}
 	.phone .words {
 		--name: clamp(28px, 8vw, 36px);
@@ -1240,12 +1241,6 @@
 	.phone .words.above {
 		top: calc(var(--head) + 3.5vh);
 	}
-	.phone .open::before {
-		top: calc(-1 * (var(--head) + 3.5vh));
-		bottom: -22vh;
-		background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0.95) 0%, rgb(var(--bg-rgb) / 0.9) 56%, rgb(var(--bg-rgb) / 0) 100%);
-		mask-image: none;
-	}
 	.phone .words p {
 		margin-top: 10px;
 		font-size: 16.5px;
@@ -1261,13 +1256,17 @@
 		display: none;
 	}
 
-	/* ---- no script: nothing moves the stage, so it lies open, the opening with the five doors under it ---- */
+	/* ---- no script: nothing moves the stage, so it lies open: the opening, the five places under it as on the page of
+	   stills, the rest of the page, and the five doors at its end ---- */
 	@media (scripting: none) {
-		.pin {
-			position: relative;
-			height: auto;
+		.track {
+			display: flex;
+			flex-direction: column;
 			padding-top: 100vh;
 			padding-top: 100svh;
+		}
+		.pin {
+			display: contents;
 		}
 		.pin canvas,
 		.stand,
@@ -1279,16 +1278,12 @@
 		.body::after {
 			display: none;
 		}
-		.photo {
+		.pin > :global(.sight) {
 			height: 100vh;
 			height: 100svh;
 		}
-		.open {
-			bottom: auto;
-			top: calc(100svh - clamp(36px, 7.5vh, 76px));
-			transform: translateY(-100%);
-		}
 		.doors {
+			order: 1;
 			position: relative;
 			inset: auto;
 			margin: clamp(40px, 6vw, 88px) var(--pad) clamp(80px, 11vw, 160px);
@@ -1303,6 +1298,14 @@
 			pointer-events: auto;
 		}
 	}
+	/* (on a phone the opening words stand at the top, as they do on the stage) */
+	@media (scripting: none) and (min-width: 701px), (scripting: none) and (min-width: 560px) and (orientation: landscape) {
+		.open {
+			bottom: auto;
+			top: calc(100svh - clamp(36px, 7.5vh, 76px));
+			transform: translateY(-100%);
+		}
+	}
 
 	/* ---- the same content as a page of stills ---- */
 	.p-open {
@@ -1313,13 +1316,6 @@
 		min-height: 100svh;
 		padding-bottom: clamp(36px, 7.5vh, 76px);
 		overflow: hidden;
-	}
-	.p-open .bg {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
 	}
 	.p-open::after {
 		content: '';

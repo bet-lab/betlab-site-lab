@@ -509,4 +509,25 @@
 	li a:focus-visible {
 		outline-offset: 6px;
 	}
+	/* where it is never drawn, its years and storeys are gone at night before they reach the head line, which stands clear
+	   over them (at the page's end they go up under it). Until the still has gone by, its storeys start out of that dark */
+	.column::before {
+		content: '';
+		position: sticky;
+		z-index: 1;
+		top: 0;
+		display: none;
+		height: 132px;
+		margin-bottom: -132px;
+		background: linear-gradient(rgb(6 13 22) calc(var(--head) * 0.85), rgb(6 13 22 / 0));
+		pointer-events: none;
+	}
+	:global(html:not([data-e1v4-theme='light'])) .failed .column::before {
+		display: block;
+	}
+	@media (scripting: none) {
+		:global(html:not([data-e1v4-theme='light'])) .column::before {
+			display: block;
+		}
+	}
 </style>
