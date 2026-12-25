@@ -5,12 +5,13 @@
 	// The walk's news, each row now opening its own page.
 	import { NEWS } from './walk/copy.js';
 	import { NOTICES, STORIES, type Story } from './content.js';
-	import { iso, own, to, walk } from './site.js';
+	import { smallOf } from './news/pictures.js';
+	import { iso, to, walk } from './site.js';
 
 	/** A story's photo. The section drawing is cut closer: a row this small does not show the whole of it. */
-	const photo = (s: Story) => (s.id === 'section-first' ? walk('n1.webp') : s.photo.from === 'walk' ? walk(s.photo.name) : own(s.photo.name));
+	const photo = (s: Story) => (s.id === 'section-first' ? walk('n1.webp') : s.photo && smallOf(s.photo));
 
-	/** A photo that did not come: its story stands as words. */
+	/** A photo that did not come: its story stands as words, as one without a photo does. */
 	let lost = $state<Record<string, boolean>>({});
 </script>
 
@@ -22,16 +23,17 @@
 			<ul class="stories">
 				{#each STORIES.slice(0, 2) as s (s.id)}
 					<li>
-						<a href={to(`news/stories/${s.id}/`)} class:bare={lost[s.id]}>
-							{#if !lost[s.id]}
+						<a href={to(`news/stories/${s.id}/`)} class:bare={!s.photo || lost[s.id]}>
+							{#if s.photo && !lost[s.id]}
 								<span class="pic"
 									><img
 										src={photo(s)}
-										alt={s.alt}
+										alt={s.photo.alt}
 										loading="lazy"
 										decoding="async"
 										width="1200"
 										height="800"
+										style:object-position={s.photo.pos}
 										onerror={() => (lost[s.id] = true)}
 									/></span
 								>

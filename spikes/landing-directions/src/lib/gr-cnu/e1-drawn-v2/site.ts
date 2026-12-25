@@ -62,9 +62,9 @@ export const MENU: Part[] = [
 	{
 		label: '소식',
 		pages: [
-			{ label: '공지', line: '모집 · 행사 · 학사 일정', path: 'news/notices/' },
-			{ label: '뉴스', line: '한 건물을 두고 함께 일한 기록', path: 'news/stories/' },
-			{ label: '활동 사진', line: '답사 · 측정 · 모형 · 리뷰', path: 'activity/' }
+			{ label: '공지', line: '모집과 행사를 알리는 글', path: 'news/notices/' },
+			{ label: '뉴스', line: '과정생들이 함께한 일들', path: 'news/stories/' },
+			{ label: '활동 사진', line: '한 학기를 담은 사진', path: 'activity/' }
 		]
 	}
 ];

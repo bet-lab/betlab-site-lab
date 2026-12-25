@@ -84,8 +84,8 @@ export const TABLE = {
 export const NOTES = [
 	{
 		title: '이번 학기에 여는 과목',
-		line: ['학기마다 여는 과목과', '시간표는', '공지의 학사 분류로 알립니다.'],
-		link: { label: '학사 공지 보기', path: 'news/notices/?kind=학사' }
+		line: ['학기마다 여는 과목과', '시간표는', '공지로 알립니다.'],
+		link: { label: '공지 보기', path: 'news/notices/' }
 	},
 	{
 		title: '다른 전공의 과목',

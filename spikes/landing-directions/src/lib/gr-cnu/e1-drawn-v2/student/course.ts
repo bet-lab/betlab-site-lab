@@ -1,4 +1,5 @@
-import { BOARD, NOTICES } from '../content.js';
+import { BOARD } from '../content.js';
+import { NOTICES } from '../../e1-drawn/content.js';
 
 const midtermNotice = NOTICES.find(notice => notice.id === '2026-11-03-review')!;
 export const midterm = {

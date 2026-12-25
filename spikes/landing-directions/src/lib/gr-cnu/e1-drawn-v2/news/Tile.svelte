@@ -1,6 +1,6 @@
 <script lang="ts">
 	// One square of the feed. A picture fills it, and the pointer over it (or the keyboard on it) brings up
-	// what it is: its branch, its day, its title. A notice has no picture; it is written on the tracing paper.
+	// what it is: its branch, its day, its title. A post without a picture is written on the tracing paper.
 	import { LABEL, ends, type Item } from './feed.js';
 	import { iso, to } from '../site.js';
 	import Pic from './Pic.svelte';
@@ -24,7 +24,7 @@
 		</div>
 	{:else}
 		<div class="top">
-			<span class="kind">{item.kind}</span>
+			<span class="kind">{item.kind ?? LABEL[item.branch]}</span>
 			<time class="num" datetime={iso(item.date)}>{item.date}</time>
 		</div>
 		<h3 class="t">{title[0]}<span class="nw">{title[1]}</span></h3>
@@ -35,6 +35,7 @@
 <style>
 	.tile {
 		position: relative;
+		box-sizing: border-box;
 		display: block;
 		aspect-ratio: 4 / 5;
 		overflow: hidden;
@@ -90,7 +91,7 @@
 		line-height: 1.45;
 		text-wrap: balance;
 	}
-	/* a notice: the tracing paper, its kind and day at the top, its title written large, its first line at the foot */
+	/* without a picture: the tracing paper, its kind and day at the top, its title written large, its first line at the foot */
 	.text {
 		display: grid;
 		grid-template-rows: auto auto minmax(0, 1fr);
@@ -133,7 +134,11 @@
 	.nw {
 		white-space: nowrap;
 	}
+	/* a square this small does not always hold two words on a line */
 	@media (max-width: 900px) {
+		.nw {
+			white-space: normal;
+		}
 		.ld {
 			display: none;
 		}

@@ -1,12 +1,11 @@
-// The news part as one stream: the notices, the stories and the activity posts of E1, each made one
-// item with the same fields, newest first. The words and the dates are E1's own (content.ts), their lines
-// ending where the words do (breath.ts), and the pictures are this version's (pictures.ts); the admissions
+// The news part as one stream: the notices, the stories and the activity posts (content.ts), each made one
+// item with the same fields, newest first, their lines ending where the words do (breath.ts). E1's admissions
 // notice says what the notices page says (press/notices.ts). The part is read as a blog's list, or seen as
 // an album of squares; each list has its address in both.
-import { NOTICES, POSTS, STORIES, type Kind } from '../content.js';
+import { NOTICES, POSTS, STORIES, type Kind, type Notice } from '../content.js';
 import { admissions, bodyOf } from '../press/notices.js';
 import { kept } from './breath.js';
-import { pictured, type Photo } from './pictures.js';
+import type { Photo } from './pictures.js';
 
 export type Branch = 'notices' | 'stories' | 'activity';
 export type On = 'all' | Branch;
@@ -26,18 +25,18 @@ export const HEAD: Record<On, { title: string; lead: string; description: string
 	},
 	notices: {
 		title: '공지',
-		lead: '모집과 행사, 학사 일정을 알립니다.',
-		description: '그린리모델링 인재양성 사업단의 모집 · 행사 · 학사 공지.'
+		lead: '모집과 행사를 알립니다.',
+		description: '그린리모델링 인재양성 사업단의 모집과 행사 공지.'
 	},
 	stories: {
 		title: '뉴스',
-		lead: '답사에서 설계까지, 과정생들이 건물을 읽고 고친 이야기입니다.',
-		description: '그린리모델링 인재양성 사업단 과정생들이 한 건물을 두고 함께 일한 기록.'
+		lead: '과정생들이 함께 다녀오고, 듣고, 겨룬 일들입니다.',
+		description: '그린리모델링 인재양성 사업단의 과정생들이 함께한 답사와 특강, 공모전의 기록.'
 	},
 	activity: {
 		title: '활동 사진',
-		lead: '첫 답사부터 기말 리뷰까지, 한 학기의 사진 기록입니다.',
-		description: '그린리모델링 인재양성 사업단의 답사와 측정, 모형 제작과 리뷰 사진.'
+		lead: '한 학기를 사진으로 남겼습니다.',
+		description: '그린리모델링 인재양성 사업단의 활동 사진.'
 	}
 };
 
@@ -47,7 +46,7 @@ export type Item = {
 	/** a notice's kind (모집 · 행사 · 학사 · 일반) */
 	kind?: Kind;
 	title: string;
-	/** the title broken by hand, where the story gives it */
+	/** the title broken by hand, where the post gives it */
 	lines?: string[];
 	/** the title in the parts a narrow column ends its lines between */
 	phrases: string[];
@@ -56,7 +55,11 @@ export type Item = {
 	lead: string;
 	body: string[];
 	photo?: Photo;
-	/** the admissions notice, which leads to the pages that hold its frame */
+	/** what one looks for in a notice: when, where, who */
+	facts?: Notice['facts'];
+	/** the sheet that was put up for it */
+	poster?: Photo;
+	/** a call for students, which leads to the pages that hold its frame */
 	call?: boolean;
 };
 
@@ -71,10 +74,13 @@ const notices: Given[] = NOTICES.map((n) => ({
 	branch: 'notices',
 	kind: n.kind,
 	title: n.title,
+	lines: n.lines,
 	date: n.date,
 	lead: bodyOf(n)[0],
 	body: bodyOf(n),
-	call: n === admissions
+	facts: n.facts,
+	poster: n.poster,
+	call: n.leads || n === admissions
 }));
 
 const stories: Given[] = STORIES.map((s) => ({
@@ -85,7 +91,7 @@ const stories: Given[] = STORIES.map((s) => ({
 	date: s.date,
 	lead: plain(s.excerpt),
 	body: s.body,
-	photo: pictured(s.id, { alt: s.alt, ratio: 3 / 2, caption: s.caption })
+	photo: s.photo
 }));
 
 const activity: Given[] = POSTS.map((p) => ({
@@ -95,7 +101,7 @@ const activity: Given[] = POSTS.map((p) => ({
 	date: p.date,
 	lead: p.text,
 	body: [p.text],
-	photo: pictured(p.id, { alt: p.alt, ratio: p.ratio })
+	photo: p.photo
 }));
 
 const ORDER: Record<Branch, number> = { notices: 0, stories: 1, activity: 2 };
@@ -111,7 +117,8 @@ const ITEMS: Item[] = [...notices, ...stories, ...activity]
 		title: kept(i.title),
 		phrases: (i.lines ?? partsOf(i.title)).map(kept),
 		lead: kept(i.lead),
-		body: i.body.map(kept)
+		body: i.body.map(kept),
+		photo: i.photo && { ...i.photo, caption: i.photo.caption && kept(i.photo.caption) }
 	}));
 
 export const itemsOf = (on: On) => ITEMS.filter((i) => on === 'all' || i.branch === on);

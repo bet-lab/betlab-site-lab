@@ -1,6 +1,7 @@
 <script lang="ts">
 	// One post of the blog, to be read: its title on the dusk ground, then on the paper the picture and
-	// what it shows, the words in one reading column, and the posts before and after it in its branch.
+	// what it shows, the words in one reading column, and the posts before and after it in its branch. A notice
+	// may have more: what one looks for in it, in rows (when, where, who), and the sheet that was put up for it.
 	// The side column stays, with the months of the post's branch; its lists are in the layout the reader
 	// last chose. A notice read among the notices of one kind (?kind=…) keeps to that kind.
 	import { onMount } from 'svelte';
@@ -11,6 +12,7 @@
 	import { SITE, iso, to } from '../site.js';
 	import Pic from './Pic.svelte';
 	import { LABEL, itemsOf, keptView, months, near, partsOf, routes, type Item, type View } from './feed.js';
+	import { srcOf } from './pictures.js';
 	import Side from './Side.svelte';
 
 	let { item }: { item: Item } = $props();
@@ -67,6 +69,22 @@
 			{/if}
 			<div class="text">
 				{#each item.body as p (p)}<p>{p}</p>{/each}
+				{#if item.facts}
+					<dl>
+						{#each item.facts as [name, said] (name)}
+							<div>
+								<dt>{name}</dt>
+								{#each [said].flat() as one (one)}<dd>{one}</dd>{/each}
+							</div>
+						{/each}
+					</dl>
+				{/if}
+				{#if item.poster}
+					<a class="poster" href={srcOf(item.poster)}>
+						<Pic photo={item.poster} natural sizes="(max-width: 560px) 92vw, 500px" />
+						<span class="under">포스터 크게 보기</span>
+					</a>
+				{/if}
 				{#if item.call}
 					<div class="links">
 						<a class="under" href={to('apply/')}>모집 안내</a>
@@ -142,6 +160,42 @@
 		gap: 20px;
 		font-size: clamp(16px, 1.3vw, 18px);
 		line-height: 1.85;
+	}
+	/* when, where, who: a row each, on the hairlines of the lists */
+	dl {
+		width: 100%;
+		margin: 8px 0 0;
+		border-top: 1px solid var(--paper-ink-3);
+		font-size: var(--fs-body);
+		line-height: 1.65;
+	}
+	dl div {
+		display: grid;
+		grid-template-columns: 5.5em minmax(0, 1fr);
+		gap: 4px clamp(12px, 2vw, 28px);
+		padding: 14px 0;
+		border-bottom: 1px solid var(--paper-rule);
+	}
+	dt {
+		color: var(--paper-ink-3);
+	}
+	dd {
+		grid-column: 2;
+		margin: 0;
+		text-wrap: balance;
+	}
+	.poster {
+		display: grid;
+		gap: 10px;
+		justify-items: start;
+		width: min(100%, 500px);
+		margin-top: 20px;
+		font-size: var(--fs-small);
+		text-decoration: none;
+	}
+	.poster :global(img) {
+		box-sizing: border-box;
+		border: 1px solid var(--paper-rule);
 	}
 	.links {
 		display: flex;

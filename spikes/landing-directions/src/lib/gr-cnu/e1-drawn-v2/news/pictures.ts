@@ -1,9 +1,8 @@
-// The pictures of the posts, by post: what each shows, where a crop of it holds, and, for a story whose
+// The pictures of E1's posts, by post: what each shows, where a crop of it holds, and, for a story whose
 // picture is not the one it had in E1, what is said under it. The five buildings are the landing's, and the ginkgo
 // between them turns with the dates of the posts. The files are in static/sites/gr-cnu/e1-drawn-v2/media/news/,
 // each in two sizes: <name>.webp for the post itself and <name>-s.webp (SMALL wide) for the lists.
 import { asset } from '$app/paths';
-import { kept } from './breath.js';
 
 export const SMALL = 800;
 
@@ -114,10 +113,7 @@ const PICTURES: Record<string, Omit<Photo, keyof Told> & Partial<Told>> = {
 };
 
 /** A post's picture, with the words E1 gave it but for those written here. */
-export const pictured = (id: string, told: Told): Photo => {
-	const p = { ...told, ...PICTURES[id] };
-	return { ...p, caption: p.caption && kept(p.caption) };
-};
+export const pictured = (id: string, told: Told): Photo => ({ ...told, ...PICTURES[id] });
 
 /** `asset` is typed by the app's own files; these are built from data. */
 const file = asset as unknown as (path: string) => string;
