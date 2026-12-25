@@ -121,7 +121,7 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'drawn-v2': { desk: 26.95, phone: 27.29, desktopWhen: '(min-aspect-ratio: 1/1)' },
 	'drawn-v3': { desk: 26.95, phone: 27.29, desktopWhen: '(min-aspect-ratio: 1/1)' },
 	'e1-drawn': { desk: 26.95, phone: 27.34, desktopWhen: '(min-aspect-ratio: 1/1)' },
-	'e1-drawn-v2': { desk: 19.34, phone: 19.86 },
+	'e1-drawn-v2': { desk: 20.34, phone: 20.9 },
 	'seam': { desk: 18.09, phone: 15.1, desktopWhen: '(min-width: 1025px) and (min-height: 560px), (orientation: landscape) and (min-height: 560px)' },
 	'seam-v2': { desk: 18.01, phone: 14.98, desktopWhen: '(min-width: 1025px) and (min-height: 560px), (orientation: landscape) and (min-height: 560px)' },
 	'hands': { desk: 23.96, phone: 24.66, desktopWhen: 'not all and (max-aspect-ratio: 1/1)' },
