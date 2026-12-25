@@ -268,7 +268,12 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first,
 		return plans.map(([order]) => new Set<R>([...rooms].sort((a, b) => order(a) - order(b)).slice(0, many)));
 	});
 
-	const heat = warms ? makeHeat(frame, g, K, rooms, lights) : undefined;
+	/** what the pool was last painted from */
+	let pooled = '';
+	/** (it is painted anew where the browser took what it was painted on) */
+	const emptied = () => (pooled = '');
+	const heat = warms ? makeHeat(frame, g, K, rooms, lights, emptied) : undefined;
+	if (heat) pond?.addEventListener('contextrestored', emptied);
 	/** the pictures there is nothing to show without */
 	const ready = () => !!lit.img() && (heat ? !!photo.img() : !!pale?.img()) && shown();
 
@@ -560,8 +565,6 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first,
 		ctx.restore();
 	};
 
-	/** what the pool was last painted from */
-	let pooled = '';
 	const draw = (amp: number) => {
 		if (!active()) return;
 		ctx.save();

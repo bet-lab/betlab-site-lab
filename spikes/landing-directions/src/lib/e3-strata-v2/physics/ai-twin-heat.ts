@@ -73,7 +73,14 @@ type Geo = { w: number; h: number; A: number };
 /** the day, how far each of its plans has come over the front (0–1), and how much of it all is left */
 export type Heat = readonly [day: number, ways: readonly number[], left: number];
 
-export const makeHeat = <R extends HeatRoom>(frame: FrameId, g: Geo, K: number, rooms: readonly R[], lights: readonly (readonly Set<R>[])[]) => {
+/** how warm each cell is under every plan of every day, and how much of the colour it can have */
+type Fields = { readonly plans: readonly (readonly Float32Array[])[]; readonly most: Float32Array };
+/** worked out once for a frame of the photograph, whatever box it is seen in and however often the scene is set up */
+const FIELDS: Partial<Record<FrameId, Fields>> = {};
+
+/** `rooms` and `lights` (the rooms in use, by day and plan) are the same for a frame every time. `lost`: the browser has taken
+ *  what was painted, and it is to be painted again */
+export const makeHeat = <R extends HeatRoom>(frame: FrameId, g: Geo, K: number, rooms: readonly R[], lights: readonly (readonly Set<R>[])[], lost: () => void) => {
 	const front = FRONT[frame];
 	const mirror = (y: number) => g.A + K * (g.A - y);
 	const [Y0, Y1] = [g.A, mirror(Math.min(...front.roof.map(([, y]) => y)))];
@@ -91,9 +98,9 @@ export const makeHeat = <R extends HeatRoom>(frame: FrameId, g: Geo, K: number, 
 		const near = [zones[f - 1]?.[b], zones[f + 1]?.[b], zones[f][b - 1], zones[f][b + 1]].filter((T) => T !== undefined && T < WARM);
 		return near.length ? near.reduce((a, T) => a + T, 0) / near.length : COLD;
 	};
-	/** how warm each cell is under a plan, 0–1 of the way from `COLD` to `WARM` */
-	const under = (zones: Zones, used: Set<R>) => {
-		const at = rooms.map((r) => {
+	/** how warm each window is under a plan, 0–1 of the way from `COLD` to `WARM` */
+	const under = (zones: Zones, used: Set<R>) =>
+		rooms.map((r) => {
 			if (used.has(r)) return 1;
 			// between the middles of the bays
 			const b = clamp(r.x * BAYS - 0.5, 0, BAYS - 1);
@@ -101,29 +108,35 @@ export const makeHeat = <R extends HeatRoom>(frame: FrameId, g: Geo, K: number, 
 			const T = unused(zones, r.f, i) + (unused(zones, r.f, i + 1) - unused(zones, r.f, i)) * ease(b - i);
 			return clamp((T - COLD) / (WARM - COLD));
 		});
-		const out = new Float32Array(nx * ny);
+	/** the same of each cell that can have the colour, under all the plans at once: how near it is to the windows is the same in
+	 *  every one of them */
+	const spread = (windows: readonly (readonly number[])[], most: Float32Array) => {
+		const out = windows.map(() => new Float32Array(nx * ny));
+		const share = new Float64Array(rooms.length);
 		for (let j = 0; j < ny; j++)
 			for (let i = 0; i < nx; i++) {
+				const cell = j * nx + i;
+				if (!most[cell]) continue;
 				const [x, y] = [(i + 0.5) * CELL, Y0 + (j + 0.5) * CELL];
-				let [sum, all] = [0, 0];
+				let all = 0;
 				for (let k = 0; k < rooms.length; k++) {
 					const d = off(panes[k], x, y);
-					const share = Math.exp(-d / REACH) / (HOLD + d / REACH);
-					sum += share * at[k];
-					all += share;
+					all += share[k] = Math.exp(-d / REACH) / (HOLD + d / REACH);
 				}
-				out[j * nx + i] = sum / all;
+				windows.forEach((at, n) => {
+					let sum = 0;
+					for (let k = 0; k < at.length; k++) sum += share[k] * at[k];
+					out[n][cell] = sum / all;
+				});
 			}
 		return out;
 	};
-	let plans: Float32Array[][] | undefined;
-	/** how much of the colour a cell can have: the building's outline, its walls and its windows */
-	let most: Float32Array | undefined;
 	const line = (of: readonly (readonly [number, number])[], x: number) => {
 		const i = Math.max(1, of.findIndex(([at]) => at >= x));
 		const [[xa, ya], [xb, yb]] = [of[i - 1], of[i]];
 		return ya + (yb - ya) * clamp((x - xa) / (xb - xa));
 	};
+	/** how much of the colour a cell can have: the building's outline, its walls and its windows */
 	const texture = () => {
 		// a floor meets the wall halfway between the windows over it and the ones under
 		const slabs = [1, 2, 3].map((f) => (Math.max(...rooms.filter((r) => r.f === f).map((r) => r.up[3])) + Math.min(...rooms.filter((r) => r.f === f - 1).map((r) => r.up[1]))) / 2).map(mirror);
@@ -144,6 +157,13 @@ export const makeHeat = <R extends HeatRoom>(frame: FrameId, g: Geo, K: number, 
 		return out;
 	};
 
+	const fields = (): Fields => {
+		const most = texture();
+		const all = spread(lights.flatMap((sets, d) => sets.map((used, i) => under(TEMPERATURES[d][i], used))), most);
+		let n = 0;
+		return { plans: lights.map((sets) => sets.map(() => all[n++])), most };
+	};
+
 	/** the heat as it was last worked out, and the picture it is written to */
 	let shown: readonly number[] = [];
 	let image: ImageData | undefined;
@@ -154,8 +174,7 @@ export const makeHeat = <R extends HeatRoom>(frame: FrameId, g: Geo, K: number, 
 		const c = field?.getContext('2d');
 		if (!field || !c) return false;
 		shown = now;
-		plans ??= lights.map((sets, d) => sets.map((used, i) => under(TEMPERATURES[d][i], used)));
-		most ??= texture();
+		const { plans, most } = (FIELDS[frame] ??= fields());
 		if (field.width !== nx || field.height !== ny) {
 			field.width = nx;
 			field.height = ny;
@@ -181,6 +200,13 @@ export const makeHeat = <R extends HeatRoom>(frame: FrameId, g: Geo, K: number, 
 
 	/** what the warm picture was last made of */
 	let made = '';
+	// (a canvas whose memory the browser took, as when the graphics process ends, comes back empty)
+	const again = () => {
+		shown = [];
+		made = '';
+		lost();
+	};
+	for (const one of [field, hot, veil]) one?.addEventListener('contextrestored', again);
 	/** Paints the heat over the pool, whose canvas `c` begins at `y0` of the box at `d` px of the canvas to one of it: `still`,
 	 *  the photograph, `lit`, its windows lit. `anew`: the field has changed */
 	const paint = (c: CanvasRenderingContext2D, v: View, y0: number, d: number, still: HTMLImageElement, lit: HTMLImageElement, anew: boolean) => {
