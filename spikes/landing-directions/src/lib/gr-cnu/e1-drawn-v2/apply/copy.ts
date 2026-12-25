@@ -2,8 +2,7 @@
 // the next calls take, are the plan's (../programme.ts); where this checkout does not have it, they are left to the call. The
 // days of a call are in the call itself. A line of short words is written as the phrases it may be broken between
 // (../Phrases.svelte).
-import { TABLE } from '../courses/copy.js';
-import { PLAN, type Major, type Programme } from '../programme.js';
+import { PLAN } from '../programme.js';
 
 export const OPEN = {
 	title: { d: ['모집 안내'], p: ['모집 안내'] },
@@ -64,58 +63,3 @@ export const CALLS = {
 	all: '모집 공지 전체 보기',
 	faq: '자주 묻는 질문'
 };
-
-/** For one who wants to know whether they may apply: what is asked, and what the answers come to. The rules are the plan's, so
- * without it nothing is asked. */
-type Ask = { id: 'year' | 'credits' | 'gpa' | 'left'; name: string; of: string[]; ok: (at: number) => boolean; no: string[]; ever?: boolean };
-const YEARS = ['1학년', '2학년', '3학년', '4학년'];
-const check = (p: Programme) => ({
-	name: '지원 자격 확인',
-	lead: ['건축학부 재학생이면', '아래에서', '지원할 수 있는지', '알아볼 수 있습니다.'],
-	major: { name: '전공', of: TABLE.majors },
-	asks: [
-		{ id: 'year', name: '학년', of: YEARS, ok: (at) => at >= YEARS.indexOf(p.who.year), no: [`${p.who.year}부터`, '지원할 수 있습니다.'] },
-		{
-			id: 'credits',
-			name: '이수 학점',
-			of: [`${p.who.credits}학점 미만`, `${p.who.credits}학점 이상`],
-			ok: (at) => at === 1,
-			no: [`지금까지 ${p.who.credits}학점 이상을`, '이수해야 합니다.']
-		},
-		{
-			id: 'gpa',
-			name: '평균 평점',
-			of: [`${p.who.gpa} 미만`, `${p.who.gpa} 이상`],
-			ok: (at) => at === 1,
-			no: [`평균 평점이 ${p.who.gpa} 이상`, `(${p.who.of} 만점)이어야 합니다.`]
-		},
-		{
-			id: 'left',
-			name: '졸업까지 남은 학기',
-			of: [`${p.who.left}보다 적음`, `${p.who.left} 이상`],
-			ok: (at) => at === 1,
-			no: ['과정을 모두 마치려면', '졸업까지', `${p.who.left}가 남아 있어야 합니다.`],
-			ever: true
-		}
-	] satisfies Ask[] as Ask[],
-	/** the core courses one may have had already, of the major chosen */
-	had: { name: '이미 들은 심화 코어', none: '전공을 고르면 과목이 나옵니다.', of: (m: Major) => p.courses[m].core.map((c) => c.name) },
-	kept: '고른 내용은 저장하지 않습니다.',
-	wait: { all: ['전공부터 남은 학기까지', '고르면', '여기에서 알려 드립니다.'], some: '아직 고르지 않은 것' },
-	yes: '지원할 수 있습니다',
-	notYet: '아직 지원할 수 없습니다',
-	never: '지원할 수 없습니다',
-	allHad: ['심화 코어 과목을', '모두 들었다면', '지원할 수 없습니다.'],
-	/** what is left to take, once in: by how many of the core courses one has had */
-	todo: {
-		name: '과정생이 되면 들을 학점',
-		of: (had: number) => [
-			{ name: '기초', credits: p.credits.base },
-			{ name: '심화 코어', credits: p.before[had].core },
-			{ name: '심화 일반', credits: p.before[had].general }
-		],
-		more: ['기초는 미리 들은 과목을', `${p.credits.back}학점까지 인정합니다.`]
-	},
-	link: { label: '이수 체계 보기', path: 'curriculum/' }
-});
-export const CHECK = PLAN && check(PLAN);
