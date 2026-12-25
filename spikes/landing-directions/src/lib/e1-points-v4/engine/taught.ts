@@ -89,7 +89,7 @@ export const BEAT = {
 	told: 9
 };
 /** when the teacher of this number (1 the building by the plaza) joins: each sooner after the last */
-export const joinsAt = (i: number) => (i <= 1 ? BEAT.one : mix(BEAT.more, BEAT.last, Math.pow((i - 2) / (MOST - 2), 0.8)));
+export const joinsAt = (i: number) => (i <= 1 ? BEAT.one : mix(BEAT.more, BEAT.last, Math.pow((i - 2) / (MOST - 2), 0.6)));
 /** and when it counts */
 export const countsAt = (i: number) => (i <= 1 ? BEAT.one + BEAT.come + BEAT.think + BEAT.give : joinsAt(i) + BEAT.after);
 
@@ -547,6 +547,7 @@ uniform float uAlpha;
 uniform float uMirror;    // 1: in the wet ground
 uniform vec4 uPanes[16];  // how brightly each window of the new building burns
 uniform float uScale;     // px of the view for one of the design
+uniform vec2 uFace;       // the upper left corner of the new building's front on the view
 ${common}
 ${hushed}
 ${wetted}
@@ -608,6 +609,9 @@ void main() {
 		float pulse = 0.5 + 0.5 * sin(6.2832 * (s * 1.5 - uTime * 0.45) + leaf * 0.8);
 		hue = mix(kind < 0.5 ? mix(blue, white, 0.5) : white, lamp, smoothstep(0.55, 0.95, s));
 		al = (0.30 + 0.70 * pulse * pulse) * smoothstep(0.0, 0.06, s) * (1.0 - smoothstep(0.985, 1.0, s)) * pane;
+		// (over its front it goes by quietly, until it lands: there the windows are to be read)
+		vec2 in_ = smoothstep(uFace - 24.0, uFace + 30.0, scr);
+		al *= 1.0 - 0.6 * in_.x * in_.y * (1.0 - smoothstep(0.84, 0.97, s));
 		core *= kind < 0.5 ? 0.52 : kind < 1.5 ? mix(0.72, 1.0, r1) : mix(1.1, 1.5, r1);
 	} else {
 		float swell = 0.5 + 0.5 * sin(s * 13.0 - uTime * 1.7 + leaf * 1.8);

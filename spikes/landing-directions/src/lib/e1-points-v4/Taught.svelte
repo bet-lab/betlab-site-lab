@@ -17,7 +17,7 @@
 	const site = getSite();
 	const words = $derived(say.taught[site.lang]);
 	/** how quiet the picture goes behind each piece of writing */
-	const QUIET: Record<string, number> = { first: 0.94, those: 0.88, learned: 0.85, common: 0.85, fresh: 0.75, known: 0.75, expected: 0.8, actual: 0.8, hours: 0.9, tell: 0.9, by: 0.9 };
+	const QUIET: Record<string, number> = { first: 0.94, those: 0.88, learned: 0.85, common: 0.85, fresh: 0.75, known: 0.75, expected: 0.8, actual: 0.8, hours: 0.94, tell: 0.9, by: 0.9 };
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), row = $state<HTMLElement>(), track = $state<HTMLElement>(), front = $state<HTMLElement>();
 	const at: Partial<Record<'first' | 'those' | 'learned' | 'common' | 'fresh' | 'known' | 'expected' | 'actual' | 'hours' | 'by', HTMLElement>> = $state({});
@@ -135,7 +135,7 @@
 		box.style.setProperty('--come', drawn.toFixed(3));
 		write('expected', ...seenAt(s, faceAt(s, phone ? 0.9 : 1, over(0, 1))), cue.of('expected', t >= countsAt(1) + 0.3), 18);
 		write('actual', ...seenAt(s, faceAt(s, phone ? 7.25 : 7, over(last - 1, last))), cue.of('actual', drawn > 0.8), 18);
-		write('hours', seenAt(s, faceAt(s, 0, 0))[0], foot + (phone ? 3 : 4), cue.of('hours', t >= countsAt(1)), 14);
+		write('hours', seenAt(s, faceAt(s, 0, 0))[0], foot + (phone ? 3 : 4), cue.of('hours', t >= countsAt(1)), 24);
 		// (what they are is told over its roof, or under its hours; on a phone the lines of the number say it)
 		write('known', rx, l.down ? foot + 54 : sign, phone ? 0 : cue.of('known', known), 30);
 		// (one teaches at first, then more and more of them)
@@ -288,8 +288,8 @@
 		transform: translate(-50%, -50%);
 	}
 	.hours {
-		color: rgb(235 230 220 / 0.86);
-		font-size: clamp(13px, min(0.98vw, 1.6vh), 16px);
+		color: rgb(235 230 220 / 0.96);
+		font-size: clamp(14px, min(1.08vw, 1.76vh), 18px);
 	}
 	.hours span {
 		position: absolute;

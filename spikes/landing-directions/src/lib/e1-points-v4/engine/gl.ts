@@ -9,7 +9,7 @@ import { BEAT as NIGHT, EDGE, grainVert, hourAt, newMornings, PIECE, PIECES, pie
 import { HOURS, MANY, STEPS } from './nights.js';
 import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, WIRES, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { ALL, BEAT as LESSON, HOUSE, KNOTS, netVert, riverVert, ROWS as WAYS, townVert as cityVert, townWallFrag, townWallVert, type TaughtState } from './city.js';
-import { flowVert, hideFrag, hideVert, HOUSE as TEACHER, houseVert as teacherVert, joinsAt, KNOTS as PASSES, MOST, BEAT as TAUGHT, ROWS as PASSED, THIN, webVert, type LessonState } from './taught.js';
+import { faceAt, flowVert, hideFrag, hideVert, HOUSE as TEACHER, houseVert as teacherVert, joinsAt, KNOTS as PASSES, MOST, BEAT as TAUGHT, ROWS as PASSED, seenAt, THIN, webVert, type LessonState } from './taught.js';
 import { concreteVert, FINE, glowFrag, glowVert, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { BEAT as FIRE, CHANCE, chances, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { byHand, BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
@@ -1299,6 +1299,7 @@ export class DotsGL {
 		gl.useProgram(fp.p);
 		gl.uniform4fv(this.loc(fp, 'uPanes'), s.panes);
 		gl.uniform1f(this.loc(fp, 'uScale'), s.lay.scale);
+		gl.uniform2fv(this.loc(fp, 'uFace'), seenAt(s, faceAt(s, 0, 7)));
 		// (the handle has as many of them teach as it is asked for)
 		gl.uniform1f(this.loc(fp, 'uOnly'), s.own ? joinsAt(s.n + 1) - more + 0.13 : 1e6);
 		const flow = (mirror: number) => {

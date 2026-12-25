@@ -294,7 +294,8 @@ void main() {
 			shine *= mix(1.0, 0.05 + smoothstep(0.0, 0.7, uTaught.y - floor(storey) - 0.8 * r), smoothstep(0.7 * r, 0.7 * r + 0.3, uPaned));
 		} else if (zone > 0.5 && zone < 1.5) shine *= mix(1.0, uTaught.z, uPaned * smoothstep(0.2, 0.5, lum));
 		// (the wet ground and the walls are quiet: what is lit and what moves is to be seen)
-		if (aAux.x < 0.0) shine *= mix(1.0, ground ? 0.56 : mix(0.7, 1.0, smoothstep(0.22, 0.34, lum)), uPaned);
+		// (but the building that teaches first is to be seen as one: its walls stand in the light of its windows)
+		if (aAux.x < 0.0) shine *= mix(1.0, ground ? 0.56 : mix(uMove.w > 0.0 && zone < 1.5 ? 1.5 : 0.7, 1.0, smoothstep(0.22, 0.34, lum)), uPaned);
 		// its walls stand in the light of its own windows
 		if (uMove.w > 0.0) {
 			// (and in a little of the night, so that it is seen before it has any; what the ground mirrored of others is gone)
