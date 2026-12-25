@@ -222,22 +222,24 @@ const CLOUD = { takes: 0.34, every: 9, over: 0.7 } as const;
 const STIRS = 0.12;
 
 // ---- readings ----------------------------------------------------------------------------------------------------------
-/** a reading: its name in two halves, which may stand on two lines; a shorter one where there is no room for it; and its unit */
-type Says = { readonly name: readonly [Text, Text]; readonly short: Text; readonly unit: Text };
+/** a reading: its name in two halves, which may stand on two lines; the first half for a narrow box; a shorter name where there is
+ *  no room for either; and its unit */
+type Says = { readonly name: readonly [Text, Text]; readonly first?: Text; readonly short: Text; readonly unit: Text };
 const OLD: Says = {
 	name: [{ en: 'Old building,', ko: '오래된 건물,' }, { en: 'measured for', ko: '재어 온 지' }],
 	short: { en: 'Measured for', ko: '재어 온 지' },
 	unit: { en: 'years', ko: '년' }
 };
 const NEW: Says = {
-	name: [{ en: 'New building,', ko: '새 건물,' }, { en: 'forecast off by', ko: '예측이 빗나가는 폭' }],
+	name: [{ en: 'New building after 3 days,', ko: '사흘 잰 새 건물,' }, { en: 'forecast off by', ko: '예측이 빗나가는 폭' }],
+	first: { en: 'New, after 3 days,', ko: '사흘 잰 새 건물,' },
 	short: { en: 'Forecast off by', ko: '예측이 빗나가는 폭' },
 	unit: { en: '', ko: '' }
 };
 const YEARS = '10';
 /** The mean absolute error of the new building's hourly forecast over its next eight weeks, % of its load: learnt from its own
- *  first seven days, and from the old building's ten years fitted to those days (notes/e3-strata-v2.md) */
-const OFF = [10, 8] as const;
+ *  first three days, and from the old building's ten years fitted to those days (notes/e3-strata-v2.md) */
+const OFF = [15, 9] as const;
 /** when they come up: the old building's with its day, the new one's once that day has been seen; by the clock, s, and in shares
  *  of the story */
 const SAID = { clock: [0.2, 1.7], tell: [0.02, 0.16] } as const;
@@ -524,6 +526,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, lang: first })
 		const [roof, side, corner] = [v.oy + g.roof * v.dh, v.ox + g.side * v.dw, v.ox + g.corner * v.dw];
 		const whole = (s: Says) => [`${s.name[0][lang]} ${s.name[1][lang]}`];
 		const halves = (s: Says) => s.name.map((half) => half[lang]);
+		const narrow = (s: Says) => [(s.first ?? s.name[0])[lang], s.name[1][lang]];
 		const short = (s: Says) => [s.short[lang]];
 		/** `from`: the new building's stands no further to the left than this; `clear`: px kept over them */
 		const set = (of: (s: Says) => string[], figure: number, line: boolean, from: number, clear = EDGE): Words | undefined => {
@@ -545,6 +548,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, lang: first })
 		const there =
 			set(whole, large, false, side, most) ??
 			set(halves, large, false, side, most) ??
+			set(narrow, large, false, side, most) ??
 			set(whole, large, true, side) ??
 			set(whole, LOW, true, side) ??
 			set(short, large, false, side) ??
