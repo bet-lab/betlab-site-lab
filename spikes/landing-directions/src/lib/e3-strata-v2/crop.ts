@@ -5,14 +5,17 @@ import type { Attachment } from 'svelte/attachments';
 import { FRAMES, type SceneId } from './scenes.js';
 
 /** the subject's box in the wide photograph [left, top, right, bottom], and where to centre a crop
- *  narrower than the box (cx) or lower than it (cy) */
-export const SUBJECT: Record<SceneId, { box: [number, number, number, number]; cx: number; cy: number }> = {
+ *  narrower than the box (cx) or lower than it (cy). `whole`: a thing, from `y[0]` to `y[1]` down the
+ *  photograph, that the top edge of a low crop does not cut: it is in the crop where everything down to
+ *  `with` goes in below it, and left out above it where not. */
+type Subject = { box: [number, number, number, number]; cx: number; cy: number; whole?: { y: [number, number]; with: number } };
+export const SUBJECT: Record<SceneId, Subject> = {
 	open: { box: [0, 0.3, 1, 0.88], cx: 0.3, cy: 0.56 },
 	prob: { box: [0.07, 0.555, 0.95, 0.9], cx: 0.27, cy: 0.74 },
 	ai: { box: [0, 0.375, 1, 1], cx: 0.5, cy: 0.6 },
 	// the kitchen from the boiler to the lamp, down to the pipes' end; a strip too low for all of it keeps the height of
-	// the gas pipe, the kettle and the toaster, between the boiler's flames and the hob
-	exergy: { box: [0, 0.1, 1, 0.76], cx: 0.42, cy: 0.41 },
+	// the gas pipe, the kettle and the toaster, down to the hob; one still lower leaves the lamp out
+	exergy: { box: [0, 0.1, 1, 0.76], cx: 0.42, cy: 0.41, whole: { y: [0.215, 0.366], with: 0.525 } },
 	// the building from its roof's panels to the basement's floor; a strip too low for all of it keeps the plant room
 	// and the pipes in the ground beside it (of a strip more than some 2,000 px wide, as much of the room as goes in)
 	renew: { box: [0, 0.155, 1, 0.87], cx: 0.49, cy: 0.74 },
@@ -27,7 +30,8 @@ export const fill =
 		const imgs = [...node.querySelectorAll('img')];
 		if (!imgs.length) return;
 		const { w: PW, h: PH } = FRAMES.L;
-		const [x0, y0, x1, y1] = SUBJECT[id].box;
+		const { box, cx, cy, whole } = SUBJECT[id];
+		const [x0, y0, x1, y1] = box;
 		const place = () => {
 			const W = node.clientWidth;
 			const H = node.clientHeight;
@@ -44,13 +48,14 @@ export const fill =
 				vw = bw;
 				vh = bw / a;
 				vx = x0 * PW;
-				vy = Math.min(Math.max(SUBJECT[id].cy * PH - vh / 2, y0 * PH), y1 * PH - vh);
+				vy = Math.min(Math.max(cy * PH - vh / 2, y0 * PH), y1 * PH - vh);
+				if (whole && vy > whole.y[0] * PH && vy < whole.y[1] * PH) vy = whole.y[vh < (whole.with - whole.y[0]) * PH ? 1 : 0] * PH;
 			} else {
 				// narrower: its full height, centred on the part that matters
 				vh = bh;
 				vw = bh * a;
 				vy = y0 * PH;
-				vx = Math.min(Math.max(SUBJECT[id].cx * PW - vw / 2, x0 * PW), x1 * PW - vw);
+				vx = Math.min(Math.max(cx * PW - vw / 2, x0 * PW), x1 * PW - vw);
 			}
 			for (const img of imgs) {
 				img.style.position = 'absolute';
