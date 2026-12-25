@@ -30,7 +30,7 @@ betlab · dartwork · 그린리모델링 인재양성 사업단 홈페이지의 
 | `/sites/betlab/` | 보드로 바로 넘긴다 | `src/routes/sites/betlab/+page.svelte` |
 | `/sites/betlab/board/` | 보드(탭: 시안·요소·비교·스펙·용어 사전) | `src/lib/board/view/Board.svelte`가 프로젝트를 받는다 |
 | `/sites/betlab/<시안>/` | 시안 하나 | `src/routes/sites/betlab/<시안>/`, `src/lib/<시안>/` |
-| `/sites/<프로젝트>/brand/`, `refs/` | 브랜드(워드마크), 참고(탭: 사이트 · 효과) — 모든 프로젝트에 같은 이름으로 있는 페이지 | 허브 사이드바에서 연다 |
+| `/sites/<프로젝트>/brand/`, `refs/` | 브랜드(워드마크), 참고(탭: 사이트 · 효과 · 구상) — 모든 프로젝트에 같은 이름으로 있는 페이지 | 허브 사이드바에서 연다 |
 | `/sites/<프로젝트>/taste/` | 스타일 참고 — 모든 프로젝트가 함께 쓰는 한 페이지 | `src/lib/taste-refs/` |
 | `/sites/betlab/site/` | 사이트 뼈대 — 머리줄 · 메뉴와 그 메뉴가 여는 페이지들(한국어는 `site/ko/` 아래). 시안처럼 틀 없이 서고 허브 목록에는 없다 | `src/routes/sites/betlab/site/`, `src/lib/site/`, 기록 `notes/site.md` |
 
