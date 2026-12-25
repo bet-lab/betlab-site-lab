@@ -215,7 +215,9 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 				if (wide <= right - left) return { x: right - wide / 2, says: it[lang], name, base, px, small, hang: px * HANGS, wide };
 			}
 	};
-	/** The wind's line stands high in the sky over the street, clear of the left block. */
+	/** The wind's line stands high in the sky over the street, clear of both blocks. Where a block's roof is over it, the sky ends
+	 *  at the top of that block's wall along the street, which runs down to where the eye looks: there the line stands closer to
+	 *  the other block, or nowhere. */
 	const placeWind = (v: View): Line | undefined => {
 		const { cx, cy, m } = wallOf(v);
 		const small = v.W < 370 ? FINEST : v.W < 520 ? 13 : 15;
@@ -223,10 +225,12 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		const wide = { from: part('from'), across: part('across'), along: part('along'), to: part('to') };
 		const half = (wide.from + Math.max(wide.across, wide.along) + wide.to) / 2;
 		const base = Math.round(Math.max(24 + small, v.H * 0.125));
-		const x = clamp(cx, EDGE + half, v.W - EDGE - half);
-		const roof = x - half < cx - LEFT_CORNER * m ? cy - LEFT_ROOF * m : v.H;
-		const others = rooms && rooms.x - rooms.wide / 2 < x + half + 12 ? rooms.name - rooms.small * CAP : v.H;
-		if (2 * (half + EDGE) > v.W || base + 10 > Math.min(roof, others)) return;
+		/** how high its feet are over the eye, px; and the sky there, from side to side */
+		const over = cy - (base + small * 0.3);
+		const [from, to] = [over - 6 > LEFT_ROOF * m ? 0 : cx - (LEFT_CORNER / LEFT_ROOF) * over, over - 6 > ROOF_AT * m ? v.W : cx + (CORNER / ROOF_AT) * over];
+		if (to - from < 2 * (half + EDGE)) return;
+		const x = clamp(cx, from + EDGE + half, to - EDGE - half);
+		if (rooms && rooms.x - rooms.wide / 2 < x + half + 12 && base + 10 > rooms.name - rooms.small * CAP) return;
 		return { x, base, small, wide };
 	};
 	/** Going up, the stage grows from the middle of its top: a word stays under its edge and off its sides. */

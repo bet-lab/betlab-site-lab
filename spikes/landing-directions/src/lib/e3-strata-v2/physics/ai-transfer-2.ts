@@ -240,8 +240,8 @@ const YEARS = '10';
 /** The mean absolute error of the new building's hourly forecast over its next eight weeks, % of its load: learnt from its own
  *  first three days, and from the old building's ten years fitted to those days (notes/e3-strata-v2.md) */
 const OFF = [15, 9] as const;
-/** when they come up: the old building's with its day, the new one's once that day has been seen; by the clock, s, and in shares
- *  of the story */
+/** when they come up: the old building's with its day, the new one's once all the rooms of that day have come on; by the clock, s,
+ *  and in shares of the story */
 const SAID = { clock: [0.2, 1.7], tell: [0.02, 0.16] } as const;
 /** s a reading takes to come, by the clock and by the scroll, and to go */
 const COMING = [0.35, 0.14] as const;
@@ -551,6 +551,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, lang: first })
 			set(narrow, large, false, side, most) ??
 			set(whole, large, true, side) ??
 			set(whole, LOW, true, side) ??
+			set(whole, large, false, side) ??
 			set(short, large, false, side) ??
 			set(short, LOW, true, side) ??
 			set(short, LOW, true, 0);
