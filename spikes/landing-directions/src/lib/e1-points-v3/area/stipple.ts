@@ -1,12 +1,14 @@
 // The dots of a scene on an area page: the same kind the places at the head of the page are made of, soft
 // discs of light on the night's ground, each with a place, a size and a colour to go to. The scene sets where
 // they go; here they glide there and are drawn, all in one call (WebGL2; a plain canvas where there is none).
-// A dot larger than GLOW_FROM is a glow: it fades out from its middle. The fine lines of ink.ts lie under them.
+// A dot larger than GLOW_FROM is a glow: it fades out from its middle. The fine lines of ink.ts lie under them, and
+// between the two the dots of a photograph, which have a way of their own (plate.ts).
 import type { Ink } from './ink.js';
 import { clamp } from './math.js';
+import { Print, type Plate } from './plate.js';
 
 /** the size from which a dot is a glow, px */
-const GLOW_FROM = 12;
+export const GLOW_FROM = 12;
 
 export type RGB = readonly [number, number, number];
 export const tint = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -177,7 +179,7 @@ export interface Painter {
 	/** the canvas it draws on: another than the one it was given where that could not be had for the plain way */
 	readonly canvas: HTMLCanvasElement;
 	/** `up`: how far the canvas reaches over the picture's upper edge, px (a part of `h`) */
-	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up?: number): void;
+	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up?: number, plate?: Plate | null): void;
 	dispose(): void;
 }
 const NIGHT = [6 / 255, 13 / 255, 22 / 255] as const;
@@ -211,17 +213,22 @@ class Light implements Painter {
 	private b = new Uint8Array(0);
 	private ink: { prog: WebGLProgram; buf: WebGLBuffer; vao: WebGLVertexArrayObject; res: WebGLUniformLocation | null; up: WebGLUniformLocation | null; dpr: WebGLUniformLocation | null } | null = null;
 	private strip = new Strip();
-	/** stands in while the graphics card has been taken away, which can be for good; hands still find the canvas over it */
+	private print: Print | null = null;
+	/** stands in while the graphics card has been taken away, which can be for good, and where it does not take a
+	 *  photograph; hands still find the canvas over it */
 	private flat: Painter | null = null;
 	private readonly lost = (e: Event) => {
 		e.preventDefault();
+		this.stand();
+	};
+	private stand() {
 		if (this.flat) return;
 		const other = this.canvas.cloneNode() as HTMLCanvasElement;
 		this.canvas.before(other);
 		this.canvas.style.opacity = '0';
 		this.flat = plain(other);
 		this.again();
-	};
+	}
 	private readonly back = () => {
 		try {
 			this.make();
@@ -256,6 +263,7 @@ class Light implements Painter {
 	}
 	private make() {
 		const gl = this.gl;
+		this.print = null;
 		{
 			const prog = this.program(VERT_INK, FRAG_INK), vao = gl.createVertexArray()!, buf = gl.createBuffer()!;
 			gl.bindVertexArray(vao);
@@ -280,15 +288,22 @@ class Light implements Painter {
 		gl.enableVertexAttribArray(1);
 		gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
 	}
-	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up = 0) {
+	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up = 0, plate?: Plate | null) {
 		const { gl, flat } = this, n = s.n;
 		if (flat) {
 			const { canvas } = flat, { width, height } = this.canvas;
 			if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-			flat.draw(s, w, h, dpr, ink, up);
+			flat.draw(s, w, h, dpr, ink, up, plate);
 			return;
 		}
 		if (gl.isContextLost()) return;
+		if (plate && !this.print)
+			try {
+				this.print = new Print(gl, (v, f) => this.program(v, f));
+			} catch {
+				this.stand();
+				return;
+			}
 		if (this.data.byteLength < n * 16) {
 			this.data = new ArrayBuffer(Math.ceil(n * 1.2) * 16);
 			this.f = new Float32Array(this.data);
@@ -325,6 +340,7 @@ class Light implements Painter {
 				gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 			}
 		}
+		if (plate) this.print?.draw(plate, w, h, dpr, up);
 		gl.useProgram(this.prog);
 		gl.uniform2f(this.res, w, h);
 		gl.uniform1f(this.up, up);
@@ -432,7 +448,7 @@ function plain(canvas: HTMLCanvasElement): Painter {
 	if (!c) return { canvas, draw() {}, dispose() {} };
 	return {
 		canvas,
-		draw(s, w, h, dpr, ink, up = 0) {
+		draw(s, w, h, dpr, ink, up = 0, plate) {
 			c.setTransform(dpr, 0, 0, dpr, 0, 0);
 			c.lineJoin = 'round';
 			c.globalAlpha = 1;
@@ -476,6 +492,11 @@ function plain(canvas: HTMLCanvasElement): Painter {
 				}
 			}
 			c.globalCompositeOperation = 'source-over';
+			c.fillStyle = '#dfe6f2';
+			plate?.each((x, y, g, tone) => {
+				c.globalAlpha = plate.by[4 * g] * (0.24 + 0.76 * tone) * plate.shown(x, y);
+				if (c.globalAlpha > 0.01) c.fillRect(x - plate.most, y - plate.most, 2 * plate.most, 2 * plate.most);
+			}, plate.upto);
 			for (let i = 0; i < s.n; i++) {
 				if (s.a[i] < 0.02 || s.r[i] > GLOW_FROM) continue;
 				c.globalAlpha = clamp(s.a[i]);

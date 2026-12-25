@@ -120,7 +120,7 @@
 		const less = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia(PHONE);
 		let fig: Scene | undefined, r!: Range, gone = false, seen = false, raf = 0, last = 0, ratio = 1, dirty = true;
 		let way = 0, own = false, moved = false, width = 0, high = 0, telling = 0, took = 0;
-		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above);
+		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above, fig.plate);
 		const brush = painter(box.querySelector('canvas')!, () => paint()), { canvas } = brush;
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
 		// The page grows or shrinks over the head of a reader who is past the picture. The part of the page that they are at,
