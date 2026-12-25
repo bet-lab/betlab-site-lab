@@ -75,7 +75,7 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 - 목록에 올리지 않는 매체 폴더(스펙 녹화 · betlab 독자 참고 · dartwork와 gr-cnu의 참고)는 `scripts/media-manifest.mjs`의 `UNLISTED`가, 구상의 쪽과 녹화는 같은 파일의 `IDEAS`가 정한다.
 - 참고의 「구상」은 우리가 지어 본 쪽이다. 쪽은 매체째로 `static/<kind>/<p>/media/ideas-<묶음>/`에(dartwork의 효과 스케치만 `media/effects-board/`), 녹화와 첫 그림은 `static/<kind>/<p>/refs/media/ideas/<slug>.mp4` · `.jpg`에 두고(모두 git 밖), 항목은 `src/lib/library/items/<p>-ideas.ts`에 적는다.
   - betlab의 `ideas-e1v4/<커밋>/`은 E1 v4 랜딩의 빌드를 커밋마다 얼린 것이다. 얼리면서 그때의 그림을 함께 담고, 주소 끝의 `#at=<화면 수>`를 읽어 그 장면에서 여는 스크립트를 HTML에 넣었다. 태그 `e1-points-v4-scenes`의 커밋을 다시 빌드하는 것만으로는 똑같이 나오지 않는다.
-  - `ideas-e3v2/<커밋>/`은 E3 v2 랜딩의 재생에너지 · 엑서지 장면을 같은 방법으로 얼린 것이다. E3 v2의 쪽과 그 쪽이 부르는 파일(`_app`은 그 쪽이 읽는 것만, 그림은 처음 판 `e3-strata`의 것까지)을 담았고, `#at=`은 랜딩의 고정 무대를 내려간 화면 수다. 코드는 태그 `e3-strata-v2-scenes`(`a71f4e86` · `42e159fc` · `2d86e110`)와 `e3-strata-v2-geo-d-h`(`b7ad8eb4`)에 있다.
+  - `ideas-e3v2/<커밋>/`은 E3 v2 랜딩의 재생에너지 · 엑서지 장면을 같은 방법으로 얼린 것이다. E3 v2의 쪽과 그 쪽이 부르는 파일(`_app`은 그 쪽이 읽는 것만, 그림은 처음 판 `e3-strata`의 것까지)을 담았고, `#at=`은 랜딩의 고정 무대를 내려간 화면 수다. 코드는 태그 `e3-strata-v2-scenes`(`a71f4e86` · `42e159fc` · `2d86e110`)와 `e3-strata-v2-geo-d-h`(`52b1f3ed`)에 있다.
   - 이 폴더들은 매체 목록에 없어서 배포할 때 빠져도 도구가 알리지 않는다. 처음 올릴 때는 쪽과 녹화를 모두 `static/`에 둔 체크아웃에서 하고, `--only`를 쓰면 `sites/betlab/refs`와 함께 쪽의 폴더(`sites/betlab/media/ideas-e1v4`, `sites/betlab/media/ideas-e3v2`)도 준다. 한 번 올린 것은 다음 배포가 지우지 않는다.
 - 미리보기 서버가 내보내는 매체 자리에 옮기는 것은 「배포」다(위 11).
 

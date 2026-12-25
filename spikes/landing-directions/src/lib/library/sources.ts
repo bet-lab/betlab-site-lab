@@ -109,7 +109,7 @@ export const sources: RefSource[] = [
 	{
 		id: 'betlab-scenes-e3v2',
 		date: '2026-12-19',
-		session: 'BET Lab 홈페이지 랜딩 페이지 추가 후보 다듬기',
+		session: 'betlab 랜딩 페이지 추가 후보 다듬기',
 		what: 'E3 v2 랜딩의 재생에너지와 엑서지 장면을 고르며 지었다가 고르지 않은 장면 — 그때의 랜딩을 얼려 둠'
 	},
 	{

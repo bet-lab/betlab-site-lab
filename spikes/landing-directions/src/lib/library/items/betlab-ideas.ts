@@ -62,7 +62,7 @@ const scene = scenesOf<keyof typeof starts, keyof (typeof starts)['fa86127c']>({
 /** E3 v2's landing has the same places in all four builds: where an area's own link lands. */
 const stands = { renewable: 5.42, exergy: 4.32 };
 
-const strata = scenesOf<'a71f4e86' | 'b7ad8eb4' | '42e159fc' | '2d86e110', keyof typeof stands>({
+const strata = scenesOf<'a71f4e86' | '52b1f3ed' | '42e159fc' | '2d86e110', keyof typeof stands>({
 	id: 'e3v2',
 	page: 'e3-strata-v2',
 	at: (_, area) => stands[area],
@@ -141,7 +141,7 @@ export const items: IdeaRef[] = [
 		조작: byItself,
 		까닭: '더 깊이 있는 그림을 찾으며 물렸습니다.'
 	}),
-	strata('renewable', ['b7ad8eb4', '?geo=d'], 'quiet-ground', '은은한 땅속, 다섯 판', {
+	strata('renewable', ['52b1f3ed', '?geo=d'], 'quiet-ground', '은은한 땅속, 다섯 판', {
 		무엇: '같은 구도를 사진 위에 옅게 다시 그렸다. ?geo=d는 보어홀 둘레의 흙빛이 계절을 따라 데워지고 식는다. ?geo=e는 흙 알갱이가 하나씩 색을 바꾸고 겨울 잔디에 서리가 앉는다. ?geo=f는 가는 등온선이 물결처럼 퍼진다. ?geo=g는 집과 땅이 한 숨처럼 빛을 주고받아 겨울에 창이 켜진다. ?geo=h는 열이 고운 알갱이 구름이 되어 흙으로 흩어졌다가 다시 모인다. 녹화는 d부터 h까지 차례다.',
 		조작: byItself,
 		까닭: '다섯 가운데 고른 것이 없었습니다.'
