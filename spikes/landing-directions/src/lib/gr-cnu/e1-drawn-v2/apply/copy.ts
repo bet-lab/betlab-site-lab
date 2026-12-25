@@ -1,6 +1,8 @@
-// What the page says of the choosing, and what its pictures show, for one who does not see them. The terms of a call (its
-// dates, papers and numbers) are in the call, not here. A line of short words is written as the phrases it may be broken
-// between (../Phrases.svelte).
+// What the page says of the choosing, and what its pictures show, for one who does not see them. Who may apply, and how many
+// the next calls take, are the plan's (../programme.ts); where this checkout does not have it, they are left to the call. The
+// days of a call are in the call itself. A line of short words is written as the phrases it may be broken between
+// (../Phrases.svelte).
+import { PLAN } from '../programme.js';
 
 export const OPEN = {
 	title: { d: ['모집 안내'], p: ['모집 안내'] },
@@ -16,8 +18,16 @@ export const ALT = {
 
 export const WHO = {
 	name: '지원 자격',
-	who: ['건축학부의 두 전공,', '건축공학전공과', '건축 · 도시설계전공의 재학생이', '지원할 수 있습니다.'],
-	more: ['학년과 이수 학점, 평점 기준은', '회차마다 모집 요강에 적습니다.']
+	who: PLAN
+		? ['건축공학전공과', '건축 · 도시설계전공의', `${PLAN.who.year} 이상 재학생이`, '지원할 수 있습니다.']
+		: ['건축학부의 두 전공,', '건축공학전공과', '건축 · 도시설계전공의 재학생이', '지원할 수 있습니다.'],
+	/** a sentence to a line */
+	more: PLAN
+		? [
+				[`지금까지 ${PLAN.who.credits}학점 이상을 이수하고,`, `평균 평점이 ${PLAN.who.gpa} 이상(${PLAN.who.of} 만점)이어야 합니다.`],
+				['심화 코어 과목을 모두 들었다면', '지원할 수 없습니다.']
+			]
+		: [['학년과 이수 학점, 평점 기준은', '회차마다 모집 요강에 적습니다.']]
 };
 
 export const STEPS = {
@@ -35,15 +45,21 @@ export const STEPS = {
 		},
 		{
 			name: '면접',
-			line: ['진로 계획과 참여 의지,', '두 전공을 잇는 역량을', '발표로 듣습니다.'],
+			line: ['그린리모델링 분야의', '진로 계획과 참여 의지,', '융합 역량을 묻고,', '비전 발표를 듣습니다.'],
 			alt: '윤곽 안에 옷의 솔기와 주름, 머리카락과 그늘까지 그려져 있다.'
 		},
 		{
 			name: '최종 선발',
-			line: ['서류와 면접을', '함께 보고 뽑습니다.', '결과는 지원할 때', '남긴 연락처로 알립니다.'],
+			line: ['서류와 면접의 결과를', '함께 보고 뽑습니다.', '뽑힌 학생마다', '지도교수를 정합니다.'],
 			alt: '그 자리에 실제로 한 사람이 서서, 옆 사람들과 함께 건물을 올려다본다.'
 		}
 	]
 };
 
-export const CALLS = { name: '모집 공지', all: '모집 공지 전체 보기', faq: '자주 묻는 질문' };
+export const CALLS = {
+	name: '모집 공지',
+	/** what is still to come, a sentence each */
+	next: PLAN ? [PLAN.calls.next, PLAN.calls.end] : [],
+	all: '모집 공지 전체 보기',
+	faq: '자주 묻는 질문'
+};

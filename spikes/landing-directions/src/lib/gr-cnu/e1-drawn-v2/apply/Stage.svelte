@@ -191,7 +191,7 @@
 {#snippet terms()}
 	<h2>{WHO.name}</h2>
 	<p><Phrases of={WHO.who} /></p>
-	<p class="and"><Phrases of={WHO.more} /></p>
+	<p class="and">{#each WHO.more as s, i (i)}{i ? ' ' : ''}<span class="ln"><Phrases of={s} /></span>{/each}</p>
 {/snippet}
 
 <section class="free" class:still style:--reel={REEL} bind:this={track} aria-labelledby="apply-title">
@@ -463,8 +463,9 @@
 			margin-top: 2px;
 		}
 		.who .and {
-			margin-top: 2px;
-			font-size: var(--fs-small);
+			margin-top: 1px;
+			font-size: 13px;
+			line-height: 1.5;
 		}
 		.who h2 {
 			grid-row: span 2;

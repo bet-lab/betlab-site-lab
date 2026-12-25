@@ -191,7 +191,7 @@
 					<p>{#each OPEN.lead as l, i (i)}{i ? ' ' : ''}<span class="ln"><Phrases of={l} /></span>{/each}</p>
 				</div>
 				<div aria-hidden="true">
-					{#each STEPS.of as s, i (s.name)}<p class="lv" style:--at={AT[i]}>{s.name}</p>{/each}
+					{#each STEPS.of as s, i (s.name)}<p class="lv" style:--at={AT[i]}><span class="step">{s.name}{#if s.amount}<b>{s.amount}</b>{/if}</span></p>{/each}
 				</div>
 			</div>
 			<div class="built" bind:this={built}>
@@ -206,8 +206,8 @@
 				<ol bind:this={marks}>
 					{#each STEPS.of as s, i (s.name)}
 						<li class="lv" style:--at={AT[i]}>
-							<h3>{s.name}</h3>
-							<p><Phrases of={s.line} /></p>
+							<h3><span class="step">{s.name}{#if s.amount}{' '}<b>{s.amount}</b>{/if}</span></h3>
+							<p>{#each s.line as l, j (j)}{j ? ' ' : ''}<span class="ln"><Phrases of={l} /></span>{/each}</p>
 						</li>
 					{/each}
 				</ol>
@@ -384,6 +384,18 @@
 		letter-spacing: -0.014em;
 		line-height: 1.45;
 	}
+	/* a step, and at the end of its line what it gives */
+	.step {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 8px;
+		white-space: nowrap;
+	}
+	.step b {
+		font-weight: inherit;
+		color: var(--lamp-deep);
+	}
 	.lv p {
 		margin-top: 2px;
 		font-size: var(--fs-body);
@@ -452,8 +464,8 @@
 			--from: 499;
 			--roof: 50px;
 			--top: 46px;
-			--in: calc(var(--left) - 204px);
-			--words: 380px;
+			--in: calc(var(--left) - 264px);
+			--words: 440px;
 			--gap: 14px;
 		}
 		.open,
@@ -483,6 +495,13 @@
 			margin-top: 0;
 			font-size: 13px;
 			line-height: 1.42;
+		}
+		/* what the last step takes, on one line: the one below it is close */
+		.lv:last-child .ln {
+			display: inline;
+		}
+		.lv:last-child .ln + .ln::before {
+			content: '· ';
 		}
 	}
 	@container (max-height: 460px) and (min-aspect-ratio: 9/10) and (max-width: 760px) {

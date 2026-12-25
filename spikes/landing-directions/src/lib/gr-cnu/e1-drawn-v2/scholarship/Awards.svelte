@@ -2,6 +2,7 @@
 	// The grant for what is shown outside the classes: the house of the scene above, half drawn and half built, now hangs in a
 	// hall, and people stand before it. The wall is the paper of the page, and the words stand on it beside the picture.
 	import Phrases from '../Phrases.svelte';
+	import { PLAN } from '../programme.js';
 	import { to } from '../site.js';
 	import { AWARDS } from './copy.js';
 	import { media } from './pictures.js';
@@ -15,13 +16,17 @@
 		</div>
 		<div class="what">
 			<ul>
-				{#each AWARDS.of as a (a)}<li>{a}</li>{/each}
+				{#if PLAN}
+					{#each PLAN.awards as a (a.name)}<li><span>{a.name}</span><span class="amount">{a.amount}</span></li>{/each}
+				{:else}
+					{#each AWARDS.of as a (a)}<li>{a}</li>{/each}
+				{/if}
 			</ul>
 			<a class="under" href={to(AWARDS.link.path)}>{AWARDS.link.label}</a>
 		</div>
 	</div>
 	<div class="hall" style:--floor="url({media('d/floor')})">
-		<img class="wide" src={media('d/hall')} srcset="{media('d/hall')} 2880w, {media('d/hall-l')} 4320w" sizes="(max-width: 1000px) 170vw, max(100vw, 960px)" alt={AWARDS.alt} width="2880" height="1620" loading="lazy" decoding="async" />
+		<img class="wide" src={media('d/hall')} srcset="{media('d/hall')} 2880w, {media('d/hall-l')} 4320w" sizes="(max-width: 1160px) 170vw, max(100vw, 1102px)" alt={AWARDS.alt} width="2880" height="1620" loading="lazy" decoding="async" />
 		<img class="near" src={media('p/hall')} alt={AWARDS.alt} width="1170" height="1070" loading="lazy" decoding="async" />
 	</div>
 </section>
@@ -31,7 +36,7 @@
 	   across and from 101 to 575 down, and the floor begins at 683 */
 	.awards {
 		position: relative;
-		--u: calc(min(56.25vw, max(540px, 100svh - var(--head-h))) / 810);
+		--u: calc(min(56.25vw, max(620px, 100svh - var(--head-h))) / 810);
 		height: calc(810 * var(--u));
 		margin-bottom: var(--gap-sec);
 		overflow: hidden;
@@ -72,11 +77,21 @@
 		padding: 0;
 	}
 	li {
-		padding-block: clamp(6px, 0.7vw, 10px);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		column-gap: 12px;
+		padding-block: clamp(5px, 0.5vw, 7px);
 		border-top: 1px solid rgb(32 37 43 / 0.24);
 		font-size: clamp(16px, calc(14px + 0.2vw), 17px);
 		font-weight: var(--fw-ui);
 		line-height: 1.5;
+	}
+	.amount {
+		font-size: var(--fs-small);
+		font-weight: var(--fw-item);
+		color: var(--lamp-deep);
 	}
 	.what a {
 		display: inline-block;
@@ -112,7 +127,7 @@
 	}
 
 	/* narrower: the words above the picture on the wall, and that nearer, in the middle of the page */
-	@media (max-width: 1000px) {
+	@media (max-width: 1160px) {
 		.awards {
 			--u: calc(min(100vw / 842, max(300px, 100svh - var(--head-h)) / 770));
 			height: auto;
