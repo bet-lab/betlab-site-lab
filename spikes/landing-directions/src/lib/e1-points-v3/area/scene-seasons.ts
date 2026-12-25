@@ -449,18 +449,18 @@ export class Seasons extends Scene {
 	go(dt: number): boolean {
 		const way = this.flow - this.flowing;
 		this.flowing += way * (1 - Math.exp(-dt * 2.4));
-		return super.go(dt) || Math.abs(way) > 0.01;
+		return super.go(dt) || Math.abs(way) > 0.01 || this.strata.rising;
 	}
 	arrive() {
 		super.arrive();
 		this.flowing = this.flow;
 	}
 
-	live(dt: number, still: boolean) {
+	live(dt: number, still: boolean, soon = dt) {
 		const s = this.dots, { small } = this;
 		this.t += dt;
 		const day = (this.v / 12) * DAYS;
-		this.strata.live(s, dt, still, this.flowing, small ? Infinity : this.buys.top(day) - 8);
+		this.strata.live(s, dt, still, this.flowing, small ? Infinity : this.buys.top(day) - 8, soon);
 		// the pipes beat as the light in the year under them comes to the day
 		const { beat } = this.strata, { shine } = this;
 		for (const p of this.pipes) {

@@ -101,7 +101,7 @@ const built = new Set(
 );
 
 /** Pages another branch put on the preview, as long as their route is not here (elsewhere.json): address → the pages below. */
-const served = new Map(Object.entries(elsewhere.pages).filter(([address]) => !built.has(address)));
+const served = new Map(Object.entries(elsewhere.pages as Record<string, string[]>).filter(([address]) => !built.has(address)));
 
 /** Whether its page is made here (and so its code is in this repository). */
 export const isRouted = (kind: string, project: string, slug: string) => built.has(`${kind}/${project}/${slug}`);

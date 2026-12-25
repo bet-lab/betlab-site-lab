@@ -1,0 +1,108 @@
+// The whole site in one frame: its addresses, its menus and where its pictures are. The landing is the walk (walk/),
+// whose words and pictures are read here too, so the landing and the pages stay one text. Addresses are built from the
+// study's root, so a page can be served under any base path.
+import { asset, resolve } from '$app/paths';
+
+export { SITE } from './walk/copy.js';
+import { media } from './walk/media.js';
+
+export const ROOT = '/sites/gr-cnu/e1-drawn-v2/';
+
+/** `resolve` and `asset` are typed by the app's own routes and files; these are built from data. */
+const address = resolve as unknown as (path: string) => string;
+const file = asset as unknown as (path: string) => string;
+
+/** The address of a page of the site: '' is the landing, 'news/' the news. */
+export const to = (path = '') => address(`${ROOT}${path}`);
+
+/** The page under the root that an address is, without the root ('news/notices/', ''). */
+export const pathOf = (pathname: string) => {
+	const at = pathname.indexOf(ROOT);
+	return at < 0 ? '' : decodeURIComponent(pathname.slice(at + ROOT.length));
+};
+
+/** The pictures of the walk (the five buildings, the window, the neighbourhood). */
+export const walk = media;
+/** A picture of E1's news, for a story on the landing. */
+export const own = (name: string) => file(`sites/gr-cnu/e1-drawn/media/${name}`);
+
+export type Link = { label: string; path: string };
+/** A page under a part of the menu, with the one line the open menu shows beneath its name. */
+export type Leaf = Link & { line: string };
+export type Part = { label: string; pages: Leaf[] };
+
+/** The four parts of the site in the header, each with the pages under it. The order of the parts and
+ * of their pages is the order of the menu panel, the phone sheet and the site map at the foot. */
+export const MENU: Part[] = [
+	{
+		label: '소개',
+		pages: [
+			{ label: '사업단 소개', line: '사업단의 비전과 교육, 교수진', path: 'about/' },
+			{ label: '그린리모델링이란?', line: '낡은 건물 한 채가 고쳐지는 차례와, 고치는 일들', path: 'gr/' },
+			{ label: '함께하는 기관', line: '답사 · 실습 · 멘토링을 함께하는 지역 기관', path: 'about/partners/' },
+			{ label: '찾아오는 길', line: '사업단이 있는 곳', path: 'about/location/' }
+		]
+	},
+	{
+		label: '교육과정',
+		pages: [
+			{ label: '이수 체계', line: '수료 요건과 학기마다 듣는 과목', path: 'curriculum/' },
+			{ label: '교과목', line: '과목마다 배우는 것', path: 'curriculum/courses/' },
+			{ label: '비교과 프로그램', line: '특강 · 현장 답사 · 인턴십 · 학회 발표', path: 'curriculum/programs/' }
+		]
+	},
+	{
+		label: '모집',
+		pages: [
+			{ label: '모집 안내', line: '지원 자격과 선발 절차', path: 'apply/' },
+			{ label: '장학 제도', line: '이수 단계마다 받는 장학과 성과 장려금', path: 'apply/scholarship/' },
+			{ label: '자주 묻는 질문', line: '지원 전에 많이 묻는 것들', path: 'faq/' }
+		]
+	},
+	{
+		label: '소식',
+		pages: [
+			{ label: '공지', line: '모집과 행사를 알리는 글', path: 'news/notices/' },
+			{ label: '뉴스', line: '과정생들이 함께한 일들', path: 'news/stories/' },
+			{ label: '활동 사진', line: '한 학기를 담은 사진', path: 'activity/' }
+		]
+	}
+];
+export const LOGIN: Link = { label: '로그인', path: 'login/' };
+export const PORTAL: Link = { label: '과정생 포털', path: 'portal/' };
+
+/** The other ways a part is reached: the news page that shows all its posts together, as a list or an album. */
+const ALSO: Record<string, string[]> = { 소식: ['news/', 'news/album/'] };
+
+/** The part of the menu the page at `path` is under, or -1 (the landing, the sign-in, the portal). */
+export function partOf(path: string) {
+	return MENU.findIndex(
+		(part) =>
+			part.pages.some((p) => within(path, p.path)) || (ALSO[part.label] ?? []).some((p) => path === p)
+	);
+}
+
+/** The page of the menu the page at `path` is, or is under (a notice under the notices). */
+export function leafOf(path: string) {
+	return MENU.flatMap((part) => part.pages)
+		.filter((p) => within(path, p.path))
+		.sort((a, b) => b.path.length - a.path.length)[0];
+}
+
+/** Is the page at `path` the part `link` names, or under it? */
+export const within = (path: string, link: string) => link !== '' && (path === link || path.startsWith(link));
+
+/** A date written 2026.12.04, as the machine reads it. */
+export const iso = (date: string) => date.replaceAll('.', '-');
+
+/** The one flag the sign-in sets, for this tab only: the header then shows the portal instead. */
+export const SIGNED = 'gr-cnu-e1-v2-signed';
+
+/** Storage can be disabled. Public pages should still open, including the account help link. */
+export function visitingPortal() {
+	try {
+		return sessionStorage.getItem(SIGNED) === '1';
+	} catch {
+		return false;
+	}
+}

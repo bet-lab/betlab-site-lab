@@ -120,7 +120,7 @@
 		const less = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia(PHONE);
 		let fig: Scene | undefined, r!: Range, gone = false, seen = false, raf = 0, last = 0, ratio = 1, dirty = true;
 		let way = 0, own = false, moved = false, width = 0, high = 0, telling = 0, took = 0;
-		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above);
+		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above, fig.plate);
 		const brush = painter(box.querySelector('canvas')!, () => paint()), { canvas } = brush;
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
 		// The page grows or shrinks over the head of a reader who is past the picture. The part of the page that they are at,
@@ -258,10 +258,10 @@
 				last = 0;
 				return;
 			}
-			// stopped, what moves by itself still goes where the picture goes
-			if (moving || dirty) fig.live(moving ? dt : 0, false);
-			// stopped, what is still on its way gets there soon
-			dirty = fig.go(moving ? dt : 3 * dt);
+			// stopped, nothing moves by itself any more, but what is on its way to where the reader has set it gets there, and soon
+			const soon = moving ? dt : 3 * dt;
+			if (moving || dirty) fig.live(moving ? dt : 0, false, soon);
+			dirty = fig.go(soon);
 			keep();
 			paint();
 			if (moving || dirty || playing) wake();
@@ -451,6 +451,7 @@
 	style:height={before && !ready ? `${before}px` : undefined}
 	style:--phone="{roomOf[name][0]}px"
 	style:--narrow="{roomOf[name][1]}px"
+	style:--wide={roomOf[name][2]}
 >
 	<div class="stage">
 		<header
@@ -537,7 +538,7 @@
 	/* until the picture is there its place is kept, about as high as it will be: a wide window is filled by it (what is
 	   not wide is what leaves the scenes less than 1080 px between the margins), a phone is PHONE in context.ts */
 	.scene:not(.there) {
-		min-height: max(734px, 100svh - 64px);
+		min-height: max(734px, min(100svh - 64px, var(--wide, 100svh)));
 	}
 	@media (max-width: 1184px) {
 		.scene:not(.there) {
