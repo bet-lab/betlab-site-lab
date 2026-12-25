@@ -1,22 +1,4 @@
 {
 	"about": "Studies on a board whose pages another branch put on the preview (serve/deploy.mjs never removes a page): the address of each and the pages below it. The board and the build take a line only while its route is not in this repository; once it is, `pnpm board:check` says to delete the line.",
-	"pages": {
-		"sites/gr-cnu/e1-drawn-v2": [
-			"about",
-			"about/partners",
-			"about/location",
-			"gr",
-			"curriculum",
-			"curriculum/courses",
-			"curriculum/programs",
-			"apply",
-			"apply/scholarship",
-			"faq",
-			"news/notices",
-			"news/stories",
-			"activity",
-			"login",
-			"portal"
-		]
-	}
+	"pages": {}
 }
