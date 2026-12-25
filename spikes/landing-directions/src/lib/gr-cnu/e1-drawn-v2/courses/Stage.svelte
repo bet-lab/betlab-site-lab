@@ -41,6 +41,8 @@
 	let cut = $state<Cut>('d');
 	/** The model can be taken from stage to stage: its first pictures are here. */
 	let live = $state(false);
+	/** It has been: the names stay buttons while it is set up anew, and keep the focus. */
+	let been = $state(false);
 	/** The stage the reader chose, the one the pointer is on (-1 for none), and the one the opening has come to. */
 	let picked = $state(LAST);
 	let over = $state(-1);
@@ -114,7 +116,7 @@
 				}
 				if (!ready && pictures.get(`${want}/first`) && has.has('when') && has.has('s2')) {
 					paint();
-					live = ready = true;
+					live = ready = been = true;
 				}
 				tick();
 			},
@@ -201,7 +203,7 @@
 			<ol class="steps" aria-label={STEPS} onpointerleave={() => point(-1)}>
 				{#each STAGES as s, i (s.name)}
 					<li class:on={shown === i} onpointerenter={(e) => point(i, e)}>
-						{#if live && !still}
+						{#if been && !still}
 							<button class="name" type="button" aria-pressed={(opening ? passing : picked) === i} onclick={() => pick(i)}><span>{s.name}</span></button>
 						{:else}
 							<span class="name"><span>{s.name}</span></span>

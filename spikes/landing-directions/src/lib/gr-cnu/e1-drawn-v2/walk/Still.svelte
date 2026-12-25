@@ -15,6 +15,10 @@
 	import { SHEETS } from './sheets.js';
 	import { FX, STILLS } from './timeline.js';
 
+	/** The drawings are half of the page's own weight: a page that carries this for the few without a script leaves them out,
+	 * and shows each building before and after. */
+	let { drawn = true }: { drawn?: boolean } = $props();
+
 	const at = (name: (typeof STILLS)[number]) => STILLS.indexOf(name);
 	const FIRST = at('k0');
 	const END = at('k0d');
@@ -65,7 +69,7 @@
 <section class="still" aria-label="설계실 창에서 동네까지">
 	<div class="place first" class:lost={lost[FIRST]} bind:clientWidth={openW} bind:clientHeight={openH}>
 		{@render picture(FIRST, OPENING.alt)}
-		{#if !lost[FIRST]}<Sheet plan={SHEETS[0]} at={GLASS} still part={openPart} px={openW} />{/if}
+		{#if drawn && !lost[FIRST]}<Sheet plan={SHEETS[0]} at={GLASS} still part={openPart} px={openW} />{/if}
 		<div class="shade" aria-hidden="true"></div>
 		<div class="words wall">
 			<h1 class="hero"><Lines lines={OPENING.title} /></h1>
@@ -79,7 +83,7 @@
 					<div class="pair">
 						<div class="frame" bind:clientWidth={frameW}>
 							{@render picture(BEFORE[k], s.alt)}
-							{#if !lost[BEFORE[k]]}
+							{#if drawn && !lost[BEFORE[k]]}
 								<div class="film" style:background-image="url({media('trace.webp')})"></div>
 								<Sheet plan={SHEETS[k + 1]} still part={region(cut, BEFORE[k])} px={frameW} />
 							{/if}
@@ -98,7 +102,7 @@
 				<div class="pair">
 					<div class="frame">
 						{@render picture(NOW, DUSK_ALT)}
-						{#if !lost[NOW]}
+						{#if drawn && !lost[NOW]}
 							{#each REST as house, i (i)}
 								<Sheet plan={house} at={GLASS} ink="chalk" still part={toSpace(NOW, region(cut, NOW))} px={frameW} />
 							{/each}

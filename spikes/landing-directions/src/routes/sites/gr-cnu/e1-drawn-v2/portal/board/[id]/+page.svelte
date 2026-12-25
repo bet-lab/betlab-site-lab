@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { byId } from '#lib/gr-cnu/e1-drawn-v2/news/feed.js';
+	import { POSTS, STORIES } from '#lib/gr-cnu/e1-drawn/content.js';
 	import Pic from '#lib/gr-cnu/e1-drawn-v2/news/Pic.svelte';
+	import { pictured } from '#lib/gr-cnu/e1-drawn-v2/news/pictures.js';
 	import { SITE, iso, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import { midterm, posts, review } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
 	import { getStudent } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
@@ -11,10 +12,10 @@
 	let { data }: PageProps = $props();
 	const student = getStudent();
 	const p = $derived(posts[data.at]);
-	/** the site, in the pictures of two posts of the news */
+	/** the site, in two of E1's pictures: the news may be the programme's own, which has others */
 	const visit = [
-		{ photo: byId('window-in-insulation')!.photo!, caption: '창틀과 단열층이 만나는 자리' },
-		{ photo: byId('a10')!.photo!, caption: '외벽에 단열판을 고정하는 과정' }
+		{ photo: pictured('window-in-insulation', { alt: STORIES.find((s) => s.id === 'window-in-insulation')!.alt, ratio: 3 / 2 }), caption: '창틀과 단열층이 만나는 자리' },
+		{ photo: pictured('a10', POSTS.find((s) => s.id === 'a10')!), caption: '외벽에 단열판을 고정하는 과정' }
 	];
 </script>
 
