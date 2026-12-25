@@ -10,6 +10,11 @@
 	let left: number | undefined;
 	/** where a page that is loaded anew stands, before any of its pictures has taken its room */
 	let put: number | undefined;
+	/** The part of the page that a reader is at, which edge of it they are held by and where that stood before the pictures
+	 *  changed the page, for all that do so at once: what stands between the change of one and its making good is no place
+	 *  of theirs */
+	let spot: readonly [at: Element, by: 'top' | 'bottom', was: number] | undefined;
+	let changing = 0;
 	if (typeof window !== 'undefined') {
 		const [how] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
 		// one that comes to a place in the page by its address goes there, not where they once were
@@ -40,7 +45,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { watchRatio } from '../engine/engine.js';
-	import { getSite } from '../context.js';
+	import { getSite, heldPlace } from '../context.js';
 	import { clamp } from './math.js';
 	import type { Label, Numbers, Range, Scene } from './scene.js';
 	import { hold, play, tie } from './say.js';
@@ -118,22 +123,32 @@
 		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above);
 		const brush = painter(box.querySelector('canvas')!, () => paint()), { canvas } = brush;
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
-		const after = () => section.nextElementSibling?.getBoundingClientRect().top ?? innerHeight;
-		// The page grows or shrinks over the head of a reader who is past the picture: what follows it stays where it was,
-		// told before the change and called after it. A browser that sees to this by itself needs something in the window
-		// that is no picture to hold on to; both at once would go twice as far. Where the reader was looking at the room of
-		// one that does not come, what follows takes its place
-		const steady = () => {
-			const was = after();
-			let next = section.nextElementSibling;
-			while (next?.matches('.scene')) next = next.nextElementSibling;
-			const held = CSS.supports('overflow-anchor', 'none') && !!next && next.getBoundingClientRect().top < innerHeight;
-			return () =>
-				tick().then(() => {
-					if (gone || held) return;
-					const now = after(), by = was < 0.4 * innerHeight ? now - was : missing ? Math.min(0, now - TOP) : 0;
-					if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
-				});
+		// The page grows or shrinks over the head of a reader who is past the picture. The part of the page that they are at,
+		// the one that stands two fifths of the way down the window, stays where it was through the change that is made right
+		// after this is called: its beginning or, where that is over the window already and its end is nearer to them, its end.
+		// A browser sees to some of this by itself, but not every one, not always, and by another part of the page: what it
+		// has done is in the places measured after the change already, and only the rest is made good. Where the part they
+		// were at is a picture that does not come, what follows takes its place. A page that is held at a place, since a link
+		// has led there, is taken to it again
+		const steady = async () => {
+			const parts = () => [...section.parentElement!.children].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect()] as const);
+			if (!spot) {
+				// (in a frame that is not shown no part has a place)
+				const all = parts(), line = 0.4 * innerHeight, [at, { top, bottom }] = all[Math.max(0, all.findLastIndex(([, r]) => r.top < line))] ?? [section, section.getBoundingClientRect()];
+				spot = top < 0 && bottom - line < line - top ? [at, 'bottom', bottom] : [at, 'top', top];
+			}
+			const [at, by, was] = spot, place = heldPlace();
+			changing++;
+			try {
+				await tick();
+				if (gone) return;
+				if (place) return place();
+				const now = parts(), it = now.find(([e]) => e === at), next = now.find(([e]) => at.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
+				const off = it ? it[1][by] - was : Math.min(0, (next?.[1].top ?? TOP) - TOP);
+				if (Math.abs(off) >= 1) scrollBy({ top: off, behavior: 'instant' });
+			} finally {
+				if (!--changing) spot = undefined;
+			}
 		};
 		// how high the title and the longest of the sentences are in a place of the picture, or over it: `room` the
 		// sentences alone, `all` from the title on
@@ -222,7 +237,7 @@
 			tell();
 			keep();
 			paint();
-			void stay().then(() => gone || stood.set(here(), section.offsetHeight));
+			void stay.then(() => gone || stood.set(here(), section.offsetHeight));
 		};
 		const frame = (now: number) => {
 			raf = 0;
@@ -332,25 +347,31 @@
 			});
 		void fetched(2).then(async (f) => {
 			if (gone) return;
-			if (missing === !!f) {
-				const stay = steady();
-				missing = !f;
-				await stay();
-				if (gone) return;
+			// the room for it and the picture in that room are one change of the page
+			changing++;
+			try {
+				if (missing === !!f) {
+					const stay = steady();
+					missing = !f;
+					await stay;
+					if (gone) return;
+				}
+				if (!f) {
+					stood.set(here(), 0);
+					return;
+				}
+				fig = f;
+				r = f.range;
+				plan();
+				untrack(() => {
+					range = r;
+					calm = less.matches;
+					value = calm ? r.rest : r.start;
+				});
+				lay();
+			} finally {
+				if (!--changing) spot = undefined;
 			}
-			if (!f) {
-				stood.set(here(), 0);
-				return;
-			}
-			fig = f;
-			r = f.range;
-			plan();
-			untrack(() => {
-				range = r;
-				calm = less.matches;
-				value = calm ? r.rest : r.start;
-			});
-			lay();
 			set = take;
 			toggle = turn;
 			fit = lay;
