@@ -4,15 +4,18 @@
 	import Phrases from './Phrases.svelte';
 	import { to } from './site.js';
 
-	type Note = { title: string; line: readonly string[]; link: { label: string; path: string } };
+	/** the words of a thing, or a line of them for each sentence */
+	type Note = { title: string; line: readonly string[] | readonly (readonly string[])[]; link: { label: string; path: string } };
 	let { of, label }: { of: readonly Note[]; label: string } = $props();
+
+	const lines = (l: Note['line']) => (typeof l[0] === 'string' ? [l as readonly string[]] : (l as readonly (readonly string[])[]));
 </script>
 
 <section class="notes" class:three={of.length === 3} aria-label={label}>
 	{#each of as n (n.title)}
 		<div>
 			<h2>{n.title}</h2>
-			<p><Phrases of={n.line} /></p>
+			<p>{#each lines(n.line) as l, i (i)}{i ? ' ' : ''}<span class="ln"><Phrases of={l} /></span>{/each}</p>
 			<a class="more under" href={to(n.link.path)}>{n.link.label}</a>
 		</div>
 	{/each}
@@ -44,6 +47,9 @@
 	p {
 		margin-top: 6px;
 		color: var(--paper-ink-2);
+	}
+	.ln {
+		display: block;
 	}
 	@media (max-width: 860px) {
 		.three {

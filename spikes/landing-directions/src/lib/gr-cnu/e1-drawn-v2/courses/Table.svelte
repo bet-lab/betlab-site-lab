@@ -8,11 +8,8 @@
 	import { STAGES, TABLE } from './copy.js';
 	import { media } from './pictures.js';
 
-	/** Whether a course is for those of the other major too. */
-	const both = (c: Course) => {
-		const name = plain(c.name);
-		return name === PLAN?.shared ? TABLE.shared : PLAN?.open.includes(name) ? TABLE.open : '';
-	};
+	/** Whether a course is one of both majors. */
+	const both = (c: Course) => (plain(c.name) === PLAN?.shared ? TABLE.shared : '');
 </script>
 
 <section class="table" aria-labelledby="courses-table">

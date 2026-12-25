@@ -442,6 +442,17 @@
 			display: block;
 		}
 	}
+	/* a short one: the sky of the photograph is as high as the words there, and no higher */
+	@container (max-width: 599px) and (max-aspect-ratio: 9/10) and (max-height: 600px) {
+		.who {
+			top: 16px;
+		}
+		.who .and {
+			margin-top: 4px;
+			font-size: 14px;
+			line-height: 1.55;
+		}
+	}
 	/* lying down: the words beside them */
 	@container (max-height: 460px) and (min-aspect-ratio: 9/10) {
 		.in {

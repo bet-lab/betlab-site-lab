@@ -76,12 +76,11 @@ export const TABLE = {
 		{ id: 'eng', name: '건축공학전공' },
 		{ id: 'des', name: '건축 · 도시설계전공' }
 	] as { id: Major; name: string }[],
-	/** a course of both majors, and one that is open to the other */
-	shared: '두 전공 공통',
-	open: '두 전공에 개방'
+	/** a course of both majors */
+	shared: '두 전공 공통'
 };
 
-/** What else a student needs to know: this term's courses, and what they count towards. */
+/** What else a student needs to know: this term's courses, and those of the other major. */
 export const NOTES = [
 	{
 		title: '이번 학기에 여는 과목',
@@ -89,10 +88,8 @@ export const NOTES = [
 		link: { label: '학사 공지 보기', path: 'news/notices/?kind=학사' }
 	},
 	{
-		title: '장학 학점으로 인정되는 과목',
-		line: PLAN
-			? [`${PLAN.grade.letter}(${PLAN.grade.points}) 이상을 받은 과목만`, '장학 단계의 학점으로', '쌓입니다.', '이수한 학점에는', '영향이 없습니다.']
-			: ['위 과목을', '정해진 성적 이상으로 이수하면,', '그 학점이', '장학 단계의 학점으로 쌓입니다.'],
-		link: { label: '장학 제도 보기', path: 'apply/scholarship/' }
+		title: '다른 전공의 과목',
+		line: [['심화 과목은', '다른 전공의 것도', '들을 수 있습니다.'], ['일반은 일반 학점으로,', '코어는 코어 학점으로', '셉니다.']],
+		link: { label: '이수 체계 보기', path: 'curriculum/' }
 	}
 ];

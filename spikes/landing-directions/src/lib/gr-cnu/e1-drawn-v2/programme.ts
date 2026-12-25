@@ -1,7 +1,8 @@
 // What the programme asks of a student and what it gives, by its own plan: the credits and points to be reached, the courses
-// and the work outside them, the calls and the grants. The public repo does not hold any of it: it is read at build time from
-// a file kept out of git (./private/programme.json). All of that file goes into the pages' script, so it holds what they show
-// and no more. Without it a page says how things go, and leaves out how much and what they are called.
+// and the work outside them, and the calls. The public repo does not hold any of it: it is read at build time from a file kept
+// out of git (./private/programme.json). All of that file goes into the pages' script, so it holds what they show and no more:
+// how much the grants are, and what they hang on, is told to the students and is not in it. Without it a page says how things
+// go, and leaves out how much and what they are called.
 
 /** The two majors: building engineering, and architecture with urban design. */
 export type Major = 'eng' | 'des';
@@ -21,24 +22,20 @@ export type Course = {
 	credits?: number;
 };
 export type Activity = { name: string; points: number; about: string[] };
-export type Award = { name: string; amount: string };
 
 export type Programme = {
-	credits: { all: number; base: number; deep: number; general: number; core: number };
+	/** `back`: how many of the first round's may have been taken before; `anew`: how many are left to take then. */
+	credits: { all: number; base: number; deep: number; general: number; core: number; back: number; anew: number };
 	points: { all: number; kind: number; other: number };
-	/** How many terms it takes one who comes in the third year, and in the second. */
-	length: { third: string; second: string };
+	/** How many terms it takes, and how many at most. */
+	length: { usual: string; most: string };
 	/** How often a year a student meets their teacher; the week their courses are looked over. */
 	talks: string;
 	check: string;
-	who: { year: string; credits: number; gpa: string; of: string };
-	/** The mark a course has to reach for the grants, and the one the courses may not fall under between them. */
-	grade: { letter: string; points: string };
-	/** ... and which warning it is that stops them. */
-	stop: { gpa: string; warned: string };
-	/** The core course of both majors, and the others open to both. */
+	/** `left`: the terms one in the last year must still have before them. */
+	who: { year: string; credits: number; gpa: string; of: string; left: string };
+	/** The core course of both majors. */
 	shared: string;
-	open: string[];
 	heavy: { name: string; credits: number; rest: number };
 	courses: Record<Major, Record<Round, Course[]>>;
 	/** What is left to take for one who had core courses before; and one who had all of them. */
@@ -49,8 +46,6 @@ export type Programme = {
 	example: Record<Side, { of: string[]; points: number }>;
 	/** What the next calls take, and when there are no more. */
 	calls: { next: string[]; end: string[] };
-	grants: { most: string; back: number; steps: { amount: string; credits: number }[] };
-	awards: Award[];
 	licences: string[];
 };
 

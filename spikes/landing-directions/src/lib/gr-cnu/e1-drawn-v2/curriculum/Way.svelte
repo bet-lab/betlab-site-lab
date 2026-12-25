@@ -1,12 +1,12 @@
 <script lang="ts">
-	// How the terms go one after another, and what is left to take for one who had some of the core before. Four columns:
+	// How the terms go one after another, and what is left to take for one who had some of the courses before. Four columns:
 	// what each is about, and beside it the three of its own.
 	import Phrases from '../Phrases.svelte';
 	import { PLAN } from '../programme.js';
 	import { BEFORE, FLOW } from './copy.js';
 </script>
 
-<section class="way" aria-label="학기의 흐름과 미리 들은 코어">
+<section class="way" aria-label="학기의 흐름과 미리 들은 과목">
 	<div class="part">
 		<div class="lead">
 			<h2>{FLOW.title}</h2>

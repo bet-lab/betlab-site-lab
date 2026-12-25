@@ -64,7 +64,7 @@ export const EXAMPLE = {
 	note: PLAN ? [['점수는', '참여할 때마다 쌓입니다.'], ['위에 없는 활동도', `위원회가 인정하면 ${PLAN.points.other}점까지 받습니다.`]] : []
 };
 
-/** What else a student needs to know: where the work is kept, what it counts towards, and where it is announced. */
+/** What else a student needs to know: where the work is kept, how it comes to count, and where it is announced. */
 export const NOTES = [
 	{
 		title: '참여한 활동',
@@ -72,11 +72,9 @@ export const NOTES = [
 		link: { label: '활동 사진 보기', path: 'activity/' }
 	},
 	{
-		title: '비교과와 장학',
-		line: PLAN
-			? [`비교과 ${PLAN.points.all}점은`, '장학 마지막 단계의 조건입니다.', '공모전과 학회, 논문의 성과에는', '장려금이 따로 나옵니다.']
-			: ['비교과는', '장학 마지막 단계의 조건입니다.', '공모전과 학회, 논문의 성과에는', '장려금이 따로 나옵니다.'],
-		link: { label: '장학 제도 보기', path: 'apply/scholarship/' }
+		title: '활동을 인정받으려면',
+		line: [['공지한 활동은', '참여한 뒤에', '보고서와 증빙을', '냅니다.'], ['스스로 찾은 활동은', '시작하기 전에', '활동계획서로 먼저', '인정을 받습니다.']],
+		link: { label: '자주 묻는 질문 보기', path: 'faq/' }
 	},
 	{
 		title: '행사 일정',

@@ -2,7 +2,6 @@
 	// The grant for what is shown outside the classes: the house of the scene above, half drawn and half built, now hangs in a
 	// hall, and people stand before it. The wall is the paper of the page, and the words stand on it beside the picture.
 	import Phrases from '../Phrases.svelte';
-	import { PLAN } from '../programme.js';
 	import { to } from '../site.js';
 	import { AWARDS } from './copy.js';
 	import { media } from './pictures.js';
@@ -16,11 +15,7 @@
 		</div>
 		<div class="what">
 			<ul>
-				{#if PLAN}
-					{#each PLAN.awards as a (a.name)}<li><span>{a.name}</span><span class="amount">{a.amount}</span></li>{/each}
-				{:else}
-					{#each AWARDS.of as a (a)}<li>{a}</li>{/each}
-				{/if}
+				{#each AWARDS.of as a (a)}<li>{a}</li>{/each}
 			</ul>
 			<a class="under" href={to(AWARDS.link.path)}>{AWARDS.link.label}</a>
 		</div>
@@ -77,21 +72,11 @@
 		padding: 0;
 	}
 	li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		column-gap: 12px;
 		padding-block: clamp(5px, 0.5vw, 7px);
 		border-top: 1px solid rgb(32 37 43 / 0.24);
 		font-size: clamp(16px, calc(14px + 0.2vw), 17px);
 		font-weight: var(--fw-ui);
 		line-height: 1.5;
-	}
-	.amount {
-		font-size: var(--fs-small);
-		font-weight: var(--fw-item);
-		color: var(--lamp-deep);
 	}
 	.what a {
 		display: inline-block;
