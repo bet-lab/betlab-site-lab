@@ -1,7 +1,7 @@
 // The script of the landing's pinned stage (Landing.svelte), in window heights of scrolling: when the opening draws in, when
 // each area's picture comes, and how long it holds.
 import { topics } from '#lib/site/topics.js';
-import { TRIALS } from '../context.js';
+import { TRIALS, type By } from '../context.js';
 import { sceneOf, tells } from '../scenes.js';
 
 export const HOLD = 0.4; // the opening, full window
@@ -13,6 +13,8 @@ export const HOLDS = 0.6; // then it holds;
 // is in to a little before the next area
 export const EARLY = 0.08;
 const RESTS = 0.16;
+/** how much of a story's length (scenes.ts `tells`) it is told in, for what the stories go by */
+export const PACES: Record<By, number> = { '': 0, scroll: 1, quick: 2 / 3 };
 /** how long an area holds whose story takes so much scrolling (0: it has none to tell) */
 export const holdOf = (long: number) => (long ? long - EARLY + RESTS : HOLDS);
 
@@ -35,8 +37,8 @@ export const LONG = 'e3-long';
 export const EARLY_LONG = (() => {
 	const holds = topics.map(({ id }) => {
 		const scene = sceneOf[id];
-		return [TRIALS[scene] ?? '', Object.entries(tells[scene] ?? {}).map(([trial, long]) => [trial, holdOf(long)])];
+		return [TRIALS[scene] ?? '', Object.entries(tells[scene] ?? {})];
 	});
-	const run = `const q=new URLSearchParams(location.search);if(q.get('by')!=='scroll')return;let end=${START + 1};for(const[key,holds]of ${JSON.stringify(holds)})end+=${WIPE}+(new Map(holds).get((key&&q.get(key))||'')??${HOLDS});const s=document.createElement('style');s.id='${LONG}';s.textContent='.${SECTION}{--end:'+end+'!important}';document.head.append(s)`;
+	const run = `const q=new URLSearchParams(location.search);const pace=new Map(${JSON.stringify(Object.entries(PACES))}).get(q.get('by')??'');if(!pace)return;let end=${START + 1};for(const[key,tells]of ${JSON.stringify(holds)}){const long=new Map(tells).get((key&&q.get(key))||'');end+=${WIPE}+(long?long*pace+${RESTS - EARLY}:${HOLDS})}const s=document.createElement('style');s.id='${LONG}';s.textContent='.${SECTION}{--end:'+end+'!important}';document.head.append(s)`;
 	return `<script>(()=>{${run}})()</script>`;
 })();

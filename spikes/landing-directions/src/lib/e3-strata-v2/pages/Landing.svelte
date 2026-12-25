@@ -11,7 +11,7 @@
 	import { e3, labelOf } from '../copy.js';
 	import { NARROW, say } from '../lines.js';
 	import { FRAME_SIZES, sceneOf, tells } from '../scenes.js';
-	import { DRAWN, EARLY, EARLY_LONG, HOLD, HOLDS, LONG, SECTION, WIPE, holdOf, scriptOf, type Script } from './stage-script.js';
+	import { DRAWN, EARLY, EARLY_LONG, HOLD, HOLDS, LONG, PACES, SECTION, WIPE, holdOf, scriptOf, type Script } from './stage-script.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -28,7 +28,7 @@
 
 	const BANDS = 6;
 	/** how much scrolling each area's story takes, where it goes with it */
-	const long = $derived(topics.map((x) => (site.by && tells[sceneOf[x.id]]?.[site.trials[sceneOf[x.id]] ?? '']) || 0));
+	const long = $derived(topics.map((x) => PACES[site.by] * (tells[sceneOf[x.id]]?.[site.trials[sceneOf[x.id]] ?? ''] ?? 0)));
 	const told = $derived(scriptOf(long.map(holdOf)));
 	// (nothing is told where less motion is asked for)
 	const still = scriptOf(topics.map(() => HOLDS));

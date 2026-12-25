@@ -24,10 +24,11 @@ export type Site = {
 	readonly search: string;
 	/** The trial version of each scene the open address asks for. */
 	readonly trials: Partial<Record<SceneId, Trial>>;
-	/** What the scenes' stories go by: each by a clock of its own, or (`?by=scroll`) with the reader's scroll. */
+	/** What the scenes' stories go by: each by a clock of its own, or (`?by=scroll`) with the reader's scroll, or with it and
+	 *  in less of it (`?by=quick`). */
 	readonly by: By;
 };
-export type By = '' | 'scroll';
+export type By = '' | 'scroll' | 'quick';
 
 /** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?ex=` exergy, `?env=` the
  *  indoor and urban environment; scenes.ts `Trial`), read on the landing and on the areas' pages */
@@ -50,7 +51,10 @@ export const trialsOf = (search: string) => {
 	return out;
 };
 /** what a query has the scenes' stories go by */
-export const byOf = (search: string): By => (new URLSearchParams(search).get('by') === 'scroll' ? 'scroll' : '');
+export const byOf = (search: string): By => {
+	const by = new URLSearchParams(search).get('by');
+	return by === 'scroll' || by === 'quick' ? by : '';
+};
 /** The language and the page of an address inside the study. */
 export const read = (pathname: string): { lang: Lang; path: string } => {
 	const at = pathname.indexOf(ROOT);
