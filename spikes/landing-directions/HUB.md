@@ -72,7 +72,8 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 
 - 사진 · 영상은 `static/<kind>/<p>/<slug>/media/`에 둔다. git은 이 폴더를 무시한다. 출처와 사용 허가는 같은 자리의 `MEDIA.md`(추적한다)에 적는다.
 - 매체를 더하거나 지우면 `pnpm media:manifest`로 `media-manifest.json`을 다시 쓰고 함께 커밋한다(위 7의 주의 그대로). 매체가 있는 곳의 `pnpm build`는 목록과 디스크가 어긋나면 멈추고, 매체 없이 짓는 CI(`BUILD_WITHOUT_MEDIA=1`)는 목록에 있는 파일이 없는 것만 넘어간다.
-- 목록에 올리지 않는 매체 폴더(스펙 녹화 · betlab 독자 참고 · dartwork와 gr-cnu의 참고)는 `scripts/media-manifest.mjs`의 `UNLISTED`가 정한다.
+- 목록에 올리지 않는 매체 폴더(스펙 녹화 · betlab 독자 참고 · dartwork와 gr-cnu의 참고)는 `scripts/media-manifest.mjs`의 `UNLISTED`가, 구상의 쪽과 녹화는 같은 파일의 `IDEAS`가 정한다.
+- 참고의 「구상」은 우리가 지어 본 쪽이다. 쪽은 매체째로 `static/<kind>/<p>/media/ideas-<묶음>/`에, 녹화와 첫 그림은 `static/<kind>/<p>/refs/media/ideas/<slug>.mp4` · `.jpg`에 두고(둘 다 git 밖), 항목은 `src/lib/library/items/<p>-ideas.ts`에 적는다. betlab의 `ideas-e1v4/<커밋>/`은 E1 v4 랜딩의 빌드를 커밋마다 얼린 것이고, 주소 끝의 `#at=<화면 수>`가 그 장면에서 연다.
 - 미리보기 서버가 내보내는 매체 자리에 옮기는 것은 「배포」다(위 11).
 
 ## 프로젝트 더하기
