@@ -5,6 +5,7 @@
 // the warm and the cool ground balance over the cycle.
 import type { MakePainter, View } from '../scenes.js';
 import { px } from '../scenes.js';
+import { isSoft, makeSoft } from './renew-soft.js';
 
 type Place = { houses: number[][]; top: number; pipe: number; bottom: number; risers: number[] };
 
@@ -167,8 +168,8 @@ export const makeRenew: MakePainter = (setup) => {
  * The landing's ground (`field`): the cut-away ground as a temperature field and the boreholes as
  * pipes, over the seasons. In summer the houses' heat pumps put their heat into the ground; in winter
  * they take heat back out, and the ground round the boreholes warms and cools. Nothing moves inside
- * the pipes: what they carry shows as a pipe or the ground changing colour as a whole. Three trial
- * versions (`?geo=`, scenes.ts `Trial`):
+ * the pipes: what they carry shows as a pipe or the ground changing colour as a whole. Trial versions
+ * (`?geo=`, scenes.ts `Trial`) — the first three here, the quieter `d` … `h` in renew-soft.ts:
  * - `a` the pipes: thick U-tubes that fill with the season's colour at each turn of the season, from
  *   the top down one leg and up the other; the ground close round each follows a moment later
  * - `b` the ground: heat spreads from the boreholes by conduction (the heat equation on the section),
@@ -183,8 +184,8 @@ const NY = 40;
 const FIELD_COOL = [70, 150, 220] as const;
 const FIELD_WARM = [240, 120, 50] as const;
 const INK = [34, 36, 40] as const;
-/** the version shown when the landing names none */
-const GEO_DEFAULT = 'a';
+/** the version shown when the landing names none (or names one this scene has not drawn) */
+const GEO_DEFAULT = 'a' as const;
 
 /** a year, s */
 const PERIOD = 10;
@@ -207,9 +208,13 @@ const FILL = 2.4;
 const mix = (a: readonly number[], b: readonly number[], k: number) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
 const rgba = (c: readonly number[], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
+const makeGround: MakePainter = (setup) => {
+	const { front, frame, lang, trial } = setup;
 	const P = PLACES[frame];
-	const kind = (trial || GEO_DEFAULT) as 'a' | 'b' | 'c';
+	// the quieter versions, d … h (renew-soft.ts)
+	if (isSoft(trial)) return makeSoft(setup, P, trial);
+	// a letter this scene has not drawn is the default, not the last version below
+	const kind: 'a' | 'b' | 'c' = trial === 'b' || trial === 'c' ? trial : GEO_DEFAULT;
 	let view: View | undefined;
 	let clock: number = STILL[kind];
 	let xs: number[][] = [];

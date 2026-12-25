@@ -69,6 +69,26 @@ const GEO = {
 	c: {
 		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. The ground under the houses turns warm in summer, when they put their heat into it, and cool in winter, when they take it back; the season is named above the cut.',
 		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 여름에는 집의 열을 땅에 넣어 땅이 따뜻해지고, 겨울에는 그 열을 꺼내 써 땅이 식습니다. 지금의 계절이 땅 위에 적혀 있습니다.'
+	},
+	d: {
+		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. In summer the soil round each house’s boreholes warms, a little after the season, as the houses put their heat into it; in winter it cools as they take the heat back. The houses and the lawn take the light of each season.',
+		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 여름에는 집의 열을 땅에 넣어 집마다 보어홀 둘레의 흙이 계절보다 조금 늦게 따뜻해지고, 겨울에는 그 열을 꺼내 써 흙이 식습니다. 집과 잔디는 계절의 빛을 받습니다.'
+	},
+	e: {
+		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. In summer the soil’s grains round the boreholes turn warm one by one as the houses’ heat spreads into the ground; in winter they turn cool one by one as the heat is taken back, and frost settles on the lawn.',
+		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 여름에는 집의 열이 땅으로 번지며 보어홀 둘레의 흙 알갱이가 하나씩 따뜻한 색으로 바뀌고, 겨울에는 그 열을 꺼내 쓰며 알갱이가 하나씩 찬 색으로 바뀌고 잔디에 서리가 내립니다.'
+	},
+	f: {
+		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. Thin lines of equal temperature spread out from the boreholes like slow ripples: warm ones in summer, when the houses put their heat into the ground, cool ones in winter, when they take it back, each season’s moving outwards as the next begins. In winter the lawn frosts.',
+		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 같은 온도를 잇는 가는 선이 보어홀에서 느린 물결처럼 번집니다. 여름에는 집의 열을 땅에 넣어 따뜻한 선이, 겨울에는 그 열을 꺼내 써 찬 선이 생기고, 지난 계절의 선은 다음 계절이 시작되면 바깥으로 밀려납니다. 겨울에는 잔디에 서리가 내립니다.'
+	},
+	g: {
+		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. Each house and the ground under it share one slow breath: in summer warm light sinks from the house into the ground, which grows warm; in winter it rises back, the ground turns cool and the house’s windows glow warm in the cold daylight.',
+		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 집과 그 아래 땅이 한 숨으로 이어집니다. 여름에는 따뜻한 빛이 집에서 땅으로 내려가 땅이 따뜻해지고, 겨울에는 그 빛이 집으로 올라가 땅은 식고, 찬 햇빛 속에서 집의 창이 따뜻하게 빛납니다.'
+	},
+	h: {
+		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. The heat is a cloud of fine grains of light: in summer they leave the boreholes and wander out into the soil, which warms where they gather, as the houses put their heat into the ground; in winter they are drawn back to the boreholes and taken in, as the houses take the heat back. The houses and the lawn take the light of each season.',
+		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 열은 고운 빛 알갱이의 구름입니다. 여름에는 집의 열을 땅에 넣어 알갱이가 보어홀에서 나와 흙 속으로 흩어지고 알갱이가 모인 흙이 따뜻해지며, 겨울에는 그 열을 꺼내 써 알갱이가 보어홀로 모여들어 사라집니다. 집과 잔디는 계절의 빛을 받습니다.'
 	}
 };
 
