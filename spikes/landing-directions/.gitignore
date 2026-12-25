@@ -26,3 +26,6 @@ vite.config.ts.timestamp-*
 # Spike media (licensed stock, documented in static/<kind>/<project>/<dir>/MEDIA.md) and captures stay out of git
 static/**/media/
 out/
+
+# gr-cnu: the programme plan's names, figures and partners, read at build time from a file kept out of the public repo
+src/lib/gr-cnu/e1-drawn-v2/private/

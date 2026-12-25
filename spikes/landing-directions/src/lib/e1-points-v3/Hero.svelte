@@ -458,6 +458,7 @@
 		.words,
 		.words.exergy,
 		.words.renewable,
+		.words.environment,
 		.words.probabilistic {
 			top: 65%;
 			bottom: auto;

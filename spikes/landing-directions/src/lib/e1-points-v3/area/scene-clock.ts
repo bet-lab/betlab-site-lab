@@ -330,7 +330,7 @@ export class Clock extends Scene {
 		});
 		super.arrive();
 	}
-	live(dt: number, still: boolean) {
+	live(dt: number, still: boolean, soon = dt) {
 		const s = this.dots, { r, pitch } = this.box, [p] = this.both(this.v);
 		this.now = (this.now + dt * GOES) % DAY;
 		const { now } = this;
@@ -348,7 +348,7 @@ export class Clock extends Scene {
 		}
 		// the hour that is running: on the ring, out over what comes in, and in the flat days
 		const has = this.at(p.level, now), hour = Math.floor(now);
-		this.out += (this.reach[hour] * pitch + r * 0.05 - this.out) * (1 - Math.exp(-dt * 6));
+		this.out += (this.reach[hour] * pitch + r * 0.05 - this.out) * (1 - Math.exp(-soon * 6));
 		const { beam, store, tariff } = this;
 		for (const [i, far] of [[0, 0], [1, this.out]]) [beam.x[i], beam.y[i]] = [beam.tx[i], beam.ty[i]] = this.on(now, r + far);
 		beam.on = beam.ton = still ? 0 : 0.42;

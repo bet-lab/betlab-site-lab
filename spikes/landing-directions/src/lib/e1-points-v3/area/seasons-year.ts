@@ -80,6 +80,8 @@ export class Strata {
 	beat = 0;
 	/** what stands over the day and keeps its light from going higher */
 	private over = 0;
+	/** whether it has still some way to go there */
+	rising = false;
 
 	readonly px = (d: number) => this.p.x + (this.p.w * d) / DAYS;
 	/** the upper edge of the ground's heat, and of what is put on it that day */
@@ -167,7 +169,7 @@ export class Strata {
 	}
 
 	/** `flow`: 1 heat goes in, −1 it comes out; `high`: how high up the light of the day may go */
-	live(s: Stipple, dt: number, still: boolean, flow: number, high: number) {
+	live(s: Stipple, dt: number, still: boolean, flow: number, high: number, soon: number) {
 		const { p, day } = this, x = this.px(day), { small } = p;
 		// a light runs from the first of May along every thread that is lit, and is at the day as the pipes beat
 		const go = 120, whole = day / go + 34 / go + 0.9;
@@ -190,7 +192,8 @@ export class Strata {
 		}
 		// on a phone the name of what comes up stands on the first months, and there the light ends on the ground's line
 		const top = this.top(day), free = small ? smooth((x - p.x - 122) / 10) : 1, over = Math.min(this.cap(day) - (small ? 9 : 14), high);
-		this.over = this.over && !still ? this.over + (over - this.over) * (1 - Math.exp(-dt * 7)) : over;
+		this.over = this.over && !still ? this.over + (over - this.over) * (1 - Math.exp(-soon * 7)) : over;
+		this.rising = Math.abs(over - this.over) > 0.3;
 		const { beam, glow } = this;
 		for (let i = 0; i < beam.n; i++) {
 			const u = i / (beam.n - 1), y = mix(this.over, p.foot, u);
