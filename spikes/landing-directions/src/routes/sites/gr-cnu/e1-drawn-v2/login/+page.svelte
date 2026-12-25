@@ -1,22 +1,31 @@
 <script lang="ts">
+	// 로그인: the desk by the window the evening before the review, and beside it the way into the portal.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { HELP, OPEN } from '#lib/gr-cnu/e1-drawn-v2/login/copy.js';
+	import Stage from '#lib/gr-cnu/e1-drawn-v2/login/Stage.svelte';
 	import { LOCATION } from '#lib/gr-cnu/e1-drawn-v2/pages.js';
-	import { REVEAL } from '#lib/gr-cnu/e1-drawn-v2/walk/copy.js';
-	import { SIGNED, SITE, to, walk } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import Phrases from '#lib/gr-cnu/e1-drawn-v2/Phrases.svelte';
+	import { SIGNED, SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import { posts } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
 	import { studentKey } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
+	import { view, watch } from '#lib/gr-cnu/e1-drawn-v2/walk/view.svelte.js';
 
 	const next = $derived(page.url.searchParams.get('next'));
-	const destination = $derived(next && ['portal/board/', ...posts.map(p => `portal/board/${p.id}/`)].includes(next) ? next : 'portal/');
+	const destination = $derived(next && ['portal/board/', ...posts.map((p) => `portal/board/${p.id}/`)].includes(next) ? next : 'portal/');
+	/** The browser keeps nothing, so the portal cannot be entered. */
+	let refused = $state(false);
+	/** The picture of the desk did not come. */
 	let failed = $state(false);
+
+	$effect(() => watch());
 
 	function enter() {
 		try {
 			if (sessionStorage.getItem(SIGNED) !== '1') sessionStorage.removeItem(studentKey);
 			sessionStorage.setItem(SIGNED, '1');
 		} catch {
-			failed = true;
+			refused = true;
 			return;
 		}
 		void goto(to(destination));
@@ -28,64 +37,86 @@
 	<meta name="description" content="과정생 포털에서 수업 일정과 발표 자료를 확인하고 비교과 활동과 게시판을 둘러보세요." />
 </svelte:head>
 
-<div class="split">
-	<figure><img src={walk('d/k0d.webp')} alt={REVEAL.alt} decoding="async" /></figure>
-	<div class="side">
-		<p class="kicker">{SITE.house}</p>
-		<h1>과정생 포털</h1>
-		<p class="lead">수업 일정을 살피고, 발표 자료를 준비하고, 동료들과 작업 이야기를 나누는 곳입니다.</p>
-		<button type="button" onclick={enter}>로그인 없이 둘러보기</button>
-		<p class="note">신청과 제출, 댓글은 이 탭에서만 보입니다. 사업단이나 다른 과정생에게 전달되지 않습니다.</p>
-		{#if failed}<p role="alert">브라우저에서 사이트 데이터 저장을 허용한 뒤 다시 시도해 주세요.</p>{/if}
-		<div class="help">
-			<h2>계정을 찾고 계신가요?</h2>
-			<p>계정을 받지 못했거나 비밀번호를 잊으셨다면 사업단에 계정 확인을 요청하세요. 문의 내용에 비밀번호를 적지 마세요.</p>
+{#snippet lines(all: string[][])}
+	{#each all as l, i (i)}{i ? ' ' : ''}<span class="ln"><Phrases of={l} /></span>{/each}
+{/snippet}
+
+<Stage still={view.reduced || failed} onfail={() => (failed = true)}>
+	<div class="door">
+		<div>
+			<h1 id="login-title">{OPEN.title}</h1>
+			<p class="lead">{@render lines(OPEN.lead)}</p>
+		</div>
+		<div>
+			<button type="button" onclick={enter}>{OPEN.enter}</button>
+			<p class="small">{@render lines(OPEN.note)}</p>
+			{#if refused}<p class="small" role="alert">{@render lines(OPEN.failed)}</p>{/if}
+		</div>
+	</div>
+	<div class="help">
+		<h2>{HELP.title}</h2>
+		<div>
+			<p class="small">{@render lines(HELP.lines)}</p>
 			<a class="under" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a>
 		</div>
 	</div>
-</div>
+</Stage>
 
 <style>
-	.split {
-		display: grid;
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-		max-width: var(--max);
-		margin: auto;
-		min-height: min(100svh, 960px);
+	:global(.dr.sub main):has(.door) {
 		background: var(--ground);
-		color: var(--ink);
 	}
-	:global(.dr.sub main):has(.split) { background: var(--ground); }
-	figure { position: relative; margin: 0; overflow: hidden; }
-	img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 64% 50%; }
-	.side {
-		align-self: center;
-		padding: calc(var(--head-h) + 48px) var(--pad) 64px;
-		max-width: 25em;
+	h1 {
+		font-size: var(--fs-hero);
+		font-weight: var(--fw-scene);
 	}
-	.kicker, .note, .help, [role='alert'] { font-size: var(--fs-small); }
-	.kicker, [role='alert'] { color: var(--glow); }
-	h1 { margin-top: 8px; font-size: var(--fs-hero); }
-	.lead, .note, .help p { color: var(--ink-2); margin-top: 12px; }
+	.lead {
+		margin-top: clamp(8px, 1.4svh, 14px);
+		color: rgb(238 240 242 / 0.88);
+	}
+	.small {
+		font-size: var(--fs-small);
+		color: var(--ink-2);
+	}
 	button {
-		margin-top: 36px;
-		font: inherit;
-		font-weight: var(--fw-item);
-		color: var(--ground);
-		background: var(--paper);
+		margin-top: clamp(20px, 4svh, 38px);
+		padding: 10px 0 14px;
 		border: 0;
-		min-height: 50px;
-		width: 100%;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-size: 19px;
+		font-weight: var(--fw-item);
+		letter-spacing: -0.012em;
+		line-height: 1.4;
+		text-decoration: underline var(--glow) 2px;
+		text-underline-offset: 0.42em;
 		cursor: pointer;
+		transition: color 160ms ease;
+		-webkit-tap-highlight-color: rgb(226 164 110 / 0.14);
 	}
-	button:hover { background: var(--glow); }
-	.help { border-top: 1px solid var(--rule); margin-top: 36px; padding-top: 24px; }
-	h2 { font-size: var(--fs-body); font-weight: var(--fw-item); }
-	a { display: inline-block; padding-block: 12px; }
-	@media (max-width: 860px) {
-		.split { display: block; padding-top: var(--head-h); min-height: auto; }
-		figure { height: clamp(130px, 48vw, 300px); }
-		.side { margin-inline: auto; padding-block: 32px 48px; }
-		button { margin-top: 24px; }
+	button:hover {
+		color: var(--glow);
+	}
+	button + .small {
+		margin-top: 8px;
+	}
+	[role='alert'] {
+		margin-top: 12px;
+		color: var(--glow);
+	}
+	h2 {
+		font-size: var(--fs-body);
+		font-weight: var(--fw-item);
+		letter-spacing: -0.012em;
+	}
+	.help .small {
+		margin-top: 6px;
+	}
+	a {
+		display: inline-block;
+		margin-top: 2px;
+		padding-block: 11px;
+		font-size: var(--fs-small);
 	}
 </style>

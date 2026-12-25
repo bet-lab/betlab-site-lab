@@ -1,118 +1,55 @@
 <script lang="ts">
-	// 모집 안내: who may apply, how students are chosen in four steps, and the open calls among the
-	// notices. What a call asks for — its dates, its forms, its numbers — lives in that call, not here.
+	// 모집 안내: a place among people looking up at an old house, and someone drawn into it; who may apply; the four steps of the
+	// choosing, told by that one place; and the open calls. What a call asks for — its dates, its papers, its numbers — is in the
+	// call, not here.
 	import NoticeList from '#lib/gr-cnu/e1-drawn-v2/NoticeList.svelte';
-	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
-	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import { NOTICES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
-	import { RECRUIT } from '#lib/gr-cnu/e1-drawn-v2/pages.js';
 	import { SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { view, watch } from '#lib/gr-cnu/e1-drawn-v2/walk/view.svelte.js';
+	import Stage from '#lib/gr-cnu/e1-drawn-v2/apply/Stage.svelte';
+	import Steps from '#lib/gr-cnu/e1-drawn-v2/apply/Steps.svelte';
+	import { CALLS, OPEN, WHO } from '#lib/gr-cnu/e1-drawn-v2/apply/copy.js';
 
 	const calls = NOTICES.filter((n) => n.kind === '모집');
+	/** The stage's pictures did not come, or there is nothing to draw them on. */
+	let failed = $state(false);
+
+	$effect(() => watch());
 </script>
 
 <svelte:head>
 	<title>모집 안내 — {SITE.name}</title>
-	<meta name="description" content={RECRUIT.lead} />
+	<meta name="description" content={[...OPEN.lead[1], ...WHO.who].join(' ')} />
 </svelte:head>
 
-<PageHead title={RECRUIT.title} lead={RECRUIT.lead} />
-
-<div class="body tabs"><PartTabs /></div>
-
-<section class="body who" aria-labelledby="who-head">
-	<h2 class="sec-title" id="who-head">{RECRUIT.whoHead}</h2>
-	<div>
-		<p class="big">{RECRUIT.who}</p>
-		<p>{RECRUIT.whoMore}</p>
-	</div>
-</section>
-
-<section class="body" aria-labelledby="steps-head">
-	<h2 class="sec-title" id="steps-head">{RECRUIT.stepsHead}</h2>
-	<ol class="steps">
-		{#each RECRUIT.steps as s, i (s.name)}
-			<li>
-				<span class="n num">{i + 1}</span>
-				<h3>{s.name}</h3>
-				<p>{s.line}</p>
-			</li>
-		{/each}
-	</ol>
-</section>
-
-<section class="body" aria-labelledby="calls-head">
-	<h2 class="sec-title" id="calls-head">{RECRUIT.noticesHead}</h2>
+<Stage still={view.reduced || failed} call={calls[0]} onfail={() => (failed = true)} />
+<Steps />
+<section class="body calls" aria-labelledby="calls-head">
+	<h2 id="calls-head">{CALLS.name}</h2>
 	<div class="list"><NoticeList items={calls} kind="모집" /></div>
 	<div class="links">
-		<a class="more under" href={to('news/notices/?kind=모집')}>모집 공지 전체 보기</a>
-		<a class="more under" href={to('faq/')}>자주 묻는 질문</a>
+		<a class="more under" href={to('news/notices/?kind=모집')}>{CALLS.all}</a>
+		<a class="more under" href={to('faq/')}>{CALLS.faq}</a>
 	</div>
 </section>
 
 <style>
-	.who {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-		gap: clamp(16px, 3vw, 48px);
-		align-items: baseline;
+	/* over the measure every `.body` has, in whichever order the two sheets come */
+	.calls.body {
+		padding-top: 0;
 	}
-	.who p {
-		color: var(--paper-ink-2);
-		max-width: var(--measure);
-	}
-	.who .big {
-		font-size: clamp(18px, 1.5vw, 21px);
-		color: var(--paper-ink);
-		line-height: 1.6;
-		margin-bottom: 12px;
-	}
-	.steps {
-		list-style: none;
-		margin: clamp(32px, 4vw, 48px) 0 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: clamp(24px, 3vw, 48px);
-	}
-	.steps li {
-		border-top: 1px solid var(--paper-ink);
-		padding-top: 20px;
-	}
-	.n {
-		font-size: var(--fs-small);
-		color: var(--lamp-deep);
-		font-weight: var(--fw-ui);
-	}
-	.steps h3 {
-		margin-top: 8px;
-		font-size: 20px;
-	}
-	.steps p {
-		margin-top: 10px;
-		color: var(--paper-ink-2);
+	h2 {
+		font-size: var(--fs-scene);
+		font-weight: var(--fw-scene);
+		letter-spacing: var(--ls-head);
+		line-height: var(--lh-head);
 	}
 	.list {
-		margin-top: clamp(24px, 3vw, 36px);
+		margin-top: clamp(16px, 1.8vw, 26px);
 	}
 	.links {
 		display: flex;
 		flex-wrap: wrap;
 		column-gap: 28px;
-	}
-	@media (max-width: 1100px) {
-		.steps {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-	@media (max-width: 860px) {
-		.who {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-	@media (max-width: 560px) {
-		.steps {
-			grid-template-columns: minmax(0, 1fr);
-		}
 	}
 </style>

@@ -13,7 +13,7 @@
 	import { LABEL, itemsOf, keptView, months, near, partsOf, routes, type Item, type View } from './feed.js';
 	import Side from './Side.svelte';
 
-	let { item, poc = false }: { item: Item; poc?: boolean } = $props();
+	let { item }: { item: Item } = $props();
 
 	let view = $state<View>('list');
 	onMount(() => {
@@ -23,10 +23,10 @@
 	$effect(() => {
 		kind = item.branch === 'notices' ? noticeKind(page.url.search, NOTICES.find((n) => n.id === item.id)) : null;
 	});
-	const at = $derived(routes(view, poc));
+	const at = $derived(routes(view));
 	/** the list this post goes back to: its branch, or the notices of its kind */
 	const back = $derived(item.branch === 'notices' ? at.kind(kind) : at[item.branch]);
-	const side = $derived(near(item, kind, poc));
+	const side = $derived(near(item, kind));
 	const label = $derived(LABEL[item.branch]);
 	/** the title in its own lines: by hand where given, else after its comma or its dash */
 	const lines = $derived(item.lines ?? partsOf(item.title));
@@ -38,7 +38,7 @@
 </svelte:head>
 
 <PageHead
-	title={{ d: lines, p: item.phrases ?? (item.branch === 'notices' ? lines : [item.title]) }}
+	title={{ d: lines, p: item.phrases }}
 	lead={item.branch === 'stories' ? item.lead : undefined}
 	crumb={{ label, path: back }}
 >
@@ -51,11 +51,10 @@
 <div class="body blog">
 	<Side
 		on={item.branch}
-		months={view === 'album' ? [] : months(itemsOf(item.branch, poc))}
+		months={view === 'album' ? [] : months(itemsOf(item.branch))}
 		page={at[item.branch]}
 		listing={false}
 		{view}
-		{poc}
 	/>
 
 	<div class="main">

@@ -15,17 +15,15 @@ const file = asset as unknown as (path: string) => string;
 /** The address of a page of the site: '' is the landing, 'news/' the news. */
 export const to = (path = '') => address(`${ROOT}${path}`);
 
-/** The page under the root that an address is, without the root ('news/notices/', ''). The news under
- * `news/poc-d/` is read as the pages it would take the place of, so the head and the menu are theirs. */
+/** The page under the root that an address is, without the root ('news/notices/', ''). */
 export const pathOf = (pathname: string) => {
 	const at = pathname.indexOf(ROOT);
-	const path = at < 0 ? '' : decodeURIComponent(pathname.slice(at + ROOT.length));
-	return path.replace(/^news\/poc-d\/(activity\/)?/, (_, activity?: string) => activity ?? 'news/');
+	return at < 0 ? '' : decodeURIComponent(pathname.slice(at + ROOT.length));
 };
 
 /** The pictures of the walk (the five buildings, the window, the neighbourhood). */
 export const walk = media;
-/** This study's own pictures: the news, the activity feed. */
+/** A picture of E1's news, for a story on the landing. */
 export const own = (name: string) => file(`/sites/gr-cnu/e1-drawn/media/${name}`);
 
 export type Link = { label: string; path: string };

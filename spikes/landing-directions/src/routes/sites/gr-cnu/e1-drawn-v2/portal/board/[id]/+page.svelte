@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { POSTS, STORIES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
-	import { SITE, iso, own, to, walk } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { byId } from '#lib/gr-cnu/e1-drawn-v2/news/feed.js';
+	import Pic from '#lib/gr-cnu/e1-drawn-v2/news/Pic.svelte';
+	import { SITE, iso, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import { midterm, posts, review } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
 	import { getStudent } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
 	import Comments from '#lib/gr-cnu/e1-drawn-v2/student/Comments.svelte';
@@ -10,8 +11,11 @@
 	let { data }: PageProps = $props();
 	const student = getStudent();
 	const p = $derived(posts[data.at]);
-	const windowPhoto = STORIES.find(story => story.id === 'window-in-insulation')!;
-	const wallPhoto = POSTS.find(post => post.id === 'a10')!;
+	/** the site, in the pictures of two posts of the news */
+	const visit = [
+		{ photo: byId('window-in-insulation')!.photo!, caption: '창틀과 단열층이 만나는 자리' },
+		{ photo: byId('a10')!.photo!, caption: '외벽에 단열판을 고정하는 과정' }
+	];
 </script>
 
 <svelte:head>
@@ -54,14 +58,12 @@
 			{#if p.id === review.id}<Submission />{/if}
 		{:else if p.id === 'site-visit-photos'}
 			<div class="photos">
-				<figure>
-					<img src={walk(windowPhoto.photo.name)} alt={windowPhoto.alt} />
-					<figcaption class="muted">창틀과 단열층이 만나는 자리</figcaption>
-				</figure>
-				<figure>
-					<img src={own(wallPhoto.photo)} alt={wallPhoto.alt} />
-					<figcaption class="muted">외벽에 단열판을 고정하는 과정</figcaption>
-				</figure>
+				{#each visit as { photo, caption } (caption)}
+					<figure>
+						<Pic {photo} natural sizes="(max-width: 560px) 92vw, 380px" />
+						<figcaption class="muted">{caption}</figcaption>
+					</figure>
+				{/each}
 			</div>
 		{/if}
 		<div class="discussion">
@@ -88,7 +90,6 @@
 	thead th { border-top: 1px solid var(--paper-ink-3); font-size: var(--fs-small); color: var(--paper-ink-3); }
 	.photos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; }
 	figure { margin: 0; }
-	img { width: 100%; display: block; }
 	figcaption { margin-top: 8px; }
 	.discussion { margin-top: clamp(40px, 5vw, 64px); }
 	nav { display: flex; gap: 24px; }

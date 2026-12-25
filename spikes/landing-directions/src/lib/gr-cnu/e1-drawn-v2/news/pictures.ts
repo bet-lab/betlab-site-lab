@@ -1,23 +1,27 @@
 // The pictures of the posts, by post: what each shows, where a crop of it holds, and, for a story whose
-// picture changed, what is said under it. The five buildings are the landing's, and the ginkgo between them
-// turns with the dates of the posts. The files are in static/sites/gr-cnu/e1-drawn-v2/media/news/, each in
-// two sizes: <name>.webp for the post itself and <name>-s.webp (SMALL wide) for the lists.
+// picture is not the one it had in E1, what is said under it. The five buildings are the landing's, and the ginkgo
+// between them turns with the dates of the posts. The files are in static/sites/gr-cnu/e1-drawn-v2/media/news/,
+// each in two sizes: <name>.webp for the post itself and <name>-s.webp (SMALL wide) for the lists.
+import { asset } from '$app/paths';
 import { kept } from './breath.js';
-import type { Photo } from './feed.js';
 
 export const SMALL = 800;
 
-type Picture = {
+export type Photo = {
 	name: string;
-	/** how wide the file is */
+	/** how wide its file is */
 	width: number;
+	alt: string;
+	ratio: number;
+	caption?: string;
 	/** where a crop of it holds, as CSS object-position; the middle when not given */
 	pos?: string;
-	alt?: string;
-	caption?: string;
 };
 
-const PICTURES: Record<string, Picture> = {
+/** What a post gives of its picture in E1: the words, and its shape. */
+type Told = Pick<Photo, 'alt' | 'ratio' | 'caption'>;
+
+const PICTURES: Record<string, Omit<Photo, keyof Told> & Partial<Told>> = {
 	'section-first': { name: 'n1', width: 2080 },
 	'window-in-insulation': { name: 'n2', width: 1600 },
 	'library-light': { name: 'n3', width: 1600 },
@@ -109,10 +113,14 @@ const PICTURES: Record<string, Picture> = {
 	}
 };
 
-/** A post's picture as it stands in this study: the words E1 gave it, but for those written here. */
-export const pictured = (id: string, photo: Photo): Photo => {
-	const p = PICTURES[id];
-	if (!p) return photo;
-	const caption = p.caption ?? photo.caption;
-	return { ...photo, ...p, from: 'news', caption: caption && kept(caption) };
+/** A post's picture, with the words E1 gave it but for those written here. */
+export const pictured = (id: string, told: Told): Photo => {
+	const p = { ...told, ...PICTURES[id] };
+	return { ...p, caption: p.caption && kept(p.caption) };
 };
+
+/** `asset` is typed by the app's own files; these are built from data. */
+const file = asset as unknown as (path: string) => string;
+export const srcOf = (p: Photo) => file(`sites/gr-cnu/e1-drawn-v2/media/news/${p.name}.webp`);
+/** The small one the lists show. */
+export const smallOf = (p: Photo) => file(`sites/gr-cnu/e1-drawn-v2/media/news/${p.name}-s.webp`);

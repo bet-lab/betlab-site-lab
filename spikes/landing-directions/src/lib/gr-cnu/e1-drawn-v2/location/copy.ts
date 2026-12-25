@@ -5,7 +5,7 @@ import { LOCATION } from '../pages.js';
 import type { Way } from './space.js';
 
 export const OPEN = {
-	title: LOCATION.title,
+	title: { d: ['찾아오는 길'], p: ['찾아오는 길'] },
 	lead: ['사업단은', '전남대학교 광주캠퍼스,', '공과대학 2호관의', '건축학부에 있습니다.'],
 	address: LOCATION.address,
 	alt: '밤의 책상에 펴 놓은 흰 종이. 전남대학교 광주캠퍼스의 건물과 길과 숲을 비스듬히 내려다본 모습으로 연필로 그렸다. 정문과 북문, 동문, 전남대공과대학 정류소에서 공과대학 2호관까지 걷는 길 넷은 주황 색연필로 그었다. 오른쪽 위에 스탠드가 켜져 있다.'

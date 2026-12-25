@@ -15,9 +15,9 @@
 	import Row from './Row.svelte';
 	import Side from './Side.svelte';
 
-	let { on, view = 'list', poc = false }: { on: On; view?: View; poc?: boolean } = $props();
+	let { on, view = 'list' }: { on: On; view?: View } = $props();
 
-	const at = $derived(routes(view, poc));
+	const at = $derived(routes(view));
 	/** the layout last seen is the one kept: the posts lead back to it */
 	onMount(() => keepView(view));
 	const head = $derived(HEAD[on]);
@@ -25,7 +25,7 @@
 	$effect(() => {
 		kind = on === 'notices' ? noticeKind(page.url.search) : null;
 	});
-	const items = $derived(itemsOf(on, poc).filter((i) => !kind || i.kind === kind));
+	const items = $derived(itemsOf(on).filter((i) => !kind || i.kind === kind));
 	/** the post that leads: the newest story on the whole part, else the newest of the list */
 	const lead = $derived((on === 'all' ? items.find((i) => i.branch === 'stories') : undefined) ?? items[0]);
 	const rest = $derived(items.filter((i) => i !== lead));
@@ -44,7 +44,7 @@
 <PageHead title={{ d: [head.title], p: [head.title] }} lead={head.lead} />
 
 <div class="body blog">
-	<Side {on} {kind} kinds={on === 'notices'} months={view === 'album' ? [] : months(items)} page={at[on]} {view} {poc} />
+	<Side {on} {kind} kinds={on === 'notices'} months={view === 'album' ? [] : months(items)} page={at[on]} {view} />
 
 	<div class="main">
 		{#if view === 'album'}
@@ -60,7 +60,7 @@
 					<span class="branch">{lead.kind ? `${lead.kind} 공지` : LABEL[lead.branch]}</span>
 					<time class="num" datetime={iso(lead.date)}>{lead.date}</time>
 				</span>
-				<h2 class="t"><Lines lines={{ d: titleLines, p: lead.phrases ?? [lead.title] }} /></h2>
+				<h2 class="t"><Lines lines={{ d: titleLines, p: lead.phrases }} /></h2>
 				<p class="ld">{lead.lead}</p>
 				{#if lead.photo}
 					<span class="pic"><Pic photo={lead.photo} eager sizes="(max-width: 860px) 92vw, (max-width: 1440px) calc(86.4vw - 200px), 1040px" /></span>

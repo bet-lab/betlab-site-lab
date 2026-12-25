@@ -13,8 +13,7 @@
 		months = [],
 		page,
 		listing = true,
-		view = 'list',
-		poc = false
+		view = 'list'
 	}: {
 		/** the branch open, or the branch of the post open */
 		on: On;
@@ -28,14 +27,13 @@
 		listing?: boolean;
 		/** the layout of the lists the branches lead to */
 		view?: View;
-		poc?: boolean;
 	} = $props();
 
-	const at = $derived(routes(view, poc));
+	const at = $derived(routes(view));
 	const VIEWS: View[] = ['list', 'album'];
 	/** the same branch (and kind) in the other layout */
 	const other = (v: View) => {
-		const r = routes(v, poc);
+		const r = routes(v);
 		return on === 'notices' ? r.kind(kind) : r[on];
 	};
 </script>

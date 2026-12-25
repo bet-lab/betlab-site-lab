@@ -18,7 +18,7 @@
 		<span class="branch">{item.kind ? `${item.kind} 공지` : LABEL[item.branch]}</span>
 	</span>
 	<span class="words">
-		<span class="t">{#if item.phrases}<Phrases of={item.phrases} />{:else}{item.title}{/if}</span>
+		<span class="t"><Phrases of={item.phrases} /></span>
 		<span class="ld">{lead[0]}<span class="nw">{lead[1]}</span></span>
 	</span>
 	{#if item.photo}
