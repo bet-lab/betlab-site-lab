@@ -31,7 +31,7 @@ const normal = () => {
 };
 
 export const makeProb: MakePainter = (stage) => {
-	if (stage.layer !== 'line' && stage.trial === 'a') return makeProbOdds(stage);
+	if (stage.trial === 'a') return makeProbOdds(stage);
 	const { front, frame } = stage;
 	const options = PLACES[frame];
 	let view: View | undefined;

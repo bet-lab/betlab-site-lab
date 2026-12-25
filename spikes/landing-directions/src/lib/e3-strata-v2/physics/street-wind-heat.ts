@@ -1,4 +1,4 @@
-// The warm air that is shut in down in the street (`?env=a`), seen as a thin mist of it would be: the further a line of sight
+// The warm air that is shut in down in the street, seen as a thin mist of it would be: the further a line of sight
 // runs through it, before it meets a wall or the ground or comes out over the roofs, the warmer the photograph is there. At
 // the corners of the two blocks that way is nothing and toward the vanishing point it is longest, so the warmth lies in the
 // street and has no edge of its own. It turns slowly on itself, as air does that the wind only passes over: up there with the

@@ -31,7 +31,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
 	import { rest } from './physics/sight.js';
-	import { FRAMES, fit, focus, keep, media, ownMedia, tells, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
+	import { FRAMES, fit, focus, keep, media, ownMedia, tells, trialPhoto, viewOf, type FrameId, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -44,7 +44,6 @@
 		lift = 0,
 		vt,
 		at,
-		layer = 'field',
 		trial = '',
 		tell,
 		class: cls = ''
@@ -65,8 +64,6 @@
 		vt?: string;
 		/** where to keep the wide photograph in a frame wider than the scene's own (object-position) */
 		at?: Pt;
-		/** how the computed layer is drawn (scenes.ts) */
-		layer?: Layer;
 		/** a trial version of the computed layer (scenes.ts `Trial`) */
 		trial?: Trial;
 		/** how far the reader's scroll has come through its story, 0–1 (scenes.ts `tells`) */
@@ -91,7 +88,7 @@
 	});
 	/** the box's size, for the focus that keeps a computed layer's band in view (scenes.ts `keep`) */
 	let box = $state({ w: 0, h: 0 });
-	const band = $derived(layer === 'line' ? undefined : (own?.keep ?? keep[id]));
+	const band = $derived(own?.keep ?? keep[id]);
 	/** the sky moves no further than it reaches past the stage (.sky below) */
 	const slide = $derived(box.h ? Math.min(drift, box.h * 0.09) : drift);
 	/** the buildings going up carry their drawing's words along, but never past the frame's edge */
@@ -111,7 +108,6 @@
 		const fctx = fc.getContext('2d');
 		if (!bctx || !fctx) return;
 		const calm = matchMedia('(prefers-reduced-motion: reduce)');
-		const air = id === 'open' || id === 'env';
 		let painter: Painter | undefined;
 		let made: FrameId | undefined;
 		// the language the painter writes its words in (the names and figures at its things)
@@ -138,8 +134,8 @@
 			H = whole(parseFloat(s.height) || 0);
 			if (box.w !== W || box.h !== H) box = { w: W, h: H };
 			const d = devicePixelRatio || 1;
-			// (the default wind is drawn softly; a trial version draws its own as sharp as the rest)
-			const bd = Math.min(d, air && !trial ? 1.25 : 2);
+			// (the opening's wind is drawn softly)
+			const bd = Math.min(d, id === 'open' ? 1.25 : 2);
 			const fd = Math.min(d, 2);
 			bc.width = Math.round(W * bd);
 			bc.height = Math.round(H * bd);
@@ -153,20 +149,19 @@
 		const make = () => {
 			const dpr = size();
 			const frame: FrameId = getComputedStyle(v).display === 'none' ? 'L' : 'V';
-			const as = `${layer}${trial}`;
 			// in the other language a painter that can say its words in it goes on as it is
-			if (painter?.speak && made === frame && madeAs === as && madeIn !== site.lang) {
+			if (painter?.speak && made === frame && madeAs === trial && madeIn !== site.lang) {
 				painter.speak(site.lang);
 				madeIn = site.lang;
 			}
-			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== as) {
+			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== trial) {
 				painter?.dispose?.();
 				// (another version's story is another: it does not go on from where this one was)
-				if (madeAs !== as) told = undefined;
-				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, trial, dpr: { back: dpr.bd, front: dpr.fd } });
+				if (madeAs !== trial) told = undefined;
+				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, trial, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
-				madeAs = as;
+				madeAs = trial;
 			}
 			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : fV));
 			if (calm.matches) {
@@ -281,7 +276,7 @@
 		// `live` changes come through the effect below
 		poke = () => {
 			// a page in the other language reuses the stage: the painter goes on in it, or is made again
-			if (painter && (madeIn !== site.lang || madeAs !== `${layer}${trial}`)) make();
+			if (painter && (madeIn !== site.lang || madeAs !== trial)) make();
 			ready();
 			loop();
 		};
@@ -302,7 +297,6 @@
 		void live;
 		void vt;
 		void site.lang;
-		void layer;
 		void trial;
 		poke?.();
 	});

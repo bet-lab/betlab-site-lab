@@ -49,7 +49,8 @@ export const ownScenes: Record<string, { scenes: [title: string, at: number][] }
 	'e3-strata-v2': {
 		scenes: [
 			['쓸모만큼 붉어지는 부엌의 전선과 배관', 4.55],
-			['앞이 걷히며 열리는 건물과 땅속의 관', 5.65]
+			['앞이 걷히며 열리는 건물과 땅속의 관', 5.65],
+			['바람이 길을 따라 돌아서며 식는 길과 방', 6.75]
 		]
 	},
 	'ember-v2': {

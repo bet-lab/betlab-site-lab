@@ -1,6 +1,6 @@
 // A small incompressible flow over a scene's open air, with the buildings as solid cells
-// (stable fluids: semi-Lagrangian advection, a pressure projection, vorticity confinement and
-// a buoyant temperature). Units are grid cells and steps; the scene decides what they look like.
+// (stable fluids: semi-Lagrangian advection, a pressure projection and vorticity confinement).
+// Units are grid cells and steps; the scene decides what they look like.
 import { grids } from '../geo.js';
 
 export type Grid = { w: number; h: number; solid: Uint8Array };
@@ -24,12 +24,8 @@ export const gridOf = (key: string): Grid => {
 export type FlowSettings = {
 	/** inflow speed at the top of the left edge, cells per step */
 	wind: number;
-	/** how strongly warm air rises */
-	buoyancy: number;
 	/** vorticity confinement: keeps the eddies the coarse grid would smear out */
 	swirl: number;
-	/** the share of the temperature lost to the surroundings each step */
-	cooling: number;
 	/** pressure iterations */
 	iterations: number;
 };
@@ -40,10 +36,8 @@ export class Flow {
 	readonly solid: Uint8Array;
 	u: Float32Array;
 	v: Float32Array;
-	T: Float32Array;
 	private u0: Float32Array;
 	private v0: Float32Array;
-	private T0: Float32Array;
 	private p: Float32Array;
 	private div: Float32Array;
 	private curl: Float32Array;
@@ -59,10 +53,8 @@ export class Flow {
 		const n = this.w * this.h;
 		this.u = new Float32Array(n);
 		this.v = new Float32Array(n);
-		this.T = new Float32Array(n);
 		this.u0 = new Float32Array(n);
 		this.v0 = new Float32Array(n);
-		this.T0 = new Float32Array(n);
 		this.p = new Float32Array(n);
 		this.div = new Float32Array(n);
 		this.curl = new Float32Array(n);
@@ -216,12 +208,9 @@ export class Flow {
 			}
 	}
 
-	/** one step: forces, swirl, transport of the motion, the pressure, transport of the heat */
-	step(dt = 1, heat?: (T: Float32Array) => void) {
-		const { u, v, T, solid } = this;
-		const n = this.w * this.h;
-		const b = this.s.buoyancy * dt;
-		if (b) for (let k = 0; k < n; k++) if (!solid[k]) v[k] -= b * T[k];
+	/** one step: swirl, transport of the motion, the pressure */
+	step(dt = 1) {
+		const { u, v } = this;
 		this.confine(dt);
 		this.edges();
 		this.u0.set(u);
@@ -231,12 +220,5 @@ export class Flow {
 		this.edges();
 		this.project();
 		this.edges();
-		if (heat) {
-			heat(T);
-			this.T0.set(T);
-			this.advect(this.T, this.T0, dt);
-			const keep = 1 - this.s.cooling;
-			for (let k = 0; k < n; k++) T[k] *= keep;
-		}
 	}
 }

@@ -27,8 +27,8 @@ const sceneLabel: Record<SceneId, Text> = {
 		ko: '잔디밭 위에 선 삼 층 콘크리트 사무 건물의 단면. 지하에는 히트펌프가 있고, 땅속으로는 깊이 150미터의 보어홀을 따라 관이 내려갑니다. 겨울에는 땅에서 가져온 열이 아래층부터 방을 덥히고, 여름에는 방의 열이 다시 땅으로 내려가, 관 옆의 땅은 겨울 끝의 11도와 여름 끝의 19도 사이를 오갑니다.'
 	},
 	env: {
-		en: 'A street between mid-rise buildings. Wind passes over the roofs and warm air rises out of the street, coloured from cool to warm.',
-		ko: '중층 건물 사이의 길. 바람이 지붕 위를 지나고, 길에서 따뜻한 공기가 올라옵니다. 찬 공기에서 따뜻한 공기까지 색으로 보입니다.'
+		en: 'A street between two mid-rise buildings, with the wind drawn as fine threads of smoke across the sky. At first it blows across the street: the threads pass over the roofs side by side, the air between the buildings stays, warm, turning slowly on itself, and the rooms behind the open windows of the top floor are warm too. Then the wind turns to blow along the street. The threads bend one after another, until the whole sky runs to the far end of the street, and the warm air is pushed out. A few threads come down over the roof and go in by the open windows, and room after room the warmth goes. What it feels like in the street goes from 30° to 27°, and in the rooms from 28° to 24°. The wind turns back, and the street and the rooms grow warm again.',
+		ko: '중층 건물 사이의 길. 하늘에 바람이 가는 연기 실로 그려집니다. 처음에는 바람이 길을 가로질러 붑니다. 실은 나란히 지붕 위를 지나고, 건물 사이의 공기는 따뜻한 채로 남아 천천히 맴돌고, 맨 위층의 열린 창 안쪽 방도 덥습니다. 이어서 바람이 길을 따라 부는 쪽으로 돕니다. 실이 차례로 휘어 온 하늘이 길 끝으로 달리고, 따뜻한 공기는 길 밖으로 밀려 나갑니다. 실 몇 올은 지붕 앞으로 내려와 열린 창으로 들고, 방마다 차례로 더운 기운이 걷힙니다. 길의 체감 온도는 30°에서 27°로, 방은 28°에서 24°로 내려갑니다. 바람이 되돌아가면 길과 방은 다시 더워집니다.'
 	}
 };
 
@@ -120,18 +120,10 @@ const PROB = {
 	}
 } satisfies Partial<Record<Trial, Text>>;
 
-const ENV = {
-	a: {
-		en: 'A street between two mid-rise buildings, with the wind drawn as fine threads of smoke across the sky. At first it blows across the street: the threads pass over the roofs side by side, the air between the buildings stays, warm, turning slowly on itself, and the rooms behind the open windows of the top floor are warm too. Then the wind turns to blow along the street. The threads bend one after another, until the whole sky runs to the far end of the street, and the warm air is pushed out. A few threads come down over the roof and go in by the open windows, and room after room the warmth goes. What it feels like in the street goes from 30° to 27°, and in the rooms from 28° to 24°. The wind turns back, and the street and the rooms grow warm again.',
-		ko: '중층 건물 사이의 길. 하늘에 바람이 가는 연기 실로 그려집니다. 처음에는 바람이 길을 가로질러 붑니다. 실은 나란히 지붕 위를 지나고, 건물 사이의 공기는 따뜻한 채로 남아 천천히 맴돌고, 맨 위층의 열린 창 안쪽 방도 덥습니다. 이어서 바람이 길을 따라 부는 쪽으로 돕니다. 실이 차례로 휘어 온 하늘이 길 끝으로 달리고, 따뜻한 공기는 길 밖으로 밀려 나갑니다. 실 몇 올은 지붕 앞으로 내려와 열린 창으로 들고, 방마다 차례로 더운 기운이 걷힙니다. 길의 체감 온도는 30°에서 27°로, 방은 28°에서 24°로 내려갑니다. 바람이 되돌아가면 길과 방은 다시 더워집니다.'
-	}
-} satisfies Partial<Record<Trial, Text>>;
-
 /** what a trial version of a scene shows (scenes.ts `Trial`; '' is the default) */
 const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
 	prob: PROB,
-	ai: every(AI, AI_A),
-	env: ENV
+	ai: every(AI, AI_A)
 };
 /** The same, where the story goes with the reader's scroll (scenes.ts `tells`): told once, to its end, and not round and round.
  *  (Those that are told alike either way have none.) */
@@ -153,7 +145,7 @@ const once: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
 		}
 	},
 	env: {
-		a: {
+		'': {
 			en: 'A street between two mid-rise buildings, with the wind drawn as fine threads of smoke across the sky. At first it blows across the street: the threads pass over the roofs side by side, the air between the buildings stays, warm, turning slowly on itself, and the rooms behind the open windows of the top floor are warm too. Then the wind turns to blow along the street. The threads bend one after another, until the whole sky runs to the far end of the street, and the warm air is pushed out. A few threads come down over the roof and go in by the open windows, and room after room the warmth goes. What it feels like in the street goes from 30° to 27°, and in the rooms from 28° to 24°.',
 			ko: '중층 건물 사이의 길. 하늘에 바람이 가는 연기 실로 그려집니다. 처음에는 바람이 길을 가로질러 붑니다. 실은 나란히 지붕 위를 지나고, 건물 사이의 공기는 따뜻한 채로 남아 천천히 맴돌고, 맨 위층의 열린 창 안쪽 방도 덥습니다. 이어서 바람이 길을 따라 부는 쪽으로 돕니다. 실이 차례로 휘어 온 하늘이 길 끝으로 달리고, 따뜻한 공기는 길 밖으로 밀려 나갑니다. 실 몇 올은 지붕 앞으로 내려와 열린 창으로 들고, 방마다 차례로 더운 기운이 걷힙니다. 길의 체감 온도는 30°에서 27°로, 방은 28°에서 24°로 내려갑니다.'
 		}
