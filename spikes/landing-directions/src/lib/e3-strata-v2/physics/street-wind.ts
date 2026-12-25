@@ -1,24 +1,27 @@
 // The indoor and urban environment as the wind over a street (`?env=a`, scenes.ts `Trial`). Smoke is let go over the
 // photograph's own roofs, in fine threads, as in a wind tunnel. The wind blows across the street: the threads pass over it
-// side by side, and the air down there stays where it is and is warm. Then the wind turns to blow along the street. The
-// threads that lie over the roofs are carried off into the distance, new ones come in over the viewer's head in long bends,
-// and soon the whole sky runs to the street's vanishing point and down into the street, and the warm air is pushed out of it.
-// How it feels to be in the street is the one figure; and the wind turns back.
+// side by side, and the air down there, and in the rooms behind the open windows, stays where it is and is warm. Then the wind
+// turns to blow along the street. The threads that lie over the roofs are carried off into the distance, new ones come in over
+// the viewer's head in long bends, and soon the whole sky runs to the street's vanishing point and down into the street, and
+// the warm air is pushed out of it. A few threads go in by the open windows, and the rooms cool as well.
+// The words say which way the wind blows, and how it feels to be in the street and in the rooms; and the wind turns back.
 //
 // Where the story goes with the reader's scroll, they turn the wind, and it stays as they leave it: the smoke goes on by time.
 //
 // The threads live in the street, in metres (street-wind-air.ts), and are seen through the photograph's camera: a box of
 // another size or shape shows the same smoke. They are drawn between the sky and the blocks, which cover them. The warm air is
-// a colour on the street itself (street-wind-heat.ts), before the blocks.
+// a colour on the street itself (street-wind-heat.ts), before the blocks; so are the rooms, and what goes into them
+// (street-wind-rooms.ts).
 import type { Text } from '#lib/site/topics.js';
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { storyOf, watch } from './sight.js';
-import { BEGINS, EYE, FRONT, HALF, P, ROUND, ROUNDS, airedAt, blown, nozzlesOf, roundAt, smokeAt, warmthAt, type Blown, type Wind } from './street-wind-air.js';
+import { BEGINS, EYE, FRONT, HALF, P, ROUND, ROUNDS, airedAt, alongAt, blown, goneAlong, nozzlesOf, roundAt, smokeAt, warmthAt, type Blown, type Wind } from './street-wind-air.js';
 import { makeHeat } from './street-wind-heat.js';
-import { HALF_WIDTH, Strip, makePen, stroke, wipe, type Pen } from './street-wind-ink.js';
+import { A, EDGE_OUT, MOST, S, Strip, X, Y, makePen, ribbon, stroke, wipe, type Pen } from './street-wind-ink.js';
+import { CORNER, ROOF_AT, clipToOpen, firstOpen, roomsAt, threadsIn, warmRooms, type Wall } from './street-wind-rooms.js';
 
 // ---- the camera: level, one vanishing point. Its place in each photograph, and the wide of it that 1 m takes 1 m away. The
 // tall photograph is the same street seen from the same window, through another lens.
@@ -26,15 +29,10 @@ type Eye = { x: number; y: number; k: number };
 const EYES: Record<FrameId, Eye> = { L: { x: 1165.17 / 2336, y: 1222.1 / 1752, k: (70.8 * FRONT) / 2336 }, V: { x: 539.2 / 1080, y: 959.03 / 1351, k: (52.82 * FRONT) / 1080 } };
 
 // ---- the threads -------------------------------------------------------------------------------------------------------------
-const MOST = 1600;
-const [X, Y, A, S] = Array.from({ length: 4 }, () => new Float32Array(MOST));
-
 /** the last of those shown are paler, over so much of the ranks, so that none goes at once */
 const FADES = 0.05;
 /** px between the places a thread is drawn through; and the longest step, s of its age */
 const [GAP, LONGEST] = [11, 0.08];
-/** px outside the box where a thread may begin and end */
-const EDGE_OUT = 32;
 /** no smoke is older than this, s */
 const OLDEST = 15;
 
@@ -61,7 +59,7 @@ export const strands = (out: Strip, t: number, v: View, share: number, wind: Win
 		for (let age = 0; age < OLDEST && smokeAt(n, t, age, wind); ) {
 			const a = P.much * last;
 			if (a <= 0) {
-				ribbon(out, c, v);
+				ribbon(out, c, v.W, v.H);
 				c = 0;
 				age += LONGEST;
 				continue;
@@ -74,36 +72,12 @@ export const strands = (out: Strip, t: number, v: View, share: number, wind: Win
 			if (a > 0.004 && !(off > EDGE_OUT && c < 2)) {
 				if (++c === MOST) break;
 			} else if (c) {
-				ribbon(out, c + 1, v);
+				ribbon(out, c + 1, v.W, v.H);
 				c = 0;
 			}
 			age += off > EDGE_OUT ? clamp((0.7 * off) / speed, 0.008, 5 * LONGEST) : clamp(GAP / speed, 0.008, LONGEST);
 		}
-		ribbon(out, c, v);
-	}
-};
-
-/** the places as a strip, but for what lies outside the box. Between two threads the strip has no width. */
-const ribbon = (strip: Strip, c: number, v: View) => {
-	if (c < 2) return;
-	const outside = (i: number) => X[i] < -EDGE_OUT || X[i] > v.W + EDGE_OUT || Y[i] < -EDGE_OUT || Y[i] > v.H + EDGE_OUT;
-	let on = false;
-	for (let i = 0; i < c; i++) {
-		const keep = !outside(i) || (i > 0 && !outside(i - 1)) || (i + 1 < c && !outside(i + 1));
-		if (!keep && !on) continue;
-		const [a, b] = [Math.max(0, i - 1), Math.min(c - 1, i + 1)];
-		const [dx, dy] = [X[b] - X[a], Y[b] - Y[a]];
-		const w = HALF_WIDTH * S[i];
-		const by = w / (Math.hypot(dx, dy) || 1);
-		const [x, y] = [dy * by, dx * by];
-		const starts = keep && !on;
-		if (starts && strip.count) for (let q = 0; q < 2; q++) strip.corner(X[i] - x, Y[i] + y, w, S[i], 0);
-		if (keep) {
-			strip.corner(X[i] - x, Y[i] + y, w, S[i], A[i]);
-			strip.corner(X[i] + x, Y[i] - y, -w, S[i], A[i]);
-		}
-		if (!keep || i === c - 1) for (let q = 0; q < 2; q++) strip.again();
-		on = keep;
+		ribbon(out, c, v.W, v.H);
 	}
 };
 
@@ -130,6 +104,16 @@ const NAMES: Text[] = [
 ];
 /** how warm it feels in the shut street and in the aired one, °C (UTCI: notes/e3-strata-v2.md) */
 const FEELS = [29.9, 26.9] as const;
+/** the rooms' name, and what it is where there is no more room for it; and how warm it feels in them, shut and aired, °C (SET*) */
+const ROOM_NAMES: Text[] = [
+	{ en: 'Rooms feel', ko: '방 체감' },
+	{ en: 'Rooms', ko: '방' }
+];
+const ROOMS_FEEL = [27.8, 23.6] as const;
+/** which way the wind blows: what is said before and after the one word that changes */
+const WIND = { from: { en: 'Wind ', ko: '길을 ' }, across: { en: 'across', ko: '가로지르는' }, along: { en: 'along', ko: '따라 부는' }, to: { en: ' the street', ko: ' 바람' } } satisfies Record<string, Text>;
+/** how high the left block's roof is on the wall's plane, over the eye, m; and how far its corner is to the left */
+const [LEFT_ROOF, LEFT_CORNER] = [9.63, 3.46];
 const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
 const NAME = (px: number) => `500 ${px}px ${FACE}`;
 const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
@@ -139,7 +123,9 @@ const CAP = 0.72;
 /** px at the frame's edge */
 const EDGE = 8;
 /** two lines about one middle: the name, and the figure under it */
-type Word = { x: number; says: string; name: number; base: number; px: number; small: number; hang: number };
+type Word = { x: number; says: string; name: number; base: number; px: number; small: number; hang: number; wide: number };
+/** the wind's one line: its middle, its foot, and how wide its four parts are */
+type Line = { x: number; base: number; small: number; wide: Record<keyof typeof WIND, number> };
 /** the name goes no smaller than this, px, and the figure no smaller than that */
 const FINEST = 12;
 const SMALLEST = 22;
@@ -149,6 +135,15 @@ const HANGS = 0.09;
 /** the cover of a drain in the upright photograph's road: on a phone it lies against the end of the name like a mark of it, so
  *  the road is painted over it, in its own colour (shares of the photograph) */
 const DRAIN = { x: 0.5333, y: 0.909, w: 0.0102, h: 0.0059, road: 'rgb(141, 140, 138)' };
+
+/** how much of the smoke is away about a word, from its middle out */
+const THINS = [
+	[0, 0.86],
+	[0.45, 0.82],
+	[0.65, 0.58],
+	[0.85, 0.16],
+	[1, 0]
+] as const;
 
 /** the moment that stands where less motion is asked for: the whole sky runs to the vanishing point, and the last of the warm
  *  air lies at the street's far end */
@@ -162,6 +157,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	const story = storyOf<number>(canvas, 'the wind in the street');
 	const eye = watch(canvas);
 	const out = new Strip();
+	const into = new Strip(1600);
 	let pen: Pen | undefined = makePen();
 	let again = !!pen;
 	const heat = makeHeat();
@@ -179,6 +175,8 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	let heavy = 0;
 	let owed = 0;
 	let word: Word | undefined;
+	let rooms: Word | undefined;
+	let wind: Line | undefined;
 	let placed = false;
 	let room = Infinity;
 
@@ -189,20 +187,70 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	 *  wider than the street is at its own height. In a low picture, which ends far down the street, the figure is set smaller
 	 *  until both go in (they come lower with it); where they do not at its smallest either, there is no word. */
 	const place = (v: View): Word | undefined => {
-		room = Infinity;
 		for (let px = Math.round(clamp(v.W * 0.031, SMALLEST, 34)); px >= SMALLEST; px--) {
 			const w = placeAt(v, px);
 			if (w) return w;
 		}
 	};
+	const long = (font: string, s: string) => {
+		ctx.font = font;
+		return ctx.measureText(s).width;
+	};
+	const wallOf = (v: View): Wall => {
+		const { x, y, k } = EYES[v.frame];
+		return { cx: v.ox + x * v.dw, cy: v.oy + y * v.dh, m: (k * v.dw) / FRONT, W: v.W, H: v.H };
+	};
+	/** The rooms' word stands on the sky over their roof, close before the first threads that go down to a window, in the letters
+	 *  of the street's; it may reach so far over the street, m. Without room for the street's there is none for this one. */
+	const placeRooms = (v: View, { px, small: most }: Word): Word | undefined => {
+		const { cx, cy, m } = wallOf(v);
+		const [left, right] = [Math.max(EDGE, cx + (CORNER - 1.1) * m), Math.min(cx + firstOpen(m) * m - 0.3 * px, v.W - EDGE)];
+		const figure = long(FIGURE(px), '28°');
+		const base = cy - ROOF_AT * m - Math.round(px * 0.5);
+		const name = base - Math.round(px * 0.98 + 2);
+		if (cx + firstOpen(m) * m > v.W || name - most * CAP < EDGE) return;
+		for (const it of ROOM_NAMES)
+			for (let small = most; small >= FINEST; small--) {
+				const wide = Math.max(long(NAME(small), it[lang]), figure);
+				if (wide <= right - left) return { x: right - wide / 2, says: it[lang], name, base, px, small, hang: px * HANGS, wide };
+			}
+	};
+	/** The wind's line stands high in the sky over the street, clear of both blocks. Where a block's roof is over it, the sky ends
+	 *  at the top of that block's wall along the street, which runs down to where the eye looks: there the line stands closer to
+	 *  the other block, or nowhere. */
+	const placeWind = (v: View): Line | undefined => {
+		const { cx, cy, m } = wallOf(v);
+		const small = v.W < 370 ? FINEST : v.W < 520 ? 13 : 15;
+		const part = (key: keyof typeof WIND) => long(NAME(small), WIND[key][lang]);
+		const wide = { from: part('from'), across: part('across'), along: part('along'), to: part('to') };
+		const half = (wide.from + Math.max(wide.across, wide.along) + wide.to) / 2;
+		const base = Math.round(Math.max(24 + small, v.H * 0.125));
+		/** how high its feet are over the eye, px; and the sky there, from side to side */
+		const over = cy - (base + small * 0.3);
+		const [from, to] = [over - 6 > LEFT_ROOF * m ? 0 : cx - (LEFT_CORNER / LEFT_ROOF) * over, over - 6 > ROOF_AT * m ? v.W : cx + (CORNER / ROOF_AT) * over];
+		if (to - from < 2 * (half + EDGE)) return;
+		const x = clamp(cx, from + EDGE + half, to - EDGE - half);
+		if (rooms && rooms.x - rooms.wide / 2 < x + half + 12 && base + 10 > rooms.name - rooms.small * CAP) return;
+		return { x, base, small, wide };
+	};
+	/** Going up, the stage grows from the middle of its top: a word stays under its edge and off its sides. */
+	const spareOf = (v: View, x: number, wide: number, top: number) => {
+		const [side, half] = [Math.min(x, v.W - x) - wide / 2, v.W / 2];
+		return Math.max(0, Math.min(top - 3, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
+	};
+	const placeAll = (v: View) => {
+		word = place(v);
+		rooms = word && placeRooms(v, word);
+		wind = placeWind(v);
+		room = Infinity;
+		for (const w of [word, rooms]) if (w) room = Math.min(room, spareOf(v, w.x, w.wide, w.name - w.small * CAP));
+		if (wind) room = Math.min(room, spareOf(v, wind.x, wind.wide.from + Math.max(wind.wide.across, wind.wide.along) + wind.wide.to, wind.base - wind.small * CAP));
+		placed = true;
+	};
 	const placeAt = (v: View, px: number): Word | undefined => {
 		const { x: ex, y: ey, k } = EYES[v.frame];
 		const [cx, cy, m] = [v.ox + ex * v.dw, v.oy + ey * v.dh, k * v.dw];
 		const most = v.W < 370 ? FINEST : v.W < 520 ? 13 : 15;
-		const long = (font: string, s: string) => {
-			ctx.font = font;
-			return ctx.measureText(s).width;
-		};
 		const over = Math.round(px * 0.98 + 2);
 		const base = Math.min(v.H - Math.round(px * 0.55), cy + (EYE * m) / 26);
 		/** the street's width at a height of the picture, px */
@@ -216,24 +264,49 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		const spare = street(base - px * CAP) - figure;
 		if (!says || spare < 0 || top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
 		const x = clamp(cx, EDGE + wide / 2, v.W - EDGE - wide / 2);
-		// going up, the stage grows from the middle of its top: the word stays under its edge and off its sides
-		const [side, half] = [Math.min(x, v.W - x) - wide / 2, v.W / 2];
-		room = Math.max(0, Math.min(top - 3, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
-		return { x, says, name: base - over, base, px, small, hang: Math.min(px * HANGS, spare / 2) };
+		return { x, says, name: base - over, base, px, small, hang: Math.min(px * HANGS, spare / 2), wide };
 	};
-	const speak = (v: View, t: number) => {
-		if (!placed) [word, placed] = [place(v), true];
-		if (!word) return;
-		const w = word;
-		const k = canvas.width / v.W;
-		ctx.setTransform(k, 0, 0, k, 0, 0);
+	const feels = (w: Word, [shut, aired]: readonly [number, number], much: number) => {
 		ctx.textAlign = 'center';
-		ctx.textBaseline = 'alphabetic';
-		ctx.fillStyle = INK;
 		ctx.font = NAME(w.small);
 		ctx.fillText(w.says, w.x, w.name);
 		ctx.font = FIGURE(w.px);
-		ctx.fillText(`${Math.round(FEELS[0] + (FEELS[1] - FEELS[0]) * airedAt(t))}°`, w.x + w.hang, w.base);
+		ctx.fillText(`${Math.round(shut + (aired - shut) * much)}°`, w.x + w.hang, w.base);
+	};
+	const speak = (v: View, t: number) => {
+		const k = canvas.width / v.W;
+		ctx.setTransform(k, 0, 0, k, 0, 0);
+		ctx.textBaseline = 'alphabetic';
+		ctx.fillStyle = INK;
+		if (word) feels(word, FEELS, airedAt(t));
+		if (rooms) feels(rooms, ROOMS_FEEL, roomsAt(t));
+		if (!wind) return;
+		// (one word goes before the other comes, and what stands about them makes way)
+		const along = alongAt(t);
+		const { from, across, along: next, to } = wind.wide;
+		const mid = across + (next - across) * along;
+		let x = wind.x - (from + mid + to) / 2;
+		ctx.textAlign = 'left';
+		ctx.font = NAME(wind.small);
+		ctx.fillText(WIND.from[lang], x, wind.base);
+		x += from;
+		ctx.globalAlpha = Math.abs(2 * along - 1);
+		const now = along < 0.5 ? 'across' : 'along';
+		ctx.fillText(WIND[now][lang], x + (mid - wind.wide[now]) / 2, wind.base);
+		ctx.globalAlpha = 1;
+		ctx.fillText(WIND.to[lang], x + mid, wind.base);
+	};
+	/** the smoke is thin about a word on the sky, and nowhere has an edge there */
+	const thin = (v: View, x: number, y: number, wide: number, high: number) => {
+		const k = back.canvas.width / v.W;
+		const [rx, ry] = [wide / 2 + 46, high / 2 + 30];
+		back.setTransform(k * rx, 0, 0, k * ry, k * x, k * y);
+		const g = back.createRadialGradient(0, 0, 0, 0, 0, 1);
+		for (const [at, a] of THINS) g.addColorStop(at, `rgba(0, 0, 0, ${a})`);
+		back.globalCompositeOperation = 'destination-out';
+		back.fillStyle = g;
+		back.fillRect(-1, -1, 2, 2);
+		back.globalCompositeOperation = 'source-over';
 	};
 
 	// ---- a frame --------------------------------------------------------------------------------------------------------------
@@ -254,6 +327,9 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			again = false;
 			if (!pen?.draw(back, out, v.W, v.H)) stroke(back, out, v.W);
 		}
+		if (!placed) placeAll(v);
+		if (wind) thin(v, wind.x, wind.base - 0.35 * wind.small, wind.wide.from + wind.wide.across + wind.wide.to, wind.small);
+		if (rooms) thin(v, rooms.x, (rooms.name - rooms.small + rooms.base) / 2, rooms.wide, rooms.base - rooms.name + rooms.small);
 		wipe(ctx);
 		if (v.frame === 'V') {
 			const k = canvas.width / v.W;
@@ -262,15 +338,27 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			ctx.fillRect(v.ox + DRAIN.x * v.dw, v.oy + DRAIN.y * v.dh, DRAIN.w * v.dw, DRAIN.h * v.dh);
 		}
 		const at = EYES[v.frame];
+		const air = by && !calm ? by.air : t;
 		const { way, much } = warmthAt(t);
-		heat.draw(ctx, v.W, v.ox + at.x * v.dw, v.oy + at.y * v.dh, at.k * v.dw, by && !calm ? by.air : t, way, much);
+		heat.draw(ctx, v.W, v.ox + at.x * v.dw, v.oy + at.y * v.dh, at.k * v.dw, air, way, much);
+		const wall = wallOf(v);
+		const k = canvas.width / v.W;
+		ctx.setTransform(k, 0, 0, k, 0, 0);
+		warmRooms(ctx, wall, t, air);
+		threadsIn(into, wall, t, air, goneAlong(by && !calm ? by.wind : ROUNDS, by && !calm ? by.wind.now : t));
+		if (into.count) {
+			ctx.save();
+			clipToOpen(ctx, wall);
+			if (!pen?.draw(ctx, into, v.W, v.H, true)) stroke(ctx, into, v.W, true);
+			ctx.restore();
+		}
 		speak(v, t);
 	};
 	const photo = stagePhoto(canvas, frame, 'env', active, () => calm && draw());
 	// a word set before its faces have come in is set again in them (where they do not come, it stands as it is)
 	if (typeof document !== 'undefined')
 		for (const f of [NAME(15), FIGURE(24), FIGURE(30)])
-			document.fonts?.load(f, `0123456789°${NAMES.map((n) => n.en + n.ko).join('')}`).then(
+			document.fonts?.load(f, `0123456789°${[...NAMES, ...ROOM_NAMES, ...Object.values(WIND)].map((n) => n.en + n.ko).join('')}`).then(
 				() => {
 					if (!active()) return;
 					placed = false;
