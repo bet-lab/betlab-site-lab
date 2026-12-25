@@ -76,8 +76,8 @@ export const elements: BoardElement[] = [
 	{
 		study: 'h1-haze-v2',
 		n: 2,
-		title: '안개가 모인 자리에 오르는 문 둘',
-		what: '배관이 잠기는 동안 안개가 밝게 걷히기 시작하고, 문 글자가 설 자리에 안개가 먼저 모인 뒤 Research와 Join이 올라온다. 빛줄은 문의 밑줄로 내려앉는다. 스크롤.',
+		title: '안개가 모인 자리에 오르는 문',
+		what: '배관이 잠기는 동안 안개가 밝게 걷히기 시작하고, 문 글자가 설 자리에 안개가 먼저 모인 뒤 Research가 올라온다. 빛줄은 문의 밑줄로 내려앉는다. 스크롤.',
 		role: 'closing',
 		device: ['photo', 'lines', 'type'],
 		topic: 'general',

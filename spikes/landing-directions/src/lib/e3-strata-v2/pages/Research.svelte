@@ -4,6 +4,7 @@
 	// list takes as many areas as there are.
 	import Band from '../Band.svelte';
 	import { getSite } from '../context.js';
+	import { say } from '../lines.js';
 	import { sceneOf } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
@@ -18,17 +19,17 @@
 
 <section class="pad pg-top head">
 	<h1 class="page-h hg" lang="en">Research</h1>
-	<p class="lead hg">{t.researchLead[lang]}</p>
+	<p class="lead hg">{say(t.researchLead, lang)}</p>
 </section>
 
 <ul class="pad list">
 	{#each topics as topic (topic.id)}
 		<li class="hg">
-			<a href={site.to(`research/${topic.slug}/`)}>
+			<a href={site.toArea(topic.slug)}>
 				<span class="words">
 					<span class="name" lang="en">{topic.name}</span>
-					<span class="about">{topic.about[lang]}</span>
-					<span class="text">{topic.lead[lang]}</span>
+					<span class="about">{say(topic.about, lang)}</span>
+					<span class="text">{say(topic.lead, lang)}</span>
 				</span>
 				<Band id={sceneOf[topic.id]} sizes="(max-width: 900px) 100vw, 62vw" class="strip" />
 			</a>

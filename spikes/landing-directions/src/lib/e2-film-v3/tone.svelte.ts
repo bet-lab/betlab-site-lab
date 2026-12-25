@@ -2,7 +2,7 @@
 // chosen by the address (?tone=a|b|c). The look stands on the document as an attribute, so the page's
 // CSS draws it from the first paint: a few lines in the head set it before the page is drawn (the pages
 // are written out ahead of time, without the address), and the shell keeps it on every move after.
-// The links of the site do not carry it on (it is for looking at the landing and a page opened with it).
+// The links of the site carry it on (context.ts, withTrials).
 export const TONES = ['a', 'b', 'c'] as const;
 export type Tone = '' | (typeof TONES)[number];
 

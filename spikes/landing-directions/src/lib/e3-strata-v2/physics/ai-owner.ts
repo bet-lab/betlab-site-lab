@@ -8,5 +8,9 @@ export const claimAI = (c: HTMLCanvasElement) => {
 	OWNER.set(c, me);
 	return me;
 };
+/** the painter with this token is done with the canvas: a picture of its own that is still on its way draws nothing any more */
+export const leaveAI = (c: HTMLCanvasElement, me: object) => {
+	if (OWNER.get(c) === me) OWNER.delete(c);
+};
 /** whether the canvas is still the painter's with this token */
 export const ownsAI = (c: HTMLCanvasElement, me: object) => OWNER.get(c) === me;

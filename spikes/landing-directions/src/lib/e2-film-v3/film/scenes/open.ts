@@ -10,6 +10,7 @@
 import { media } from '../../context.js';
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
+import { UPRIGHT as HELD_UPRIGHT } from '../upright.js';
 import { U, clamp, rng, type Run, type Scene } from '../types.js';
 import { LOAD_INK, load as byLoad } from './open-load.js';
 import { sunlit, sunlitAlt } from './open-e.js';
@@ -27,6 +28,7 @@ import { openG6, openG6Alt } from './open-g6.js';
 import { openG7, openG7Alt } from './open-g7.js';
 import { openG8, openG8Alt } from './open-g8.js';
 import { openG9, openG9Alt } from './open-g9.js';
+import { openG10, openG10Alt, openG10PhotoAlt, openG10StillAlt } from './open-g10.js';
 import { openG4, openG4Alt } from './open-g4.js';
 import { openH, openHAlt } from './open-h.js';
 import { openI, openIAlt } from './open-i.js';
@@ -39,6 +41,13 @@ import { openJ4B, openJ4BAlt, openJ4BStillAlt } from './open-j4b.js';
 import { openJ4C, openJ4CAlt, openJ4CStillAlt } from './open-j4c.js';
 import { openJ4D, openJ4DAlt, openJ4DStillAlt } from './open-j4d.js';
 import { openJ4E, openJ4EAlt, openJ4EStillAlt } from './open-j4e.js';
+import { openJ5A, openJ5AAlt, openJ5AStillAlt } from './open-j5a.js';
+import { openJ5B, openJ5BAlt, openJ5BStillAlt } from './open-j5b.js';
+import { openJ5C, openJ5CAlt, openJ5CStillAlt } from './open-j5c.js';
+import { openJ5D, openJ5DAlt, openJ5DStillAlt } from './open-j5d.js';
+import { openJ6B, openJ6BAlt, openJ6BStillAlt } from './open-j6b.js';
+import { openJ6C, openJ6CAlt, openJ6CStillAlt } from './open-j6c.js';
+import { openJ6PhotoAlt } from './open-j6-alt.js';
 import { openJ4F, openJ4FAlt, openJ4FStillAlt } from './open-j4f.js';
 import { openK, openKAlt } from './open-k.js';
 import { openL, openLAlt } from './open-l.js';
@@ -128,7 +137,7 @@ type Way = {
 	readonly ink?: { l: number; c: number; h: number };
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
 	/** A way with a photograph of its own: its files' stem, framing, colour and film. */
-	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'ink' | 'film'>;
+	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'uprightFocus' | 'ink' | 'film' | 'shade' | 'base' | 'veil'>;
 };
 const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
@@ -151,6 +160,7 @@ const WAYS: Record<string, Way> = {
 	g7: openG7,
 	g8: openG8,
 	g9: openG9,
+	g10: openG10,
 	g4: openG4,
 	h: openH,
 	i: openI,
@@ -164,6 +174,12 @@ const WAYS: Record<string, Way> = {
 	j4d: openJ4D,
 	j4e: openJ4E,
 	j4f: openJ4F,
+	j5a: openJ5A,
+	j5b: openJ5B,
+	j5c: openJ5C,
+	j5d: openJ5D,
+	j6b: openJ6B,
+	j6c: openJ6C,
 	k: openK,
 	l: openL
 };
@@ -190,10 +206,13 @@ export const openOwnStill = (v: string) => Object.hasOwn(OWN_WAYS, v);
 /** Lines the page runs as it is read, right after the frame's two pictures. The page is written out
  *  ahead of time, without the address, and keeps the pictures it finds when it starts to run: a way
  *  with a photograph of its own (`own`) puts its stem in their place there, before the frame is drawn,
- *  so the frame does not show the row of units first. */
+ *  so the frame does not show the row of units first; with it goes the point of that photograph that is
+ *  kept in view, so that it is not seen to move aside when the frame begins to run; and where the way
+ *  has them, a few pixels of the photograph go behind the pictures (`veil`), so its colours stand there
+ *  with the words. */
 export const openEarly = () => {
-	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, media(w.own?.stem ?? 'open')]));
-	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},s=t&&document.currentScript.parentNode.querySelectorAll('img');for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
+	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, [media(w.own?.stem ?? 'open'), w.own?.veil?.wide ?? '', w.own?.veil?.tall ?? '', ...[...(w.own?.focus ?? FOCUS), ...(w.own?.uprightFocus ?? [0.5, 0.5])].map((v) => `${v * 100}%`)]]));
+	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},n=document.currentScript.parentNode,s=t&&n.querySelectorAll('img'),u=matchMedia('${HELD_UPRIGHT}').matches,v=t&&t[u?2:1];if(v)n.style.backgroundImage='url('+v+')';if(t){n.style.setProperty('--fx',t[u?5:3]);n.style.setProperty('--fy',t[u?6:4])}for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t[0]+a.slice(f.length))}})()</script>`;
 };
 
 /** A version whose still shows less than its canvas draws is described, for the still, as it shows. */
@@ -204,8 +223,18 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 	j4d: openJ4DStillAlt,
 	j4e: openJ4EStillAlt,
 	j4f: openJ4FStillAlt,
-	g9: openG7Alt
+	g9: openG7Alt,
+	g10: openG10StillAlt,
+	j5a: openJ5AStillAlt,
+	j5b: openJ5BStillAlt,
+	j5c: openJ5CStillAlt,
+	j5d: openJ5DStillAlt,
+	j6b: openJ6BStillAlt,
+	j6c: openJ6CStillAlt
 };
+
+/** A version whose photograph, before its canvas draws, shows less than its still does. */
+export const openTrialPhotoAlt: Record<string, { en: string; ko: string }> = { g10: openG10PhotoAlt, j6b: openJ6PhotoAlt, j6c: openJ6PhotoAlt };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
 export const openTrialAlt: Record<
@@ -225,6 +254,7 @@ export const openTrialAlt: Record<
 	| 'g7'
 	| 'g8'
 	| 'g9'
+	| 'g10'
 	| 'g4'
 	| 'h'
 	| 'i'
@@ -238,6 +268,12 @@ export const openTrialAlt: Record<
 	| 'j4d'
 	| 'j4e'
 	| 'j4f'
+	| 'j5a'
+	| 'j5b'
+	| 'j5c'
+	| 'j5d'
+	| 'j6b'
+	| 'j6c'
 	| 'k'
 	| 'l',
 	{ en: string; ko: string }
@@ -270,6 +306,7 @@ export const openTrialAlt: Record<
 	g7: openG7Alt,
 	g8: openG8Alt,
 	g9: openG9Alt,
+	g10: openG10Alt,
 	g4: openG4Alt,
 	h: openHAlt,
 	i: openIAlt,
@@ -283,6 +320,12 @@ export const openTrialAlt: Record<
 	j4d: openJ4DAlt,
 	j4e: openJ4EAlt,
 	j4f: openJ4FAlt,
+	j5a: openJ5AAlt,
+	j5b: openJ5BAlt,
+	j5c: openJ5CAlt,
+	j5d: openJ5DAlt,
+	j6b: openJ6BAlt,
+	j6c: openJ6CAlt,
 	k: openKAlt,
 	l: openLAlt
 };
@@ -304,12 +347,24 @@ export const open: Scene = {
 	get upright() {
 		return way().own?.upright ?? UPRIGHT;
 	},
+	get uprightFocus() {
+		return way().own?.uprightFocus;
+	},
 	// way c lays one pale tint on the units, and its reading and light take that colour too
 	get ink() {
 		return way().own?.ink ?? (way() === byLoad ? LOAD_INK : INK);
 	},
 	get film() {
 		return way().own?.film;
+	},
+	get shade() {
+		return way().own?.shade;
+	},
+	get base() {
+		return way().own?.base;
+	},
+	get veil() {
+		return way().own?.veil;
 	},
 	create(gl, prog, shown, again) {
 		return way().create(gl, prog, shown, again);

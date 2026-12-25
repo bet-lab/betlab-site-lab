@@ -28,7 +28,9 @@
 
 	const liveSites = $derived(sites.filter((r) => !isDropped(store, r.id)));
 	const liveEffects = $derived(effects.filter((e) => !isDropped(store, markKey(e))));
-	const judged = $derived(liveSites.filter((r) => store.item(r.id).like === 1 || store.item(r.id).like === -1).length);
+	const rated = (id: string) => store.item(id).like === 1 || store.item(id).like === -1;
+	const judged = $derived(liveSites.filter((r) => rated(r.id)).length);
+	const judgedEffects = $derived(liveEffects.filter((e) => rated(markKey(e))).length);
 	/** What the 「버린 것」 tab lists, with the picture each row shows. */
 	const droppedRows = $derived<DroppedRow[]>([
 		...droppedJudged(store, sites, groups, '사이트'),
@@ -38,18 +40,21 @@
 				id: markKey(e),
 				title: `${e.n} ${e.title}`,
 				sub: `효과 · ${e.name}`,
-				at: store.item(markKey(e)).bt,
+				by: store.hands(markKey(e)).bucket,
 				poster: mediaUrl(root, e.media.dir, e.media.poster)
 			}))
 	]);
 	const posters = $derived(new Map(droppedRows.map((r) => [r.id, r.poster])));
+	const names = new Map([...sites.map((s) => [s.id, s.name] as const), ...effects.map((e) => [markKey(e), `${e.n} ${e.title}`] as const)]);
 	const tabs: FrameTab[] = $derived([
 		{ id: 'sites', label: '사이트', icon: AppWindow, count: `${judged}/${liveSites.length}`, countLabel: '판정한 사이트' },
 		{
 			id: 'effects',
 			label: '효과',
 			icon: Sparkles,
-			lead: `다른 사이트가 스크롤할 때 실제로 무엇을 하는지 녹화한 ${liveEffects.length}가지. 모양이 아니라 효과의 종류를 고르는 자료다. 클립은 화면에 들어오면 재생되고, 링크로 실제 사이트를 열어 직접 스크롤해 볼 수 있다.`
+			count: `${judgedEffects}/${liveEffects.length}`,
+			countLabel: '판정한 효과',
+			lead: '다른 사이트가 스크롤할 때 하는 일을 녹화한 것입니다. 모양이 아니라 효과의 종류를 고르는 자료입니다. 링크로 실제 사이트를 열어 직접 스크롤해 볼 수 있습니다.'
 		},
 		{
 			id: 'dropped',
@@ -74,17 +79,16 @@
 	});
 </script>
 
-<HubFrame base={root} title="betlab · 참고" {tabs} {fromHash} bind:tab>
+<HubFrame base={root} title="betlab · 참고" {tabs} {fromHash} {store} nameOf={(id) => names.get(id)} bind:tab>
 	{#if tab === 'sites'}
 		<RefsJudge {store} {groups} {sites} hint="스크롤 녹화를 보고 좋아요·싫어요를 누르면, 다음 시안의 컨셉을 그쪽으로 잡습니다." />
 	{:else if tab === 'effects'}
 		<EffectsRefs {store} {effects} groups={setsOf('betlab', 'effect')} {root} />
 	{:else}
-		<Discarded rows={droppedRows} ready={store.mode !== 'loading'} onrestore={restore}>
+		<Discarded rows={droppedRows} ready={store.known} onrestore={restore}>
 			{#snippet thumb(r: DiscardedRow)}
 				<img src={posters.get(r.id)} alt="" loading="lazy" class="size-full object-cover" />
 			{/snippet}
 		</Discarded>
-		{#if store.error}<p role="status" class="text-xs text-destructive">{store.error}</p>{/if}
 	{/if}
 </HubFrame>

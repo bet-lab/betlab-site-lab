@@ -7,7 +7,7 @@
 	// without a rebuild. Without that server the page says there is nothing to show.
 	// Three columns: the canvases (each with its colours, fonts and site), the canvas itself in a
 	// sandboxed frame (whole, or one piece alone: the canvas's own ?solo=<id>), and what the owner does
-	// with it: copy its reference to paste into a conversation, or leave a request on a project's
+	// with it: copy its name and address to paste into a conversation, or leave a request on a project's
 	// board ("taste:<canvas>/<piece>", target.ts), which the agent reads with the board's requests,
 	// or discard it. A discarded canvas or piece (bucket 'drop' under the same id, in the hub's common
 	// store: serve.mjs, shared/common) leaves the list and the agent's references and waits on the
@@ -15,23 +15,29 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-	import Check from '@lucide/svelte/icons/check';
-	import Copy from '@lucide/svelte/icons/copy';
 	import Search from '@lucide/svelte/icons/search';
 	import SwatchBook from '@lucide/svelte/icons/swatch-book';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
-	import { BoardStore } from '#lib/board/store.svelte.js';
+	import { headersOfChange } from '#lib/board/sending.js';
+	import { BoardStore, LIMIT_MS, SLOW_MS } from '#lib/board/store.svelte.js';
+	import { onePress } from '#lib/board/view/held.js';
+	import { requestKo, type BoardRequest } from '#lib/board/types.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
+	import { discardsAgain } from '#lib/hub/discard.js';
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
+	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import { projects } from '#lib/hub/projects.js';
+	import { rowOn } from '#lib/hub/row.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { cn } from '#lib/utils.js';
-	import { parseTasteTarget, tasteHandle, tasteTarget } from './target.js';
+	import { askArrived, askOf, asksLeft, askStored, keepAsk, readAsks, type Ask, type Left } from './asks.svelte.js';
+	import { parseTasteTarget, tasteHandle, tasteHref, tasteTarget, type TasteRef } from './target.js';
 
 	let { kind, project }: { kind: string; project: string } = $props();
 
@@ -45,41 +51,61 @@
 		pieces: { id: string; name: string; w?: number }[];
 		updated: string;
 	};
-	type Request = { id: string; t: string; targets: string[]; text: string; status: 'open' | 'doing' | 'done'; reply?: string };
 	/** A request on a project's board that names a canvas of this library. */
-	type Sent = Request & { key: string; projectName: string };
+	type Sent = BoardRequest & { key: string; projectName: string };
+	const keyOf = (p: { kind: string; id: string }) => `${p.kind}/${p.id}`;
 
 	/** From this page (/<kind>/<project>/taste/) to the site's root. */
 	const SITE = '../../../';
 	const ROOT = `${SITE}refs/taste/`;
 	/** A list longer than this gets a search field. */
 	const SEARCH_FROM = 8;
+	/** How long until a board that does not answer is asked again. */
+	const AGAIN_MS = 5000;
 	const WHOLE = '';
-	const statusKo: Record<Request['status'], string> = { open: '대기', doing: '진행 중', done: '완료' };
 
 	let canvases = $state<Canvas[]>([]);
 	let status = $state<'loading' | 'ready' | 'unavailable'>('loading');
+	/** The canvas and the piece of it that are open, as picked or as the address asks. One that was discarded before the
+	 * address named it, or in another window while it is open, is shown all the same (with what is being written about it),
+	 * and said to be, with 되살리기; one that is not there (it may have left the folder) is `named`. */
 	let open = $state('');
 	let piece = $state(WHOLE);
 	let query = $state('');
-	let copied = $state(false);
 	/** The frame's box, to fit a piece shown alone into it. */
 	let boxW = $state(0);
 	let boxH = $state(0);
 
+	/** The project whose board was picked last. */
 	// svelte-ignore state_referenced_locally
-	let sendTo = $state(`${kind}/${project}`);
-	let text = $state('');
-	let sending = $state(false);
+	let picked = $state(`${kind}/${project}`);
+	/** The project whose board a request is on its way to. */
+	let sending = $state('');
 	let sendNote = $state('');
-	/** Requests naming a canvas, from every project's board; null where the board cannot be read. */
-	let sent = $state<Sent[]>([]);
-	let boardsReachable = $state(true);
+	/** It takes long, which is said. */
+	let sendingSlow = $state(false);
+	$effect(() => {
+		if (!sending) return;
+		const t = setTimeout(() => (sendingSlow = true), SLOW_MS);
+		return () => {
+			clearTimeout(t);
+			sendingSlow = false;
+		};
+	});
+	/** The requests naming a canvas, by the project whose board they are on, as last read (a board not read yet is not here). */
+	let boards = $state.raw<Record<string, Sent[]>>({});
+	const sent = $derived(
+		Object.values(boards)
+			.flat()
+			.sort((a, b) => b.t.localeCompare(a.t))
+	);
+	/** The boards that do not answer, with how many times in a row. */
+	let silent = $state.raw<Record<string, number>>({});
 	/** False once the page is left: a list that arrives later changes nothing, least of all the address. */
 	let alive = true;
 
 	/** The hub's common store (the same under every project): here, what the owner discarded. */
-	const common = new BoardStore(`${SITE}shared/common/api/board`, { seed: {}, localKey: 'hub-common-v1' });
+	const common = new BoardStore(`${SITE}shared/common/api/board`, { seed: {}, localKey: 'hub-common-v1', drafts: false });
 	const isDropped = (id: string) => common.item(id).bucket === 'drop';
 	/** The canvases and pieces not discarded. */
 	const live = $derived(canvases.filter((c) => !isDropped(tasteTarget({ canvas: c.slug }))));
@@ -126,21 +152,6 @@
 	/** Counts the owner's moves (a canvas, a piece, a discard, 되돌리기): a failed discard puts the view back only if there
 	 * was none since. */
 	let navs = 0;
-	/**
-	 * What the address named when the page opened ("taste:<canvas>[/<piece>]", a board request's link, say), if it was
-	 * discarded by then: shown all the same, with 되살리기, so the link keeps its meaning, until the owner opens something
-	 * else. One discarded later, while it is open (in another window), gives way like any other.
-	 */
-	let pinned = $state('');
-	// The link's target, once the store has been read and it is not (or no longer) discarded (brought back here or in
-	// another window), is shown as any other, and gives way like any other when it is discarded again. What counts is the
-	// saved state, not a 되살리기 still saving: one that fails leaves the link as it was.
-	$effect(() => {
-		if (common.mode === 'loading' || !pinned) return;
-		const saved = (id: string) => common.base.items[id]?.bucket === 'drop';
-		const t = parseTasteTarget(pinned);
-		if (!t || (!saved(pinned) && !saved(tasteTarget({ canvas: t.canvas })))) pinned = '';
-	});
 
 	// One view, as every hub page shows its views: the canvases, with how many there are.
 	/** What the 「버린 것」 tab lists: a discarded canvas, and a discarded piece of any canvas still in the folder. */
@@ -148,11 +159,11 @@
 		canvases.flatMap((c): DiscardedRow[] => {
 			const whole = tasteTarget({ canvas: c.slug });
 			const rows: DiscardedRow[] = isDropped(whole)
-				? [{ id: whole, title: c.title, sub: `${c.slug} · 캔버스 전체`, at: common.item(whole).bt }]
+				? [{ id: whole, title: c.title, sub: `${c.slug} · 캔버스 전체`, by: common.hands(whole).bucket }]
 				: [];
 			for (const p of c.pieces) {
 				const id = tasteTarget({ canvas: c.slug, piece: p.id });
-				if (isDropped(id)) rows.push({ id, title: p.name, sub: `${c.slug}/${p.id} · ${c.title}`, at: common.item(id).bt });
+				if (isDropped(id)) rows.push({ id, title: p.name, sub: `${c.slug}/${p.id} · ${c.title}`, by: common.hands(id).bucket });
 			}
 			return rows;
 		})
@@ -168,21 +179,20 @@
 			lead: '버린 캔버스와 조각은 목록과 에이전트의 참고에서 빠집니다. 파일은 대화에서 "버린 것 정리해"라고 하면 목록을 확인받고 지웁니다.'
 		}
 	]);
-	const current = $derived(
-		live.find((c) => c.slug === open) ??
-			(pinned && parseTasteTarget(pinned)?.canvas === open ? canvases.find((c) => c.slug === open) : undefined) ??
-			live[0]
-	);
+	const current = $derived(canvases.find((c) => c.slug === open) ?? live[0]);
 	const currentPieces = $derived.by(() => {
 		const c = current;
 		if (!c) return [];
-		return c.pieces.filter((p) => {
-			const id = tasteTarget({ canvas: c.slug, piece: p.id });
-			return !isDropped(id) || id === pinned;
-		});
+		return c.pieces.filter((p) => (c.slug === open && p.id === piece) || !isDropped(tasteTarget({ canvas: c.slug, piece: p.id })));
 	});
-	const currentPiece = $derived(currentPieces.find((p) => p.id === piece));
-	/** What is shown was discarded (opened by a link that named it): the 정리 section offers 되살리기 instead. */
+	const currentPiece = $derived(current?.slug === open ? currentPieces.find((p) => p.id === piece) : undefined);
+	/** What is asked for and is not there; the first canvas, or its own whole, is shown instead until something is picked. */
+	const named = $derived.by(() => {
+		if (status !== 'ready' || common.awaited || !open) return null;
+		if (!canvases.some((c) => c.slug === open)) return { said: '이 목록에 없는 캔버스입니다', name: open };
+		return piece && !currentPiece ? { said: '이 캔버스에 없는 조각입니다', name: tasteHandle({ canvas: open, piece }) } : null;
+	});
+	/** What is shown was discarded: the 정리 section offers 되살리기 instead. */
 	const shownDropped = $derived.by(() => {
 		if (!current) return '';
 		const whole = tasteTarget({ canvas: current.slug });
@@ -190,6 +200,9 @@
 		const one = currentPiece && tasteTarget({ canvas: current.slug, piece: currentPiece.id });
 		return one && isDropped(one) ? one : '';
 	});
+	let tidy = $state<HTMLElement>();
+	// 되살리기 goes once it is pressed, and what discards takes its place.
+	passOn(() => shownDropped, () => tidy, () => tidy?.querySelector('button')?.focus());
 	/** Pieces of the shown canvas that were discarded: the canvas itself still draws them until it is cleaned up. */
 	const droppedHere = $derived(current ? current.pieces.length - currentPieces.length : 0);
 	const shown = $derived.by(() => {
@@ -199,6 +212,19 @@
 	});
 	const ref = $derived(current ? { canvas: current.slug, piece: currentPiece?.id } : undefined);
 	const handle = $derived(ref ? tasteHandle(ref) : '');
+	/** What is being written about the canvas that is open, and whose board it is for: picked with it, else the one picked last. */
+	const ask = $derived(ref && askOf(ref.canvas));
+	const text = $derived(ask?.text ?? '');
+	const sendTo = $derived(ask && projects.some((p) => keyOf(p) === ask.to) ? ask.to : picked);
+	const reachable = $derived(!silent[sendTo]);
+	/** What it is about: the piece it was begun for, which another piece (or the whole) opened by an address, or in another
+	 * window, leaves as it is; a new one is about what is open. */
+	const about = $derived<TasteRef | undefined>(ref && (ask ? { canvas: ref.canvas, piece: ask.piece || undefined } : ref));
+	const aboutHandle = $derived(about ? tasteHandle(about) : '');
+	const elsewhere = $derived(aboutHandle !== handle);
+	let field = $state<HTMLTextAreaElement | null>(null);
+	let elsewhereLine = $state<HTMLElement>();
+	passOn(() => elsewhere, () => elsewhereLine, () => field?.focus());
 	const pieceLabel = $derived(currentPiece?.name ?? '캔버스 전체');
 	/**
 	 * A piece alone is drawn at 1:1 (the canvas's ?solo, its width plus the page's 8px margins): where
@@ -207,14 +233,11 @@
 	const soloW = $derived(currentPiece ? (currentPiece.w ?? 640) + 16 : 0);
 	const scale = $derived(currentPiece && boxW > 0 ? Math.min(1, boxW / soloW) : 1);
 	const frameSrc = $derived(current ? `${ROOT}${current.slug}/${currentPiece ? `?solo=${encodeURIComponent(currentPiece.id)}` : ''}` : '');
-	/** What 「참조 복사」 puts on the clipboard: the name, what it is, and the file an agent opens. */
-	const reference = $derived(
-		current
-			? `스타일 참고 ${handle} — ${currentPiece?.name ?? current.title}\n${current.dir}/index.html${currentPiece ? `?solo=${currentPiece.id}` : ''}`
-			: ''
-	);
+	/** The file of what is open, which an agent opens: copied under its name and address. */
+	const file = $derived(current ? `${current.dir}/index.html${currentPiece ? `?solo=${currentPiece.id}` : ''}` : '');
 	const sentHere = $derived(current ? sent.filter((r) => r.targets.some((t) => parseTasteTarget(t)?.canvas === current.slug)) : []);
-	const projectLabel = $derived(projects.find((p) => `${p.kind}/${p.id}` === sendTo)?.name ?? sendTo);
+	const nameOfProject = (key: string) => projects.find((p) => keyOf(p) === key)?.name ?? key;
+	const projectLabel = $derived(nameOfProject(sendTo));
 
 	/** A colour value opaque enough to read as a swatch (a hairline at 6 % is not one). */
 	function opaque(value: string) {
@@ -259,51 +282,62 @@
 		}
 	}
 
-	/** The requests naming a canvas, read from every project's board on the server. */
-	async function loadSent() {
-		const got = await Promise.all(
-			projects.map(async (p) => {
-				const key = `${p.kind}/${p.id}`;
-				try {
-					const res = await fetch(boardApi(key), { cache: 'no-store', headers: { accept: 'application/json' } });
-					if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
-					const s = (await res.json()) as { requests?: Request[] };
-					const list = Array.isArray(s.requests) ? s.requests : [];
-					return list
-						.filter((r) => Array.isArray(r.targets) && r.targets.some((t) => parseTasteTarget(t)))
-						.map((r) => ({ ...r, key, projectName: p.name }));
-				} catch {
-					return null;
-				}
-			})
-		);
-		boardsReachable = got.some((g) => g !== null);
-		sent = got
-			.flatMap((g) => g ?? [])
-			.sort((a, b) => b.t.localeCompare(a.t));
-	}
-
-	/**
-	 * After each reading of the list: a canvas that is gone gives way to the first one, a piece the
-	 * shown canvas does not have is dropped, and the address says what is shown.
-	 */
-	function reconcile() {
-		if (!alive) return;
-		if (!current) {
-			// Nothing left to show (the last canvas discarded): the address stops naming what has gone.
-			if (status === 'ready' && (open !== '' || piece !== WHOLE)) {
-				open = '';
-				piece = WHOLE;
-				place();
+	let reads = 0;
+	/** The reading of each board that told last: one begun before it that answers after it tells nothing more. */
+	const told: Record<string, number> = {};
+	/** The requests naming a canvas on a project's board, read from the server: whether that answered. */
+	async function readBoard(key: string): Promise<boolean> {
+		const nth = ++reads;
+		let naming: Sent[] | undefined;
+		try {
+			const res = await fetch(boardApi(key), { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS) });
+			if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) {
+				const s = (await res.json()) as { requests?: BoardRequest[] };
+				naming = (Array.isArray(s.requests) ? s.requests : [])
+					.filter((r) => Array.isArray(r.targets) && r.targets.some((t) => parseTasteTarget(t)))
+					.map((r) => ({ ...r, key, projectName: nameOfProject(key) }));
 			}
-			return;
+		} catch {
+			// It does not answer.
 		}
-		// another canvas shown in place of one that is gone starts whole, even if it has a piece of the same name
-		const gone = open !== '' && open !== current.slug;
-		const changed = gone || open !== current.slug || (piece !== WHOLE && !currentPieces.some((p) => p.id === piece));
-		open = current.slug;
-		if (gone || !currentPieces.some((p) => p.id === piece)) piece = WHOLE;
-		if (changed) place();
+		if (!alive || nth < (told[key] ?? 0)) return !!naming;
+		told[key] = nth;
+		if (naming) boards = { ...boards, [key]: naming };
+		if (!naming || silent[key]) silent = { ...silent, [key]: naming ? 0 : (silent[key] ?? 0) + 1 };
+		// What had left for it with no word since is there after all.
+		for (const { canvas, left } of asksLeft()) {
+			if (left.to !== key || !arrived(canvas, left)) continue;
+			askArrived(canvas, left);
+			if (ref?.canvas === canvas) sendNote = saidOf(left);
+		}
+		return !!naming;
+	}
+	const readBoards = () => projects.forEach((p) => void readBoard(keyOf(p)));
+	// The board a request is for does not answer: it is asked again, each time it does not.
+	$effect(() => {
+		void silent;
+		if (status !== 'ready' || reachable) return;
+		const t = setTimeout(readBoard, AGAIN_MS, sendTo);
+		return () => clearTimeout(t);
+	});
+	/** The requests on its board that say the very same. */
+	const saying = (canvas: string, { text, piece, to }: Omit<Left, 'known'>) =>
+		(boards[to] ?? []).filter((r) => r.text === text.trim() && r.targets.includes(tasteTarget({ canvas, piece })));
+	const arrived = (canvas: string, left: Left) => saying(canvas, left).some((r) => !left.known.includes(r.id));
+	const saidOf = ({ to }: Left) => `${nameOfProject(to)} 보드의 요청함에 남겼습니다.`;
+
+	/** After each reading of the list: where nothing is asked for, the first canvas is open, and the address says so. */
+	function reconcile() {
+		// (before the marks have been read, the first may be one that was discarded)
+		if (!alive || common.awaited || open || !current) return;
+		show(current);
+		place();
+	}
+	/** Open a canvas: whole, or at the piece the request being written is about, while that is there. */
+	function show(c: Canvas) {
+		open = c.slug;
+		const about = c.pieces.find((p) => p.id === askOf(c.slug)?.piece)?.id;
+		piece = about && !isDropped(tasteTarget({ canvas: c.slug, piece: about })) ? about : WHOLE;
 	}
 
 	function place() {
@@ -311,8 +345,8 @@
 		// keeps the canvas view's place for when it comes back.
 		if (tab !== 'canvases') return;
 		const q = new URLSearchParams();
-		if (current) {
-			q.set('ref', current.slug);
+		if (open) {
+			q.set('ref', open);
 			if (piece) q.set('piece', piece);
 		}
 		const s = q.toString();
@@ -321,67 +355,61 @@
 
 	function select(c: Canvas) {
 		navs++;
-		if (c.slug === current?.slug) return;
-		pinned = '';
-		open = c.slug;
-		piece = WHOLE;
-		copied = false;
-		sendNote = '';
+		if (c.slug === open && !named) return;
+		show(c);
 		place();
 	}
 
 	function pickPiece(id: string) {
+		if (!current) return;
 		navs++;
-		const c = current;
-		if (c && pinned && tasteTarget({ canvas: c.slug, piece: id || undefined }) !== pinned) {
-			// a canvas shown because a link named it stays shown while its pieces are picked: while it is discarded, and
-			// until the saved state is read and says whether it is
-			pinned = common.mode !== 'loading' && live.some((x) => x.slug === c.slug) ? '' : tasteTarget({ canvas: c.slug });
-		}
+		const along = !elsewhere;
+		open = current.slug;
 		piece = currentPieces.some((p) => p.id === id) ? id : WHOLE;
-		copied = false;
+		// (what is being written about what was open goes along)
+		if (along) write({ piece });
 		place();
 	}
-
-	async function copyReference() {
-		try {
-			await navigator.clipboard.writeText(reference);
-			copied = true;
-			setTimeout(() => (copied = false), 2000);
-		} catch {
-			copied = false;
-			sendNote = '이 브라우저에서는 복사할 수 없습니다. 아래 참조 글을 직접 골라 복사해 주세요.';
-		}
-	}
+	// What was said of sending was about what was shown then.
+	$effect(() => {
+		void handle;
+		sendNote = '';
+	});
 
 	/**
 	 * Discard what is shown (the piece, else the whole canvas); the page goes on at once to the canvas whole, or to the
-	 * next canvas. A save that fails puts back what was shown, if the owner has not moved since.
+	 * next canvas (else the one before). A save that fails puts back what was shown, if the owner has not moved since.
+	 * (`t`: one that was not saved before, and goes again; what is shown stays, if that is another by now.)
 	 */
-	async function discard() {
-		if (!ref || !current) return;
-		const id = tasteTarget(ref);
-		const name = handle;
+	async function discard(t: TasteRef | undefined = ref) {
+		if (!t || !current || !common.known) return;
+		const id = tasteTarget(t);
+		const name = tasteHandle(t);
+		const here = name === handle;
 		// a discard is a move too: a later one, made while this one is saving, is not undone by this one failing
-		const was = { open, piece, pinned, navs: ++navs };
+		const was = { open, piece, navs: here ? ++navs : -1 };
 		const mine = ++discards;
-		pinned = '';
-		const ok = await common.send({ op: 'item', id, patch: { bucket: 'drop' } });
+		if (here) {
+			const i = live.indexOf(current);
+			const next = t.piece ? undefined : (live[i + 1] ?? live[i - 1]);
+			open = t.piece ? current.slug : '';
+			piece = WHOLE;
+			if (next) show(next);
+		}
+		const saving = common.send({ op: 'item', id, patch: { bucket: 'drop' } });
+		place();
+		const ok = await saving;
 		if (!alive) return;
 		if (ok) {
 			// said once the saved board has it discarded (not a later press of it still saving)
 			// (it takes the place of an earlier discard of the same thing, and not of a later one whose save answered first)
 			if (common.base.items[id]?.bucket === 'drop' && !saved.some((e) => e.id === id && e.n > mine))
 				saved = [...saved.filter((e) => e.id !== id), { n: mine, id, name }];
-			copied = false;
-			sendNote = '';
 			reconcile();
 			// With nothing left the page shows its empty state: the keyboard goes to its 되돌리기.
 			if (!live.length) toUndo();
 		} else if (navs === was.navs) {
-			pinned = was.pinned;
-			open = was.open;
-			piece = was.piece;
+			({ open, piece } = was);
 			place();
 			// the button came back with what it discards: the keyboard, left on none (the button had gone), goes back to it
 			void tick().then(() => {
@@ -390,38 +418,47 @@
 		}
 	}
 
+	discardsAgain(common, (id) => {
+		const t = parseTasteTarget(id);
+		if (t && current) void discard(t);
+		return !!t && !!current;
+	});
+
 	/**
 	 * Bring back what was discarded, at once; what 되돌리기 brings back is opened again, and the keyboard goes to its
-	 * canvas. A save that fails takes it away again, and 되돌리기 with it comes back.
+	 * canvas. A save that fails takes it away again (what was open before is, if the owner has not moved since), and
+	 * 되돌리기 with it comes back.
 	 */
 	function restore(id: string, reopen = false): Promise<boolean> {
+		const from = { open, piece };
 		const saving = common.send({ op: 'item', id, patch: { bucket: null } });
 		const t = parseTasteTarget(id);
 		// Only what the store shows as back, on a canvas that is shown, is opened (a change it could not even start to save,
 		// or a piece of a canvas discarded meanwhile, leaves the view as it is).
 		if (reopen && t && !isDropped(id) && live.some((c) => c.slug === t.canvas)) {
 			navs++;
-			pinned = '';
 			open = t.canvas;
 			piece = t.piece ?? WHOLE;
-			copied = false;
-			sendNote = '';
 			place();
 			// 되돌리기 is gone with the line: the keyboard goes to the canvas's row, straight away (not when the save answers)
 			void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${t.canvas}"]`)?.focus());
 		}
+		const was = navs;
 		return saving.then((ok) => {
 			// failed, it is discarded again, and the line says it once more if it was this page's discard
+			if (!ok && alive && reopen && navs === was) {
+				({ open, piece } = from);
+				place();
+			}
 			if (!ok && alive && saved.some((e) => e.id === id)) toUndo();
 			return ok;
 		});
 	}
 
-	// The list changes under the page (a canvas discarded in another window, read with the store's polling; a canvas
-	// that left the folder): the shown canvas and piece follow, and the address with them.
+	// (also once the marks have been read, or a canvas brought back where none was left)
 	$effect(() => {
 		void current?.slug;
-		void currentPieces;
+		void common.awaited;
 		untrack(reconcile);
 	});
 	// Back on the canvas view from the 「버린 것」 tab: the address says what is shown again.
@@ -429,53 +466,93 @@
 		if (tab === 'canvases' && status === 'ready') untrack(place);
 	});
 
-	/** Attribute the response to the submitted project and keep any text typed while it was pending. */
+	/** What is being written, with what was changed of it now. */
+	function write(now: Partial<Ask>) {
+		if (!about) return;
+		picked = now.to ?? sendTo;
+		keepAsk(about.canvas, { text, piece: about.piece ?? WHOLE, to: picked, left: ask?.left, ...now });
+	}
+
+	/** Leave it on its board. What is typed while it goes stays; where no answer comes, the board tells whether it is there. */
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
-		if (!ref || sending || text.trim() === '') return;
-		sending = true;
+		if (!about || sending || !reachable || text.trim() === '') return;
+		const { canvas, piece = WHOLE } = about;
+		const now = { text, piece, to: sendTo };
+		const name = aboutHandle;
+		sending = nameOfProject(now.to);
 		sendNote = '';
-		const submitted = text;
-		const recipient = projectLabel;
-		const target = tasteTarget(ref);
-		try {
-			const res = await fetch(boardApi(sendTo), {
+		write(now);
+		let there = false;
+		/** What its board said against it. (An answer without that is not the board's: what stands in front of its server gave it.) */
+		let why = '';
+		// (what its board has of the very same is known before it goes: one more there is this one)
+		if (boards[now.to] || (await readBoard(now.to))) {
+			const left: Left = { ...now, known: saying(canvas, now).map((r) => r.id) };
+			const writing = askOf(canvas);
+			if (writing) keepAsk(canvas, { ...writing, left });
+			there = await fetch(boardApi(left.to), {
 				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify({ op: 'request.add', targets: [target], text: submitted.trim() })
-			});
-			if (!res.ok) throw new Error(String(res.status));
-			if (ref && tasteTarget(ref) === target) {
-				if (text === submitted) text = '';
-				sendNote = `${recipient} 보드의 요청함에 남겼습니다.`;
+				headers: headersOfChange(),
+				body: JSON.stringify({ op: 'request.add', targets: [tasteTarget({ canvas, piece })], text: left.text.trim() }),
+				signal: AbortSignal.timeout(LIMIT_MS)
+			}).then(
+				async (res) => {
+					if (res.ok) return true;
+					const said = (await res.json().catch(() => undefined))?.error;
+					if (typeof said === 'string') why = said;
+					return false;
+				},
+				() => false
+			);
+			if (there) askArrived(canvas, left);
+			const read = readBoard(left.to);
+			if (!there) {
+				await read;
+				there = arrived(canvas, left);
 			}
-			await loadSent();
-		} catch {
-			if (ref && tasteTarget(ref) === target) sendNote = `${recipient} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`;
-		} finally {
-			sending = false;
+			if (there && ref?.canvas === canvas) sendNote = saidOf(left);
 		}
+		if (!there) {
+			const failed = `${sending} 보드에 남기지 못했습니다${why && `(서버의 답: ${why})`}.`;
+			sendNote =
+				ref?.canvas !== canvas
+					? `${name}에 대한 요청을 ${failed} 쓰던 글은 그 캔버스에 남아 있습니다.`
+					: why
+						? failed
+						: `${failed} 잠시 뒤에 다시 눌러 주세요.`;
+		}
+		sending = '';
 	}
 
 	onMount(() => {
 		const q = new URLSearchParams(location.search);
 		open = q.get('ref') ?? '';
 		piece = q.get('piece') ?? WHOLE;
-		const named = parseTasteTarget(tasteTarget({ canvas: open, piece: piece || undefined }));
-		if (named) pinned = tasteTarget(named);
+		readAsks();
 		void load();
-		void loadSent();
-		void common.start().then(reconcile);
+		readBoards();
+		void common.start();
 		// A canvas made, or a request answered, while the page was open shows when the window comes back.
 		const onFocus = () => {
 			void load();
-			void loadSent();
+			readBoards();
+		};
+		// Brought back (Back), it has heard nothing meanwhile: what was written or sent in another window is taken up first.
+		const onReturn = (e: PageTransitionEvent) => {
+			if (!e.persisted) return;
+			readAsks();
+			onFocus();
 		};
 		window.addEventListener('focus', onFocus);
+		window.addEventListener('pageshow', onReturn);
+		window.addEventListener('storage', askStored);
 		return () => {
 			alive = false;
 			common.stop();
 			window.removeEventListener('focus', onFocus);
+			window.removeEventListener('pageshow', onReturn);
+			window.removeEventListener('storage', askStored);
 		};
 	});
 
@@ -493,9 +570,22 @@
 	}
 </script>
 
-<HubFrame base={SITE} title="스타일 참고" {tabs} bind:tab>
+<HubFrame
+	base={SITE}
+	title="스타일 참고"
+	{tabs}
+	store={common}
+	nameOf={(id) => {
+		const t = parseTasteTarget(id);
+		return t && tasteHandle(t);
+	}}
+	bind:tab
+>
+	<div class="contents" role="status">
+		{#if named && tab !== 'dropped'}<p class="text-xs text-muted-foreground" data-named-line>{named.said}: <span class="text-foreground [overflow-wrap:anywhere]">{named.name}</span></p>{/if}
+	</div>
 	{#if tab === 'dropped'}
-		<Discarded rows={droppedRows} ready={common.mode !== 'loading'} onrestore={(id) => restore(id)}>
+		<Discarded rows={droppedRows} ready={common.known} onrestore={(id) => restore(id)}>
 			{#snippet thumb(r)}
 				{@const c = canvases.find((x) => x.slug === parseTasteTarget(r.id)?.canvas)}
 				<span class="flex size-full" aria-hidden="true">
@@ -503,7 +593,6 @@
 				</span>
 			{/snippet}
 		</Discarded>
-		{#if common.error}<p role="status" class="text-xs text-destructive">{common.error}</p>{/if}
 	{:else if status === 'loading'}
 		<div class="h-[calc(100dvh-5rem)]"></div>
 	{:else if !current}
@@ -523,11 +612,10 @@
 							? '버린 캔버스는 「버린 것」 탭에서 되살릴 수 있습니다.'
 							: '참고 사이트의 스타일을 캔버스로 뽑으면 여기에 쌓입니다.'}
 				</p>
-				{#if common.error}<p class="text-xs text-destructive" role="status">{common.error}</p>{/if}
 				{#if dropped}
 					<p class="text-xs text-muted-foreground" role="status">
 						버렸습니다: <span class="font-mono">{dropped.name}</span>
-						{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
+						{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
 					</p>
 				{/if}
 			</div>
@@ -537,7 +625,7 @@
 			class="grid grid-cols-[15rem_minmax(0,1fr)_18rem] items-start gap-4 max-xl:grid-cols-[13rem_minmax(0,1fr)] max-lg:grid-cols-1"
 		>
 			<!-- The canvases -->
-			<div class="grid content-start gap-2 lg:sticky lg:top-16">
+			<div class="grid content-start gap-2 lg:sticky lg:top-[calc(var(--top-h)+11px)]">
 				{#if canvases.length > SEARCH_FROM}
 					<div class="relative">
 						<Search class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -547,7 +635,7 @@
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<nav
 					aria-label="스타일 캔버스"
-					class="grid content-start gap-1 overflow-y-auto lg:max-h-[calc(100dvh-8rem)] max-lg:grid-flow-col max-lg:auto-cols-[15rem] max-lg:overflow-x-auto max-lg:pb-1"
+					class="grid content-start gap-1 overflow-y-auto lg:max-h-[calc(100dvh-var(--top-h)-75px)] max-lg:grid-flow-col max-lg:auto-cols-[15rem] max-lg:overflow-x-auto max-lg:pb-1"
 					onkeydown={onListKey}
 				>
 					{#each shown as c (c.slug)}
@@ -559,8 +647,8 @@
 							data-ref={c.slug}
 							aria-current={c.slug === current.slug ? 'true' : undefined}
 							class={cn(
-								'grid min-w-0 gap-2 rounded-lg border border-transparent p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-								c.slug === current.slug && 'border-border bg-muted'
+								'grid min-w-0 gap-2 rounded-lg border border-transparent p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+								c.slug === current.slug && rowOn
 							)}
 							onclick={() => select(c)}
 						>
@@ -576,7 +664,7 @@
 								</span>
 								{#if users.length}
 									<span class="flex flex-wrap gap-1 pt-0.5">
-										{#each users as u (u)}<Badge variant="outline" class="h-4.5 px-1.5 text-[11px]">{u}</Badge>{/each}
+										{#each users as u (u)}<Badge variant="outline" class="h-4.5 px-1.5 text-xs">{u}</Badge>{/each}
 									</span>
 								{/if}
 							</span>
@@ -598,16 +686,16 @@
 									href="https://{current.source}/"
 									target="_blank"
 									rel="noreferrer"
-									class="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+									class="inline-flex min-h-6 shrink-0 items-center gap-0.5 rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
 								>
-									{current.source}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 창)</span>
+									{current.source}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
 								</a>
 							{/if}
 						</div>
 						{#if current.feels}<p class="truncate text-xs text-muted-foreground" title={current.feels}>{current.feels}</p>{/if}
 					</div>
 					<div class="flex min-w-0 items-center gap-2">
-					<Select.Root type="single" value={piece} onValueChange={pickPiece}>
+					<Select.Root type="single" value={current.slug === open ? piece : WHOLE} onValueChange={pickPiece}>
 						<Select.Trigger class="w-80 max-w-full min-w-0 gap-1 text-[13px]" aria-label="볼 조각">
 							<span class="truncate">{pieceLabel}</span>
 						</Select.Trigger>
@@ -617,7 +705,7 @@
 							{#each currentPieces as p (p.id)}<Select.Item value={p.id} label={p.name} />{/each}
 						</Select.Content>
 					</Select.Root>
-					<Button variant="outline" size="sm" class="shrink-0" href={frameSrc} target="_blank" rel="noreferrer">새 창에서 열기</Button>
+					<Button variant="outline" size="sm" class="shrink-0" href={frameSrc} target="_blank" rel="noreferrer">새 탭에서 열기</Button>
 					</div>
 				</div>
 				<div
@@ -638,74 +726,96 @@
 					{/key}
 				</div>
 				<p class="text-xs text-muted-foreground">
-					{#if !piece}
-						빈 곳을 끌어 옮기고, ⌘·Ctrl과 스크롤로 확대합니다. 1은 전체 맞춤, 0은 처음 배율.
+					{#if !currentPiece}
+						빈 곳을 끌어 옮기고, ⌘·Ctrl과 스크롤로 확대합니다. 1은 전체 맞춤(Fit), 0은 처음 배율(Reset)입니다.
 					{:else if scale < 1}
-						조각 하나를 칸에 맞춰 {Math.round(scale * 100)}%로 봅니다. 실제 크기는 새 창에서 봅니다.
+						조각 하나를 칸에 맞춰 {Math.round(scale * 100)}%로 봅니다. 실제 크기는 새 탭에서 봅니다.
 					{:else}
 						조각 하나를 실제 크기로 봅니다.
 					{/if}
 				</p>
 			</section>
 
-			<!-- What to do with it: its reference for a conversation, a request for a project's board -->
-			<aside aria-label="참조와 요청" class="grid content-start gap-5 max-xl:col-span-2 max-xl:grid-cols-2 max-lg:col-span-1 max-lg:grid-cols-1">
+			<!-- What to do with it: its name for a conversation, a request for a project's board -->
+			<aside aria-label="이름과 요청" class="grid content-start gap-5 max-xl:col-span-2 max-xl:grid-cols-2 max-lg:col-span-1 max-lg:grid-cols-1">
 				<section class="grid content-start gap-2" aria-labelledby="taste-ref-title">
-					<h3 id="taste-ref-title" class="text-xs font-medium text-muted-foreground">참조</h3>
-					<p class="truncate font-mono text-sm" title={handle}>{handle}</p>
+					<h3 id="taste-ref-title" class="text-xs font-medium text-muted-foreground">이름</h3>
+					<p class="font-mono text-sm [overflow-wrap:anywhere]">{handle}</p>
 					<p class="text-xs leading-relaxed text-muted-foreground">
-						{currentPiece ? '이 조각을' : '이 캔버스를'} 대화에서 가리킬 때 이 이름을 쓰거나, 복사해 붙여 넣습니다.
+						{currentPiece ? '이 조각을' : '이 캔버스를'} 대화에서 가리킬 때 이 이름을 쓰거나, 이름과 주소를 복사해 붙여 넣습니다.
 					</p>
-					<Button variant="outline" size="sm" class="justify-self-start" onclick={copyReference}>
-						{#if copied}<Check />복사했습니다{:else}<Copy />참조 복사{/if}
-					</Button>
+					<CopyLink name={handle} href={tasteHref({ canvas: current.slug, piece: currentPiece?.id }, '../')} more={file} class="-ml-2" />
 				</section>
 
 				<section class="grid content-start gap-2" aria-labelledby="taste-ask-title">
 					<h3 id="taste-ask-title" class="text-xs font-medium text-muted-foreground">요청</h3>
 					<form class="grid gap-2" onsubmit={submit}>
-						<Select.Root type="single" bind:value={sendTo}>
+						<Select.Root type="single" bind:value={() => sendTo, (to) => write({ to })}>
 							<Select.Trigger class="w-full text-[13px]" aria-label="요청을 남길 프로젝트">
 								<span class="text-muted-foreground">프로젝트</span>{projectLabel}
 							</Select.Trigger>
 							<Select.Content>
-								{#each projects as p (`${p.kind}/${p.id}`)}<Select.Item value="{p.kind}/{p.id}" label={p.name} />{/each}
+								{#each projects as p (keyOf(p))}<Select.Item value={keyOf(p)} label={p.name} />{/each}
 							</Select.Content>
 						</Select.Root>
 						<Textarea
-							bind:value={text}
-							aria-label="{handle}에 대한 요청"
+							bind:ref={field}
+							bind:value={() => text, (text) => write({ text })}
+							aria-label="{aboutHandle}에 대한 요청"
 							placeholder="{currentPiece ? '이 조각을' : '이 캔버스를'} 어디에 어떻게 쓸지"
 							class="min-h-24 text-[13px]"
 						/>
-						<Button type="submit" size="sm" class="justify-self-start" disabled={sending || text.trim() === '' || !boardsReachable}>
-							요청 남기기
+						{#if elsewhere}
+							<p bind:this={elsewhereLine} class="text-xs leading-relaxed text-muted-foreground" data-ask-elsewhere>
+								<span class="font-mono">{aboutHandle}</span>에 대해 쓰던 글입니다.
+								<button type="button" class="inline-block leading-6 text-foreground underline underline-offset-4" onclick={() => write({ piece: currentPiece?.id ?? WHOLE })}>
+									<span class="font-mono">{handle}</span>에 대한 글로 바꾸기
+								</button>
+							</p>
+						{/if}
+						<Button type="submit" size="sm" class="justify-self-start" disabled={!!sending || text.trim() === '' || !reachable}>
+							보내기
 						</Button>
 						<p class="min-h-4 text-xs text-muted-foreground" role="status">
-							{sendNote || (boardsReachable ? `${projectLabel} 보드의 요청함으로 갑니다.` : '보드 서버에 닿지 않아 지금은 남길 수 없습니다.')}
+							{#if sendingSlow}
+								{sending} 보드에 남기는 중입니다.
+							{:else if sendNote}
+								{sendNote}
+							{:else if reachable}
+								{aboutHandle}에 대한 요청으로 {projectLabel} 보드에 남습니다.
+							{:else}
+								보드 서버에 닿지 않아 지금은 남길 수 없습니다. 다시 닿으면 남길 수 있습니다.
+							{/if}
 						</p>
 					</form>
 				</section>
 
-				<section class="grid content-start gap-2" aria-labelledby="taste-drop-title">
+				<section
+					bind:this={tidy}
+					class="grid content-start gap-2"
+					aria-labelledby="taste-drop-title"
+					onkeydowncapture={(e) => {
+						// (each button gives way to the other, with the keyboard: a held key presses only the first)
+						if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+					}}
+				>
 					<h3 id="taste-drop-title" class="text-xs font-medium text-muted-foreground">정리</h3>
 					{#if shownDropped}
-						<Button variant="outline" size="sm" class="justify-self-start" disabled={common.mode === 'loading'} onclick={() => restore(shownDropped)}>
+						<Button variant="outline" size="sm" class="justify-self-start" disabled={!common.known} onclick={() => restore(shownDropped)}>
 							<Undo2 />되살리기
 						</Button>
 					{:else}
-						<Button variant="outline" size="sm" class="justify-self-start" disabled={common.mode === 'loading'} data-discard onclick={discard}>
+						<Button variant="outline" size="sm" class="justify-self-start" disabled={!common.known} data-discard onclick={() => discard()}>
 							<Trash2 />{currentPiece ? '이 조각 버림' : '이 캔버스 버림'}
 						</Button>
 					{/if}
 					<p class="text-xs leading-relaxed text-muted-foreground" role="status">
-						{#if common.error}<span class="text-destructive">{common.error}</span>{/if}
 						{#if shownDropped}
 							{shownDropped === tasteTarget({ canvas: current.slug }) ? '버린 캔버스입니다.' : '버린 조각입니다.'} 목록과 참고에서 빠져 있습니다.
 						{:else if dropped}
 							버렸습니다: <span class="font-mono">{dropped.name}</span>
-							{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
-						{:else if !common.error}
+							{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
+						{:else}
 							낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 							{#if droppedHere && !currentPiece}버린 조각 {droppedHere}개는 정리할 때까지 전체 보기에 남습니다.{/if}
 						{/if}
@@ -719,7 +829,7 @@
 							{#each sentHere as r (`${r.key}:${r.id}`)}
 								<li class="grid gap-1 rounded-lg border p-2">
 									<div class="flex flex-wrap items-center gap-1.5 text-xs">
-										<Badge variant={r.status === 'done' ? 'secondary' : 'outline'} class="h-4.5 px-1.5 text-[11px]">{statusKo[r.status]}</Badge>
+										<Badge variant={r.status === 'done' ? 'secondary' : 'outline'} class="h-4.5 px-1.5 text-xs">{requestKo[r.status]}</Badge>
 										<span class="font-medium">{r.projectName}</span>
 										{#each r.targets.map(parseTasteTarget).filter((x) => x?.canvas === current.slug) as t, i (i)}
 											<span class="font-mono text-muted-foreground">{t ? tasteHandle(t) : ''}</span>

@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { runnerImport } from 'vite';
+import { createServer, runnerImport } from 'vite';
 
 /** The app's folder (spikes/landing-directions). */
 export const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -22,6 +22,28 @@ export const root = fileURLToPath(new URL('../..', import.meta.url));
 export async function load(rel) {
 	const { module } = await runnerImport(join(root, rel), { root, configFile: false, logLevel: 'error' });
 	return module;
+}
+
+/**
+ * Several of the app's modules read together, so that they share what they import (a project put in
+ * studies.ts by one is the project another reads there, as on the page). In the order given.
+ */
+export async function loadTogether(...rels) {
+	const vite = await createServer({
+		root,
+		configFile: false,
+		logLevel: 'error',
+		appType: 'custom',
+		optimizeDeps: { noDiscovery: true },
+		server: { middlewareMode: true, watch: null, ws: false }
+	});
+	try {
+		const out = [];
+		for (const rel of rels) out.push(await vite.ssrLoadModule(`/${rel}`));
+		return out;
+	} finally {
+		await vite.close();
+	}
 }
 
 /** The hub's list: kinds, their projects and each project's pages (src/lib/hub/registry.ts). */
@@ -52,9 +74,12 @@ export async function boardProject(projectId) {
 	return Object.values(mod).find((v) => v && typeof v === 'object' && v.id === projectId && v.data);
 }
 
-/** Each study's scroll length in screens (src/lib/board-v6/lengths.ts). */
+/** The window the lists' places and lengths are read in, in screens of it (`desk`). */
+export const DESK = { width: 1440, height: 900 };
+
+/** Each study's scroll length in screens (src/lib/board/lengths.ts). */
 export async function refLengths() {
-	return (await load('src/lib/board-v6/lengths.ts')).refLength;
+	return (await load('src/lib/board/lengths.ts')).refLength;
 }
 
 /** A study of a project's board with its elements and measured length, or a clear error. */
@@ -74,6 +99,31 @@ export async function studyOf(projectId, slug) {
 
 /** The address of a study page under a served build. */
 export const studyUrl = (base, kind, projectId, slug) => `${base.replace(/\/+$/, '')}/${kind}/${projectId}/${slug}/`;
+
+/** The preview server the tools read saved boards from: --server, SPIKE_SERVER, or this machine's. */
+export const serverOf = (given) => (given || process.env.SPIKE_SERVER || 'http://127.0.0.1:18380').replace(/\/+$/, '');
+
+/** A project's board as the server saved it (nothing laid over it), or an error that says what happened. */
+export async function savedBoard(server, kind, projectId) {
+	const url = `${server}/${kind}/${projectId}/api/board`;
+	let res;
+	try {
+		res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+	} catch (e) {
+		throw new Error(`서버에 닿지 않는다: ${url} (${e?.cause?.code ?? e.message})`);
+	}
+	if (!res.ok) throw new Error(`저장된 보드를 읽지 못했다: ${url} → ${res.status}`);
+	const { wholeState } = await load('src/lib/board/ops.ts');
+	const state = wholeState(await res.json().catch(() => undefined));
+	if (!state) throw new Error(`저장된 보드를 읽지 못했다: ${url}의 답이 보드의 상태가 아니다`);
+	return state;
+}
+
+/** Whether a text is a day of the calendar as the lists write it (YYYY-MM-DD). */
+export const isDay = (text) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
+
+/** Resolves once what was printed has gone out: a pipe takes a long report in parts, and ending the process cuts the rest. */
+export const printed = () => new Promise((done) => process.stdout.write('', () => done()));
 
 /** The preview's folder: SPIKE_PREVIEW, or its usual place under the home folder. */
 export const previewDir = () => process.env.SPIKE_PREVIEW || join(homedir(), 'Library', 'Application Support', 'betlab-site-preview');
@@ -114,6 +164,35 @@ export function filesIn(dir) {
 	} catch {
 		return [];
 	}
+}
+
+/**
+ * The files of one media folder (`<kind>/<project>/<sub>/media`) in the roots that have it: name → its
+ * newest copy ({ path, time }). Undefined when none has the folder.
+ */
+export function newestIn(roots, rel) {
+	const dirs = roots.map((r) => join(r.dir, rel)).filter(isDir);
+	if (!dirs.length) return undefined;
+	const files = new Map();
+	for (const dir of dirs)
+		for (const name of filesIn(dir)) {
+			const path = join(dir, name);
+			const time = statSync(path).mtimeMs;
+			if (!(files.get(name)?.time >= time)) files.set(name, { path, time });
+		}
+	return files;
+}
+
+/** The pictures made from a study's recording (stills.mjs), by what follows its slug. */
+export const STILLS = ['.thumb.jpg', '.strip.jpg', '.strip-wide.jpg'];
+
+/**
+ * Those that are missing or older than the recording, of a study with one (`files`: newestIn of the
+ * project's k/media). A minute's difference says nothing: a folder copied whole gets its times in any order.
+ */
+export function staleStills(files, slug) {
+	const clip = files.get(`${slug}.mp4`);
+	return clip ? STILLS.filter((s) => !(files.get(`${slug}${s}`)?.time > clip.time - 60_000)) : [];
 }
 
 /**

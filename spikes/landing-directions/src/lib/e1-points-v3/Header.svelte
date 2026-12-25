@@ -1,9 +1,9 @@
 <script lang="ts">
-	// The head line runs the whole width of the window: the wordmark on the left margin, and on the
-	// right the five menu names, the language pair and the Contact button. Research, Publications and
-	// Software each open a panel under the line: the research areas, each with the still of its place;
-	// the three kinds of publication, each with its latest paper; the lab's open-source tools. Contact
-	// opens a small panel with the two ways to write to the lab.
+	// The head line runs the whole width of the window: the wordmark on the left margin, the five menu
+	// names in the middle, and on the right the ground's button, the language and Contact. Research,
+	// Publications and Software each open a panel under the line: the research areas, each with the still
+	// of its place; the three kinds of publication, each with its latest paper; the lab's open-source
+	// tools. Contact opens a small panel with the two ways to write to the lab.
 	// The line is clear over a picture (the landing's stage, the head of an area's page), in the night's ink: the
 	// places stay at night on either ground. Once it stands solid (the stage leaving at its end, or the landing's
 	// sheet under it), it takes the ground of what passes right under it: the picture's while the picture is still
@@ -495,7 +495,7 @@
 											{@const about = ending(topic.about[lang], 12)}
 											<li>
 												<a href={site.to(`research/${topic.slug}/`)}>
-													<span class="tile" data-e1v3-pic>
+													<span class="tile" data-e1v3-pic data-sky="night">
 														<img src={still(topic.id, 'door')} alt="" width="600" height="750" loading="lazy" decoding="async" />
 													</span>
 													<strong lang="en">{name.head}<span class="nw">{name.end}</span></strong>
@@ -525,10 +525,7 @@
 								{:else}
 									<div class="intro">
 										<p class="say">{say.toolsPanel[lang]}</p>
-										<p class="also">
-											<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
-											<a class="link" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>
-										</p>
+										<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
 									</div>
 									<ul class="tools" lang="en">
 										{#each repos as r (r.name)}
@@ -585,6 +582,7 @@
 					class:on={section === 'contact' || open === 'contact'}
 					aria-expanded={open === 'contact'}
 					aria-controls={open === 'contact' ? 'e1v3-contact' : undefined}
+					aria-current={current('contact')}
 					onclick={pressContact}>Contact</button
 				>
 				{#if open === 'contact'}
@@ -607,26 +605,15 @@
 	{#if open === 'menu'}
 		<div class="sheet" id="e1v3-menu" {@attach sheet}>
 			<nav class="wrap" aria-label={say.menuTitle[lang]}>
-				<ul class="big" lang="en">
-					{#each menu as m (m.id)}
-						<li><a href={site.to(m.path)} aria-current={current(m.id)}>{m.name}</a></li>
+				<!-- six names, each with a page of its own: an area is chosen on Research, a way to write on Contact -->
+				<ul class="names" lang="en">
+					{#each [...menu, { id: 'contact', path: 'contact/', name: 'Contact' }] as m (m.id)}
+						<li><a class="name" href={site.to(m.path)} aria-current={current(m.id)}><span>{m.name}</span></a></li>
 					{/each}
 				</ul>
-				<ul class="small" lang="en">
-					{#each topics as topic (topic.id)}
-						<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
-					{/each}
-				</ul>
-				<ul class="small" lang="en">
-					{#each ways as w (w.id)}
-						<li><a href={site.to(w.path)}>{w.name}</a></li>
-					{/each}
-				</ul>
-				<p class="in">
-					<a class="lang" href={addressOf(otherLang, site.path) + site.search} hreflang={otherLang} lang={otherLang} aria-label={switchName}
-						>{lang.toUpperCase()}</a
-					>
-				</p>
+				<a class="lang" href={addressOf(otherLang, site.path) + site.search} hreflang={otherLang} lang={otherLang} aria-label={switchName}
+					><span>{lang.toUpperCase()}</span></a
+				>
 			</nav>
 		</div>
 	{/if}
@@ -660,13 +647,16 @@
 	.top.panelled {
 		background: var(--bg-2);
 	}
+	/* the names stand in the middle of the window, whatever is on either side of them */
 	.bar {
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
 		align-items: center;
 		height: 100%;
 		gap: clamp(18px, 2.6vw, 40px);
 	}
 	.mark {
+		justify-self: start;
 		display: inline-flex;
 		align-items: center;
 		height: 44px;
@@ -677,7 +667,6 @@
 		align-items: center;
 		gap: clamp(14px, 2.1vw, 30px);
 		height: 100%;
-		margin-left: auto;
 	}
 	.item {
 		position: relative;
@@ -694,6 +683,13 @@
 	.item.on {
 		color: var(--ink);
 	}
+	/* a name that leads to its page answers the mouse as every link does; one that opens a panel takes the sign of
+	   the open name instead */
+	@media (hover: hover) {
+		a.item:not([aria-current='page']):hover {
+			color: var(--amber);
+		}
+	}
 	/* where the reader is: a fine dotted line under the name */
 	.item::after {
 		content: '';
@@ -709,6 +705,7 @@
 		opacity: 1;
 	}
 	.right {
+		justify-self: end;
 		display: flex;
 		align-items: center;
 		gap: 18px;
@@ -727,7 +724,6 @@
 		color: var(--ink-3);
 		transition: color 0.2s;
 	}
-	.lang:hover,
 	:global(html[data-e1v3-theme='light']) .lang {
 		color: var(--ink);
 	}
@@ -743,9 +739,17 @@
 		transition: color 0.2s;
 	}
 	/* lit on the light ground (read from the document, so it is right before the page comes alive) */
-	.tone:hover,
 	:global(html[data-e1v3-theme='light']) .tone {
 		color: var(--ink);
+	}
+	/* both switches answer the mouse as the links do, on either ground */
+	@media (hover: hover) {
+		.lang:hover,
+		.tone:hover,
+		:global(html[data-e1v3-theme='light']) .lang:hover,
+		:global(html[data-e1v3-theme='light']) .tone:hover {
+			color: var(--amber);
+		}
 	}
 	/* it shows the ground: the moon at night, the sun by day (read from the document too) */
 	.tone .sun,
@@ -758,22 +762,33 @@
 	.cwrap {
 		position: relative;
 	}
+	/* a word of the head line like the names, a little stronger, at the page's edge */
 	.contact {
-		height: 40px;
-		padding: 0 16px;
-		border: 1px solid var(--rule);
-		border-radius: 2px;
-		font-size: 15px;
+		position: relative;
+		height: 44px;
+		font-size: 15.5px;
 		font-weight: 520;
-		transition:
-			border-color 0.2s,
-			color 0.2s,
-			background 0.2s;
+		color: var(--ink);
+		transition: color 0.2s;
 	}
-	.contact:hover,
-	.contact.on {
-		border-color: var(--amber);
-		color: var(--amber);
+	@media (hover: hover) {
+		.contact:not([aria-current='page']):not([aria-expanded='true']):hover {
+			color: var(--amber);
+		}
+	}
+	/* the names' own sign of what is open */
+	.contact::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 7px;
+		border-bottom: 1px dotted var(--amber);
+		opacity: 0;
+		transition: opacity 0.2s;
+	}
+	.contact.on::after {
+		opacity: 1;
 	}
 	.cpanel {
 		position: absolute;
@@ -781,7 +796,6 @@
 		top: calc(100% + 12px);
 		width: min(340px, calc(100vw - 2 * var(--pad)));
 		background: var(--bg-2);
-		border: 1px solid var(--rule-2);
 		border-radius: 2px;
 		box-shadow: 0 24px 60px var(--shade);
 	}
@@ -793,16 +807,23 @@
 	.cpanel a + a {
 		border-top: 1px dotted var(--rule);
 	}
-	.cpanel a:hover {
-		background: var(--bg-3);
+	@media (hover: hover) {
+		.cpanel a:hover {
+			background: var(--bg-3);
+		}
 	}
 	.cpanel strong {
 		display: block;
 		font-size: 16px;
 		font-weight: 560;
 	}
-	.cpanel a:hover strong {
+	.cpanel a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.cpanel a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.cpanel span {
 		display: block;
@@ -810,9 +831,11 @@
 		font-size: 14.5px;
 		color: var(--ink-2);
 	}
+	/* (its word ends on the page's margin, as the rules of the menu do) */
 	.menu {
 		display: none;
 		height: 44px;
+		margin-right: -4px;
 		padding: 0 4px;
 		font-size: 15.5px;
 		font-weight: 520;
@@ -857,8 +880,8 @@
 		text-wrap: balance;
 	}
 	.intro .link {
+		--at-rest: var(--ink-2);
 		font-size: 15px;
-		color: var(--ink-2);
 	}
 	.areas {
 		display: grid;
@@ -884,10 +907,15 @@
 			opacity 0.3s,
 			transform 0.6s var(--ease);
 	}
-	.areas a:hover img,
 	.areas a:focus-visible img {
 		opacity: 1;
 		transform: scale(1.035);
+	}
+	@media (hover: hover) {
+		.areas a:hover img {
+			opacity: 1;
+			transform: scale(1.035);
+		}
 	}
 	.areas strong {
 		display: block;
@@ -898,8 +926,13 @@
 		letter-spacing: -0.008em;
 		text-wrap: balance;
 	}
-	.areas a:hover strong {
+	.areas a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.areas a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.areas em {
 		display: block;
@@ -916,16 +949,6 @@
 	/* one panel taking the place of another stays where it is */
 	.panel.swap {
 		animation: none;
-	}
-	.also {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 6px;
-	}
-	.also .link {
-		font-size: 15px;
-		color: var(--ink-2);
 	}
 
 	/* ---- the Publications and Software panels: names over a dotted rule, in even columns ---- */
@@ -953,9 +976,15 @@
 		letter-spacing: -0.01em;
 		transition: color 0.2s;
 	}
-	.kinds a:hover strong,
-	.tools a:hover strong {
+	.kinds a:active strong,
+	.tools a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.kinds a:hover strong,
+		.tools a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.when {
 		display: block;
@@ -1024,46 +1053,85 @@
 	}
 
 	/* ---- the phone window ---- */
+	/* The menu is one column at every width: six names and the language, seven rows of one height that share the
+	   sheet, so it is whole in any window (one lower than 370px scrolls). Every name's row closes with the head
+	   line's own dotted rule, from margin to margin; the line's rule is the first of them. */
 	.sheet {
+		--full: 100vh;
+		--row: clamp(44px, calc((var(--full) - var(--head) - 6px - env(safe-area-inset-bottom, 0px)) / 7), 132px);
+		--name: clamp(26px, calc(0.34 * var(--row)), 38px);
 		position: fixed;
 		inset: var(--head) 0 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		background: var(--bg-2);
-		padding-block: 22px 48px;
+		padding-bottom: env(safe-area-inset-bottom);
 	}
-	.big a {
+	@supports (height: 100dvh) {
+		.sheet {
+			--full: 100dvh;
+		}
+	}
+	@media (min-width: 700px) {
+		.sheet {
+			--name: clamp(26px, calc(0.4 * var(--row)), 48px);
+		}
+	}
+	.names > li {
+		border-bottom: 1px dotted var(--rule);
+	}
+	.name,
+	.sheet .lang {
 		display: flex;
 		align-items: center;
-		min-height: 58px;
+		justify-content: flex-start;
+		height: var(--row);
+	}
+	.name {
 		font-family: var(--display);
-		font-size: 30px;
+		font-size: var(--name);
+		line-height: 1.1;
 		font-weight: 360;
 		letter-spacing: -0.02em;
+		color: var(--ink);
 	}
-	.big a[aria-current] {
-		color: var(--amber);
+	.sheet .lang {
+		width: fit-content;
+		min-width: 44px;
+		font-size: 17px;
+		font-weight: 440;
+		letter-spacing: 0.02em;
 	}
-	.small {
-		margin-top: 20px;
-		padding-top: 12px;
-		border-top: 1px dotted var(--rule);
+	/* the stems of the names stand where the rules start */
+	.name > span {
+		position: relative;
+		margin-left: -0.03em;
 	}
-	.small a {
-		display: flex;
-		align-items: center;
-		min-height: 44px;
-		font-size: 16.5px;
-		color: var(--ink-2);
+	@media (hover: hover) {
+		.name:not([aria-current='page']):hover {
+			color: var(--amber);
+		}
 	}
-	/* the menu's language row: its rule as wide as the switch */
-	.in {
-		display: inline-flex;
-		margin-top: 20px;
-		padding-top: 12px;
-		border-top: 1px dotted var(--rule);
+	/* where the reader is: the head line's own sign, in the menu's size */
+	.name[aria-current] > span::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 -5px 0.03em;
+		height: 2px;
+		background: radial-gradient(circle at 1px 1px, var(--amber) 0.95px, transparent 1.15px) 0 0 / 5px 2px repeat-x;
+	}
+	/* a row is a link across the whole column; the keyboard's ring goes round its word */
+	.sheet a:focus-visible {
+		outline: 0;
+	}
+	.sheet a:focus-visible > span {
+		outline: 2px solid var(--amber);
+		outline-offset: 3px;
 	}
 	@media (max-width: 900px) {
+		.bar {
+			grid-template-columns: 1fr auto;
+		}
 		.main,
 		.right > .lang,
 		.cwrap {
@@ -1072,9 +1140,6 @@
 		.menu {
 			display: inline-flex;
 			align-items: center;
-		}
-		.right {
-			margin-left: auto;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

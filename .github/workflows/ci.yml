@@ -1,4 +1,5 @@
-# Checks the design studies on every change: types and Svelte diagnostics, then a full static build.
+# Checks the design studies on every change: types and Svelte diagnostics, the preview server's tests, a full
+# static build, the tools that put a study on a board, and the hub's pages in the engines of Chrome and Safari.
 # Media files (photos, videos, recordings) are not in the repository, so the build runs without them
 # (BUILD_WITHOUT_MEDIA, see spikes/landing-directions/vite.config.ts).
 name: CI
@@ -35,9 +36,45 @@ jobs:
           cache: pnpm
           cache-dependency-path: spikes/landing-directions/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # Two of the tests below need them: one measures a page, one makes the pictures of a recording.
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg
       - run: pnpm check
+      # The preview server, its saving API and the commands that read a board (serve/tests/).
+      - run: pnpm test:serve
       # Media files are not in the repository. Only a missing file that media-manifest.json lists is
       # skipped; a media path not on the list and every other broken link fail the build.
       - run: pnpm build
         env:
           BUILD_WITHOUT_MEDIA: '1'
+      # The tools that put a study on a board (tests/board/tools.test.mjs).
+      - run: pnpm test:board tools
+        env:
+          BOARD_BUILD: build
+
+  # The hub's pages, pressed in a browser (tests/board/). On a Mac: the pages are measured, so their texts have to be
+  # in the letters they are read in, and Playwright's WebKit is nearest to Safari there.
+  board:
+    name: board in ${{ matrix.engine }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    defaults:
+      run:
+        working-directory: spikes/landing-directions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: spikes/landing-directions/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --only-shell ${{ matrix.engine }}
+      - run: pnpm test:board ${{ matrix.engine }}

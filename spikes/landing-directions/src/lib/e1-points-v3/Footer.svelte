@@ -51,7 +51,7 @@
 				{/each}
 			</div>
 			<div>
-				<span class="name">Contact</span>
+				<a class="name" href={site.to('contact/')}>Contact</a>
 				<ul>
 					{#each ways as w (w.id)}
 						<li><a href={site.to(w.path)}>{w.name}</a></li>
@@ -132,10 +132,18 @@
 		font-weight: 560;
 		color: var(--ink);
 	}
-	a.name:hover,
-	li a:hover,
-	.lang a:hover {
+	/* (the foot stays while the page over it changes: a name a finger has pressed would go on lit there) */
+	a.name:active,
+	li a:active,
+	.lang a:active {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		a.name:hover,
+		li a:hover,
+		.lang a:hover {
+			color: var(--amber);
+		}
 	}
 	ul {
 		margin-top: 2px;

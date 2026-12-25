@@ -177,13 +177,15 @@
 	.live ul {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 18px;
+		gap: 3px 18px;
 		max-width: 900px;
 		margin: 12px 0 0;
 		padding: 0;
 		list-style: none;
 	}
 	.live a {
+		display: inline-block;
+		line-height: 24px;
 		color: inherit;
 		text-decoration: underline;
 		text-underline-offset: 3px;

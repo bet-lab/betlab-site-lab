@@ -28,7 +28,7 @@
 				<a class="name" href={site.to('research/')}>Research</a>
 				<ul>
 					{#each topics as topic (topic.id)}
-						<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
+						<li><a href={site.toArea(topic.slug)}>{topic.name}</a></li>
 					{/each}
 				</ul>
 			</div>
@@ -41,7 +41,8 @@
 				</ul>
 			</div>
 			<div>
-				<span class="name">Contact</span>
+				<span class="name when-now">Contact</span>
+				<a class="name when-b" href={site.to('contact/')}>Contact</a>
 				<ul>
 					{#each ways as w (w.id)}
 						<li><a href={site.to(w.path)}>{w.name}</a></li>
@@ -57,7 +58,7 @@
 				{#if l === lang}
 					<b aria-current="true">{l === 'ko' ? '한국어' : 'English'}</b>
 				{:else}
-					<a href={addressOf(l, site.path) + site.langSearch} hreflang={l} lang={l}>{l === 'ko' ? '한국어' : 'English'}</a>
+					<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} data-sveltekit-reset="false">{l === 'ko' ? '한국어' : 'English'}</a>
 				{/if}
 			{/each}
 		</p>

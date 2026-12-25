@@ -25,6 +25,7 @@ export const betlab: BoardProject = {
 			{ id: 'general', title: '주제와 무관', what: themeTitle.general }
 		]
 	},
+	settled: { slug: 'e1-points-v3', on: '2026-12-15' },
 	tabs: { elements: true, compare: true, specs: true },
 	storage: { board: 'betlab-board-v1', basket: 'betlab-board-basket', prefix: 'betlab-board-v6' }
 };

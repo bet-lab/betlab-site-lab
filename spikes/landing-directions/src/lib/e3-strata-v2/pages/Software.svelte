@@ -3,6 +3,7 @@
 	// datasets it has published.
 	import Band from '../Band.svelte';
 	import { getSite, toolId } from '../context.js';
+	import { say } from '../lines.js';
 	import { t } from '#lib/site/copy.js';
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
@@ -19,7 +20,7 @@
 
 <section class="pad pg-top">
 	<h1 class="page-h hg" lang="en">Software</h1>
-	<p class="lead hg">{t.softwareLead[lang]}</p>
+	<p class="lead hg">{say(t.softwareLead, lang)}</p>
 </section>
 
 <div class="pad">
@@ -33,10 +34,10 @@
 				<h2>{r.name}</h2>
 				<p>{r.about}</p>
 			</div>
-			<div class="meta">
-				<p class="lang" lang="en">{r.language}</p>
+			<div class="meta" class:no-area={areasOfTool(r.name).length === 0}>
+				<p class="lang when-now" lang="en">{r.language}</p>
 				{#each areasOfTool(r.name) as id (id)}
-					<a class="area hover-u" lang="en" href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
+					<a class="area hover-u" lang="en" href={site.toArea(areaOf(id).slug)}>{areaOf(id).name}</a>
 				{/each}
 			</div>
 			<p class="go">
@@ -47,10 +48,10 @@
 	{/each}
 </ul>
 
-<section class="pad data" id="datasets">
+<section class="pad data when-now" id="datasets">
 	<div class="data-head hg">
 		<h2 class="sec-h">{t.datasets[lang]}</h2>
-		<p>{t.datasetsLead[lang]}</p>
+		<p>{say(t.datasetsLead, lang)}</p>
 	</div>
 	<ul class="ln">
 		{#each datasets as d (d.title)}
@@ -153,6 +154,28 @@
 		grid-column: 2;
 		justify-self: start;
 		margin-top: 14px;
+	}
+	/* without boxes (?box=) the tools are the page, and end it; a tool of no area leaves no empty line */
+	:global(:root[data-e3-box]) .tools {
+		margin-bottom: clamp(96px, 10vw, 160px);
+	}
+	:global(:root[data-e3-box]) .no-area {
+		display: none;
+	}
+	@media (min-width: 901px) {
+		/* its areas start on the line of its name, as its links do, and the links keep their column
+		   (their 40px stand 6px above that line: the row gives them back) */
+		:global(:root[data-e3-box]) .tools li {
+			align-items: baseline;
+			padding-top: 20px;
+		}
+		:global(:root[data-e3-box]) .meta {
+			padding-top: 0;
+		}
+		:global(:root[data-e3-box]) .go {
+			grid-column: 3;
+			margin-top: 0;
+		}
 	}
 	@media (max-width: 900px) {
 		.tools,

@@ -1,4 +1,4 @@
-// A study's scroll length for src/lib/board-v6/lengths.ts, measured on a served build: the furthest
+// A study's scroll length for src/lib/board/lengths.ts, measured on a served build: the furthest
 // scroll (document height less one window) in screens of a 1440×900 window (desk) and of a 390×844
 // window (phone) — the units the catalog's positions (`at`, `span`, `phoneAt`) are read in.
 //
@@ -9,43 +9,53 @@
 // top and height in screens, to read the elements' positions from.
 //
 // The study must be on the project's board in this checkout (route + directions entry).
-import { launch, open, refLengths, run, sleep, studyOf, studyUrl, toolArgs } from './lib.mjs';
-
-const usage = 'node scripts/board/lengths.mjs <project> <slug>[,<slug>…] <preview address> [--outline]';
-const { project: projectId, slugs, base, values } = toolArgs(usage, { outline: { type: 'boolean' } });
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DESK, launch, open, refLengths, run, sleep, studyOf, studyUrl, toolArgs } from './lib.mjs';
 
 const SIZES = [
-	{ name: 'desk', w: 1440, h: 900 },
+	{ name: 'desk', w: DESK.width, h: DESK.height },
 	{ name: 'phone', w: 390, h: 844 }
 ];
 
-run(async () => {
-	const now = await refLengths();
-	const browser = await launch();
-	try {
-		for (const slug of slugs) {
-			const { kind } = await studyOf(projectId, slug);
-			const url = studyUrl(base, kind, projectId, slug);
-			const got = {};
-			const outlines = [];
-			for (const s of SIZES) {
-				const page = await browser.newPage({ viewport: { width: s.w, height: s.h } });
-				await open(page, url, 'load');
-				await sleep(2500);
-				got[s.name] = Number((await page.evaluate(() => (document.documentElement.scrollHeight - innerHeight) / innerHeight)).toFixed(2));
-				if (values.outline) outlines.push(`== ${slug} ${s.name} (${s.w}×${s.h})\n${(await page.evaluate(outline)).join('\n')}`);
-				await page.close();
-			}
-			const line = `'${slug}': { desk: ${got.desk}, phone: ${got.phone} },`;
-			const had = now[slug];
-			const note = !had ? 'not in lengths.ts yet' : had.desk === got.desk && had.phone === got.phone ? 'same as lengths.ts' : `lengths.ts has desk ${had.desk}, phone ${had.phone}`;
-			console.log(`${line}   // ${note}`);
-			for (const o of outlines) console.log(`\n${o}`);
-		}
-	} finally {
-		await browser.close();
+/** How far the page at an address scrolls, in screens: { desk, phone }. `look` sees each page while it is open. */
+export async function lengthsOf(browser, url, look = async () => {}) {
+	const got = {};
+	for (const s of SIZES) {
+		const page = await browser.newPage({ viewport: { width: s.w, height: s.h } });
+		await open(page, url, 'load');
+		await sleep(2500);
+		got[s.name] = Number((await page.evaluate(() => (document.documentElement.scrollHeight - innerHeight) / innerHeight)).toFixed(2));
+		await look(page, s);
+		await page.close();
 	}
-});
+	return got;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	const usage = 'node scripts/board/lengths.mjs <project> <slug>[,<slug>…] <preview address> [--outline]';
+	const { project: projectId, slugs, base, values } = toolArgs(usage, { outline: { type: 'boolean' } });
+	run(async () => {
+		const now = await refLengths();
+		const browser = await launch();
+		try {
+			for (const slug of slugs) {
+				const { kind } = await studyOf(projectId, slug);
+				const outlines = [];
+				const got = await lengthsOf(browser, studyUrl(base, kind, projectId, slug), async (page, s) => {
+					if (values.outline) outlines.push(`== ${slug} ${s.name} (${s.w}×${s.h})\n${(await page.evaluate(outline)).join('\n')}`);
+				});
+				const line = `'${slug}': { desk: ${got.desk}, phone: ${got.phone} },`;
+				const had = now[slug];
+				const note = !had ? 'not in lengths.ts yet' : had.desk === got.desk && had.phone === got.phone ? 'same as lengths.ts' : `lengths.ts has desk ${had.desk}, phone ${had.phone}`;
+				console.log(`${line}   // ${note}`);
+				for (const o of outlines) console.log(`\n${o}`);
+			}
+		} finally {
+			await browser.close();
+		}
+	});
+}
 
 /** Runs in the page: blocks under <main> (or <body>) taller than a quarter screen, two levels. */
 function outline() {

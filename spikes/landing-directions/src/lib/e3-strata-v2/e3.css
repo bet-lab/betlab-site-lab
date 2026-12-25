@@ -198,6 +198,7 @@
 	font-family: var(--mono);
 	font-size: 12.5px;
 	line-height: 1.9;
+	white-space: nowrap;
 	color: var(--ink-3);
 }
 .e3 .hover-u:hover,
@@ -214,12 +215,21 @@
 		animation: e3-hg linear both;
 		animation-timeline: view(block calc(var(--head) + 44px) 0px);
 		animation-range: exit 0% exit calc(100% + 44px);
-		mask-image: linear-gradient(
+		--fade: linear-gradient(
 			to bottom,
 			transparent var(--hg),
 			rgb(0 0 0 / 0.38) calc(var(--hg) + 16px),
 			#000 calc(var(--hg) + 44px)
 		);
+		mask-image: var(--fade);
+	}
+	/* WebKit cuts a box under mask-image a device pixel short where its foot falls between two pixels, and
+	   the line at the foot of a row goes with it (at 1× and 1.5×); its border mask keeps the whole box */
+	@supports (mask-border-source: none) {
+		.e3 .hg {
+			mask-image: none;
+			mask-border: var(--fade) 0 fill;
+		}
 	}
 }
 @keyframes e3-hg {
@@ -234,7 +244,13 @@
 	.e3 *,
 	.e3 *::before,
 	.e3 *::after {
-		transition-duration: 0.01ms !important;
-		transition-delay: 0s !important;
+		transition: none !important;
 	}
+}
+
+/* What only one of the two dresses of the shell shows (?box=b, box.svelte.ts). The pages are written out
+   with both, so the first paint is right. */
+:root:not([data-e3-box]) .e3 .when-b,
+:root[data-e3-box] .e3 .when-now {
+	display: none !important;
 }
