@@ -1438,7 +1438,7 @@ export class DotsGL {
 		gl.uniform4f(this.loc(pr, 'uMove'), d.lesson?.lay.move[0] ?? 0, d.lesson?.lay.move[1] ?? 0, d.lesson?.shed ?? 0, d.lesson ? 1 : 0);
 		if (d.lesson) {
 			gl.uniform4fv(this.loc(pr, 'uPanes'), d.lesson.panes);
-			gl.uniform3f(this.loc(pr, 'uTaught'), d.lesson.storeys, d.lesson.risen, 1.15);
+			gl.uniform3f(this.loc(pr, 'uTaught'), 0, d.lesson.risen, 1.15);
 			gl.uniform3fv(this.loc(pr, 'uMouth'), d.lesson.ways.mouth);
 		}
 		this.hush(pr, d.tell);

@@ -10,6 +10,7 @@
 // never reaches the page (Safari drops additive fragments with alpha 0 on transparent canvases).
 
 import { hushed } from './water.js';
+import { hall } from './windows.js';
 
 /** how far the building in the middle of the second place leans in its photograph (across, for each step up) */
 export const LEAN = 0.03;
@@ -299,8 +300,10 @@ void main() {
 			// (and in a little of the night, so that it is seen before it has any; what the ground mirrored of others is gone)
 			if (ground) shine *= mix(1.0, min(1.0, 0.13 / max(lum, 0.001)), uPaned) * (1.0 - 0.6 * gone);
 			else if (zone > 1.5) {
-				// (its walls are blue with the night, and the frames of its windows take no light that is not there)
-				float lit = smoothstep(-0.6, 0.8, uTaught.x - storey), warm = smoothstep(0.02, 0.10, tint.r - tint.b) * smoothstep(0.12, 0.26, lum);
+				// (its walls are blue with the night, and what lies around a window takes no light that window does not give)
+				float r = (aUvr.y - ${hall.y0.toFixed(4)}) / ${hall.dy.toFixed(4)};
+				int w = (r > ${(hall.rows - 0.5).toFixed(1)} ? ${hall.rows} : int(max(r + 0.5, 0.0))) * ${hall.cols} + clamp(int((aUvr.x - ${hall.x0.toFixed(4)}) / ${hall.dx.toFixed(4)} + 0.5), 0, ${hall.cols - 1});
+				float lit = smoothstep(0.0, 0.7, uPanes[w >> 2][w & 3]), warm = max(smoothstep(0.02, 0.10, tint.r - tint.b) * smoothstep(0.12, 0.26, lum), smoothstep(0.24, 0.34, lum));
 				if (aAux.x < 0.0) {
 					shine *= mix(1.7 * (1.0 - 0.9 * warm), 1.0, lit);
 					tint = mix(mix(tint, vec3(lum) * vec3(0.72, 0.95, 1.4), 0.8), tint, lit);

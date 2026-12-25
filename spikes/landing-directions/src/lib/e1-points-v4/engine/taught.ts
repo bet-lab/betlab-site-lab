@@ -1,8 +1,9 @@
 // A new building, taught by a whole city: the second place. One building stands dark: it has not lived a day. Those about it
 // have run for a year. The light of their days pours out of their windows, first from one alone, then from one house after
 // another, and runs in streams of dots into a neural network that stands large between them and the new one. What it keeps of
-// them runs on as light into the windows of the new building, which lights up storey by storey: the more of them teach it, the
-// fewer days of its own it needs.
+// them runs on as light into the windows of the new building, and there it draws what it expects of the next day: three hours to
+// a column, and as many storeys lit as it will need power. The more of them teach it, the closer that comes to what the day then
+// brings, which runs across its front as a line of dots, and the fewer days of its own it needs.
 //
 // On a view that is wider than high all of it goes across, from the city on the left to the new building on the right. On one
 // that is higher than wide the new building stands in the middle, with the city on either side of it: the light goes up there,
@@ -33,6 +34,23 @@ export const TEACH: [teachers: number, days: number][] = [
 	[30, 1],
 	[45, 1]
 ];
+/** What it expects of one day when it has lived through a single one itself and so many have taught it: the power of every three
+ *  hours, in storeys of its front. Of all the days of the same runs this is the one whose forecasts are off by as much as on the
+ *  middle one of them, however many teach. */
+export const EXPECTS: [teachers: number, storeys: number[]][] = [
+	[0, [5.7, 6.2, 7.5, 8.4, 8.2, 7.8, 6.5, 5.8]],
+	[1, [2.3, 3, 5.3, 7.1, 6.6, 7.5, 4.5, 2.4]],
+	[2, [1.5, 1.9, 4.7, 5.7, 4.8, 5.9, 3.1, 1.3]],
+	[3, [1.5, 1.6, 5.3, 5.2, 4.9, 5, 2.9, 1.6]],
+	[5, [1.4, 2, 5.5, 6.9, 6.1, 6.9, 3.5, 1.9]],
+	[8, [1.2, 1.1, 2.5, 5.5, 5.4, 6.2, 3.4, 1.2]],
+	[12, [1.1, 1.2, 3.5, 6.2, 5.2, 6, 2.8, 1.3]],
+	[20, [1.1, 0.8, 3.1, 6.1, 5.6, 6.3, 2.9, 1.1]],
+	[30, [0.9, 0.9, 3.4, 6.5, 5.7, 6.5, 3.2, 1]],
+	[45, [1.1, 1.1, 3.8, 6.5, 5.8, 6.6, 3.1, 1.1]]
+];
+/** and what the day then came to */
+export const CAME = [0.94, 0.97, 4.26, 6.7, 5.31, 6.37, 3, 1.03];
 /** all the buildings of the city, with the new one */
 export const ALL = 46;
 /** those that teach it */
@@ -45,6 +63,12 @@ export function daysAfter(teachers: number): number {
 	return Math.max(1, Math.round(Math.exp(mix(Math.log(d0), Math.log(d1), (teachers - n0) / (n1 - n0)))));
 }
 
+/** what it expects of the hours of a column when so many teach (between those that were tried, too) */
+const expects = (teachers: number, column: number) => {
+	const i = Math.max(0, EXPECTS.findLastIndex(([n]) => n <= teachers)), [n0, was] = EXPECTS[i], next = EXPECTS[i + 1];
+	return next ? mix(was[column], next[1][column], Math.log((1 + teachers) / (1 + n0)) / Math.log((1 + next[0]) / (1 + n0))) : was[column];
+};
+
 /** When things happen (s of the story). */
 export const BEAT = {
 	dark: 0.05,
@@ -53,10 +77,12 @@ export const BEAT = {
 	come: 1.2,
 	think: 0.75,
 	give: 0.55,
+	/** what the day came to runs across the windows */
+	came: [3.3, 4] as const,
 	/** the building by the plaza goes into the streams, and leaves the view to the city behind it */
-	shed: [3.0, 4.7] as const,
+	shed: [3.85, 4.95] as const,
 	/** the second teacher joins, and the last */
-	more: 3.5,
+	more: 4.25,
 	last: 8.1,
 	/** how long after it has joined a teacher has made its difference */
 	after: 0.45,
@@ -151,7 +177,7 @@ export function layOf(w: number, h: number, f: number, mid: number, kind: Kind, 
 	const move = (x: number, z: number): [number, number] => [((x - mid) / f) * z - HALL.x, z - HALL.z];
 	if (down) {
 		// (between what is written over it, which is nothing on a page of its own, and what is written under it)
-		const top = kind === 'door' ? 0.05 * h : kind === 'phone' ? (head ? 0.14 * h : Math.max(200, 0.235 * h)) : 0.13 * h, foot = kind === 'door' ? 0.9 * h : kind === 'phone' ? 0.628 * h : 0.66 * h, all = foot - top;
+		const top = kind === 'door' ? 0.05 * h : kind === 'phone' ? (head ? 0.14 * h : Math.max(200, 0.235 * h)) : 0.13 * h, foot = kind === 'door' ? 0.9 * h : kind === 'phone' ? 0.617 * h : 0.66 * h, all = foot - top;
 		const wide = Math.min(0.6 * w, 0.7 * all), z = (HALL.w * f) / wide, roof = foot - ((HALL.top - GROUND) * f) / z, level = foot - ((RISE - GROUND) * f) / z;
 		const first = top + 0.085 * all, last = roof - 0.09 * all;
 		const layer = (i: number, half: number, bow: number, z: number): Layer => {
@@ -170,7 +196,10 @@ export function layOf(w: number, h: number, f: number, mid: number, kind: Kind, 
 			scale: kind === 'door' ? 0.42 : Math.min(1, Math.max(0.6, all / 620))
 		};
 	}
-	const half = w < 1.25 * h, level = (head ? 0.6 : 0.585) * h, wide = (half ? 0.38 : 0.322) * w, right = (half ? 0.965 : 0.957) * w;
+	// (its foot stays clear of the number under it, with room for the hours between them: on a low view it stands a little higher)
+	const half = w < 1.25 * h, wide = (half ? 0.362 : 0.318) * w, right = (half ? 0.94 : 0.944) * w, type = (least: number, x: number, y: number, most: number) => Math.min(most, Math.max(least, Math.min(x * w, y * h)));
+	const under = Math.min(0.09 * h, Math.max(36, 0.16 * h - 60)) + 1.45 * (type(15, 0.0112, 0.0185, 20) + 2 * type(17, 0.013, 0.021, 23)) + 1.02 * type(40, 0.05, 0.082, 104);
+	const level = Math.min((head ? 0.6 : 0.585) * h, h - under - 34 - ((RISE - GROUND) * wide) / HALL.w);
 	const layer = (i: number, x: number, top: number, low: number, z: number): Layer => ({ a: [x * w, top * h], b: [x * w, low * h], z, n: LAYERS[i] ?? STOREYS });
 	return {
 		key, w, h, f, level, mid, down,
@@ -377,9 +406,9 @@ export type LessonState = {
 	own: boolean;
 	lay: Lay;
 	ways: Ways;
-	/** how brightly each window of the new building burns, and how many storeys of it are lit */
+	/** how brightly each window of the new building burns: as high in each column as it expects to need power (storeys) */
 	panes: Float32Array;
-	storeys: number;
+	high: number[];
 	houses: Float32Array;
 	/** how far the eye has risen over the plaza */
 	risen: number;
@@ -406,18 +435,14 @@ export type Look = { cam: V3; f: number; shift: [number, number]; focus: number;
 
 /** the handle's number goes after the hand with this pace (1/s) */
 const PACE = 7;
-/** the windows light up from the ground, those of a storey one after another */
-const ORDER = Array.from({ length: PANES }, (_, i) => ({ i, at: storeyOf(i) + 0.98 * hash(i, 3.7) }))
-	.sort((a, b) => a.at - b.at)
-	.reduce((all, { i }, rank) => ((all[i] = rank), all), new Array<number>(PANES).fill(0));
-/** How many of them burn when so many teach: each further teacher brings a little less than the one before, but there is
- *  something left for the last of them to light. */
-export const litBy = (teachers: number) => PANES * clamp(Math.log(1 + teachers) / Math.log(ALL)) ** 1.1;
+/** How much the network knows when so many teach: each further teacher brings a little less than the one before, but there is
+ *  something left for the last of them to bring. */
+const knows = (teachers: number) => clamp(Math.log(1 + teachers) / Math.log(ALL)) ** 1.1;
 
 /** `now`: how far the story has got; `run`: how long the place has been seen. */
 export function lessonAt(s: LessonState | undefined, now: number, run: number, kind: Kind, w: number, h: number, lens: Look, head: boolean, cell: number): LessonState {
 	const t = now, l = layOf(w, h, lens.f, w / 2 + lens.shift[0], kind, head);
-	s ??= { clock: -1, run, n: 0, joined: 0, askedAt: 0, own: false, lay: l, ways: waysOf(l), panes: new Float32Array(64), storeys: 0, houses: new Float32Array(MOST * HOUSE), risen: 0, shed: 0, dark: 0, mind: 0, front: 0, know: 0, cam: [0, 0, 0], f: 1, shift: [0, 0], focus: 6, aperture: 0, before: [], fine: kind === 'door' ? 1 : FINE };
+	s ??= { clock: -1, run, n: 0, joined: 0, askedAt: 0, own: false, lay: l, ways: waysOf(l), panes: new Float32Array(64), high: new Array<number>(hall.cols).fill(0), houses: new Float32Array(MOST * HOUSE), risen: 0, shed: 0, dark: 0, mind: 0, front: 0, know: 0, cam: [0, 0, 0], f: 1, shift: [0, 0], focus: 6, aperture: 0, before: [], fine: kind === 'door' ? 1 : FINE };
 	if (s.lay.key !== l.key) {
 		s.lay = l;
 		s.ways = waysOf(l);
@@ -451,14 +476,12 @@ export function lessonAt(s: LessonState | undefined, now: number, run: number, k
 	s.mind = smooth(l.down ? 0.8 : 0.3, 1.5, t);
 	s.front = Math.max(0, ((t - BEAT.one - BEAT.come) / BEAT.think) * 4);
 	if (s.front > 4) s.front = 4 + clamp((t - BEAT.one - BEAT.come - BEAT.think) / BEAT.give);
-	// the new building: the more teach it, the more of its windows burn
-	const whole = Math.floor(s.n), lit = own ? mix(litBy(whole), litBy(Math.min(MOST, whole + 1)), s.n - whole) : litBy(clocked), was = own || clocked < 1 ? lit : mix(litBy(clocked - 1), lit, smooth(0, 0.28, t - countsAt(clocked)));
-	s.know = clamp(was / PANES);
-	s.storeys = was / 8;
-	for (let i = 0; i < PANES; i++) {
-		const on = clamp(was - ORDER[i]);
-		s.panes[i] = on * mix(0.86, 1.14, hash(i, 5.1)) * (1 + 1.2 * on * (1 - on) * 4);
-	}
+	// the new building: its windows draw the day it expects, the later hours a little after the earlier ones, and draw it anew with
+	// every teacher
+	const since = t - countsAt(Math.max(1, clocked)), step = own || clocked <= 1 ? 1 : smooth(0, 0.28, since), first = own ? 1 : clocked ? since / 0.4 : 0;
+	s.know = own ? knows(s.n) : clocked > 1 ? mix(knows(clocked - 1), knows(clocked), step) : knows(clocked) * smooth(0, 1, first);
+	for (let i = 0; i < hall.cols; i++) s.high[i] = own ? expects(s.n, i) : clocked > 1 ? mix(expects(clocked - 1, i), expects(clocked, i), step) : expects(1, i) * smooth(0, 1, first - 0.07 * i);
+	for (let i = 0; i < PANES; i++) s.panes[i] = clamp(1.5 * (s.high[i % hall.cols] - storeyOf(i)) - 0.15) * mix(0.86, 1.14, hash(i, 5.1));
 	s.ways.town.forEach((b, i) => {
 		// (the building by the plaza has gone into the streams by the time the handle can be turned: the first who teaches is the first of these)
 		const no = i < MOST - 1 ? i + 2 : 1, on = no === 1 ? (own ? clamp(s!.n) : 1) : own ? clamp(s!.n - i) : smooth(-0.35, 0.35, t - joinsAt(no)), there = no === 1 ? smooth(0, 0.5, t) : smooth(BEAT.shed[0] + 0.15, BEAT.shed[1] - 0.2, t - 0.1 * Math.log(b.z / 10));
@@ -474,6 +497,11 @@ export function lessonAt(s: LessonState | undefined, now: number, run: number, k
 export const seenAt = (s: LessonState, p: V3): [number, number] => {
 	const z = Math.max(0.05, p[2] - s.cam[2]);
 	return [s.lay.w / 2 + s.shift[0] + (s.f * (p[0] - s.cam[0])) / z, s.lay.h / 2 + s.shift[1] - (s.f * (p[1] - s.cam[1])) / z];
+};
+/** A point of the new building's front, by its windows: so many columns from its left end, so many storeys up. */
+export const faceAt = (s: LessonState, across: number, up: number): V3 => {
+	const low = Math.max(0, Math.min(STOREYS - 2, Math.floor(up - 0.5))), y = mix(paneAt(low, 0)[1], paneAt(low + 1, 0)[1], up - 0.5 - low), [x] = paneAt(0, 0);
+	return [x + (paneAt(0, 1)[0] - x) * (across - 0.5) + LEAN * (y - paneAt(0, 0)[1]) + s.lay.move[0], y, HALL.z + s.lay.move[1]];
 };
 /** the middle of the new building's front */
 export const frontOf = (s: LessonState): V3 => [HALL.x + HALL.w / 2 + s.lay.move[0], 0.5 * HALL.top, HALL.z + s.lay.move[1]];

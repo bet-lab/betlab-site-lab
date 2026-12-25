@@ -1,24 +1,28 @@
 <script lang="ts">
 	// What is written into the second place (engine/taught.ts): who teaches, what the network keeps of them, and the new
-	// building with the one number of the scene, how many days of its own it needs. The number is there from the start and goes
-	// down as more of the city teaches. How many do can be moved, by hand or with the keyboard: the city and the days answer.
+	// building, whose windows draw the power it expects to need tomorrow, with the hours under them and a line of dots for what
+	// the day then came to. The one number of the scene, how many days of its own it needs, is there from the start and goes
+	// down as more of the city teaches. How many do can be moved, by hand or with the keyboard: the city, the windows and the
+	// days answer.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
 	import { clamp, mix, smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import type { Kind } from './engine/places.js';
-	import { ALL, BEAT, countsAt, daysAfter, footOf, frontOf, MOST, roofOf, seenAt, type LessonState } from './engine/taught.js';
+	import { ALL, BEAT, CAME, countsAt, daysAfter, faceAt, footOf, frontOf, MOST, roofOf, seenAt, type LessonState } from './engine/taught.js';
 	import type { Hush } from './engine/water.js';
 	import { boxOf, cues, fade, onFaces, put, unmarked } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.taught[site.lang]);
 	/** how quiet the picture goes behind each piece of writing */
-	const QUIET: Record<string, number> = { first: 0.94, those: 0.88, learned: 0.85, common: 0.85, fresh: 0.75, known: 0.75, tell: 0.9, by: 0.9 };
+	const QUIET: Record<string, number> = { first: 0.94, those: 0.88, learned: 0.85, common: 0.85, fresh: 0.75, known: 0.75, expected: 0.8, actual: 0.8, hours: 0.9, tell: 0.9, by: 0.9 };
 
-	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), row = $state<HTMLElement>(), track = $state<HTMLElement>();
-	const at: Partial<Record<'first' | 'those' | 'learned' | 'common' | 'fresh' | 'known' | 'by', HTMLElement>> = $state({});
+	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), row = $state<HTMLElement>(), track = $state<HTMLElement>(), front = $state<HTMLElement>();
+	const at: Partial<Record<'first' | 'those' | 'learned' | 'common' | 'fresh' | 'known' | 'expected' | 'actual' | 'hours' | 'by', HTMLElement>> = $state({});
+	/** what the day came to, as a line over the windows from the upper left of them (px), and how thick its dots are */
+	let came = $state(''), thick = $state(3);
 	/** how many teach */
 	let teachers = $state(0);
 	const days = $derived(daysAfter(teachers));
@@ -28,10 +32,29 @@
 	let told: LessonState | undefined, key = '', held = false, ends = [0, 0], left = 0;
 	/** how many the number stood for when it was measured, and how wide it has been taken to be since (half of it, px) */
 	let measured = -1, half = 0;
+	/** a line of what is written over the picture (px) */
+	let tier = 24;
 	/** half sizes and offsets of what is written, from the point each stands at */
 	const boxes: Record<string, Hush['at']> = {};
 	const cue = cues();
 	onFaces(() => (key = ''));
+
+	/** storeys of its front */
+	const UP = 7;
+	/** The line through the hours of the day: level at either end, and nowhere higher or lower than the hours it goes through. */
+	function course(s: LessonState): string {
+		const [x0, y0] = seenAt(s, faceAt(s, 0, UP)), all = CAME.length, up = (i: number) => CAME[Math.max(0, Math.min(all - 1, i))], out: string[] = [];
+		const slope = (i: number) => {
+			const a = up(i) - up(i - 1), b = up(i + 1) - up(i);
+			return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+		};
+		for (let q = 0; q <= all * 10; q++) {
+			const u = q / 10, i = Math.floor(u - 0.5), v = u - 0.5 - i, v2 = v * v, v3 = v2 * v;
+			const [x, y] = seenAt(s, faceAt(s, u, up(i) * (2 * v3 - 3 * v2 + 1) + slope(i) * (v3 - 2 * v2 + v) + up(i + 1) * (3 * v2 - 2 * v3) + slope(i + 1) * (v3 - v2)));
+			out.push(`${(x - x0).toFixed(1)} ${(y - y0).toFixed(1)}`);
+		}
+		return `M${out.join('L')}`;
+	}
 
 	/** Puts everything where the buildings are on a view of this size; `a`: how far the place is there at all, `name`: where its
 	 *  name stands. Returns the boxes of what is written, for the picture to go quiet behind it. */
@@ -63,10 +86,17 @@
 			// (there is a dot for every teacher, and to the left of them a place for none)
 			ends = [from - (to - from) / (MOST - 1), to];
 			if (at.by) at.by.style.left = `${from.toFixed(1)}px`;
+			// (the front of the new building stands square to the eye: what is on it moves as one)
+			came = course(s);
+			thick = Math.max(phone ? 2.6 : 3, 3.6 * s.lay.scale);
+			const [x0, y0] = seenAt(s, faceAt(s, 0, UP));
+			box.style.setProperty('--wide', `${(seenAt(s, faceAt(s, CAME.length, UP))[0] - x0).toFixed(1)}px`);
+			box.style.setProperty('--tall', `${(seenAt(s, faceAt(s, 0, 0))[1] - y0).toFixed(1)}px`);
 			for (const [id, el] of Object.entries(at)) if (el) {
 				el.style.transform = '';
 				boxes[id] = boxOf(el, box);
 			}
+			tier = (at.fresh?.firstElementChild as HTMLElement | undefined)?.offsetHeight ?? tier;
 			if (row) Object.assign(row.style, { left: `${(from - 2).toFixed(1)}px`, width: `${(to - from + 4).toFixed(1)}px` });
 			if (track) Object.assign(track.style, { left: `${(ends[0] - 22).toFixed(1)}px`, width: `${(ends[1] - ends[0] + 44).toFixed(1)}px` });
 			key = size;
@@ -92,12 +122,25 @@
 		const high = 72, l = s.lay, wide = (id: string) => 2 * (boxes[id]?.[2] ?? 0);
 		// (where the network stands over its roof, its name is on its front for as long as that is dark)
 		const [rx, ry] = seenAt(s, l.down ? frontOf(s) : roofOf(s));
-		const known = t >= countsAt(1) - (l.down ? BEAT.give : 0), sign = Math.max(ry, high + 30);
+		const known = t >= countsAt(1) - (l.down ? BEAT.give : 0), top = l.down ? high : Math.max(0.135 * h, high), line = top + tier;
+		// (on a low view it stands nearly level with the others: then it does)
+		const sign = l.down ? Math.max(ry, high + 30) : Math.abs(ry - line) < 20 ? line : Math.max(ry, line);
 		write('fresh', rx, sign, cue.of('fresh', t >= 0.1 && !known), 30);
-		write('known', rx, sign, l.down ? 0 : cue.of('known', known), 30);
+		// (on its front, what it expects stands over the windows of the night, and what came of it over those of the evening, clear of
+		// both; the hours go along its foot)
+		const drawn = clamp((t - BEAT.came[0]) / (BEAT.came[1] - BEAT.came[0])), last = CAME.length - 1, over = (a: number, b: number) => Math.min(UP - 0.6, Math.max(s.high[a], s.high[b], CAME[a], CAME[b]) + (phone ? 2 : 1));
+		const [fx, fy] = seenAt(s, faceAt(s, 0, UP)), foot = seenAt(s, footOf(s))[1];
+		put(front, fx, fy);
+		fade(front, drawn > 0 ? 1 : 0);
+		box.style.setProperty('--come', drawn.toFixed(3));
+		write('expected', ...seenAt(s, faceAt(s, phone ? 0.9 : 1, over(0, 1))), cue.of('expected', t >= countsAt(1) + 0.3), 18);
+		write('actual', ...seenAt(s, faceAt(s, phone ? 7.25 : 7, over(last - 1, last))), cue.of('actual', drawn > 0.8), 18);
+		write('hours', seenAt(s, faceAt(s, 0, 0))[0], foot + (phone ? 3 : 4), cue.of('hours', t >= countsAt(1)), 14);
+		// (what they are is told over its roof, or under its hours; on a phone the lines of the number say it)
+		write('known', rx, l.down ? foot + 54 : sign, phone ? 0 : cue.of('known', known), 30);
 		// (one teaches at first, then more and more of them)
 		// (who teaches stands over the city, or under it; what the network keeps over that)
-		const many = t >= BEAT.more, top = l.down ? high : Math.max(0.135 * h, high), under = l.down ? seenAt(s, footOf(s))[1] + 14 : top;
+		const many = t >= BEAT.more, under = l.down ? seenAt(s, footOf(s))[1] + 14 : top;
 		const mid = (id: string) => (l.down ? l.mid : Math.max(l.layers[2].a[0], left + wide('those') + 40 + wide(id) / 2));
 		write('first', left, under, phone ? 0 : cue.of('first', t >= (l.down ? 0.9 : 0.15) && !many), 44);
 		write('those', left, under, phone ? 0 : cue.of('those', many), 30);
@@ -107,13 +150,15 @@
 		const hand = cue.of('hand', t >= BEAT.told), x = mix(ends[0], ends[1], s.n / MOST), stands = cue.of('tell', t >= 0.15);
 		fade(track, hand);
 		box.style.setProperty('--at', `${(x - ends[0]).toFixed(1)}px`);
-		fade(at.by, cue.of('by', t >= 0.3));
-		fade(row, cue.of('by', t >= 0.3));
+		// (nobody has taught it anything yet: until then there is nothing to say of those who do)
+		const by = cue.of('by', t >= countsAt(1) - 0.1);
+		fade(at.by, by);
+		fade(row, by);
 		fade(tell, stands);
-		if (boxes.by) {
+		if (boxes.by && by > 0.02) {
 			// (and the dots under it)
 			const [, y, , up] = boxes.by, end = ends[1], from = boxes.by[0] - boxes.by[2];
-			all.push({ at: boxes.by, a: QUIET.by * a, soft: 40 }, { at: [(from + end) / 2, y + up + 22, (end - from) / 2, 8], a: QUIET.by * a, soft: 26 });
+			all.push({ at: boxes.by, a: QUIET.by * by * a, soft: 40 }, { at: [(from + end) / 2, y + up + 22, (end - from) / 2, 8], a: QUIET.by * by * a, soft: 26 });
 		}
 		// (the number stands before the building's image in the wet ground, the lines under it on the ground alone)
 		if (stands > 0.02 && boxes.number && boxes.lines) {
@@ -154,6 +199,12 @@
 	<p class="at common" bind:this={at.common}><span>{words.common[1]}</span></p>
 	<p class="at fresh" bind:this={at.fresh}><span>{words.fresh[0]}</span></p>
 	<p class="at fresh" bind:this={at.known}><span>{words.fresh[1]}</span></p>
+	<div class="front" aria-hidden="true" bind:this={front}>
+		<svg style:--thick={thick}>{#each [4.4, 3.4, 2.4] as wide (wide)}<path class="night" style:--wider={wide} d={came} />{/each}<path d={came} /></svg>
+	</div>
+	<p class="at expected" bind:this={at.expected}><span>{words.day[0]}</span></p>
+	<p class="at actual" bind:this={at.actual}><span>{words.day[1]}</span></p>
+	<p class="at hours" bind:this={at.hours}>{#each words.hours as hour, i (i)}<span style:--i={i + 1}>{hour}</span>{/each}</p>
 	<p class="by" bind:this={at.by}>{words.by(teachers)}</p>
 	<div class="row" aria-hidden="true" style:--steps={MOST - 1} bind:this={row}></div>
 	<div
@@ -201,6 +252,52 @@
 	.fresh span {
 		text-align: center;
 		transform: translate(-50%, -100%);
+	}
+	/* (its windows, and what is laid over them) */
+	.front {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: var(--wide);
+		height: var(--tall);
+		clip-path: inset(-12px calc(100% * (1 - var(--come, 0)) - 6px) -12px -6px);
+	}
+	.front svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+	.front path {
+		fill: none;
+		stroke: #f4f7ff;
+		stroke-width: var(--thick);
+		stroke-linecap: round;
+		stroke-dasharray: 0 calc(var(--thick) * 2.5px);
+	}
+	/* (the night comes in a little on either side of it, so that it is seen on a lit window as well) */
+	.front .night {
+		stroke: rgb(var(--bg-rgb) / 0.3);
+		stroke-width: calc(var(--thick) * var(--wider));
+		stroke-dasharray: none;
+	}
+	.expected {
+		color: #ffcf92;
+	}
+	:is(.expected, .actual) span {
+		transform: translate(-50%, -50%);
+	}
+	.hours {
+		color: rgb(235 230 220 / 0.86);
+		font-size: clamp(13px, min(0.98vw, 1.6vh), 16px);
+	}
+	.hours span {
+		position: absolute;
+		left: calc(var(--wide) * var(--i) / 4);
+		transform: translate(-50%, 0);
+	}
+	:global(.track.phone) :is(.expected, .actual, .hours) {
+		font-size: 13px;
 	}
 	.common span {
 		text-align: center;
