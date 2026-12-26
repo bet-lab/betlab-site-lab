@@ -33,6 +33,8 @@ export const roofAsked = () => {
 
 /** The roof's picture (px): the photograph (2560 × 1440) with its floor carried on below. */
 export const [WIDE, HIGH] = [2560, 2048];
+/** How far its sky is carried on above it, where a frame is higher than the picture for its width (px of it). */
+const ABOVE = 820;
 /** The part of it the machines' own layer covers. */
 const STRIP = [176, 880, 1792, 512] as const;
 /** The part of it the panels are laid on, and how much of their sheet the open sky takes under them (px). */
@@ -71,23 +73,25 @@ const span = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 
 /** Where the picture lies in a frame of `w` × `h` px: the point of it in the frame's corner, and how many px of the frame
  *  one of its px takes. The whole row is seen, over the words where they stand on the frame. On a window held upright the
- *  frame stands over them; there it goes up to the four machines the futures disagree on while the futures lie on the
- *  film, and in the end over to the panels. */
+ *  frame stands over them, with more sky over the row the higher it is; there it goes up to the four machines the futures
+ *  disagree on while the futures lie on the film, and in the end over to the panels. */
 export const viewOf = (w: number, h: number, upright: boolean, told: number): [number, number, number] => {
 	if (!upright) {
 		const s = Math.max(w / 2304, h / 2000);
 		const low = h > 520 ? 241 : 150;
 		return [95 + (2304 - w / s) * 0.35, clamp(1395 - (h - low) / s, 0, HIGH - h / s), s];
 	}
-	const far = Math.max(w / 1758, h / HIGH);
-	const near = Math.max(w / 1400, h / 1580);
+	const far = Math.max(w / 1758, h / (HIGH + ABOVE));
+	const near = Math.max(w / 1400, far);
 	const go = span(told, AT.pile, AT.pile + 0.06) * (1 - span(told, AT.record - 0.015, AT.record + 0.03)) + span(told, HELD, AT.fit + 0.04) * (1 - span(told, AT.decide - 0.01, AT.decide + 0.045));
 	const s = far * Math.pow(near / far, go);
 	const sun = span(told, AT.sun - 0.02, AT.sun + 0.04);
 	const mid = 1050 + 420 * sun;
 	const x = mid - w / far / 2 + (790 - w / near / 2 - (mid - w / far / 2)) * ((1 / far - 1 / s) / (1 / far - 1 / near || 1));
-	// (the row's top keeps its height in the frame; for the panels a low frame goes down to the floor before them)
-	const y = clamp(960 - (960 * far) / s, 0, HIGH - h / s);
+	// (the row's top keeps its height in the frame: where that is higher than the picture, the picture stands on its foot; for
+	// the panels a low frame goes down to the floor before them)
+	const top = (960 - Math.min(0, HIGH - h / far)) * far;
+	const y = Math.min(960 - top / s, HIGH - h / s);
 	return [clamp(x, 0, WIDE - w / s), y + Math.max(0, 1700 - h / s - y) * sun, s];
 };
 
@@ -347,14 +351,23 @@ vec3 laid(vec3 c, vec2 x) {
 }
 // How much lighter the town stands once the cloud is open.
 const vec3 LIT = vec3(1.22, 1.23, 1.22);
-// The sky at a point of the picture: as it was, or with its cloud open.
-vec3 cloud(vec2 p) {
-	vec3 c = texture(uBase, p).rgb;
-	if (uOpen <= 0.0) return c;
+// The open sky: its picture lies under the panels' own.
+vec3 opened(vec2 q) {
 	float top = (FLOOR.w + 1.0) / (FLOOR.w + ${f(OPENED)});
+	return texture(uLate, vec2(q.x, mix(top, 1.0, clamp(q.y, 0.004, 0.998)))).rgb;
+}
+// A sky goes on above the top of its picture: first the same turned down again, and over that the same cloud turned about
+// and drawn larger, as cloud overhead is, so that neither is seen to be the other.
+vec2 about(vec2 q, float large) { return vec2(0.5 - (q.x - 0.5) / large, -q.y / large); }
+// The sky at a point of the picture, or above it: as it was, or with its cloud open.
+vec3 cloud(vec2 p) {
+	vec3 c = texture(uBase, vec2(p.x, abs(p.y))).rgb;
+	if (p.y < 0.0) c = mix(c, texture(uBase, about(p, 1.7)).rgb, smoothstep(0.0, 0.13, -p.y));
+	if (uOpen <= 0.0) return c;
 	// (drawn down toward the roofs, so that its gap is in every frame)
-	float y = abs(1.0 - (1.0 - p.y * SIZE.y / 915.0) * 1.45);
-	vec3 late = texture(uLate, vec2(p.x, mix(top, 1.0, clamp(y, 0.004, 0.998)))).rgb;
+	vec2 q = vec2(p.x, 1.0 - (1.0 - p.y * SIZE.y / 915.0) * 1.45);
+	vec3 late = opened(vec2(q.x, abs(q.y)));
+	if (q.y < 0.0) late = mix(late, opened(about(q, 2.6)), smoothstep(0.0, 0.3, -q.y));
 	// (behind the roofs it is the picture's own, in the town's light: no edge of another sky about them)
 	return mix(c, mix(late * vec3(1.32, 1.33, 1.31), c * LIT, smoothstep(0.27, 0.355, p.y)), uOpen);
 }
@@ -440,6 +453,8 @@ export const probRoof = (now: Scene): Scene =>
 		focus: [FOCUS[0], 0.5],
 		focusIn: (share) => [FOCUS[+(share < NARROW)], 0.5],
 		upright: [0, 0, 1, 1],
+		// (the door shows what lies under the sky that is carried on)
+		doorFoot: { high: 1.355, at: 0.631 },
 		ink: now.ink,
 		film: { box: [0, 0, 1, 1], matte: 0 },
 		create

@@ -286,11 +286,19 @@
 		z-index: -1;
 		background: linear-gradient(rgb(8 11 14 / 0.03), rgb(8 11 14 / 0.17) 40%, rgb(8 11 14 / 0.17) 66%, transparent);
 	}
-	/* (a frame taller than this for its width would cut off the ends of the row: viewOf; with motion reduced it is another
-	   picture, and what the first paint was told may still stand) */
+	/* (no panel stands under its words, so the frame takes more of the window: up to where a taller one would cut off the ends
+	   of the row, viewOf. With motion reduced it is another picture, and what the first paint was told may still stand) */
 	@media (max-width: 900px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-		:global(.pic:is([data-roof], :has(~ .roof))) {
-			max-height: 112.5vw;
+		:global(.scene > .pic:is([data-roof], :has(~ .roof))) {
+			flex-basis: 71svh;
+			max-height: 163vw;
+		}
+		:global(.scene > .pic:is([data-roof], :has(~ .roof)) + .shade) {
+			height: 71svh;
+		}
+		/* (its picture lies in the frame as the canvas lays it: at its head, and on its foot where the frame is higher) */
+		:global(.scene > .pic:is([data-roof], :has(~ .roof)) .frame > .tall) {
+			object-position: 50% max(-46.6vw, 100%);
 		}
 	}
 	/* (a phone on its side has the row where the sky would be: the sentences stand on the floor before it, by the title) */
@@ -311,14 +319,14 @@
 		}
 	}
 	.upright .line {
-		font-size: clamp(18px, 5.1vw, 24px);
+		font-size: clamp(18px, 5.35vw, 28px);
 		line-height: 1.2;
 	}
 	.upright .under:not(.foot) {
 		margin-top: 4px;
 	}
 	.upright .under {
-		font-size: clamp(14px, 3.8vw, 17px);
+		font-size: clamp(14px, 4.1vw, 19px);
 		line-height: 1.32;
 	}
 	.heard {

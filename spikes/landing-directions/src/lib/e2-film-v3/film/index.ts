@@ -38,6 +38,8 @@ export const photo = (id: SceneId, upright = false) => `${stemOf(id, upright)}.w
 
 /** The part of the wide photograph a frame's door shows, if not its upright composition (Scene.door). */
 export const doorOf = (id: SceneId) => scenes[id].door;
+/** …or how its upright one lies in the door, if it is higher than doors are (Scene.doorFoot). */
+export const doorFootOf = (id: SceneId) => scenes[id].doorFoot;
 
 /** Where the frame's loop of film sits in the wide photograph, and whether it carries a matte. */
 export const filmOf = (id: SceneId) => {

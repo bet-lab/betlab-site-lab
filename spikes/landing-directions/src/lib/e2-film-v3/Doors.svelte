@@ -10,7 +10,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media } from './context.js';
-	import { doorOf, GLOW, inkOf, photo, still } from './film/index.js';
+	import { doorFootOf, doorOf, GLOW, inkOf, photo, still } from './film/index.js';
 	import Held from './Held.svelte';
 	import { nameParts } from './lines.js';
 	import { carry, thinned } from './motion.js';
@@ -41,7 +41,15 @@
 		const wide = !!doorOf(id);
 		return media(bare ? photo(id, !wide) : still(id, wide ? 'l' : 'p'));
 	};
-	const part = (id: Topic['id']) => doorOf(id)?.map((v) => `${v * 100}%`).join(' ');
+	const part = (id: Topic['id']) => {
+		void site.search;
+		const foot = doorFootOf(id);
+		return (foot ? [0.5, foot.at] : doorOf(id))?.map((v) => `${v * 100}%`).join(' ');
+	};
+	const high = (id: Topic['id']) => {
+		void site.search;
+		return doorFootOf(id)?.high;
+	};
 
 	/** The row lights once, the first time most of it is in view (or at once, without motion). */
 	const light: Attachment<HTMLElement> = (el) => {
@@ -72,7 +80,7 @@
 				onclick={(e) => carry(e, e.currentTarget.querySelector<HTMLElement>('.shot'))}
 			>
 				<span class="shot">
-					<span class="pan" style:--part={part(topic.id)}>
+					<span class="pan" style:--part={part(topic.id)} style:--high={high(topic.id)}>
 						<img class="bare" src={shot(topic.id, true)} alt="" loading="lazy" decoding="async" />
 						<img class="read" src={shot(topic.id)} alt="" loading="lazy" decoding="async" />
 						{#if look.tone === 'b' && GLOW[topic.id] > 0}
@@ -125,9 +133,9 @@
 	}
 	.pan img {
 		position: absolute;
-		inset: 0;
+		inset: auto 0 0;
 		width: 100%;
-		height: 100%;
+		height: calc(100% * var(--high, 1));
 		object-fit: cover;
 		object-position: var(--part, 50% 50%);
 	}
@@ -149,6 +157,10 @@
 	}
 	.lit .read {
 		clip-path: inset(0 0 0 0);
+	}
+	/* (a picture higher than its door is uncovered by the height of the door, so that its edge keeps to the line) */
+	.lit .pan > img.read {
+		clip-path: inset(calc(100% - 100% / var(--high, 1)) 0 0 0);
 	}
 	.lit .sweep {
 		translate: 0 0;

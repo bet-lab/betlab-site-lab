@@ -116,6 +116,9 @@ export type Scene = {
 	/** The part of the wide photograph this frame's door shows (Doors.svelte), where the upright composition the
 	 *  other doors show leaves out what the frame is about. */
 	door?: [number, number];
+	/** Where the upright composition has more sky over it than a door has room for: its door shows it from the foot up,
+	 *  so many times as high as the door is, round this point of its height (0..1). */
+	doorFoot?: { high: number; at: number };
 	/** OKLCH of the colour laid on: for the panel and the page around it. */
 	ink: { l: number; c: number; h: number };
 	/** A frame with a photograph of its own: where its loop of film sits in that photograph (x, y,
