@@ -5,7 +5,7 @@
 	import { tick } from 'svelte';
 	import Phrases from '../Phrases.svelte';
 	import type { Major, Programme } from '../programme.js';
-	import { again, change, changed, choice, theChanges, theWay } from './choice.svelte.js';
+	import { again, change, changed, choice, lastOut, short, theChanges, theWay } from './choice.svelte.js';
 	import { MAP } from './copy.js';
 	import CourseMap from './CourseMap.svelte';
 	import Credits from './Credits.svelte';
@@ -22,7 +22,7 @@
 	/** The button goes with what it takes back; whoever goes by keys is led to the course that was changed last, or to the first one there is to change. */
 	async function back(e: MouseEvent & { currentTarget: HTMLElement }) {
 		const keys = e.currentTarget.matches(':focus-visible');
-		const last = choice.no.at(-1);
+		const last = lastOut();
 		again();
 		if (!keys) return;
 		await tick();
@@ -33,7 +33,7 @@
 
 <Credits {plan} />
 {#if typeof found !== 'string'}
-	<p class="hint"><Phrases of={way ? MAP.example : MAP.start} /></p>
+	<p class="hint"><Phrases of={way ? MAP.example(choice.major, short()) : MAP.start} /></p>
 	{#each MAJORS as m, i (m)}
 		<div bind:this={maps[i]} class="major" class:shown={choice.major === m}>
 			<h3>{MAP.majors[m]}</h3>

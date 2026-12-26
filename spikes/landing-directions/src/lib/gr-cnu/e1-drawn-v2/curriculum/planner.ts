@@ -201,9 +201,14 @@ export function wayOf(plan: Programme, who: Who, wish: Wish = { yes: [], no: [] 
 		const put = picked && place(picked, terms, unit, full, who.had)?.put;
 		if (put) return { ...asked, terms, put, sum: sumOf(picked) };
 	}
+	// one's own major first; the other one's only where in as many terms, no fuller, one's own do not do, or one of them was put on by hand
+	const own = items.filter((i) => i.major === who.major);
+	const from = items.some((i) => i.major !== who.major && wish.yes.includes(i.id)) ? [items] : [own, items];
 	for (const { full, terms } of spans) {
-		const s = search(items, terms, asked.need, unit, full, who, wish);
-		if (s) return { ...asked, terms, put: s.put, sum: s.got };
+		for (const of of from) {
+			const s = search(of, terms, asked.need, unit, full, who, wish);
+			if (s) return { ...asked, terms, put: s.put, sum: s.got };
+		}
 	}
 	return 'none';
 }

@@ -54,12 +54,17 @@
 	.pair {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 40px clamp(14px, 1.6vw, 24px);
+		grid-template-rows: auto auto;
+		column-gap: clamp(14px, 1.6vw, 24px);
 		padding: clamp(40px, 6vw, 88px) max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad))) clamp(56px, 7vw, 104px);
 		background: var(--ground);
 		color: var(--ink);
 	}
+	/* the first lines under the two pictures stand on one line */
 	figure {
+		display: grid;
+		grid-row: span 2;
+		grid-template-rows: subgrid;
 		margin: 0;
 	}
 	img {
@@ -68,6 +73,7 @@
 		height: auto;
 	}
 	figcaption {
+		align-self: first baseline;
 		margin-top: 22px;
 	}
 	h2 {
@@ -161,6 +167,9 @@
 		.pair {
 			grid-template-columns: minmax(0, 1fr);
 			padding-inline: 0;
+		}
+		figure + figure {
+			margin-top: 40px;
 		}
 		figcaption {
 			padding-inline: var(--pad);

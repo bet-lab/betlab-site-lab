@@ -6,7 +6,7 @@ import { PLAN } from '../programme.js';
 export const OPEN = {
 	title: { d: ['이수 체계'], p: ['이수 체계'] },
 	lead: PLAN
-		? [`교과 ${PLAN.credits.all}학점과 비교과 ${PLAN.points.all}점,`, '지도교수 면담을 채우면', '수료합니다.']
+		? [`교과 ${PLAN.credits.all}학점과`, `비교과 ${PLAN.points.all}점을 채우면`, '수료합니다.']
 		: ['두 전공이 저마다', '기초와 심화를 차례로 듣고,', '한 건물을 함께 다룹니다.'],
 	jump: '수료 요건 보기',
 	alt: '길 건너에서 본 오래된 2층 어린이집. 물때가 낀 벽에 좁은 창과 실외기, 배관이 달려 있다. 창살 담장 안 마당에 미끄럼틀과 단풍나무가, 건물 오른쪽에 녹슨 철 계단이 있다.'
@@ -51,7 +51,7 @@ export const LAST = {
 };
 
 /** What it takes to complete the programme, on the street after the work (./Along.svelte). */
-type Need = { name: string; line: string[][]; link?: { label: string; path: string } };
+type Need = { name: string; line: string[][]; link: { label: string; path: string } };
 const COURSES = { label: '교과목 보기', path: 'curriculum/courses/' };
 const PROGRAMS = { label: '비교과 프로그램 보기', path: 'curriculum/programs/' };
 export const NEED: { id: string; title: string[]; items: Need[] } = {
@@ -72,17 +72,11 @@ export const NEED: { id: string; title: string[]; items: Need[] } = {
 					name: `비교과 ${PLAN.points.all}점`,
 					line: [['이론 · 탐색과', '경험 · 실습, 성과 창출의', '세 갈래에서 저마다', `${PLAN.points.kind}점 이상을 얻습니다.`]],
 					link: PROGRAMS
-				},
-				{
-					name: '지도교수 면담',
-					line: [[`해마다 ${PLAN.talks} 이상 만납니다.`]],
-					link: { label: '교수진 보기', path: 'about/#about-faculty' }
 				}
 			]
 		: [
 				{ name: '교과', line: [['기초와 심화 과목을 듣고,', '심화의 핵심인', '코어 과목을 채웁니다.']], link: COURSES },
-				{ name: '비교과', line: [['이론 · 탐색과', '경험 · 실습, 성과 창출의', '세 갈래에 고루 참여합니다.']], link: PROGRAMS },
-				{ name: '지도교수 면담', line: [['학생마다', '지도교수를 정하고,', '해마다 만납니다.']] }
+				{ name: '비교과', line: [['이론 · 탐색과', '경험 · 실습, 성과 창출의', '세 갈래에 고루 참여합니다.']], link: PROGRAMS }
 			]
 };
 
@@ -115,14 +109,19 @@ export const MAP = {
 	year: (y: number) => `${y}학년 과목`,
 	/** the blank for the term, and the courses had before it */
 	when: '몇 학년 몇 학기',
-	before: ['그때까지 들은 기초 과목과', '심화 코어 과목을 눌러 주세요.'],
+	before: ['그때까지 들은 과목을', '모두 눌러 주세요.', '남은 과목으로', '다시 짜 드립니다.'],
 	all: PLAN ? ['모두', `${PLAN.credits.all}학점을 들으면`, '교과를 마칩니다.'] : [],
 	none: ['들은 과목이 없다면'],
 	yes: (terms: number, courses: number) => [`${COUNT[terms]} 학기 동안`, `${COUNT[courses]} 과목을 듣고`, '교과를 마칩니다.'],
 	once: `들어온 뒤 ${PLAN?.credits.deep}학점`,
 	why: WHY,
 	start: ['들어올 학기를 고르면', '들을 과목만 남습니다.'],
-	example: ['한 가지 예입니다.', '이미 들었거나', '듣지 않을 과목은', '눌러서 바꿔 주세요.'],
+	/** `short`: one's own major does not do for all of it */
+	example: (major: keyof typeof MAJORS, short: boolean) => [
+		...(short ? [`${MAJORS[major]} 과목으로 짜고,`, '모자란 만큼만', '다른 전공의 과목으로', '채운 예입니다.'] : [`${MAJORS[major]} 과목으로`, '짠 예입니다.']),
+		'과목을 누르면',
+		'다른 과목으로 바꿀 수 있습니다.'
+	],
 	change: '다른 과목으로 바꾸기',
 	again: '처음 예로 되돌리기',
 	late: PLAN ? [`졸업까지 ${PLAN.who.left}가 남아 있어야`, '지원할 수 있습니다.'] : [],

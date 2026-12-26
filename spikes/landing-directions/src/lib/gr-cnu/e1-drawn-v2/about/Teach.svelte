@@ -28,9 +28,9 @@
 	.teach {
 		--side: max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad)));
 		--gut: clamp(24px, 3vw, 44px);
+		--step: clamp(52px, 6vw, 88px);
 		display: grid;
 		grid-template-columns: var(--side) repeat(12, minmax(0, 1fr)) var(--side);
-		row-gap: clamp(52px, 6vw, 88px);
 		padding-block: clamp(64px, 8vw, 116px) clamp(64px, 8.4vw, 120px);
 		background: var(--ground);
 		color: var(--ink);
@@ -55,9 +55,13 @@
 		align-self: end;
 		padding-right: var(--gut);
 	}
+	/* the picture, the head, the words and the link of the two each on one line, also where one has more to say */
 	.site,
 	.world {
-		grid-row: 2;
+		display: grid;
+		grid-row: 2 / span 4;
+		grid-template-rows: subgrid;
+		margin-top: var(--step);
 	}
 	.site {
 		grid-column: 2 / 8;
@@ -88,6 +92,10 @@
 		align-items: flex-start;
 	}
 	.words:not(.beside) {
+		display: grid;
+		grid-row: span 3;
+		grid-template-rows: subgrid;
+		justify-items: start;
 		margin-top: 24px;
 	}
 	.key {
@@ -131,11 +139,11 @@
 		}
 		.site,
 		.world {
-			grid-row: 3;
+			grid-row: 3 / span 4;
 		}
 		h2 {
 			grid-area: 1 / 2 / 2 / -2;
-			margin-bottom: -28px;
+			margin-bottom: calc(var(--step) - 28px);
 		}
 	}
 	@media (max-width: 720px) {
@@ -144,6 +152,8 @@
 		}
 		.site,
 		.world {
+			display: block;
+			grid-row: 3;
 			grid-column: 1 / -1;
 			padding: 0;
 		}
@@ -151,6 +161,7 @@
 			grid-row: 4;
 		}
 		.words:not(.beside) {
+			display: flex;
 			margin-top: 18px;
 			padding-inline: var(--side);
 		}
