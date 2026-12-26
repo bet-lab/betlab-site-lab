@@ -181,6 +181,11 @@ export type Trial = '' | (typeof TRIAL_LETTERS)[number];
  */
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
 export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
+	prob: {
+		// b — a library and all that could be bought for it, in its yard (physics/prob-yard.ts): from over the tree behind it to
+		// the foot of the nearest pallet, and from the farthest of those to the heat pumps
+		b: { stem: 'prob-yard', focus: { L: [0.55, 0.8], V: [0.6, 0.9] }, keep: { L: { y: [0.17, 0.97], x: [0.145, 0.93] }, V: { y: [0.2, 1], x: [0.01, 0.955] } } }
+	},
 	ai: {
 		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
 		// s2 — the same two buildings (physics/ai-transfer-2.ts), the sky between them cut again
@@ -217,7 +222,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
  * scene that is not here has no story, only its motion: it holds as long as it does without.
  */
 export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
-	prob: { a: 2 },
+	prob: { a: 2, b: 4 },
 	ai: { t2: 1.8, t3: 1.8, s2: 2 },
 	exergy: { '': 3.7 },
 	renew: { '': 2.6 },

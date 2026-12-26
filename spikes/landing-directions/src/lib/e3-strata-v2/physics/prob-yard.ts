@@ -1,0 +1,621 @@
+// Probabilistic decision making, `?prob=b`: a small library is planned, and everything that could be bought for it stands in its
+// yard: ten rows of solar panels, six layers of insulation, five heat pumps. What is worth its price depends on the future. In
+// one with many readers it is this much, in one with few it is that; over a hundred of them each thing stands there as clearly as
+// it is often worth it. An older library's energy bills say more about which futures are likely, and the fourth heat pump, which
+// had seemed worth a chance, no longer is. What is bought then flies to its place, on the roof, on the wall, beside it, and the
+// library is finished: so much less electricity bought, CO₂ and cost, than a standard one.
+//
+// The numbers are in prob-yard-story.ts, the picture is made in prob-yard-board.ts, its flight in prob-yard-flight.ts. The stage's
+// own photograph is the first moment, everything in the yard: it stands until the pictures are in. Where they cannot be drawn,
+// one of the finished library comes over it.
+import { FRAMES, fit, px, trialPhoto, viewOf, type FrameId, type MakePainter, type View } from '../scenes.js';
+import type { Lang } from '#lib/site/topics.js';
+import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
+import { makePlate, picture, scaleOf, stagePhoto } from './ai-plate.js';
+import { makeYard, type Moment, type Yard } from './prob-yard-board.js';
+import { ENDS, cameraOf, yardAt } from './prob-yard-flight.js';
+import { SHEETS } from './prob-yard-sheets.js';
+import { BOUGHT, COUNTS, FUTURES, ITEMS, RESULT, RUN, clearly, isIn, type Item, type Row } from './prob-yard-story.js';
+import { watch } from './sight.js';
+
+const STEM = 'prob-yard';
+
+const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/** 0 before a, 1 after b */
+const ease = (t: number, a: number, b: number) => {
+	const k = clamp((t - a) / (b - a));
+	return k * k * (3 - 2 * k);
+};
+
+// ---- the story -----------------------------------------------------------------------------------------------------------------
+/** It is written in window heights of scrolling, and is so long (scenes.ts `tells`). */
+const LONG = 4;
+/** Told by itself, where it does not go by the scroll: s for each of them, how long its end stands, how long it takes to be back
+ *  at its beginning. */
+const [PACE, STANDS, RETURNS] = [3.4, 4, 1.6];
+
+/** everything stands there until `futures`; each of the four has `each`, and comes in `turn` */
+const FIRST = { futures: 0.24, each: 0.33, turn: 0.07 };
+/** the others come over them, from four to a hundred */
+const MANY = { from: FIRST.futures + FIRST.each * FUTURES.length, to: 1.9 };
+/** the bills, year by year: the first comes in from here, each takes `turn` */
+const BILLS = { from: 2.04, each: 0.14, turn: 0.1 };
+/** it is settled; what is bought flies; the wall has its finish; the sun comes; and what it comes to */
+const SETTLES = [2.6, 2.72] as const;
+const FLIES = [2.94, 3.66] as const;
+const DONE = [3.64, 3.76] as const;
+const SUN = [3.7, 3.94] as const;
+const TELLS_ALL = 3.84;
+
+/** how many futures are counted `w` window heights into the story */
+const counted = (w: number) => {
+	if (w < MANY.from) return clamp(Math.floor((w - FIRST.futures) / FIRST.each) + 1, 0, FUTURES.length);
+	const u = clamp((w - MANY.from) / (MANY.to - MANY.from));
+	return FUTURES.length + (100 - FUTURES.length) * (0.12 * u + 0.88 * u * u);
+};
+/** how much of each year's bills is taken into account */
+const yearsAt = (w: number) => [1, 2, 3].map((y) => ease(w, BILLS.from + BILLS.each * (y - 1), BILLS.from + BILLS.each * (y - 1) + BILLS.turn));
+
+const COUNT = COUNTS.map(({ count }) => ITEMS.map(({ row, k }) => count[row][k]));
+const BUYS = FUTURES.map(({ buys }) => ITEMS.map((it) => Number(isIn(buys, it))));
+const TAKEN = ITEMS.map((it) => Number(isIn(BOUGHT, it)));
+/** in how many futures, of those counted, each thing pays */
+const countsAt = (w: number): number[] => {
+	if (w < BILLS.from) return RUN[Math.min(100, Math.floor(counted(w)))];
+	return yearsAt(w).reduce((now, u, y) => now.map((c, i) => mix(c, COUNT[y + 1][i], u)), COUNT[0]);
+};
+/** how clearly each stands in the yard */
+const thereAt = (w: number): number[] => {
+	if (w < FIRST.futures) return ITEMS.map(() => 1);
+	if (w < MANY.from) {
+		const i = Math.min(FUTURES.length - 1, Math.floor((w - FIRST.futures) / FIRST.each));
+		const k = ease(w - FIRST.futures - i * FIRST.each, 0, FIRST.turn);
+		return BUYS[i].map((v, j) => mix(i ? BUYS[i - 1][j] : 1, v, k));
+	}
+	const counts = countsAt(w);
+	if (w < BILLS.from) {
+		// (one by one at first, and then too many to be told apart)
+		const n = counted(w);
+		const [m, f] = [Math.min(99, Math.floor(n)), n >= 100 ? 1 : n - Math.floor(n)];
+		return ITEMS.map((_, i) => {
+			const share = mix(RUN[m][i] / m, RUN[m + 1][i] / (m + 1), f);
+			const last = mix(RUN[m][i] - RUN[m - 1][i], RUN[m + 1][i] - RUN[m][i], f);
+			return mix(clearly(share), last, 1 - ease(n, FUTURES.length, 26));
+		});
+	}
+	const k = ease(w, ...SETTLES);
+	return counts.map((c, i) => mix(clearly(c / 100), TAKEN[i], k));
+};
+const momentAt = (w: number, again = 0): Moment => ({
+	there: thereAt(w),
+	pads: ease(w, SETTLES[0] + 0.1, SETTLES[1] + 0.1),
+	flight: w < FLIES[0] ? undefined : clamp((w - FLIES[0]) / (FLIES[1] - FLIES[0])) * ENDS,
+	done: clamp((w - DONE[0]) / (DONE[1] - DONE[0])),
+	sun: ease(w, ...SUN),
+	again
+});
+/** the end of it, which stands where less motion is asked for */
+const END = LONG;
+
+/** The picture comes a little nearer as the things fly, by so much, towards this place in it. */
+const NEARER: Record<FrameId, { much: number; at: readonly [number, number] }> = { L: { much: 1.07, at: [0.6, 0.62] }, V: { much: 1.06, at: [1, 0.6] } };
+const nearer = (v: View, w: number, back: number): View => {
+	const { much, at } = NEARER[v.frame];
+	const z = mix(1, much, ease(w, FLIES[0] + 0.1, SUN[1]) * (1 - back));
+	return { ...v, dw: v.dw * z, dh: v.dh * z, ox: v.ox - at[0] * v.dw * (z - 1), oy: v.oy - at[1] * v.dh * (z - 1) };
+};
+
+// ---- the words -----------------------------------------------------------------------------------------------------------------
+type Text = Record<Lang, string>;
+/** A name and under it, larger, what is said of it. It stands at the top left, under that (`second`), at the top right, or at the
+ *  foot, right. In a narrow box what stood at the right stands under the first. */
+type Block = {
+	place: 'left' | 'right' | 'inner' | 'foot';
+	name: Text;
+	/** in a box too narrow for the name on one line */
+	short?: Record<Lang, string[]>;
+	/** in a narrow one */
+	slim?: Record<Lang, string[]>;
+	says: (w: number, lang: Lang) => string;
+	/** from when to when it is there, in window heights of the story */
+	when: [number, number];
+};
+const COMES_ON = MANY.from + 0.06;
+const less = (n: string, lang: Lang) => (lang === 'ko' ? `${n}% 적게` : `${n}% less`);
+/** how much less electricity it buys: from so much to so much, until it is built */
+const range = (w: number) => {
+	const y = yearsAt(w).filter((u) => u > 0.5).length;
+	const k = ease(w, SUN[0], TELLS_ALL + 0.04);
+	const [a, b] = COUNTS[y].less.map((n) => Math.round(mix(n, RESULT.electricity, k)));
+	return a === b ? `${a}` : `${a}–${b}`;
+};
+const bills = (w: number) => Math.max(1, yearsAt(w).filter((u) => u > 0.3).length);
+const BLOCKS: Block[] = [
+	{
+		place: 'left',
+		name: { en: 'For a new library', ko: '새로 지을 도서관에' },
+		says: (_, lang) => ({ en: 'What is worth buying?', ko: '무엇을 사야 제값을 할까' })[lang],
+		when: [-1, FIRST.futures]
+	},
+	...FUTURES.map(
+		({ why }, i): Block => ({
+			place: 'left',
+			name: { en: 'If this is the future, these pay back', ko: '앞날이 이렇다면 제값을 하는 것' },
+			says: (_, lang) => why[lang],
+			when: [FIRST.futures + i * FIRST.each, FIRST.futures + (i + 1) * FIRST.each]
+		})
+	),
+	{
+		place: 'left',
+		name: { en: 'Electricity bought, against a standard library', ko: '표준 도서관과 견주어 사 오는 전기' },
+		short: { en: ['Electricity bought,', 'against a standard library'], ko: ['표준 도서관과 견주어', '사 오는 전기'] },
+		says: (w, lang) => less(range(w), lang),
+		when: [COMES_ON, Infinity]
+	},
+	{
+		place: 'foot',
+		name: { en: 'Futures in which each pays back', ko: '저마다 제값을 하는 앞날의 수' },
+		slim: { en: ['Futures in which', 'each pays back'], ko: ['저마다 제값을 하는', '앞날의 수'] },
+		says: (w, lang) => ({ en: `of ${Math.floor(counted(w))}`, ko: `${Math.floor(counted(w))}번 가운데` })[lang],
+		when: [COMES_ON, SETTLES[0]]
+	},
+	{
+		place: 'right',
+		name: { en: 'Checked against an older library’s', ko: '오래된 도서관의 자료로 고쳐 셈' },
+		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `요금 고지서 ${bills(w)}년 치` })[lang],
+		when: [BILLS.from, SETTLES[0]]
+	},
+	{
+		place: 'right',
+		name: { en: 'Sized with the bills', ko: '고지서를 보고 정한 크기' },
+		says: (_, lang) => ({ en: 'One heat pump fewer', ko: '히트펌프 한 대 적게' })[lang],
+		when: [SETTLES[0], FLIES[0] - 0.02]
+	},
+	{
+		place: 'inner',
+		name: { en: 'CO₂ over 30 years', ko: '30년 동안의 CO₂' },
+		says: (_, lang) => less(`${RESULT.co2}`, lang),
+		when: [TELLS_ALL, Infinity]
+	},
+	{
+		place: 'right',
+		name: { en: 'Cost over 30 years', ko: '30년 동안의 비용' },
+		says: (_, lang) => less(`${RESULT.cost}`, lang),
+		when: [TELLS_ALL + 0.03, Infinity]
+	}
+];
+/** What stands beside each row: its name first, and at the end how much of it is bought. */
+const NAMES: { row: Row; says: Text; when: [number, number] }[] = [
+	{ row: 'S', says: { en: 'Solar', ko: '태양광' }, when: [-1, FIRST.futures] },
+	{ row: 'I', says: { en: 'Insulation', ko: '단열재' }, when: [-1, FIRST.futures] },
+	{ row: 'H', says: { en: 'Heat pumps', ko: '히트펌프' }, when: [-1, FIRST.futures] },
+	{ row: 'S', says: { en: `${BOUGHT.S} solar rows`, ko: `태양광 ${BOUGHT.S}줄` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] },
+	{ row: 'I', says: { en: `${BOUGHT.I} insulation layers`, ko: `단열재 ${BOUGHT.I}겹` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] },
+	{ row: 'H', says: { en: `${BOUGHT.H} heat pumps`, ko: `히트펌프 ${BOUGHT.H}대` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] }
+];
+/** The words at the things: beside the nearest of a row, so far down it; a pump's under it. */
+const LOW: Record<FrameId, Record<'S' | 'I', number>> = { L: { S: 0.86, I: 0.86 }, V: { S: 1.1, I: 0.8 } };
+/** The numbers stand on the ground before each, m from it. Those that have no room there, behind others or at the picture's foot,
+ *  are over the thing or beside it; the pumps' under them, in one line. */
+const FOOT: Record<FrameId, Record<Row, readonly [number, number]>> = {
+	L: { S: [0.02, -1.2], I: [0.02, -1.22], H: [0, 0] },
+	V: { S: [0.02, -1.2], I: [0, 0], H: [0, 0] }
+};
+type Aside = 'over' | 'left' | 'right' | 'corner' | 'foot';
+const ELSEWHERE: Record<FrameId, Record<string, Aside>> = {
+	L: { H3: 'over', H4: 'over', H0: 'foot', H2: 'foot' },
+	V: { H3: 'over', H4: 'over', H0: 'foot', H2: 'foot', S5: 'corner', S9: 'left', I0: 'right' }
+};
+/** the numbers a small box has room for; and the tall photograph, where the panels stand in two rows */
+const FEW: Record<FrameId, Record<Row, number[]>> = { L: { S: [0, 5, 9], I: [0], H: [0, 2, 3] }, V: { S: [0, 4, 5, 9], I: [0], H: [0, 2, 3] } };
+/** a number that the bills change by so much is told as a change: from what it was to what it is */
+const TOLD = 8;
+
+/** A word comes and goes in its own time, s: none stands half-written where a reader stops. */
+const [COMES, GOES] = [0.3, 0.2];
+
+const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
+const NAME = (px: number) => `500 ${px}px ${FACE}`;
+const COUNTED = (px: number) => `600 ${px}px ${FACE}`;
+const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
+const INK = '23, 24, 27';
+const ROUND = '232, 236, 239';
+/** narrower than this, px, the second of the blocks stands under the first */
+const NARROW = 640;
+/** and lower than this, on a phone's side or in its short window, everything is written smaller; the blocks stand beside one
+ *  another again where the box is as wide as `BESIDE` */
+const SHALLOW = 440;
+const BESIDE = 500;
+
+/** The photograph a canvas was last seen with. On a turned screen it stands in the new box until that one's own has come. */
+const LAST = new WeakMap<HTMLCanvasElement, { frame: FrameId; im: HTMLImageElement }>();
+
+export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) => {
+	const canvas = ctx.canvas;
+	const me = claimAI(canvas);
+	const active = () => ownsAI(canvas, me);
+	const eye = watch(canvas);
+	const camera = cameraOf(frame);
+	const own = trialPhoto.prob?.b;
+	let lang = first;
+	let view: View | undefined;
+	/** where the story is, in window heights; its own clock, s, where it is told by itself, and how far it is on its way back */
+	let at = 0;
+	let clock = 0;
+	let back = 0;
+	let calm = false;
+	let yard: Yard | undefined;
+	let asked = false;
+	/** how often it may still be made anew, where the browser has taken its drawing from it; and whether with the smaller files */
+	let again = 2;
+	let modest = false;
+	/** its beginning is drawn, and nobody is looking */
+	let idle = false;
+	let drawn = '';
+	let mixed = false;
+	const stage = canvas.parentElement?.querySelector<HTMLImageElement>(`img.${frame}`);
+	let kept = false;
+	/** since when there is something to be seen in this shape, ms */
+	let since = 0;
+
+	// ---- its words
+	const sizes = (v: View) => {
+		const low = v.H < SHALLOW && v.W > v.H * 0.95;
+		const narrow = v.W < NARROW && !(low && v.W > BESIDE);
+		const small = low || v.W < 370 ? 12 : v.W < 520 ? 13 : v.W < 700 ? 14 : v.W < 1200 ? 15 : 17;
+		return {
+			low,
+			narrow,
+			small,
+			big: low ? 19 : Math.round(clamp(Math.min(v.W * 0.029, v.H * 0.0415), 21, 36)),
+			side: Math.round(narrow ? clamp(v.W * 0.03, 10, 16) : clamp(v.W * 0.024, 16, 30)),
+			top: Math.round(clamp(v.H * 0.04, 12, 36)),
+			/** the numbers at the things */
+			count: low || v.W < 520 ? 11.5 : v.W < 1200 ? 13 : 15
+		};
+	};
+	/** how often a word is written over itself: its light rim holds it off the tree behind it, where there is little sky */
+	let coats = 1;
+	/** a line, its CO₂ with a small low 2 of its own (the face has none); its length */
+	const line = (font: (px: number) => string, size: number, s: string, x: number, y: number, align: 'left' | 'right' | 'center', write = true) => {
+		ctx.font = font(size);
+		ctx.textAlign = 'left';
+		const [a, b] = s.split('₂');
+		if (b === undefined) {
+			const long = ctx.measureText(s).width;
+			if (write) for (let i = 0; i < coats; i++) ctx.fillText(s, x - (align === 'right' ? long : align === 'center' ? long / 2 : 0), y);
+			return long;
+		}
+		const [la, lb] = [a, b].map((t) => ctx.measureText(t).width);
+		ctx.font = font(size * 0.68);
+		const two = ctx.measureText('2').width + size * 0.05;
+		const long = la + two + lb;
+		if (write) {
+			const x0 = x - (align === 'right' ? long : align === 'center' ? long / 2 : 0);
+			for (let i = 0; i < coats; i++) {
+				ctx.font = font(size * 0.68);
+				ctx.fillText('2', x0 + la + size * 0.02, y + size * 0.17);
+				ctx.font = font(size);
+				ctx.fillText(a, x0, y);
+				ctx.fillText(b, x0 + la + two, y);
+			}
+		}
+		return long;
+	};
+	const world = (v: View, x: number, y: number): [number, number] => {
+		const [a, b, q] = camera([x, y, 0]);
+		return px(v, [a / q, b / q]);
+	};
+	const block = (v: View, it: Block, a: number) => {
+		const { low, narrow, small, big, side, top } = sizes(v);
+		const over = Math.round(big * 0.98 + 2);
+		const row = Math.round(small * 1.24);
+		const says = it.says(told(), lang);
+		// (the first has two lines only where it does not fit beside those at the right)
+		const lines = (narrow || low ? (it.slim ?? (narrow ? undefined : it.short)) : v.W < 900 ? it.short : undefined)?.[lang] ?? [it.name[lang]];
+		const right = it.place === 'right' || it.place === 'inner';
+		// (what stands at the foot, at the left where the yard is small: the pumps are at the right)
+		let align: 'left' | 'right' = right || (it.place === 'foot' && !low) ? 'right' : 'left';
+		let x = align === 'right' ? v.W - side : side;
+		let y = top + Math.round(small * 0.8);
+		if (it.place === 'foot') y = v.H - Math.max(low ? 12 : 14, Math.round(side * 0.9)) - over - (lines.length - 1) * row;
+		else if (right && narrow) {
+			y += over + Math.round(small * 1.9);
+			// (in a short one there is no sky left under the first: only at the right)
+			if (it.place === 'inner' || (!low && it.when[0] < TELLS_ALL)) [align, x] = ['left', side];
+		} else if (it.place === 'inner') {
+			const cost = BLOCKS[BLOCKS.length - 1];
+			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(told(), lang), 0, 0, 'left', false)) + Math.round(small * 2.6);
+		}
+		ink(a);
+		for (const [i, s] of lines.entries()) line(NAME, small, s, x, y + i * row, align);
+		line(FIGURE, big, says, align === 'left' ? x - big * 0.04 : x, y + (lines.length - 1) * row + over, align);
+	};
+	const ink = (a: number) => {
+		ctx.fillStyle = `rgba(${INK}, ${(0.98 * a).toFixed(3)})`;
+		ctx.shadowColor = `rgba(${ROUND}, ${(0.85 * a).toFixed(3)})`;
+	};
+	/** a thing's box in the photograph as it is seen now: left, top, right, foot */
+	const boxOf = (v: View, name: string) => {
+		const [x, y, w, h] = SHEETS[frame].goods.at[name];
+		const size = FRAMES[frame];
+		return [...px(v, [x / size.w, y / size.h]), ...px(v, [(x + w) / size.w, (y + h) / size.h])];
+	};
+	const beside = (v: View, { row, says }: (typeof NAMES)[number], a: number) => {
+		const { small, low, narrow } = sizes(v);
+		const [left, top, right, foot] = boxOf(v, `${row}0`);
+		const size = low && narrow ? 11.5 : small + (low || v.W < 520 ? 0 : 1);
+		const long = line(NAME, size, says[lang], 0, 0, 'left', false);
+		ink(a);
+		if (row === 'H' && low) line(NAME, size, says[lang], Math.min((left + right) / 2 + size, v.W - 8 - long), foot + size * 1.5, 'left');
+		else if (row === 'H') line(NAME, size, says[lang], Math.min(frame === 'V' ? right : (left + right) / 2, v.W - 8 - long / 2), foot + size * 1.2, 'center');
+		else line(NAME, size, says[lang], Math.min(right + size * 0.6, v.W - 8 - long), Math.min(low && row === 'S' ? foot + size * 0.4 : mix(top, foot, LOW[frame][row]), v.H - 10), 'left');
+	};
+	/** the number at a thing: in how many futures it pays; where the bills have changed it much, from what to what */
+	const count = (v: View, { row, k }: Item, i: number, counts: number[], all: number, a: number) => {
+		const { narrow, low, count: size } = sizes(v);
+		const c = counts[i];
+		// (of those that always pay the first says it for all, and those that hardly ever do are not there)
+		/** how far the bills have moved a count that they move much */
+		const move = (j: number) => (at >= BILLS.from && Math.abs(COUNT[COUNT.length - 1][j] - COUNT[0][j]) >= TOLD ? ease(Math.abs(counts[j] - COUNT[0][j]), 0.5, 4) : 0);
+		// (the panel behind the one whose count is told as a change gives up its place for it)
+		const room = frame === 'L' && row === 'S' && k === 6 ? 1 - move(i - 1) : 1;
+		const some = (k ? 1 - ease(c / all, 0.975, 0.99) : 1) * ease(c, 2.5, 3.5) * room;
+		if (some < 0.01 || ((narrow || low || (frame === 'V' && row === 'S')) && !FEW[frame][row].includes(k))) return;
+		const [x0, y0] = yardAt(frame, row, k);
+		const [dx, dy] = FOOT[frame][row];
+		let [x, y] = world(v, x0 + dx, y0 + dy);
+		const aside = ELSEWHERE[frame][`${row}${k}`];
+		/** where its line begins: about its place, to the left of it or from it on */
+		let from = 0.5;
+		if (aside) {
+			const [left, top, right, foot] = boxOf(v, `${row}${k}`);
+			if (aside === 'over') [x, y] = [mix(left, right, 0.62), top - size * 0.75];
+			else if (aside === 'foot') [x, y] = [(left + right) / 2, boxOf(v, `${row}0`)[3] + size * 0.75];
+			// (at its foot on the near side, where the pumps leave room)
+			else if (aside === 'corner') [x, y, from] = [right - size * 2.2, foot + size * 0.4, 0];
+			else [x, y, from] = [aside === 'left' ? left - size * 0.3 : right + size * 0.5, mix(top, foot, row === 'I' ? 0.8 : 0.5), Number(aside === 'left')];
+		}
+		const old = COUNT[0][i];
+		const moved = move(i);
+		const now = `${Math.round(c)}`;
+		const base = y + size * 0.36;
+		if (moved < 0.01) {
+			ink(a * some);
+			line(COUNTED, size, now, x, base, from ? (from === 1 ? 'right' : 'center') : 'left');
+			return;
+		}
+		const larger = size + 2.5 * moved;
+		const was = `${old} → `;
+		const [l0, l1] = [line(NAME, size, was, 0, 0, 'left', false), line(COUNTED, larger, now, 0, 0, 'left', false)];
+		// (the new number stays where the number was, for the most part, and the old one comes out to its left)
+		// (under the pumps, clear of the number before it)
+		const clear = aside === 'foot' ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.5 + l0 * moved : 0;
+		const x1 = clamp(x + l0 * moved * (1 - from) - l1 * from, clear, v.W - 6 - l1);
+		ink(a * some);
+		line(COUNTED, larger, now, x1, base, 'left');
+		ink(a * some * 0.72 * moved);
+		line(NAME, size, was, x1 - l0, base, 'left');
+	};
+
+	/** how much of each word there is now, and when that was last asked, s */
+	const WORDS = [...BLOCKS, ...NAMES];
+	const NUMBERS = WORDS.length;
+	let said: number[] | undefined;
+	let saidAt = 0;
+	const say = (now: number, dt: number) => {
+		const last = now - saidAt < 0.3 ? said : undefined;
+		const there = (w: number, [a, b]: [number, number]) => !back && w >= a && w < b;
+		/** one comes when the one before it at its place has gone */
+		const places = BLOCKS.map((b) => (b.place === 'inner' ? 'right' : b.place));
+		said = [...WORDS.map((it) => it.when), [COMES_ON, SETTLES[0]] as [number, number]].map((when, i) => {
+			const on = there(told(), when);
+			if (!last) return Number(on);
+			const waits = i < BLOCKS.length && !last[i] && last.some((a, j) => j !== i && j < BLOCKS.length && a > 0.05 && places[j] === places[i] && !there(told(), BLOCKS[j].when));
+			return clamp(last[i] + (!on ? -dt / GOES : waits ? 0 : dt / COMES));
+		});
+		saidAt = now;
+	};
+	const write = (v: View, much: readonly number[]) => {
+		const k = scaleOf(canvas, v);
+		ctx.setTransform(k, 0, 0, k, 0, 0);
+		ctx.textBaseline = 'alphabetic';
+		ctx.shadowBlur = 8 * k;
+		coats = v.W < 900 ? 2 : 1;
+		const numbers = ease(much[NUMBERS], 0, 1);
+		if (numbers > 0.004) {
+			const counts = countsAt(at);
+			for (const [i, it] of ITEMS.entries()) count(v, it, i, counts, Math.floor(counted(at)), numbers);
+		}
+		for (const [i, it] of WORDS.entries()) {
+			const a = ease(much[i], 0, 1);
+			if (a < 0.004) continue;
+			if ('row' in it) beside(v, it, a);
+			else block(v, it, a);
+		}
+		ctx.shadowColor = 'transparent';
+		ctx.shadowBlur = 0;
+		ctx.textAlign = 'left';
+	};
+
+	// ---- its pictures
+	const wipe = () => {
+		mixed = false;
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.globalAlpha = 1;
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+	};
+	const lay = (im: HTMLImageElement, to: View, a: number) => {
+		if (a <= 0) return;
+		const k = scaleOf(canvas, to);
+		ctx.setTransform(k, 0, 0, k, 0, 0);
+		ctx.globalAlpha = a;
+		ctx.drawImage(im, to.ox, to.oy, to.dw, to.dh);
+		ctx.globalAlpha = 1;
+	};
+	/** the photograph this canvas had last, where the stage's own is not in */
+	const stand = (v: View) => {
+		const it = LAST.get(canvas);
+		if (it) lay(it.im, viewOf(v.W, v.H, it.frame, fit(v.W, v.H, it.frame, own?.focus?.[it.frame] ?? [0.5, 0.5], own?.keep?.[it.frame])), 1);
+	};
+	const keep = () => {
+		if (kept || !stage?.currentSrc) return;
+		kept = true;
+		picture(stage.currentSrc, (im) => active() && LAST.set(canvas, { frame, im }), () => {});
+	};
+	/** it cannot be drawn here: the picture of its end has to do */
+	const plain = () => asked && (!yard || yard.lost());
+	/** where its words are: with the pictures of its beginning and its end alone, at one of those */
+	const told = () => (!plain() || calm ? at : at < (FLIES[0] + SUN[1]) / 2 ? 0 : LONG);
+	const whole = () => (calm || plain() ? !!end.img() : !!yard?.ready());
+	const draw = () => {
+		const v = view;
+		if (!v || !active()) return;
+		const here = photo();
+		const all = whole();
+		const bad = !calm && plain();
+		const to = [at, back, here, all, bad, end.lost(), calm, said?.map((a) => a.toFixed(3))].join();
+		if (to === drawn) return;
+		drawn = to;
+		if (all && !calm && !bad && yard) {
+			const from = nearer(v, at, back);
+			if (yard.draw(ctx, from, momentAt(at, back))) {
+				mixed = true;
+				if (here) keep();
+				write(from, said ?? []);
+				return;
+			}
+		}
+		// the browser took the drawing away: what was drawn last stands until it can go on, or its picture has come (or will not)
+		if (mixed && !calm && !(bad && (all || end.lost()))) return;
+		wipe();
+		if (here) keep();
+		if (!here && !all) stand(v);
+		if (calm) {
+			// (what stands still is not drawn again by itself)
+			if (!here && !all) stage?.addEventListener('load', () => ((drawn = ''), draw()), { once: true });
+			const im = end.img();
+			if (!im) return;
+			at = END;
+			const from = nearer(v, at, 0);
+			lay(im, from, 1);
+			return write(
+				from,
+				[...WORDS.map(({ when: [a, b] }) => Number(END >= a && END < b)), 0]
+			);
+		}
+		const im = end.img();
+		if (bad && im) lay(im, nearer(v, at, back), ease(at, FLIES[0], SUN[1]) * (1 - back));
+		if (bad) write(nearer(v, at, back), said ?? []);
+	};
+	const shown = stagePhoto(canvas, frame, STEM, active, () => ((drawn = ''), photo() && calm && draw()));
+	const photo = () => {
+		const here = shown();
+		if (here || whole()) since ||= performance.now();
+		return here;
+	};
+	const end = makePlate(frame, STEM, 'yard', active, () => calm && ((drawn = ''), draw()));
+	/** its picture is asked for once for a box: one that is not to be had, in the next again */
+	let sought: View | undefined;
+	const seek = (v: View) => {
+		if (v === sought) return;
+		sought = v;
+		end.want(v, scaleOf(canvas, v));
+	};
+	const begin = (v: View) => {
+		const taken = !!yard?.gone();
+		if (!asked || (taken && again > 0)) {
+			if (taken) {
+				again--;
+				modest ||= !yard?.ready() || !again;
+			}
+			asked = true;
+			yard?.drop();
+			yard = makeYard(frame, STEM, [0, MANY.to, mix(...FLIES, 0.5), LONG].map((w) => momentAt(w)), modest);
+		}
+		yard?.want(v, scaleOf(canvas, v));
+	};
+
+	// words set before their faces have come in are set again in them (where they do not come, they stand as they are)
+	if (typeof document !== 'undefined')
+		for (const f of [NAME(15), COUNTED(13), FIGURE(24), FIGURE(30)])
+			document.fonts?.load(f, `0123456789%–→${[...BLOCKS.map((b) => b.name), ...NAMES.map((n) => n.says), ...FUTURES.map((n) => n.why)].map((l) => l.en + l.ko).join('')}`).then(
+				() => {
+					if (!active()) return;
+					drawn = '';
+					if (calm) draw();
+				},
+				() => {}
+			);
+
+	return {
+		speak(l) {
+			lang = l;
+			drawn = '';
+			idle = false;
+		},
+		resize(v) {
+			view = v;
+			drawn = '';
+			idle = false;
+			// (a canvas of another size is an empty one)
+			mixed = false;
+			if (calm || plain()) seek(v);
+			else if (asked) begin(v);
+			draw();
+		},
+		pace: PACE,
+		get waits() {
+			return !since || !whole();
+		},
+		frame(now, dt, tell) {
+			const v = view;
+			if (!v) return;
+			if (calm) drawn = '';
+			calm = false;
+			begin(v);
+			if (plain()) seek(v);
+			photo();
+			const all = since > 0 && whole();
+			if (tell !== undefined) {
+				idle = false;
+				[at, back] = [tell * LONG, 0];
+				say(now, dt);
+				return draw();
+			}
+			if (eye.step(dt) !== 'on') {
+				[at, back, clock] = [0, 0, 0];
+				if (!idle) {
+					said = undefined;
+					say(now, 0);
+					draw();
+				}
+				idle = all;
+				return;
+			}
+			idle = false;
+			// (where its pictures are not in, or have been taken from it, it waits where it is)
+			if (all) clock = (clock + dt) % (LONG * PACE + STANDS + RETURNS);
+			[at, back] = [Math.min(LONG, clock / PACE), ease(clock - LONG * PACE - STANDS, 0, RETURNS)];
+			say(now, dt);
+			draw();
+		},
+		still() {
+			if (!calm) drawn = '';
+			calm = true;
+			idle = false;
+			// (it is made again if there is to be motion after all)
+			yard?.drop();
+			yard = undefined;
+			asked = false;
+			if (view) seek(view);
+			draw();
+		},
+		dispose() {
+			leaveAI(canvas, me);
+			yard?.drop();
+			yard = undefined;
+		}
+	};
+};
