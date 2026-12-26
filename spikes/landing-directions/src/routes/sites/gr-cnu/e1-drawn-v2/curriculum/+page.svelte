@@ -1,8 +1,8 @@
 <script lang="ts">
 	// 이수 체계: one old building and two sheets of tracing paper, one for each of the two majors. What each draws first, and
 	// then; the two sheets over one another; the one drawing, and the building after it; and on the street before it what it
-	// takes to complete the programme. Then, on the paper, the courses by their terms, how the terms go, and what is left for
-	// one who had some of the core before.
+	// takes to complete the programme. Then, on the paper, the courses by their terms, for whoever says who they are only the
+	// ones that are left; and how the terms go.
 	import Notes from '#lib/gr-cnu/e1-drawn-v2/Notes.svelte';
 	import { PLAN } from '#lib/gr-cnu/e1-drawn-v2/programme.js';
 	import { SITE } from '#lib/gr-cnu/e1-drawn-v2/site.js';
@@ -10,7 +10,7 @@
 	import Along from '#lib/gr-cnu/e1-drawn-v2/curriculum/Along.svelte';
 	import Stage from '#lib/gr-cnu/e1-drawn-v2/curriculum/Stage.svelte';
 	import Still from '#lib/gr-cnu/e1-drawn-v2/curriculum/Still.svelte';
-	import Terms from '#lib/gr-cnu/e1-drawn-v2/curriculum/Terms.svelte';
+	import Take from '#lib/gr-cnu/e1-drawn-v2/curriculum/Take.svelte';
 	import Way from '#lib/gr-cnu/e1-drawn-v2/curriculum/Way.svelte';
 	import { NOTES, OPEN } from '#lib/gr-cnu/e1-drawn-v2/curriculum/copy.js';
 	import type { End } from '#lib/gr-cnu/e1-drawn-v2/curriculum/pictures.js';
@@ -32,6 +32,6 @@
 <Stage {still} onfail={() => (failed = true)} onend={(e) => (end = e)} />
 <Still on={still} />
 <Along end={still ? undefined : end} />
-{#if PLAN}<Terms plan={PLAN} />{/if}
+{#if PLAN}<Take plan={PLAN} />{/if}
 <Way />
 <Notes of={NOTES} label="이수 안내" />

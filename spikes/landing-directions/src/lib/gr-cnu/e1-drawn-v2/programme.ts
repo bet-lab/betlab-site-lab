@@ -20,6 +20,8 @@ export type Course = {
 	about: string[];
 	/** Where it counts for more than the others. */
 	credits?: number;
+	/** One takes it if one wants to. */
+	free?: boolean;
 };
 export type Activity = { name: string; points: number; about: string[] };
 
@@ -29,18 +31,22 @@ export type Programme = {
 	points: { all: number; kind: number; other: number };
 	/** How many terms it takes, and how many at most. */
 	length: { usual: string; most: string };
-	/** How often a year a student meets their teacher; the week their courses are looked over. */
+	/** The same in figures, the first to be tried first: for one who comes in in the second year, and later. */
+	spans: { second: number[]; later: number[] };
+	/** How often a year a student meets their teacher. */
 	talks: string;
-	check: string;
 	/** `left`: the terms one in the last year must still have before them. */
 	who: { year: string; credits: number; gpa: string; of: string; left: string };
+	/** The terms one may come in. */
+	starts: string[];
+	/** The courses given for both majors. */
+	both: string[];
 	/** The core course of both majors. */
 	shared: string;
 	heavy: { name: string; credits: number; rest: number };
 	courses: Record<Major, Record<Round, Course[]>>;
-	/** What is left to take for one who had core courses before; and one who had all of them. */
-	allBefore: string;
-	before: { had: string; core: number; general: number }[];
+	/** The credits of core still asked of one who had none of its courses before, or one, two, three of them. */
+	before: number[];
 	activities: Record<Side, Activity[]>;
 	/** One way to the points. */
 	example: Record<Side, { of: string[]; points: number }>;
