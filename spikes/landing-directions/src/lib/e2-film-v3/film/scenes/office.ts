@@ -1308,21 +1308,25 @@ export const office: Scene = {
 			/** What is so of someone at how much of the turn (0 … 1). */
 			const part = (m: number, so: (b: number[]) => number) => pathOf(k, m).reduce((n, b, _, all) => n + so(b) / all.length, 0);
 			const over = (a: number, b: number, c: number, d: number) => Math.max(Math.min(b, d) - Math.max(a, c), 0) / (b - a);
-			const who = was ? [was.m] : TURNS[k].who.filter((m) => !panel || scrolled || part(m, (b) => over(l.X(b[0]), l.X(b[2]), panel[0], panel[2]) * over(l.Y(b[1]), l.Y(b[3]), panel[1], panel[3])) < 0.75);
-			// the first who can, unless the words would stand far off and the next has them nearer
-			let best: Cast | null = null;
-			let least = WORST;
-			for (const [n, m] of who.entries()) {
-				const tiny = scrolled ? TINY[1] * Math.max(TINY[0] - part(m, (b) => l.Y(b[3]) - l.Y(b[1])), 0) : 0;
-				for (const view of was ? [was.view, ...viewsOf(k, m, base)] : viewsOf(k, m, base)) {
-					const less = 70 * n + tiny + (30 * Math.abs(view[0] - from)) / base[2];
-					const at = yield* spotOf(k, m, cssW, cssH, view, up, off, f, panel, least - less);
-					if (!at) continue;
-					least = at.cost + less;
-					best = { m, spot: at.spot, view };
+			const all = TURNS[k].who.filter((m) => !panel || scrolled || part(m, (b) => over(l.X(b[0]), l.X(b[2]), panel[0], panel[2]) * over(l.Y(b[1]), l.Y(b[3]), panel[1], panel[3])) < 0.75);
+			// the first who can, unless the words would stand far off and the next has them nearer; the others only where whoever
+			// had the turn had words by them and has nowhere for them any more
+			for (const some of !was ? [all] : was.spot ? [[was.m], all.filter((m) => m !== was.m)] : [[was.m]]) {
+				let best: Cast | null = null;
+				let least = WORST;
+				for (const [n, m] of some.entries()) {
+					const tiny = scrolled ? TINY[1] * Math.max(TINY[0] - part(m, (b) => l.Y(b[3]) - l.Y(b[1])), 0) : 0;
+					for (const view of was ? [was.view, ...viewsOf(k, m, base)] : viewsOf(k, m, base)) {
+						const less = 70 * n + tiny + (30 * Math.abs(view[0] - from)) / base[2];
+						const at = yield* spotOf(k, m, cssW, cssH, view, up, off, f, panel, least - less);
+						if (!at) continue;
+						least = at.cost + less;
+						best = { m, spot: at.spot, view };
+					}
 				}
+				if (best) return best;
 			}
-			if (best) return best;
+			const who = was ? [was.m] : all;
 			const seen = (m: number) => part(m, (b) => +whole(b, l, cssW, cssH));
 			const m = who.find((m) => seen(m) > 0.99) ?? who.find((m) => seen(m) > 0.7) ?? (scrolled ? who[0] : undefined);
 			return m === undefined ? null : { m, spot: null, view: was?.view ?? viewsOf(k, m, base)[0] };
@@ -1354,9 +1358,12 @@ export const office: Scene = {
 			const f = fonts();
 			return TURNS.map((q, k) => q.who.map((m) => sizeOf(sayOf(m, k)[lang], f, small)).join()).join();
 		};
-		/** Of the turns that may take a place in the story, the one that does: the one that has had it, or the first with room for
-		 *  its words (or whose place is still to be looked for), else the first the frame shows. */
-		const asked = (js: readonly number[]) => js.find((j) => stays[j]) ?? js.find((j) => cast[j] === undefined || castOf(j)?.spot) ?? js.find((j) => castOf(j)) ?? js[0];
+		/** Of the turns that may take a place in the story, the one that does: the first with room for its words (or whose place is
+		 *  still to be looked for), else the first the frame shows; and before any other the one that has had it. */
+		const asked = (js: readonly number[]) => {
+			const may = (j: number) => cast[j] === undefined || castOf(j)?.spot;
+			return js.find((j) => stays[j] && may(j)) ?? js.find(may) ?? js.find((j) => stays[j] && castOf(j)) ?? js.find((j) => castOf(j)) ?? js[0];
+		};
 		const toward = (v: number, to: number, by: number) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), by);
 		const ease = (v: number) => v * v * (3 - 2 * v);
 
@@ -1443,9 +1450,14 @@ export const office: Scene = {
 				const other = key !== sized || sizes !== measured || shifted(stood);
 				if (other || frozen !== iced) {
 					if (key !== sized) stays = [];
-					else if (scrolled && frozen !== iced) for (const j of STORY.map(asked)) stays[j] ??= castOf(j) ?? undefined;
-					// (words that stand by what the page then was are not left there)
-					if (other) said.at = null;
+					else if (scrolled && frozen !== iced)
+						for (const js of STORY) {
+							const j = asked(js);
+							const kept = stays[j] ?? castOf(j) ?? undefined;
+							for (const i of js) stays[i] = i === j ? kept : undefined;
+						}
+					// (words that stand by what the page then was are not left there: they come anew)
+					if (other) said = { turn: -1, a: 0, at: null };
 					const of = `${key}:${frozen}:${sizes}`;
 					const had = FOUND.find((q) => q.of === of && !shifted(q.stood));
 					[sized, measured, stood, iced, cast, jobs] = [key, sizes, bounds, frozen, had?.cast ?? [], []];
