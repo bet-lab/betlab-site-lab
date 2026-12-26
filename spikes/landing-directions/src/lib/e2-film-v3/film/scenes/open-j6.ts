@@ -1251,11 +1251,9 @@ const make = (look: J6) => ({
 					if (cast[k] === undefined) cast[k] = settle(k, cssW, cssH, up, kept(), panel);
 					return cast[k] ? k : -1;
 				};
-				// (the page's words fade as it scrolls, their shade with them; with the panel moved by the address
-				// (?panel=) the page lays a shade of its own behind them, but for r, which leaves a frame that has its
-				// own panel as it was made: pages/Landing.svelte)
-				const { e2Panel, e2Open } = document.documentElement.dataset;
-				const shade = head && (e2Panel === undefined || (e2Panel === 'r' && e2Open === 'own')) ? Number((head.closest('.words') as HTMLElement | null)?.style.opacity || 1) : 0;
+				// (the page's words fade as it scrolls, their shade with them; the page lays none of its own behind them
+				// here, as it does behind the other openings': pages/Landing.svelte)
+				const shade = head ? Number((head.closest('.words') as HTMLElement | null)?.style.opacity || 1) : 0;
 				gl.uniform4fv(u('uCopy'), around ? around.map((v) => v * ratio) : [0, 0, 0, 0]);
 				gl.uniform1f(u('uShade'), shade);
 				gl.uniform1f(u('uDpr'), ratio);

@@ -4,21 +4,14 @@
 	// it, so the chart is its own table. As the year turns the levels slide to where they stand in the other season.
 	import type { Chart } from './types.js';
 
-	let {
-		chart,
-		low = false
-	}: {
-		chart: Extract<Chart, { kind: 'skins' }>;
-		/** On a band under the frame (?panel=c): as high as the other charts there. */
-		low?: boolean;
-	} = $props();
+	let { chart }: { chart: Extract<Chart, { kind: 'skins' }> } = $props();
 
 	/** Up the scale from its foot (0..1), as far as a thing standing on it is moved. */
 	const up = (v: number, more = '') => `0 calc(var(--p) * ${(-v).toFixed(4)}${more})`;
 	const two = $derived(chart.at.length > 1);
 </script>
 
-<div class="cut" class:low class:two style:--cool={chart.warmth[0]} style:--warm={chart.warmth[1]}>
+<div class="cut" class:two style:--cool={chart.warmth[0]} style:--warm={chart.warmth[1]}>
 	<div class="plot" aria-hidden="true">
 		{#each chart.at as s, j (j)}
 			<div class="state" class:winter={j === 1}>
@@ -57,11 +50,6 @@
 		--b: 66%;
 		position: relative;
 		color: #fff;
-	}
-	.cut.low {
-		--p: 52px;
-		width: 340px;
-		max-width: 100%;
 	}
 	.plot {
 		position: relative;
@@ -252,12 +240,12 @@
 			animation: none;
 		}
 	}
-	/* The ways that lay the panel on the picture with no slate behind it (panel.svelte.ts) */
+	/* On the picture, with no slate behind it (on a window held upright the panel stands under it) */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root:is([data-e2-panel='a'], [data-e2-panel='d'], [data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='r'])) .plot {
+		.plot {
 			filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.6));
 		}
-		:global(:root:is([data-e2-panel='a'], [data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='r'])) dt {
+		dt {
 			color: rgb(255 255 255 / 0.9);
 		}
 	}

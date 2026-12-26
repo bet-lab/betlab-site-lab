@@ -1,4 +1,4 @@
-// The rooms behind the open windows of the right block's top floor (`?env=a`). They face the way the wind along the street
+// The rooms behind the open windows of the right block's top floor. They face the way the wind along the street
 // comes from. While the wind blows across, no air goes through them, and they are warm as the street is: the warmth is seen in
 // the dark of each open casement, the most under the ceiling. The wind turned, a few threads leave the sky over them, come
 // down before the wall and go in by the open casements, one room after another, and the warmth goes out of each.

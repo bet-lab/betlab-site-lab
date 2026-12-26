@@ -1,9 +1,9 @@
-// The indoor and urban environment as the wind over a street (`?env=a`, scenes.ts `Trial`). Smoke is let go over the
-// photograph's own roofs, in fine threads, as in a wind tunnel. The wind blows across the street: the threads pass over it
-// side by side, and the air down there, and in the rooms behind the open windows, stays where it is and is warm. Then the wind
-// turns to blow along the street. The threads that lie over the roofs are carried off into the distance, new ones come in over
-// the viewer's head in long bends, and soon the whole sky runs to the street's vanishing point and down into the street, and
-// the warm air is pushed out of it. A few threads go in by the open windows, and the rooms cool as well.
+// The indoor and urban environment as the wind over a street. Smoke is let go over the photograph's own roofs, in fine
+// threads, as in a wind tunnel. The wind blows across the street: the threads pass over it side by side, and the air down
+// there, and in the rooms behind the open windows, stays where it is and is warm. Then the wind turns to blow along the
+// street. The threads that lie over the roofs are carried off into the distance, new ones come in over the viewer's head in
+// long bends, and soon the whole sky runs to the street's vanishing point and down into the street, and the warm air is
+// pushed out of it. A few threads go in by the open windows, and the rooms cool as well.
 // The words say which way the wind blows, and how it feels to be in the street and in the rooms; and the wind turns back.
 //
 // Where the story goes with the reader's scroll, they turn the wind, and it stays as they leave it: the smoke goes on by time.
@@ -134,7 +134,7 @@ const HANGS = 0.09;
 
 /** the cover of a drain in the upright photograph's road: on a phone it lies against the end of the name like a mark of it, so
  *  the road is painted over it, in its own colour (shares of the photograph) */
-const DRAIN = { x: 0.5333, y: 0.909, w: 0.0102, h: 0.0059, road: 'rgb(141, 140, 138)' };
+const DRAIN = { x: 0.5333, y: 0.909, w: 0.013, h: 0.0059, road: 'rgb(141, 140, 138)' };
 
 /** how much of the smoke is away about a word, from its middle out */
 const THINS = [

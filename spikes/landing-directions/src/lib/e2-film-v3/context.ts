@@ -29,7 +29,17 @@ export const read = (pathname: string): { lang: Lang; path: string } => {
 	return { lang: ko ? 'ko' : 'en', path: ko ? rest.slice(3) : rest };
 };
 
-export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
+const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
+
+/** The page that is open in another language, its query kept letter for letter — but for `panel`, which old addresses
+ *  carry and nothing reads any more. */
+export const sameIn = (lang: Lang, path: string, search: string) => {
+	const q = new URLSearchParams(search);
+	if (!q.has('panel')) return addressOf(lang, path) + search;
+	q.delete('panel');
+	const s = q.toString();
+	return addressOf(lang, path) + (s ? `?${s}` : '');
+};
 
 /** Where the film's files live. This version borrows them from the one it was copied from
  *  (e2-film-v2); the few it made itself stand in its own folder. */
@@ -42,8 +52,8 @@ export const OWN = 'own/';
 
 /** The address's trial versions of the film's scenes (`?open=`, `?prob=`, `?ai=`, `?renew=`, `?env=`). */
 export const TRIALS = ['open', 'prob', 'ai', 'renew', 'env'] as const;
-/** What the site's own links carry on: those, whether their stories go with the scroll (film/story.ts), how the panel stands, how the film is graded and how the shell is dressed. */
-const CARRIED: readonly string[] = [...TRIALS, 'by', 'panel', 'tone', 'box'];
+/** What the site's own links carry on: those, whether their stories go with the scroll (film/story.ts), how the film is graded and how the shell is dressed. */
+const CARRIED: readonly string[] = [...TRIALS, 'by', 'tone', 'box'];
 /** The address of a page, with those of them that a query asks for. */
 export const withTrials = (lang: Lang, path: string, search: string) => {
 	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;

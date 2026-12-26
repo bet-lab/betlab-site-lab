@@ -249,7 +249,6 @@ const says = (lang: Lang, at: number, shown: boolean): Reading => {
 	const h = hourAt(at);
 	return {
 		title: w.title,
-		lead: [w.air, degrees(airAt(h))],
 		rows: [
 			[w.air, degrees(airAt(h))],
 			[w.ground, degrees(GROUND)],
