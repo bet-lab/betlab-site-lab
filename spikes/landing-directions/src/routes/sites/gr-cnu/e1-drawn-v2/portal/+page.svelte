@@ -1,19 +1,20 @@
 <script lang="ts">
-	import { CURRICULUM, PORTAL } from '#lib/gr-cnu/e1-drawn-v2/content.js';
+	import { PORTAL } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, iso, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import BoardList from '#lib/gr-cnu/e1-drawn-v2/student/BoardList.svelte';
-	import { activities, courseDate as today, midterm, review } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
+	import { STAGES, activities, courseDate as today, midterm, review, stage } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
 	import { getStudent } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
 
 	const student = getStudent();
 	const reviewPage = to(`portal/board/${review.id}/`);
 	const open = activities.filter(a => a.date >= today);
+	const applying = $derived(open.filter(a => student.activities.includes(a.id)).length);
 	let notice = $state('');
 
 	function toggle(id: string, title: string) {
 		const applied = student.activities.includes(id);
 		student.activities = applied ? student.activities.filter(key => key !== id) : [...student.activities, id];
-		notice = title + (applied ? ' 신청을 취소했습니다.' : ' 신청을 이 탭에 기록했습니다.');
+		notice = title + (applied ? ' 신청을 취소했습니다.' : ' 신청을 기록했습니다.');
 	}
 </script>
 
@@ -29,12 +30,12 @@
 			<h1>{PORTAL.title}</h1>
 		</div>
 		<section aria-labelledby="progress-head">
-			<h2 id="progress-head">이수 흐름</h2>
+			<h2 id="progress-head">이수 단계</h2>
 			<ol>
-				{#each CURRICULUM.flow as step, index (step.name)}
-					<li class:done={index < PORTAL.stage} aria-current={index === PORTAL.stage ? 'step' : undefined}>
-						<span class="num">0{index + 1}</span>{step.name}
-						{#if index === PORTAL.stage}<span class="here">현재</span>{/if}
+				{#each STAGES as name, index (name)}
+					<li class:done={index < stage} aria-current={index === stage ? 'step' : undefined}>
+						<span class="num">{index + 1}단계</span>{name}
+						{#if index === stage}<span class="here">현재</span>{/if}
 					</li>
 				{/each}
 			</ol>
@@ -46,12 +47,12 @@
 	<section aria-labelledby="review-head">
 		<h2 class="rule-head" id="review-head">나의 수업 <time class="num" datetime={iso(today)}>{today} 기준</time></h2>
 		<h3>기말 리뷰</h3>
-		<p class="intro">한 건물의 진단과 개선안을 정리해 발표합니다. 단면도와 입면도는 같은 축척으로 준비하세요.</p>
+		<p class="intro">맡은 건물의 진단 결과와 개선안을 발표합니다. 단면도와 입면도는 같은 축척으로 준비해 주세요.</p>
 		<ul>
 			<li>
 				<div>
 					<time class="muted num" datetime={iso(review.due)}>{review.due}</time>
-					<p>발표 자료 제출<span class="state accent">{student.submission ? '제출함' : today > review.due ? '마감' : '미제출'}</span></p>
+					<p>발표 자료<span class="state accent">{student.submission ? '제출함' : today > review.due ? '마감' : '미제출'}</span></p>
 				</div>
 				<a class="action" href={reviewPage + '#submission'}>{student.submission || today > review.due ? '제출 내역' : '자료 제출'}</a>
 			</li>
@@ -73,15 +74,15 @@
 
 	<section aria-labelledby="activity-head">
 		<h2 class="rule-head" id="activity-head">비교과 활동</h2>
-		<h3>활동 신청 <span class="count num">신청함 {open.filter(a => student.activities.includes(a.id)).length}</span></h3>
-		<p class="intro">신청과 제출 내역은 이 탭에만 남습니다. 사업단에 전송되지 않습니다.</p>
+		<h3>활동 신청{#if applying}{' '}<span class="count num">{applying}건 신청함</span>{/if}</h3>
+		<p class="intro">신청과 제출 내역은 이 브라우저 탭에만 남고,<br />사업단에는 전송되지 않습니다.</p>
 		<ul>
 			{#each open as activity (activity.id)}
 				{@const applied = student.activities.includes(activity.id)}
 				<li>
 					<div>
 						<time class="muted num" datetime={iso(activity.date)}>{activity.date}</time>
-						<p>{activity.title}{#if applied}<span class="state accent">신청함</span>{/if}</p>
+						<p>{activity.title}{#if applied}{' '}<span class="state accent">신청함</span>{/if}</p>
 					</div>
 					<button type="button" class="action" class:quiet={applied}
 						aria-label={activity.title + (applied ? ' 신청 취소' : ' 신청')}
@@ -113,7 +114,7 @@
 	ol, ul { padding: 0; list-style: none; }
 	ol {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		margin-top: 16px;
 	}
 	ol li {
@@ -153,7 +154,7 @@
 		.intro { min-height: auto; }
 	}
 	@media (max-width: 640px) {
-		ol { grid-template-columns: 1fr 1fr; row-gap: 16px; }
+		ol { column-gap: 0; }
 	}
 	@media (max-width: 520px) {
 		ol li { gap: 6px; padding-top: 6px; font-size: var(--fs-small); }

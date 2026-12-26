@@ -72,7 +72,7 @@
 	{/if}
 {/snippet}
 
-<section class="still" aria-label="설계실 창에서 동네까지">
+<section class="still" aria-label="낡은 건물 다섯 곳을 고치는 이야기">
 	<div class="place first" class:lost={lost[FIRST]} bind:clientWidth={openW} bind:clientHeight={openH}>
 		{@render picture(FIRST, OPENING.alt)}
 		{#if drawn && !lost[FIRST]}<Sheet plan={SHEETS[0]} at={GLASS} still part={openPart} px={openW} />{/if}

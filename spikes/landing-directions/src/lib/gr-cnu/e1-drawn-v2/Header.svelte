@@ -503,11 +503,12 @@
 		gap: 32px;
 		padding: 32px var(--pad) 44px;
 	}
+	/* a part stands over its pages: larger, lighter and heavier than they are */
 	.col h2 {
-		font-size: var(--fs-small);
-		font-weight: var(--fw-ui);
-		color: var(--ink-3);
-		letter-spacing: 0;
+		font-size: 18px;
+		font-weight: var(--fw-mark);
+		color: var(--ink);
+		letter-spacing: -0.01em;
 		line-height: 1.5;
 		padding-bottom: 12px;
 		border-bottom: 1px solid var(--rule);
@@ -533,7 +534,7 @@
 	.col .t {
 		display: block;
 		font-size: var(--fs-menu);
-		font-weight: var(--fw-ui);
+		font-weight: var(--fw-body);
 		transition: color 160ms ease;
 	}
 	.col .l {
@@ -594,7 +595,7 @@
 	}
 	.sheet h2 {
 		font-size: 20px;
-		font-weight: var(--fw-head);
+		font-weight: var(--fw-item);
 		letter-spacing: -0.02em;
 		line-height: 1.4;
 	}

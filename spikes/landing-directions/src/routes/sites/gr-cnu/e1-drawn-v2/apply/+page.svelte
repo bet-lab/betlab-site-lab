@@ -1,7 +1,7 @@
 <script lang="ts">
 	// 모집 안내: a place among people looking up at an old house, and someone drawn into it; who may apply, and whether one may
-	// oneself; the four steps of the choosing, told by that one place; and the calls, those to come and the open ones. The days
-	// of a call are in the call, not here.
+	// oneself; the four steps of the choosing, told by that one place; and the calls. The days of a call and how many it takes
+	// are in the call, not here.
 	import NoticeList from '#lib/gr-cnu/e1-drawn-v2/NoticeList.svelte';
 	import Phrases from '#lib/gr-cnu/e1-drawn-v2/Phrases.svelte';
 	import { CALL, NOTICES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
@@ -31,7 +31,7 @@
 <section class="body calls" aria-labelledby="calls-head">
 	<div class="head">
 		<h2 id="calls-head">{CALLS.name}</h2>
-		{#if CALLS.next.length}<p>{#each CALLS.next as s, i (i)}{i ? ' ' : ''}<Phrases of={s} />{/each}</p>{/if}
+		<p><Phrases of={CALLS.when} /></p>
 	</div>
 	<div class="list"><NoticeList items={calls} kind="모집" /></div>
 	<div class="links">

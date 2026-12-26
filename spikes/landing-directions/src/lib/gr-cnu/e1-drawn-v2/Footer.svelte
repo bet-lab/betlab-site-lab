@@ -1,17 +1,11 @@
 <script lang="ts">
 	// The foot of every page, the landing's included, as wide as the pages' own text: the name and its house
-	// with the address, the e-mail and the sign-in, then the site map — the four parts of the menu with their pages.
+	// with the address and the e-mail, then the whole menu — its four parts, each over its pages. The sign-in is in the header alone.
 	import { page } from '$app/state';
 	import { LOCATION } from './pages.js';
-	import { LOGIN, MENU, PORTAL, SITE, pathOf, to, visitingPortal } from './site.js';
+	import { MENU, SITE, pathOf, to } from './site.js';
 
 	const path = $derived(pathOf(page.url.pathname));
-	let signed = $state(false);
-	$effect(() => {
-		void page.url.pathname;
-		signed = visitingPortal();
-	});
-	const way = $derived(signed ? PORTAL : LOGIN);
 </script>
 
 <footer>
@@ -23,9 +17,8 @@
 				{#each LOCATION.address as part (part)}<span class="unit">{part}</span>{' '}{/each}
 			</address>
 			<a class="under mail" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a>
-			<a class="under sign" href={to(way.path)} aria-current={path === way.path ? 'page' : undefined}>{way.label}</a>
 		</div>
-		<nav aria-label="사이트 지도">
+		<nav aria-label="전체 메뉴">
 			{#each MENU as part (part.label)}
 				<div class="col">
 					<h2>{part.label}</h2>
@@ -83,16 +76,17 @@
 		grid-template-columns: repeat(4, 1fr);
 		gap: clamp(16px, 2.2vw, 32px);
 	}
+	/* a part of the menu stands over its pages: larger, darker and heavier than they are */
 	h2 {
-		font-size: var(--fs-small);
-		color: var(--paper-ink-3);
-		font-weight: var(--fw-ui);
-		letter-spacing: 0;
+		font-size: var(--fs-body);
+		color: var(--paper-ink);
+		font-weight: var(--fw-mark);
+		letter-spacing: -0.01em;
 		line-height: 1.5;
 	}
 	ul {
 		list-style: none;
-		margin: 14px 0 0;
+		margin: 12px 0 0;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
@@ -107,23 +101,15 @@
 	.who .mail:hover {
 		text-decoration-color: var(--lamp-deep);
 	}
-	.who .sign {
-		align-self: flex-start;
-		margin-top: 18px;
-		padding: 4px 0;
-		text-decoration-color: var(--paper-rule);
-	}
-	.who .sign:hover,
-	.who .sign[aria-current] {
-		text-decoration-color: var(--lamp-deep);
-	}
 	li a.under {
 		display: inline-block;
 		padding: 4px 0;
+		color: var(--paper-ink-2);
 		text-decoration-color: transparent;
 	}
 	li a.under:hover,
 	li a.under[aria-current] {
+		color: var(--paper-ink);
 		text-decoration-color: var(--lamp-deep);
 	}
 	/* a finger needs a taller row than a mouse does */

@@ -1,5 +1,5 @@
 // What the programme asks of a student and what it gives, by its own plan: the credits and points to be reached, the courses
-// and the work outside them, and the calls. The public repo does not hold any of it: it is read at build time from a file kept
+// and the work outside them. The public repo does not hold any of it: it is read at build time from a file kept
 // out of git (./private/programme.json). All of that file goes into the pages' script, so it holds what they show and no more:
 // how much the grants are, and what they hang on, is told to the students and is not in it. Without it a page says how things
 // go, and leaves out how much and what they are called.
@@ -48,8 +48,6 @@ export type Programme = {
 	activities: Record<Side, Activity[]>;
 	/** One way to the points. */
 	example: Record<Side, { of: string[]; points: number }>;
-	/** What the next calls take, and when there are no more. */
-	calls: { next: string[]; end: string[] };
 	licences: string[];
 };
 
