@@ -135,6 +135,12 @@ const range = (w: number) => {
 	return a === b ? `${a}` : `${a}–${b}`;
 };
 const bills = (w: number) => Math.max(1, yearsAt(w).filter((u) => u > 0.3).length);
+/** said at the foot at first, and at the top left when the numbers at the things have gone */
+const ELECTRICITY: Pick<Block, 'name' | 'short' | 'slim'> = {
+	name: { en: 'Electricity bought, against a standard library', ko: '표준 도서관 대비 전기 구매량' },
+	short: { en: ['Electricity bought,', 'against a standard library'], ko: ['표준 도서관 대비', '전기 구매량'] },
+	slim: { en: ['Electricity bought'], ko: ['전기 구매량'] }
+};
 const BLOCKS: Block[] = [
 	{
 		place: 'left',
@@ -162,9 +168,7 @@ const BLOCKS: Block[] = [
 	...(['foot', 'left'] as const).map(
 		(place): Block => ({
 			place,
-			name: { en: 'Electricity bought, against a standard library', ko: '표준 도서관 대비 전기 구매량' },
-			short: { en: ['Electricity bought,', 'against a standard library'], ko: ['표준 도서관 대비', '전기 구매량'] },
-			slim: { en: ['Electricity bought'], ko: ['전기 구매량'] },
+			...ELECTRICITY,
 			says: (w, lang) => less(range(w), lang),
 			when: place === 'foot' ? [COUNTING[0], SETTLES[0]] : [SETTLES[0], Infinity]
 		})
@@ -336,7 +340,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		return px(v, [a / q, b / q]);
 	};
 	/** where a block stands: its lines, and the first one's place */
-	const placed = (v: View, it: Block) => {
+	const placed = (v: View, it: Block, w: number) => {
 		const { low, narrow, small, side, top, ...its } = sizes(v);
 		// (at the foot of the smallest it ends before the insulation)
 		const foot = it.place === 'foot';
@@ -345,7 +349,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const row = Math.round(small * 1.24);
 		// (the first has two lines only where it does not fit beside those at the right)
 		const lines = (foot ? (low ? it.slim : narrow ? it.short : undefined) : !narrow && (low || v.W < 900) ? it.short : undefined)?.[lang] ?? [
-			it.counts ? it.name[lang].replace('100', `${Math.floor(counted(told()))}`) : it.name[lang]
+			it.counts ? it.name[lang].replace('100', `${Math.floor(counted(w))}`) : it.name[lang]
 		];
 		const right = it.place === 'right' || it.place === 'inner';
 		// (what stands at the foot, at the left where the yard is small: the pumps are at the right)
@@ -359,13 +363,13 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (it.place === 'inner' || (!low && it.when[0] < TELLS_ALL)) [align, x] = ['left', side];
 		} else if (it.place === 'inner') {
 			const cost = BLOCKS[BLOCKS.length - 1];
-			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(told(), lang), 0, 0, 'left', false)) + Math.round(small * (low ? 1.6 : 2.6));
+			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(w, lang), 0, 0, 'left', false)) + Math.round(small * (low ? 1.6 : 2.6));
 		}
 		return { align, x, y, lines, row, over, small, big };
 	};
-	const block = (v: View, it: Block, a: number) => {
-		const { align, x, y, lines, row, over, small, big } = placed(v, it);
-		const says = it.says(told(), lang);
+	const block = (v: View, it: Block, a: number, w: number) => {
+		const { align, x, y, lines, row, over, small, big } = placed(v, it, w);
+		const says = it.says(w, lang);
 		ink(a);
 		for (const [i, s] of lines.entries()) line(NAME, small, s, x, y + i * row, align);
 		line(FIGURE, big, says, align === 'left' ? x - big * 0.04 : x, y + (lines.length - 1) * row + over, align);
@@ -377,7 +381,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		if (!low || !narrow) return false;
 		return BLOCKS.some((it) => {
 			if (it.place !== 'right' || it.when[0] >= when[1] || it.when[1] <= when[0]) return false;
-			const { x, y, lines, over, small, big } = placed(v, it);
+			const { x, y, lines, over, small, big } = placed(v, it, it.when[0]);
 			const long = Math.max(line(NAME, small, lines[0], 0, 0, 'left', false), ...it.when.map((w) => line(FIGURE, big, it.says(w, lang), 0, 0, 'left', false)));
 			return left < x && right > x - long && top < y + over + big * 0.25 && foot > y - small;
 		});
@@ -410,12 +414,12 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	};
 	/** the number at a thing: how likely it is to pay, %, in the futures counted so far; where the bills have changed it much, from
 	 *  what to what */
-	const count = (v: View, { row, k }: Item, i: number, counts: number[], all: number, a: number) => {
+	const count = (v: View, { row, k }: Item, i: number, counts: number[], all: number, billed: boolean, a: number) => {
 		const { narrow, low, least, count: size } = sizes(v);
 		const c = counts[i];
 		// (of those that always pay the first says it for all, and those that hardly ever have are not there)
 		/** how far the bills have moved a count that they move much */
-		const move = (j: number) => (at >= BILLS.from && Math.abs(COUNT[COUNT.length - 1][j] - COUNT[0][j]) >= TOLD ? ease(Math.abs(counts[j] - COUNT[0][j]), 0.5, 4) : 0);
+		const move = (j: number) => (billed && Math.abs(COUNT[COUNT.length - 1][j] - COUNT[0][j]) >= TOLD ? ease(Math.abs(counts[j] - COUNT[0][j]), 0.5, 4) : 0);
 		// (the panel behind the one whose count is told as a change gives up its place for it)
 		const room = frame === 'L' && row === 'S' && k === 6 ? 1 - ease(move(i - 1), 0, 0.7) : 1;
 		const some = (k ? 1 - ease(c / all, 0.975, 0.99) : 1) * ease(c, 2.5, 3.5) * room;
@@ -448,6 +452,13 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			const [l, , r] = boxOf(v, 'H2');
 			x = Math.min(x, (l + r) / 2 - wide('88%') / 2 - half, v.W - 6 - wide('88%', 2.5) - line(NAME, size, '88 → ', 0, 0, 'left', false) - half);
 		}
+		// (where the box shows less of the yard, the last panels stand at its left edge: a number that would be cut there comes in,
+		// if the one before it leaves it the room)
+		if (!aside && x < half + 6) {
+			const [xb, yb] = yardAt(frame, row, Math.max(0, k - 1));
+			if (x < 0 || world(v, xb + dx, yb + dy)[0] < half * 3 + 6) return;
+			x = half + 6;
+		}
 		const now = `${Math.round((c / all) * 100)}%`;
 		const base = y + size * 0.36;
 		// (as wide as it gets)
@@ -463,7 +474,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const [l0, l1] = [line(NAME, size, was, 0, 0, 'left', false), line(COUNTED, larger, now, 0, 0, 'left', false)];
 		// (the new number stays where the number was, for the most part, and the old one comes out to its left)
 		// (under the pumps, clear of the number before it)
-		const clear = aside === 'foot' && !(least && low) ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.7 + l0 * moved : 0;
+		const clear = aside === 'foot' && !(least && low) ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.7 + l0 * moved : 6 + l0 * moved;
 		// (in the long line of panels it is the whole of it that goes left, to where there is room)
 		const x1 = clamp(x + (row === 'S' && frame === 'L' ? 0 : l0 * moved * (1 - from)) - l1 * from, clear, v.W - 6 - l1);
 		ink(a * some);
@@ -481,6 +492,16 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const places = [...BLOCKS.map((b) => (b.place === 'inner' ? 'right' : b.place)), ...NAMES.map(() => 'things'), 'things'];
 	let said: number[] | undefined;
 	let saidAt = 0;
+	/** what is said at two places is at one of them at a time */
+	const same = (i: number, j: number) => places[i] === places[j] || (j < BLOCKS.length && BLOCKS[i]?.name === BLOCKS[j].name);
+	/** where the story was when each was last to be there: what goes says to its end what it said */
+	const tells: number[] = [];
+	const tellsAt = (i: number) => {
+		const [a, b] = whens[i];
+		const w = told();
+		if (w >= a && w < b) tells[i] = w;
+		return (tells[i] ??= Math.max(a, 0));
+	};
 	const say = (now: number, dt: number) => {
 		const last = now - saidAt < 0.3 ? said : undefined;
 		// (nor is it on its way back where only its beginning is to be seen)
@@ -489,7 +510,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		said = whens.map((when, i) => {
 			const on = there(told(), when);
 			if (!last) return Number(on);
-			const waits = !last[i] && last.some((a, j) => j !== i && a > 0.05 && places[j] === places[i] && !there(told(), whens[j]));
+			const waits = !last[i] && last.some((a, j) => j !== i && a > 0.05 && same(i, j) && !there(told(), whens[j]));
 			return clamp(last[i] + (!on ? -dt / GOES : waits ? 0 : dt / COMES));
 		});
 		saidAt = now;
@@ -503,14 +524,15 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		coats = low && !narrow ? 3 : v.W < 900 ? 2 : 1;
 		const numbers = ease(much[NUMBERS], 0, 1);
 		if (numbers > 0.004) {
-			const counts = countsAt(at);
-			for (const [i, it] of ITEMS.entries()) count(v, it, i, counts, Math.floor(counted(at)), numbers);
+			const w = tellsAt(NUMBERS);
+			const counts = countsAt(w);
+			for (const [i, it] of ITEMS.entries()) count(v, it, i, counts, Math.floor(counted(w)), w >= BILLS.from, numbers);
 		}
 		for (const [i, it] of WORDS.entries()) {
 			const a = ease(much[i], 0, 1);
 			if (a < 0.004) continue;
 			if ('row' in it) beside(v, it, a);
-			else block(v, it, a);
+			else block(v, it, a, tellsAt(i));
 		}
 		ctx.shadowColor = 'transparent';
 		ctx.shadowBlur = 0;
