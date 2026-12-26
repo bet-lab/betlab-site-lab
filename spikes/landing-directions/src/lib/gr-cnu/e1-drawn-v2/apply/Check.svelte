@@ -8,7 +8,7 @@
 	import { choice, said, theShut, theWay } from '../curriculum/choice.svelte.js';
 	import { MAP } from '../curriculum/copy.js';
 	import Had from '../curriculum/Had.svelte';
-	import { itemsOf, yearOf } from '../curriculum/planner.js';
+	import { endOf } from '../curriculum/planner.js';
 	import Route from '../curriculum/Route.svelte';
 	import { STARTS } from '../curriculum/starts.js';
 	import { CHECK } from './copy.js';
@@ -16,7 +16,7 @@
 	let { plan }: { plan: Programme } = $props();
 
 	/** The terms from the one they come in to the last of their major. */
-	const leaves = $derived(choice.start === undefined ? Infinity : yearOf(Math.max(...itemsOf(plan, choice.major).map((i) => i.at))) * 2 - choice.start);
+	const leaves = $derived(choice.start === undefined ? Infinity : endOf(plan, choice.major) - choice.start);
 	const unsure = $derived(leaves < plan.spans.later[0]);
 	const asked = $derived([choice.credits, choice.grade, ...(unsure ? [choice.stay] : [])]);
 	/** With all of the first round had, or all of the core, there is none left to take, whatever else one says. */

@@ -71,6 +71,8 @@ export const itemsOf = (plan: Programme, major: Major): Item[] =>
 	(['base', 'general', 'core', 'last'] as Round[])
 		.flatMap((r) => plan.courses[major][r].map((c) => itemOf(plan, major, r, c)))
 		.sort((a, b) => a.at - b.at);
+/** The first term past the last year of a major. */
+export const endOf = (plan: Programme, major: Major) => yearOf(Math.max(...itemsOf(plan, major).map((i) => i.at))) * 2;
 /** The second-round courses of the other major, but for those both have. */
 const othersOf = (plan: Programme, major: Major): Item[] => {
 	const own = new Set(itemsOf(plan, major).map((i) => i.name));
@@ -95,8 +97,13 @@ export const shutOf = ({ left }: Pick<Way, 'left'>) => (['base', 'core'] as Aske
 
 /** The heaviest a term may be, in courses: three, and four where it cannot be helped. */
 const FULL = [3, 4];
-const spansOf = (plan: Programme, start: number) =>
-	FULL.flatMap((full) => (yearOf(start) < 3 ? plan.spans.second : plan.spans.later).map((long) => ({ full, terms: Array.from({ length: long }, (_, k) => start + k) })));
+/** How many of these terms go on past the last year of the major. */
+const pastOf = (plan: Programme, major: Major, terms: readonly number[]) => terms.filter((t) => t >= endOf(plan, major)).length;
+/** The terms to try, in turn: none past the last year that can be helped, then none too full, then no more of them than usual. */
+const spansOf = (plan: Programme, { major, start }: Pick<Who, 'major' | 'start'>) =>
+	FULL.flatMap((full) => (yearOf(start) < 3 ? plan.spans.second : plan.spans.later).map((long) => ({ full, terms: Array.from({ length: long }, (_, k) => start + k) })))
+		.map((s) => ({ ...s, past: pastOf(plan, major, s.terms) }))
+		.sort((a, b) => a.past - b.past);
 /** The first half of a course in two, by its name. */
 const firstOf = (i: Item, all: readonly Item[]) => (/ 2$/.test(i.name) ? all.find((o) => o.major === i.major && o.name === i.name.replace(/2$/, '1')) : undefined);
 
@@ -189,11 +196,12 @@ export function wayOf(plan: Programme, who: Who, wish: Wish = { yes: [], no: [] 
 	if (shut) return shut;
 	const items = [...itemsOf(plan, who.major), ...othersOf(plan, who.major)];
 	const picked = wish.pick && items.filter((i) => wish.pick!.includes(i.id));
-	for (const { full, terms } of spansOf(plan, who.start)) {
+	const spans = spansOf(plan, who);
+	for (const { full, terms } of spans) {
 		const put = picked && place(picked, terms, unit, full, who.had)?.put;
 		if (put) return { ...asked, terms, put, sum: sumOf(picked) };
 	}
-	for (const { full, terms } of spansOf(plan, who.start)) {
+	for (const { full, terms } of spans) {
 		const s = search(items, terms, asked.need, unit, full, who, wish);
 		if (s) return { ...asked, terms, put: s.put, sum: s.got };
 	}
@@ -203,14 +211,14 @@ export function wayOf(plan: Programme, who: Who, wish: Wish = { yes: [], no: [] 
 /** A course that may stand in for one on the way, and all the courses of the way with it. */
 export type Change = { item: Item; pick: string[] };
 
-/** What each course on the way may be changed for. The others stay; only where the credits do not come out — a course of twice the credits, or in two halves — do more go or come. */
+/** What each course on the way may be changed for: nothing that would keep one longer past the last year. The others stay; only where the credits do not come out — a course of twice the credits, or in two halves — do more go or come. */
 export function changesOf(plan: Programme, who: Who, wish: Wish, way: Way): Record<string, Change[]> {
 	const all = [...itemsOf(plan, who.major), ...othersOf(plan, who.major)];
 	const unit = plan.heavy.rest;
 	const deep = plan.credits.deep;
 	const on = all.filter((i) => i.id in way.put);
 	const rest = all.filter((i) => !(i.id in way.put) && !who.had.has(i.id));
-	const spans = spansOf(plan, who.start);
+	const spans = spansOf(plan, who).filter((s) => s.past <= pastOf(plan, who.major, way.terms));
 	/** one, or two together, that come to so many credits */
 	const some = (of: Item[], credits: number) => [
 		...of.filter((i) => i.credits === credits).map((i) => [i]),

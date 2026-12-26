@@ -10,14 +10,14 @@
 	import { calm } from '../walk/view.svelte.js';
 	import { MAP } from './copy.js';
 	import { lay, type Block } from './lay.js';
-	import { halfOf, itemsOf, yearOf, type Change, type Item, type Way } from './planner.js';
+	import { endOf, halfOf, yearOf, type Change, type Item, type Way } from './planner.js';
 
 	type Props = { plan: Programme; major: Major; way?: Way; changes?: Record<string, Change[]>; onchange?: (out: string, to: Change) => void };
 	let { plan, major, way, changes = {}, onchange }: Props = $props();
 
 	const at = $derived(lay(plan, major, way));
 	/** The years of this major; a term after them is one of the year after. */
-	const years = $derived(yearOf(Math.max(...itemsOf(plan, major).map((i) => i.at))));
+	const years = $derived(endOf(plan, major) / 2);
 	const yearName = (c: number) => (yearOf(c) > years ? MAP.after : `${yearOf(c)}학년`);
 	const termName = (c: number) => `${yearName(c)} ${halfOf(c)}학기`;
 	const px = (v: number) => `${v}px`;
@@ -75,7 +75,7 @@
 	{@attach build}
 	style="--n:{at.cols.length};--ground:{px(at.ground)};--height:{px(at.height)};--long:{px(at.long)}"
 >
-	<!-- the terms, on the ground -->
+	<!-- the terms, on the ground; each course says its own, and what they come to is said once -->
 	<ul class="terms" aria-hidden="true">
 		{#each at.cols as c, k (c)}
 			<li class:first={k === 0 || halfOf(c) === 1} style="--c:{k};--py:{px(at.rows[k])}">
@@ -83,6 +83,7 @@
 			</li>
 		{/each}
 	</ul>
+	{#if way}<p class="sr">{at.cols.map((c, k) => `${termName(c)} ${at.loads[k]}학점`).join(', ')}</p>{/if}
 	<ul class="all" aria-label="{MAP.majors[major]} {MAP.name}">
 		{#each at.blocks as { item, spot } (item.id)}
 			{@const of = changes[item.id] ?? []}

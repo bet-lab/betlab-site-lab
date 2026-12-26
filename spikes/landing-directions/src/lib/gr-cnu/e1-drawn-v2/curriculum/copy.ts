@@ -98,7 +98,7 @@ const WHY = {
 	deep: (had: number, left: string[]) => {
 		if (!left.length) return ['들어온 뒤에 들을', '코어가 남지 않습니다.'];
 		if (!had) return MORE;
-		if (left.length === 1) return ['남은 코어는', `${left[0]} 하나입니다.`, '나머지는', '일반으로 채웁니다.'];
+		if (left.length === 1) return ['전공에 남은 코어는', `${left[0]} 하나입니다.`, '나머지는 일반이나', '다른 전공의 코어로', '채웁니다.'];
 		return [`코어를 ${COUNT[had]} 과목 들은 만큼`, '일반을 더 듣습니다.', ...MORE];
 	}
 };
