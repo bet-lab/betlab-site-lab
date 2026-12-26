@@ -2,7 +2,6 @@
 // The English version is at /sites/betlab/e3-strata-v2/, the Korean one under /sites/betlab/e3-strata-v2/ko/.
 import { getContext, setContext } from 'svelte';
 import { resolve } from '$app/paths';
-import { TRIAL_LETTERS, type SceneId, type Trial } from './scenes.js';
 import type { Lang } from '#lib/site/topics.js';
 
 export const ROOT = '/sites/betlab/e3-strata-v2/';
@@ -13,8 +12,8 @@ const address = resolve as unknown as (path: string) => string;
 
 export type Site = {
 	readonly lang: Lang;
-	/** The address of a page of the study in the current language ('' is the landing), with the trial versions the open
-	 *  one asks for. The page may have a query or a part of its own ('publications/?area=…', 'software/#datasets'). */
+	/** The address of a page of the study in the current language ('' is the landing), with what the open one asks of
+	 *  the whole site (`KEYS`). The page may have a query or a part of its own ('publications/?area=…', 'software/#datasets'). */
 	to: (path?: string) => string;
 	/** The address of a research area's own page. */
 	toArea: (slug: string) => string;
@@ -22,33 +21,18 @@ export type Site = {
 	readonly path: string;
 	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */
 	readonly search: string;
-	/** The trial version of each scene the open address asks for. */
-	readonly trials: Partial<Record<SceneId, Trial>>;
 	/** What the scenes' stories go by: each by a clock of its own, or (`?by=scroll`) with the reader's scroll, or with it and
 	 *  in less of it (`?by=quick`). */
 	readonly by: By;
 };
 export type By = '' | 'scroll' | 'quick';
 
-/** the names a scene's trial version goes by in the address (`?prob=` probability; scenes.ts `Trial`), read on the landing
- *  and on the areas' pages */
-export const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob' };
-/** what the site's own links carry on: those, how the shell is dressed (`?box=`, box.svelte.ts), and what the stories go by */
-const KEYS = [...Object.values(TRIALS), 'box', 'by'];
+/** what the site's own links carry on: how the shell is dressed (`?box=`, box.svelte.ts), and what the stories go by */
+const KEYS = ['box', 'by'];
 
 const query = (q: URLSearchParams) => {
 	const s = q.toString();
 	return s ? `?${s}` : '';
-};
-/** the trials a query asks for, scene by scene */
-export const trialsOf = (search: string) => {
-	const q = new URLSearchParams(search);
-	const out: Partial<Record<SceneId, Trial>> = {};
-	for (const [id, key] of Object.entries(TRIALS)) {
-		const v = q.get(key);
-		if ((TRIAL_LETTERS as readonly string[]).includes(v ?? '')) out[id as SceneId] = v as Trial;
-	}
-	return out;
 };
 /** what a query has the scenes' stories go by */
 export const byOf = (search: string): By => {
@@ -65,8 +49,8 @@ export const read = (pathname: string): { lang: Lang; path: string } => {
 
 export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
 
-/** The same, and the trials a query asks for are kept. */
-export const withTrials = (lang: Lang, path: string, search: string) => {
+/** The same, and what a query asks of the whole site (`KEYS`) is kept. */
+export const withKeys = (lang: Lang, path: string, search: string) => {
 	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
 	const q = new URLSearchParams(own);
 	// in the order the address has them, so that a link to the page that is open is its address letter for letter (the

@@ -4,7 +4,7 @@
 // Contact has a page of its own. The way stands on the document as an attribute, set by a line in the head
 // before the page is drawn (the pages are written out ahead of time, without the address), so the CSS draws
 // it from the first paint; the pages read it as state for what only a running page shows. The site's own
-// links carry it on (context.ts, withTrials).
+// links carry it on (context.ts, withKeys).
 export type BoxWay = '' | 'b';
 
 /** The attribute on <html> that carries the way for the CSS. */

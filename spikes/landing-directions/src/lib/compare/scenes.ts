@@ -54,6 +54,7 @@ export const ownScenes: Record<string, { scenes: [title: string, at: number][] }
 	},
 	'e3-strata-v2': {
 		scenes: [
+			['마당에서 골라 도서관으로 날아가 붙는 것들', 2.35],
 			['물에 비친 건물의 열과 그대로 켜지는 창', 3.45],
 			['쓸모만큼 붉어지는 부엌의 전선과 배관', 4.55],
 			['앞이 걷히며 열리는 건물과 땅속의 관', 5.65],

@@ -1,7 +1,7 @@
 // The script of the landing's pinned stage (Landing.svelte), in window heights of scrolling: when the opening draws in, when
 // each area's picture comes, and how long it holds.
 import { topics } from '#lib/site/topics.js';
-import { TRIALS, type By } from '../context.js';
+import type { By } from '../context.js';
 import { sceneOf, tells } from '../scenes.js';
 
 export const HOLD = 0.4; // the opening, full window
@@ -35,10 +35,7 @@ export const LONG = 'e3-long';
  * page again, to where they were before the page runs: on the shorter stage that was written out there is no such place.
  */
 export const EARLY_LONG = (() => {
-	const holds = topics.map(({ id }) => {
-		const scene = sceneOf[id];
-		return [TRIALS[scene] ?? '', Object.entries(tells[scene] ?? {})];
-	});
-	const run = `const q=new URLSearchParams(location.search);const pace=new Map(${JSON.stringify(Object.entries(PACES))}).get(q.get('by')??'');if(!pace)return;let end=${START + 1};for(const[key,tells]of ${JSON.stringify(holds)}){const long=new Map(tells).get((key&&q.get(key))||'');end+=${WIPE}+(long?(long-${EARLY})*pace+${RESTS}:${HOLDS})}const s=document.createElement('style');s.id='${LONG}';s.textContent='.${SECTION}{--end:'+end+'!important}';document.head.append(s)`;
+	const longs = topics.map(({ id }) => tells[sceneOf[id]] ?? 0);
+	const run = `const q=new URLSearchParams(location.search);const pace=new Map(${JSON.stringify(Object.entries(PACES))}).get(q.get('by')??'');if(!pace)return;let end=${START + 1};for(const long of ${JSON.stringify(longs)})end+=${WIPE}+(long?(long-${EARLY})*pace+${RESTS}:${HOLDS});const s=document.createElement('style');s.id='${LONG}';s.textContent='.${SECTION}{--end:'+end+'!important}';document.head.append(s)`;
 	return `<script>(()=>{${run}})()</script>`;
 })();

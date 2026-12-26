@@ -369,7 +369,7 @@ const shade = (q: number, sign: 1 | -1) => {
 /** m from a borehole within which what is seen of the field is even: its grout and the first of the soil */
 const BORE = 0.32;
 
-// ---- the readings: a name and under it its figure, in the type of the weather to come (prob-odds.ts)
+// ---- the readings: a name and under it its figure
 const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
 const NAME = (px: number) => `500 ${px}px ${FACE}`;
 const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;

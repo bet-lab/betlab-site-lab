@@ -1,7 +1,7 @@
-// A second plate of a photograph, read by the painters that show the same picture in another light (ai-twin.ts),
-// weather (`?prob=a`) or season (renew-one.ts): the file fitting the box is fetched once the box is known, a larger one if
-// the box grows, and the painter is told when one is in. Until then, and if none comes, the stage's own photograph stands
-// alone.
+// A second plate of a photograph, read by the painters that show the same picture in another light (ai-twin.ts), season
+// (renew-one.ts) or state (exergy-room.ts, prob-yard.ts): the file fitting the box is fetched once the box is known, a
+// larger one if the box grows, and the painter is told when one is in. Until then, and if none comes, the stage's own
+// photograph stands alone.
 import { ownMedia, type FrameId, type View } from '../scenes.js';
 
 export type Plate = {
@@ -34,9 +34,8 @@ export const picture = (src: string, got: (im: HTMLImageElement) => void, lost: 
 	im.src = src;
 };
 
-/** `<stem>-<part>-1200|2336.webp` in the wide frame, `<stem>-v-<part>-1080.webp` in the tall one, and there a larger
- *  one as well (`<stem>-v-<part>-<big>.webp`) where the photograph has it */
-export const makePlate = (frame: FrameId, stem: string, part: string, active: () => boolean, ready: () => void, big = 1080): Plate => {
+/** `<stem>-<part>-1200|2336.webp` in the wide frame, `<stem>-v-<part>-1080.webp` in the tall one */
+export const makePlate = (frame: FrameId, stem: string, part: string, active: () => boolean, ready: () => void): Plate => {
 	let have: HTMLImageElement | undefined;
 	let size = 0;
 	let asked = 0;
@@ -51,7 +50,7 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 		ready();
 	};
 	const least = frame === 'V' ? 1080 : 1200;
-	const needs = (view: View, dpr: number) => (frame === 'V' ? (view.dw * dpr > 1250 ? big : least) : view.dw * dpr > 1320 ? 2336 : least);
+	const needs = (view: View, dpr: number) => (frame === 'L' && view.dw * dpr > 1320 ? 2336 : least);
 	const load = (need: number) => {
 		asked = need;
 		none = false;
@@ -75,7 +74,7 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 		missed: (view, dpr) => failed > 0 && needs(view, dpr) > size,
 		want(view, dpr) {
 			if (typeof Image === 'undefined') return;
-			const most = frame === 'V' ? big : 2336;
+			const most = frame === 'V' ? least : 2336;
 			const need = needs(view, dpr);
 			// one that is at hand stands at once, whichever it is
 			if (!asked)
