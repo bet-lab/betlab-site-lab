@@ -4,6 +4,7 @@ import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { aiTransferPhotoAlt } from './scenes/ai-transfer.js';
+import { exergyOnceAlt, exergyPhotoAlt } from './scenes/exergy-film.js';
 import { officeAlt, officePhotoAlt, officeStillAlt, officeToldAlt } from './scenes/office-alt.js';
 import { openAlt, openOnceAlt, openPhotoAlt, openStillAlt } from './scenes/open-alt.js';
 import { roofAlt, roofAsked, roofPhotoAlt, roofStillAlt } from './scenes/prob-roof.js';
@@ -31,6 +32,7 @@ const OWN: Record<SceneId, Shows> = {
 const TRIAL: Partial<Record<SceneId, { key: string; shows: Record<string, Shows> }>> = {
 	probabilistic: { key: 'prob', shows: { a: { alt: yearAlt.a, still: yearStillAlt.a, photo: yearPhotoAlt } } },
 	ai: { key: 'ai', shows: Object.fromEntries(Object.entries(aiTrialAlt).map(([v, alt]) => [v, { alt, photo: aiTransferPhotoAlt }])) },
+	exergy: { key: 'exergy', shows: { b: { alt: pictures.exergy, once: exergyOnceAlt, photo: exergyPhotoAlt } } },
 	renewable: { key: 'renew', shows: { a: { alt: renewDuskAlt, once: renewDuskOnceAlt, still: renewDuskStill, photo: renewDuskPhotoAlt } } }
 };
 const ROOF: Shows = { alt: roofAlt, still: roofStillAlt, photo: roofPhotoAlt };

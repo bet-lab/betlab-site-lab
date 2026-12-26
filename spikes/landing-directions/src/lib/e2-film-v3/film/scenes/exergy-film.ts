@@ -15,7 +15,7 @@
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { plume, share } from '../physics.js';
-import { U, type Run, type Scene } from '../types.js';
+import { U, clamp, type Lang, type Probe, type Reading, type Run, type Scene } from '../types.js';
 
 const M = meta.exergy;
 /** Travelled path 1.0 in the film's third panel is this many times the reach of the plume. */
@@ -86,6 +86,42 @@ void main() {
 	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
+/**
+ * The story the page's scroll tells (?by=scroll&exergy=b). A point goes along the plume from the mouth of the stack, over
+ * the colour as it lies there. It is told how warm the steam is at the point, and what each kilogram of the exhaust has
+ * left: all of its energy, for mixing with the air loses none, and less and less of its exergy.
+ *
+ * WAY: a smooth way through the plume in the photograph, a little under its middle, so that it keeps below the page's head
+ * line: where it is at every twentieth of the way the steam is tracked (the film's third panel, the mean of the loop's
+ * frames). There is steam at each of these in at least six of seven frames of the loop; farther on in fewer.
+ */
+const WAY = [
+	[0.583, 0.535], [0.559, 0.471], [0.541, 0.428], [0.522, 0.393], [0.5, 0.357], [0.473, 0.322],
+	[0.443, 0.291], [0.411, 0.264], [0.375, 0.241], [0.329, 0.22], [0.293, 0.208], [0.26, 0.199]
+] as const;
+const FAR = (WAY.length - 1) / 20;
+const along = (way: number): [number, number] => {
+	const k = clamp(way, 0, FAR) * 20;
+	const i = Math.min(Math.floor(k), WAY.length - 2);
+	const [a, b] = [WAY[i], WAY[i + 1]];
+	return [a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i)];
+};
+/** What part of the story the point is under way. Before it, it waits at the mouth; after it, at the end. */
+const GOES = [0.06, 0.88] as const;
+/** The room the point keeps to the frame's side (of its width) and to its top, where the page's own head line and its shade
+ *  lie (px; on a window held upright, on any other), but no more than so much of a low frame's height. */
+const SIDE = 0.09;
+const TOP = [80, 136] as const;
+const TOP_MOST = 0.32;
+/** Where the words stand: in the open sky under the plume; in a low window, where the area's own words lie there, in the
+ *  sky on its other side. */
+const WORDS_AT = { at: [0.336, 0.512], tall: [0.336, 0.512], low: [0.655, 0.33] } as const;
+
+const WORDS = {
+	en: { title: 'Energy stays, its power to do work fades', steam: 'Steam', energy: 'Energy left', exergy: 'Exergy left', names: ['Energy', 'Exergy'] },
+	ko: { title: '에너지는 그대로, 할 수 있는 일은 줄어든다', steam: '김', energy: '남은 에너지', exergy: '남은 엑서지', names: ['에너지', '엑서지'] }
+} as const;
+
 /** The exergy panel's reading, the same as the scene's own. */
 const reading = () => {
 	const pl = plume();
@@ -133,9 +169,61 @@ export const exergy: Scene = {
 		gl.uniform4f(u('uRimB'), RIM.y[4], RIM.y[5], RIM.y[6], RIM.soft);
 		gl.uniform4f(u('uRimX'), ...RIM.x);
 		const read = reading();
+		const curve = Array.from({ length: 33 }, (_, k) => pl.at(share(k / 32)).exergy / mouth);
+		/** How far the page has the story told; none, where it is not told by the page. */
+		let at: number | undefined;
+		/** How far the point may go in the part of the photograph the frame shows, and where on its way it is, now and when
+		 *  the words were last asked for. */
+		let far = FAR;
+		let way = 0;
+		let said = -1;
+		/** The steam where the point is: how far it has come (in reaches of the plume, as the chart is drawn), and what is
+		 *  told of it: its temperature, all of its energy, and the share of its exergy it has left. */
+		const here = (lang: Lang) => {
+			const s = way * TRAVEL * M.reach;
+			const m = pl.at(share(s));
+			const w = WORDS[lang];
+			const rows: [string, string][] = [
+				[w.steam, `${Math.round(m.t)}°`],
+				[w.energy, '100%'],
+				[w.exergy, `${Math.round((m.exergy / mouth) * 100)}%`]
+			];
+			return { s, rows };
+		};
 		return {
-			frame() {},
-			reading: (lang) => read(lang)
+			frame(_t, _dt, _clip, _filmed, _read, told) {
+				at = told;
+				way = told === undefined ? 0 : far * clamp((told - GOES[0]) / (GOES[1] - GOES[0]), 0, 1);
+			},
+			shows(part, w, h) {
+				const top = part[1] + Math.min(TOP[w < h ? 0 : 1] / h, TOP_MOST) * part[3];
+				const ok = (f: number) => {
+					const [x, y] = along(f);
+					return x >= part[0] + SIDE * part[2] && y >= top;
+				};
+				far = FAR;
+				while (far > 0.1 && !ok(far)) far -= 0.005;
+			},
+			due: () => at !== undefined && way !== said,
+			probe(lang: Lang): Probe | undefined {
+				said = way;
+				return at === undefined ? undefined : { at: along(way), words: WORDS_AT, rows: here(lang).rows };
+			},
+			reading(lang): Reading {
+				if (at === undefined) return read(lang);
+				const { s, rows } = here(lang);
+				return { title: WORDS[lang].title, rows, chart: { kind: 'plume', fall: curve, now: s, names: [...WORDS[lang].names] } };
+			}
 		};
 	}
+};
+
+/** What the frame shows as the page's scroll tells it, and its photograph, where that begins (film/alts.ts). */
+export const exergyOnceAlt = {
+	en: 'Steam rolling out of a rooftop stack under an overcast sky. It is shown in deep red at the mouth, where it is at 50 degrees, and the red gives way to its own grey as it mixes with the air and cools. A point goes along with it from the mouth. All of the energy stays on the way; the exergy, the work it could do, falls fast, to a half and on toward a third.',
+	ko: '흐린 하늘 아래 옥상 굴뚝에서 뿜어져 나오는 김. 입구의 김은 50도이고 짙은 붉은색으로 표시된다. 김은 공기와 섞여 식으며 붉은빛을 잃고 본래의 회색으로 돌아간다. 점 하나가 굴뚝 입구부터 김을 따라 올라간다. 올라가는 동안 에너지는 그대로지만, 할 수 있는 일을 뜻하는 엑서지는 절반으로, 다시 3분의 1 수준으로 빠르게 줄어든다.'
+};
+export const exergyPhotoAlt = {
+	en: 'Grey steam rolling out of a tall rooftop stack under an overcast sky. The city lies low beyond it.',
+	ko: '흐린 하늘 아래, 옥상의 높은 굴뚝에서 회색 김이 뿜어져 나온다. 그 너머로 도시가 낮게 펼쳐져 있다.'
 };

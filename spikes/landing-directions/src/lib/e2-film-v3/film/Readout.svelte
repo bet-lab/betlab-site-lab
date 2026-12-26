@@ -29,9 +29,11 @@
 			.join('')}Z`;
 
 	const chart = $derived(reading.chart);
+	/** The frame writes the rows' values on the picture itself, and the chart has a dot for where it is. */
+	const walks = $derived(chart.kind === 'day' || chart.kind === 'plume');
 
 	/** Which mark each of the two lines answers to in the chart. */
-	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], day: ['plain', 'ink', ''] } as const)[chart.kind] as readonly string[]);
+	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], pair: ['ink', 'fill'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], day: ['plain', 'ink', ''] } as const)[chart.kind] as readonly string[]);
 </script>
 
 {#snippet content()}
@@ -68,6 +70,16 @@
 			<path class="fill" d={area(chart.fall, chart.fall.map(() => 0))} />
 			<path class="plain" d={path(chart.flat.map((v) => v * 0.94))} />
 			<path class="inkline" d={path(chart.fall.map((v) => v * 0.94))} />
+		{:else if chart.kind === 'plume'}
+			{@const n = chart.fall.length - 1}
+			{@const k = Math.min(Math.floor(chart.now * n), n - 1)}
+			{@const v = chart.fall[k] + (chart.fall[k + 1] - chart.fall[k]) * (chart.now * n - k)}
+			<path class="fill" d={area(chart.fall, chart.fall.map(() => 0))} />
+			<line class="plain" x1="0" x2={W} y1={y(1)} y2={y(1)} />
+			<path class="inkline" d={path(chart.fall)} />
+			<circle class="at" cx={chart.now * W} cy={y(v)} r={strip ? 6.5 : 3.4} />
+			<text class="end" x={W} y={y(1) + 14} text-anchor="end">{chart.names[0]}</text>
+			<text class="end" x={W} y={y(chart.fall[n]) - 6} text-anchor="end">{chart.names[1]}</text>
 		{:else if chart.kind === 'pair'}
 			<path class="fill" d={area(chart.a, chart.b)} />
 			<path class="plain" d={path(chart.b)} />
@@ -84,7 +96,7 @@
 {/snippet}
 
 {#snippet values()}
-	<dl class:heard={chart.kind === 'day' && !chart.shown}>
+	<dl class:heard={chart.kind === 'plume' || (chart.kind === 'day' && !chart.shown)}>
 		{#each reading.rows as [name, value], i (name)}
 			<div>
 				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>
@@ -104,7 +116,7 @@
 	class:strip
 	class:unlined={strip && (chart.kind === 'skins' || chart.kind === 'odds')}
 	class:even={reading.even}
-	class:day={chart.kind === 'day'}
+	class:day={walks}
 	style:--tone={ink} aria-label={reading.title}>
 	<p class="what">{brief(reading.title)}</p>
 	{@render content()}
@@ -269,6 +281,10 @@
 		.readout svg {
 			filter: none;
 		}
+		/* (the chart is drawn larger there: its words keep the size of the panel's own) */
+		.end {
+			font-size: 10px;
+		}
 	}
 	/* (a day: a window held upright that is wide has room for its chart beside its title, and leaves the height to the frame) */
 	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
@@ -344,6 +360,9 @@
 		width: fit-content;
 		margin-left: auto;
 		grid-template-columns: auto auto;
+	}
+	.strip.day .what {
+		max-width: none;
 	}
 	.heard {
 		position: absolute;

@@ -20,7 +20,8 @@
 	import { yearEarly } from './scenes/prob-year.js';
 	import { renewEarly } from './scenes/renew-dusk.js';
 	import { BEHIND, FASTEST, SLOWEST, aloneFor, byScroll, leave, leftAt, onceEarly, storyOf } from './story.js';
-	import { noGL, type Mark, type Reading, type Run, type SceneId } from './types.js';
+	import { noGL, type Mark, type Probe, type Reading, type Run, type SceneId } from './types.js';
+	import ProbeMark from './Probe.svelte';
 	import { look, toneIndex } from '../tone.svelte.js';
 
 	let {
@@ -93,6 +94,7 @@
 	let share = $state(1);
 	/** What the run writes on the picture, how much of it is there, and the part of the photograph the frame shows (Run.marks). */
 	let marks = $state.raw<Mark[]>([]);
+	let probe = $state.raw<Probe | undefined>();
 	let marked = $state(0);
 	let part = $state.raw<readonly number[]>([0, 0, 1, 1]);
 	/** Motion is reduced: no story is told, and a scene may be another version of itself (prob-roof.ts). */
@@ -314,9 +316,10 @@
 			}
 			c.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy - (fall ? (fall / host.clientHeight) * zw[1] : 0), zw[0], zw[1]);
 			c.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
-			if (run?.marks) {
+			if (run?.marks || run?.probe) {
 				const now = [map[0] + (1 - zw[0]) * fx * map[2], map[1] + (1 - zw[1]) * fy * map[3], zw[0] * map[2], zw[1] * map[3]];
 				if (now.some((v, i) => Math.abs(v - part[i]) > 1e-5)) part = now;
+				run.shows?.(now, w / ratio, h / ratio);
 			}
 		};
 
@@ -376,8 +379,9 @@
 				saidAt = point;
 				told = untrack(() => site.lang);
 				reading = run.reading(untrack(() => site.lang));
-				if (run.marks) {
-					marks = run.marks(untrack(() => site.lang));
+				if (run.marks || run.probe) {
+					marks = run.marks?.(untrack(() => site.lang)) ?? [];
+					probe = run.probe?.(untrack(() => site.lang));
 					marked = point === undefined ? shown : shown > 0.3 ? 1 : 0;
 				}
 			}
@@ -458,6 +462,7 @@
 			resting = false;
 			rests();
 			marks = [];
+			probe = undefined;
 			// the first frame of the next run gives its values with its picture
 			if (long) said = 0;
 		};
@@ -804,6 +809,9 @@
 			{/each}
 		</div>
 	{/if}
+	{#if drawn && probe}
+		<div class="probe" style:opacity={marked} aria-hidden="true"><ProbeMark {probe} {upright} {part} /></div>
+	{/if}
 </div>
 
 <style>
@@ -851,7 +859,8 @@
 	canvas.drawn {
 		opacity: 1;
 	}
-	.marks {
+	.marks,
+	.probe {
 		position: absolute;
 		inset: 0;
 		container-type: inline-size;

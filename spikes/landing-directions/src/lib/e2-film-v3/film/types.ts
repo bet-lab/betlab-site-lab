@@ -1,4 +1,5 @@
 import type { Lang } from '#lib/site/topics.js';
+export type { Lang };
 
 export type SceneId = 'open' | 'probabilistic' | 'ai' | 'exergy' | 'renewable' | 'environment';
 
@@ -6,6 +7,10 @@ export type SceneId = 'open' | 'probabilistic' | 'ai' | 'exergy' | 'renewable' |
 export type Chart =
 	| { kind: 'forecast'; past: number[]; ahead: number[]; spread: number[]; now: number }
 	| { kind: 'fall'; flat: number[]; fall: number[] }
+	/** The same along the way of the steam, told by the page's scroll (?exergy=b): what falls (`fall`), under the line of what
+	 *  stays; where on the way the frame's point is (`now`, 0..1); and what the two lines are (`names`, that of what stays
+	 *  first). The frame writes the rows' values on the picture itself: they are read out here and not shown. */
+	| { kind: 'plume'; fall: number[]; now: number; names: [string, string] }
 	| { kind: 'pair'; a: number[]; b: number[] }
 	| { kind: 'odds'; cells: number[]; cols: number; cut: number }
 	/** An office's people on the scale of thermal sensation (film/ReadoutOffice.svelte). */
@@ -52,6 +57,12 @@ export type Reading = {
  *  middle at its height. `tall`: where they stand on the upright composition (still in the wide photograph's own measure). */
 export type Mark = { id: string; name: string; value: string; at: [number, number]; tall: [number, number] };
 
+/** A point that goes along the picture with the page's scroll (?exergy=b, film/Probe.svelte) and what is told of it: a name
+ *  and a value to a row. The words keep their place (`words`, their top left corner: `at` in the wide photograph, `low` there
+ *  in a low window, `tall` on the upright composition) and a hairline goes from them to the point (`at`). All in the wide
+ *  photograph's own measure. */
+export type Probe = { at: [number, number]; words: Record<'at' | 'low' | 'tall', readonly [number, number]>; rows: [string, string][] };
+
 export type Run = {
 	/**
 	 * Advance the model and write this frame's uniforms. The program is in use. `clip` is where the
@@ -74,6 +85,10 @@ export type Run = {
 	rests?(): boolean;
 	/** What the frame writes on the picture while its canvas draws (?renew=a). */
 	marks?(lang: Lang): Mark[];
+	/** The point the frame follows on the picture while its canvas draws, where it has one now (?exergy=b); `shows` is told
+	 *  before each frame what part of the photograph is in view (left, top, width, height, 0..1) and the frame's own size (px). */
+	probe?(lang: Lang): Probe | undefined;
+	shows?(part: readonly number[], w: number, h: number): void;
 	/** The reading is to be asked for with this frame, not when it next would be: what it tells of comes or goes with
 	 *  something drawn on the frame. */
 	due?(): boolean;
