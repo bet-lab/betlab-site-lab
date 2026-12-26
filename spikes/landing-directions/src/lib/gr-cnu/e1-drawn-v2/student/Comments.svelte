@@ -1,7 +1,8 @@
 <script lang="ts">
+	import type { Comment } from './course.js';
 	import { getStudent } from './session.js';
 
-	let { id, comments }: { id: string; comments: string[] } = $props();
+	let { id, comments }: { id: string; comments: Comment[] } = $props();
 	const student = getStudent();
 	const mine = $derived(student.comments[id] ?? []);
 	let draft = $state('');
@@ -26,9 +27,9 @@
 <section aria-labelledby="comments-head">
 	<h2 class="rule-head" id="comments-head">댓글 <span class="accent num">{comments.length + mine.length}</span></h2>
 	<ol>
-		{#each [...comments, ...mine] as text, i (i)}
+		{#each [...comments, ...mine.map((text) => ({ by: '나', text }))] as { by, text }, i (i)}
 			<li>
-				<span class="muted">{i < comments.length ? '과정생' : '나'}</span>
+				<span class="muted">{by}</span>
 				<p>{text}</p>
 				{#if i >= comments.length}
 					<button type="button" class="under" onclick={() => {
