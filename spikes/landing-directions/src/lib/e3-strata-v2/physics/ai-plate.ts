@@ -11,6 +11,8 @@ export type Plate = {
 	want(view: View, dpr: number): void;
 	/** none of its files was to be had, the last time it was asked for */
 	lost(): boolean;
+	/** a file did not come, and this box has none as large as it needs: `want` would ask for it again */
+	missed(view: View, dpr: number): boolean;
 };
 
 /** The pictures that are in, for as long as something still holds them: the page a scene's link leads to shows the same
@@ -39,6 +41,8 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 	let size = 0;
 	let asked = 0;
 	let none = false;
+	/** the size of the largest file that did not come, until one is asked for again */
+	let failed = 0;
 	const file = (px: number) => ownMedia(`${stem}${frame === 'V' ? '-v' : ''}-${part}-${px}.webp`);
 	const take = (im: HTMLImageElement, px: number) => {
 		if (!active() || px < size) return;
@@ -46,9 +50,12 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 		size = px;
 		ready();
 	};
-	const load = (need: number, least: number) => {
+	const least = frame === 'V' ? 1080 : 1200;
+	const needs = (view: View, dpr: number) => (frame === 'V' ? (view.dw * dpr > 1250 ? big : least) : view.dw * dpr > 1320 ? 2336 : least);
+	const load = (need: number) => {
 		asked = need;
 		none = false;
+		failed = 0;
 		picture(
 			file(need),
 			(im) => take(im, need),
@@ -56,19 +63,20 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 			() => {
 				if (asked !== need) return;
 				asked = size;
-				if (need > least && !size && active()) load(least, least);
+				if (need > least && !size && active()) load(least);
 				else none = !size;
+				failed = need;
 			}
 		);
 	};
 	return {
 		img: () => have,
 		lost: () => none,
+		missed: (view, dpr) => failed > 0 && needs(view, dpr) > size,
 		want(view, dpr) {
 			if (typeof Image === 'undefined') return;
-			const least = frame === 'V' ? 1080 : 1200;
 			const most = frame === 'V' ? big : 2336;
-			const need = frame === 'V' ? (view.dw * dpr > 1250 ? big : least) : view.dw * dpr > 1320 ? 2336 : least;
+			const need = needs(view, dpr);
 			// one that is at hand stands at once, whichever it is
 			if (!asked)
 				for (const px of [most, least]) {
@@ -78,7 +86,7 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 					take(im, px);
 					break;
 				}
-			if (need > asked) load(need, least);
+			if (need > asked) load(need);
 		}
 	};
 };
