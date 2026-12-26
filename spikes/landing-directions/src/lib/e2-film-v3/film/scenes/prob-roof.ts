@@ -80,13 +80,15 @@ export const viewOf = (w: number, h: number, upright: boolean, told: number): [n
 		return [95 + (2304 - w / s) * 0.35, clamp(1395 - (h - low) / s, 0, HIGH - h / s), s];
 	}
 	const far = Math.max(w / 1758, h / HIGH);
-	const near = Math.max(w / 1330, h / 1500);
+	const near = Math.max(w / 1400, h / 1580);
 	const go = span(told, AT.pile, AT.pile + 0.06) * (1 - span(told, AT.record - 0.015, AT.record + 0.03)) + span(told, HELD, AT.fit + 0.04) * (1 - span(told, AT.decide - 0.01, AT.decide + 0.045));
 	const s = far * Math.pow(near / far, go);
-	const mid = 1050 + 420 * span(told, AT.sun - 0.02, AT.sun + 0.04);
+	const sun = span(told, AT.sun - 0.02, AT.sun + 0.04);
+	const mid = 1050 + 420 * sun;
 	const x = mid - w / far / 2 + (790 - w / near / 2 - (mid - w / far / 2)) * ((1 / far - 1 / s) / (1 / far - 1 / near || 1));
-	// (the row's top keeps its height in the frame)
-	return [clamp(x, 0, WIDE - w / s), clamp(960 - (960 * far) / s, 0, HIGH - h / s), s];
+	// (the row's top keeps its height in the frame; for the panels a low frame goes down to the floor before them)
+	const y = clamp(960 - (960 * far) / s, 0, HIGH - h / s);
+	return [clamp(x, 0, WIDE - w / s), y + Math.max(0, 1700 - h / s - y) * sun, s];
 };
 
 // ---------------------------------------------------------------- the story (its share told, 0 … 1)
@@ -99,7 +101,8 @@ const TURN = 0.03;
 /** The hundred are down, before the record and after it. */
 const DOWN = 0.365;
 const FITTED = 0.635;
-/** The record's first month and its last; after it the most it ever needed stand there, until the futures come back. */
+/** The record's first month and its last; after it the most it ever needed stand there until HELD, where the first of the
+ *  futures that fit it comes back. */
 const MONTHS = [AT.record + 0.02, 0.512] as const;
 const HELD = 0.57;
 
@@ -120,7 +123,7 @@ export type Roof = {
 	/** What is written over the machines: nothing, how many are needed, or each one's share. */
 	over: 'none' | 'needed' | 'shares';
 	needed: number;
-	/** Which sentence stands there, and the month of the record. */
+	/** Which sentence stands there, and the month of the record (its length: all of it has gone by). */
 	says: number;
 	month: number;
 	/** The panels laid so far (0 … 7), and how far the cloud has opened. */
@@ -147,7 +150,7 @@ export const roofAt = (told: number, into?: Roof): Roof => {
 	s.told = told;
 	const month = ((told - MONTHS[0]) / (MONTHS[1] - MONTHS[0])) * (RECORD.length - 1);
 	const load = recordAt(month);
-	const count = told < AT.fit ? pileAt(told, 2, AT.pile + 0.015, DOWN) : pileAt(told, 1, AT.fit + 0.01, FITTED);
+	const count = told < HELD ? pileAt(told, 2, AT.pile + 0.015, DOWN) : pileAt(told, 1, AT.fit + 0.01, FITTED);
 	for (let k = 0; k < MACHINES; k++) {
 		const m = MACHINES - k;
 		const [one, two] = [+(BEFORE[0] >= m), +(BEFORE[1] >= m)];
@@ -177,10 +180,10 @@ export const roofAt = (told: number, into?: Roof): Roof => {
 			: (told >= AT.pile + 0.015 && told < AT.record) || (told >= AT.fit + 0.012 && told < AT.decide)
 				? 'shares'
 				: 'none';
-	s.needed = told < AT.two ? BEFORE[0] : told < AT.pile ? BEFORE[1] : told < MONTHS[1] ? Math.ceil(load) : MOST;
 	s.says = SAYS.findLastIndex((a) => told >= a);
-	s.month = clamp(Math.floor(month + 0.5), 0, RECORD.length - 1);
-	if (told >= MONTHS[1] && told < AT.fit) s.month = RECORD.length;
+	s.month = told < MONTHS[1] ? clamp(Math.floor(month + 0.5), 0, RECORD.length - 1) : RECORD.length;
+	// (the named month's own number, while the machines pass from one month's to the next's)
+	s.needed = told < AT.two ? BEFORE[0] : told < AT.pile ? BEFORE[1] : told < MONTHS[1] ? Math.ceil(RECORD[s.month]) : MOST;
 	s.panels = PANELS * clamp((told - AT.sun - 0.01) / (AT.same - 0.01 - AT.sun - 0.01));
 	s.open = span(told, AT.sun - 0.01, AT.same + 0.03);
 	return s;
@@ -201,18 +204,18 @@ export const watchRoof = (see: (r: Roof) => void) => {
 // ---------------------------------------------------------------- the words
 
 const NUMBERS = { en: ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], ko: ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'] };
-/** Each sentence and the line under it, by its place in the story. */
+/** Each sentence and the line under it, by its place in the story (`|`: where it breaks, if it has to). */
 export const roofSays: readonly { line: Text; under?: Text }[] = [
-	{ line: { en: 'Nine heat pumps are due for replacement', ko: '실외기 아홉 대를 바꿀 때가 됐다' }, under: { en: 'One budget. Does this office need nine again?', ko: '예산은 정해져 있다. 이번에도 아홉 대가 필요할까?' } },
+	{ line: { en: 'Nine heat pumps are due for replacement', ko: '히트펌프 아홉 대를 바꿀 때가 됐다' }, under: { en: 'One budget. Does this office need nine again?', ko: '예산은 정해져 있다. 이번에도 아홉 대가 필요할까?' } },
 	{ line: { en: 'If its windows leak and the sun pours in', ko: '창틈으로 바람이 새고 볕이 깊이 든다면' } },
 	{ line: { en: 'If it is airtight and half the staff stay home', ko: '바람이 새지 않고 직원 절반이 재택근무를 한다면' } },
-	{ line: { en: 'A hundred futures, one over another', ko: '앞날 백 가지를 겹쳐 보면' }, under: { en: `Chance each is needed in the next ${YEARS} years`, ko: `실외기마다 앞으로 ${YEARS}년 안에 필요할 확률` } },
-	{ line: { en: `To be 99% sure, buy ${NUMBERS.en[PLANNED]}`, ko: `99% 확률로 모자라지 않으려면 ${NUMBERS.ko[PLANNED]} 대` }, under: { en: `Chance each is needed in the next ${YEARS} years`, ko: `실외기마다 앞으로 ${YEARS}년 안에 필요할 확률` } },
+	{ line: { en: 'A hundred futures, one over another', ko: '가능한 미래 백 가지를 겹쳐 보면' }, under: { en: `Chance each is needed in the next ${YEARS} years`, ko: `히트펌프마다 앞으로 ${YEARS}년 안에 필요할 확률` } },
+	{ line: { en: `To be 99% sure, buy ${NUMBERS.en[PLANNED]}`, ko: `99% 확률로 모자라지 않으려면 ${NUMBERS.ko[PLANNED]} 대` }, under: { en: `Chance each is needed in the next ${YEARS} years`, ko: `히트펌프마다 앞으로 ${YEARS}년 안에 필요할 확률` } },
 	{ line: { en: 'Three years of its own meter readings', ko: '이 건물의 3년 치 계량 기록' } },
-	{ line: { en: 'Keep only the futures that fit its record', ko: '기록과 맞는 앞날만 남기면' }, under: { en: `Chance each is needed in the next ${YEARS} years`, ko: `실외기마다 앞으로 ${YEARS}년 안에 필요할 확률` } },
+	{ line: { en: 'Keep only the futures that fit its record', ko: '기록과 맞는 미래만 남기면' }, under: { en: `Chance each is needed in the next ${YEARS} years`, ko: `히트펌프마다 앞으로 ${YEARS}년 안에 필요할 확률` } },
 	{ line: { en: `To be 99% sure, buy ${NUMBERS.en[BOUGHT]}`, ko: `99% 확률로 모자라지 않으려면 ${NUMBERS.ko[BOUGHT]} 대` }, under: { en: 'After three years of its own record', ko: '3년 치 기록을 본 뒤에는' } },
 	{ line: { en: 'The money for the other two: seven solar panels', ko: '줄인 두 대 값으로 태양광 패널 일곱 장' } },
-	{ line: { en: 'Same budget, and a tenth of the office’s electricity from the sun', ko: '같은 예산으로 사무소 전기의 10분의 1을 햇빛으로' }, under: { en: '2 t less CO₂ a year', ko: '해마다 CO₂도 2톤 줄어든다' } }
+	{ line: { en: 'Same budget, and a tenth of the office’s electricity from the sun', ko: '같은 예산으로|사무 건물 전기의 10분의 1을 햇빛으로' }, under: { en: '2 t less CO₂ a year', ko: '해마다 CO₂도 2톤 줄어든다' } }
 ];
 export const neededSays = (n: number): Text => ({ en: `${n} needed`, ko: `${n}대 필요` });
 /** The month of the record as it goes by; once it has, the most it needed. */
@@ -227,19 +230,39 @@ export const panelSays: Text = { en: '5 MWh a year', ko: '한 해 5 MWh' };
 /** A share as written. */
 export const shareSays = (p: number) => (p > 0.99 ? '>99%' : p < 0.0095 ? '<1%' : `${Math.round(p * 100)}%`);
 
+/** By the still, which holds the roof as it is in the end: how it came to that, in one place. */
+export const roofStill: { line: Text; under: Text; foot: Text } = {
+	line: { en: `To be 99% sure, buy ${NUMBERS.en[BOUGHT]}, not ${NUMBERS.en[PLANNED]}`, ko: `99% 확률로 모자라지 않으려면|${NUMBERS.ko[PLANNED]} 대가 아니라 ${NUMBERS.ko[BOUGHT]} 대` },
+	under: { en: 'That is after three years of its own meter readings', ko: '이 건물의 3년 치 계량 기록을 보고 내린 결정' },
+	foot: {
+		en: `The money for the other two buys ${NUMBERS.en[PANELS]} solar panels: 5 MWh and 2 t less CO₂ a year`,
+		ko: `줄인 두 대 값으로 태양광 패널 ${NUMBERS.ko[PANELS]} 장:|해마다 5 MWh, CO₂ 2톤 감축`
+	}
+};
+
+/** The four machines the futures disagree on, as they are read out: the shares are the ones written on the roof. */
+const ORDER = { en: ['ninth', 'eighth', 'seventh', 'sixth'], ko: ['아홉 번째', '여덟 번째', '일곱 번째', '여섯 번째'] };
+const chances = (share: (n: number, m: number) => number, lang: 'en' | 'ko') => {
+	const said = ORDER[lang].map((name, k) => {
+		const p = shareSays(share(100, MACHINES - k)).replace('<', lang === 'en' ? 'under ' : '').replace('>', lang === 'en' ? 'over ' : '');
+		const least = share(100, MACHINES - k) < 0.0095;
+		return lang === 'en' ? `${p} for the ${name}` : `${name}는 ${p}${least ? ' 미만' : ''}`;
+	});
+	return lang === 'en' ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said.join(', ');
+};
 export const roofHeard: Text = {
-	en: 'Nine heat pumps are due for replacement. Over a hundred futures of the building, the ninth is needed in 6%, the eighth in 21%, the seventh in 55% and the sixth in 89%, so being 99% sure takes nine. Three years on the building’s own meters never needed more than six. In the futures that fit them the ninth is needed in under 1%, the eighth in 1%, the seventh in 18% and the sixth in 80%: seven are enough to be 99% sure. The money for the other two buys seven solar panels, 5 MWh a year, a tenth of the office’s electricity.',
-	ko: '실외기 아홉 대를 바꿀 때가 됐다. 이 건물의 앞날 백 가지 가운데 아홉 번째 실외기가 필요한 비율은 6%, 여덟 번째는 21%, 일곱 번째는 55%, 여섯 번째는 89%다. 99% 확률로 모자라지 않으려면 아홉 대가 있어야 한다. 3년 치 계량 기록에서는 여섯 대를 넘긴 적이 없다. 기록과 맞는 앞날만 남기면 아홉 번째가 필요할 확률은 1%가 안 되고 여덟 번째는 1%, 일곱 번째는 18%, 여섯 번째는 80%다. 이제는 일곱 대로도 99% 확률로 모자라지 않는다. 줄인 두 대 값으로 태양광 패널 일곱 장을 놓으면 한 해 5 MWh, 사무소가 쓰는 전기의 10분의 1을 만든다.'
+	en: `Nine heat pumps are due for replacement on one budget. Does this office need nine again? If its windows leak and the sun pours in, it needs ${NUMBERS.en[BEFORE[0]]}; if it is airtight and half the staff stay home, ${NUMBERS.en[BEFORE[1]]}. Across 100 futures, the chance that each heat pump is needed in the next ${YEARS} years is ${chances(before, 'en')}; it is over 99% for each of the other five. To be 99% sure, buy ${NUMBERS.en[PLANNED]}. In three years of its own meter readings the building never needed more than ${NUMBERS.en[MOST]}. Across the futures that fit that record, the chance is ${chances(after, 'en')}, and still over 99% for each of the other five. To be 99% sure, buy ${NUMBERS.en[BOUGHT]}. The money for the other two buys ${NUMBERS.en[PANELS]} solar panels: 5 MWh a year, a tenth of the office’s electricity, and 2 t less CO₂ a year.`,
+	ko: `히트펌프 아홉 대를 바꿀 때가 됐다. 예산은 정해져 있다. 이번에도 아홉 대가 필요할까? 창틈으로 바람이 새고 볕이 깊이 든다면 ${NUMBERS.ko[BEFORE[0]]} 대가 필요하고, 바람이 새지 않고 직원 절반이 재택근무를 한다면 ${NUMBERS.ko[BEFORE[1]]} 대가 필요하다. 가능한 미래 백 가지를 겹쳐 보면 히트펌프마다 앞으로 ${YEARS}년 안에 필요할 확률은 ${chances(before, 'ko')}이고, 나머지 다섯 대는 각각 99%가 넘는다. 99% 확률로 모자라지 않으려면 ${NUMBERS.ko[PLANNED]} 대가 있어야 한다. 이 건물의 3년 치 계량 기록에서는 ${NUMBERS.ko[MOST]} 대를 넘긴 적이 없다. 그 기록과 맞는 미래만 남기면 확률은 ${chances(after, 'ko')}이고, 나머지 다섯 대는 그대로 각각 99%가 넘는다. 이제 99% 확률로 모자라지 않으려면 ${NUMBERS.ko[BOUGHT]} 대면 된다. 줄인 두 대 값으로 태양광 패널 ${NUMBERS.ko[PANELS]} 장을 놓으면 한 해 5 MWh, 이 사무 건물이 쓰는 전기의 10분의 1을 만들고 CO₂도 해마다 2톤 줄어든다.`
 };
 export const roofAlt: Text = {
 	en: 'An office roof under cloud with a row of nine heat pumps along its wall. As futures are laid over one another the nearest machines grow faint, each as clear as it is likely to be needed. In the end seven stand there, and seven solar panels lie on the open floor.',
-	ko: '구름 낀 하늘 아래 사무소 옥상, 난간을 따라 선 실외기 아홉 대. 앞날을 겹칠수록 앞쪽 실외기는 옅어져 필요할 확률만큼만 남는다. 마지막에는 일곱 대가 서고, 빈 바닥에 태양광 패널 일곱 장이 놓인다.'
+	ko: '구름 낀 하늘 아래 사무 건물 옥상, 난간을 따라 늘어선 히트펌프 아홉 대. 가능한 미래를 겹칠수록 앞쪽 히트펌프는 옅어져, 저마다 필요할 확률만큼만 또렷하게 남는다. 마지막에는 일곱 대가 남고, 빈 바닥에 태양광 패널 일곱 장이 놓인다.'
 };
 export const roofStillAlt: Text = {
 	en: 'An office roof under cloud: seven heat pumps along its wall and seven solar panels on the open floor.',
-	ko: '구름 낀 하늘 아래 사무소 옥상. 난간을 따라 실외기 일곱 대가 서 있고, 빈 바닥에 태양광 패널 일곱 장이 놓여 있다.'
+	ko: '구름 낀 하늘 아래 사무 건물 옥상. 난간을 따라 히트펌프 일곱 대가 늘어서 있고, 빈 바닥에 태양광 패널 일곱 장이 놓여 있다.'
 };
-export const roofPhotoAlt: Text = { en: 'An office roof under cloud with a row of nine heat pumps along its wall.', ko: '구름 낀 하늘 아래 사무소 옥상, 난간을 따라 선 실외기 아홉 대.' };
+export const roofPhotoAlt: Text = { en: 'An office roof under cloud with a row of nine heat pumps along its wall.', ko: '구름 낀 하늘 아래 사무 건물 옥상, 난간을 따라 늘어선 히트펌프 아홉 대.' };
 
 // ---------------------------------------------------------------- the frame
 
@@ -359,15 +382,20 @@ void main() {
 	o = vec4(c, 1.0);
 }`;
 
-const reading = (lang: 'en' | 'ko', stage: 'wait' | 'live'): Reading => ({ title: roofHeard[lang], rows: [], chart: { kind: 'roof', stage } });
+/** `stage`: before the canvas draws nothing is written yet (`wait`), then what the frame shows (`live`), and by the still
+ *  what came of it (`still`). */
+export type Stage = 'wait' | 'live' | 'still';
+// (the chart's own type names the first two: film/types.ts)
+const reading = (lang: 'en' | 'ko', stage: Stage): Reading => ({ title: roofHeard[lang], rows: [], chart: { kind: 'roof', stage: stage as 'wait' | 'live' } });
 
 const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
-	if (gl === noGL) return { blankWhenLost: true, frame() {}, reading: (lang) => reading(lang, 'wait') };
+	const words = { blankWhenLost: true, stillReading: (lang: 'en' | 'ko') => reading(lang, 'still') };
+	if (gl === noGL) return { ...words, frame() {}, reading: (lang) => reading(lang, 'wait') };
 	const u = U(gl, prog);
 	const state = roofAt(0);
 	const upright = matchMedia(UPRIGHT);
 	return {
-		blankWhenLost: true,
+		...words,
 		frame(t, _dt, _clip, _filmed, _read, told = 0) {
 			roofAt(told, state);
 			const ratio = Math.min(devicePixelRatio || 1, 2);
@@ -405,4 +433,4 @@ export const probRoof = (now: Scene): Scene =>
 
 /** The frame's pictures, named before the first paint where the address asks for this version. */
 export const roofEarly = () =>
-	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('prob')!=='b'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('prob'))},t=${JSON.stringify(media('own/prob-roof'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img');if(!matchMedia('${UPRIGHT}').matches)n.style.setProperty('--fx','37.1%'),n.style.setProperty('--fy','50%');for(var i=0;i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
+	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('prob')!=='b'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('prob'))},t=${JSON.stringify(media('own/prob-roof'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img');n.parentNode.setAttribute('data-roof','');if(!matchMedia('${UPRIGHT}').matches)n.style.setProperty('--fx','37.1%'),n.style.setProperty('--fy','50%');for(var i=0;i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
