@@ -99,13 +99,15 @@ const OFTEN = 1 / 110;
 // ---- words -------------------------------------------------------------------------------------------------------------------
 /** the name, and what it is where the street is too narrow for it */
 const NAMES: Text[] = [
-	{ en: 'Street feels', ko: '길 체감' },
+	{ en: 'Street feels', ko: '길의 체감 온도' },
+	{ en: 'Feels', ko: '체감 온도' },
 	{ en: 'Feels', ko: '체감' }
 ];
 /** how warm it feels in the shut street and in the aired one, °C (UTCI: notes/e3-strata-v2.md) */
 const FEELS = [29.9, 26.9] as const;
 /** the rooms' name, and what it is where there is no more room for it; and how warm it feels in them, shut and aired, °C (SET*) */
 const ROOM_NAMES: Text[] = [
+	{ en: 'Rooms feel', ko: '방의 체감 온도' },
 	{ en: 'Rooms feel', ko: '방 체감' },
 	{ en: 'Rooms', ko: '방' }
 ];
@@ -196,6 +198,9 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		ctx.font = font;
 		return ctx.measureText(s).width;
 	};
+	/** How small the i-th of the names may be set, px, before the next is tried: Hangul, the harder to read small, gives way to
+	 *  the shorter name almost at once. */
+	const leastOf = (names: Text[], i: number, most: number) => (lang === 'ko' && i < names.length - 1 ? Math.max(FINEST, most - 1) : FINEST);
 	const wallOf = (v: View): Wall => {
 		const { x, y, k } = EYES[v.frame];
 		return { cx: v.ox + x * v.dw, cy: v.oy + y * v.dh, m: (k * v.dw) / FRONT, W: v.W, H: v.H };
@@ -209,8 +214,8 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		const base = cy - ROOF_AT * m - Math.round(px * 0.5);
 		const name = base - Math.round(px * 0.98 + 2);
 		if (cx + firstOpen(m) * m > v.W || name - most * CAP < EDGE) return;
-		for (const it of ROOM_NAMES)
-			for (let small = most; small >= FINEST; small--) {
+		for (const [i, it] of ROOM_NAMES.entries())
+			for (let small = most; small >= leastOf(ROOM_NAMES, i, most); small--) {
 				const wide = Math.max(long(NAME(small), it[lang]), figure);
 				if (wide <= right - left) return { x: right - wide / 2, says: it[lang], name, base, px, small, hang: px * HANGS, wide };
 			}
@@ -257,8 +262,8 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		const street = (y: number) => (2 * HALF * (y - cy)) / EYE;
 		const figure = long(FIGURE(px), '30°');
 		let [says, small] = ['', most];
-		for (const name of NAMES)
-			for (let q = most; !says && q >= FINEST; q--) if (long(NAME(q), name[lang]) + 4 <= street(base - over - 5)) [says, small] = [name[lang], q];
+		for (const [i, name] of NAMES.entries())
+			for (let q = most; !says && q >= leastOf(NAMES, i, most); q--) if (long(NAME(q), name[lang]) + 4 <= street(base - over - 5)) [says, small] = [name[lang], q];
 		const wide = Math.max(long(NAME(small), says), figure);
 		const top = base - over - small * CAP;
 		const spare = street(base - px * CAP) - figure;

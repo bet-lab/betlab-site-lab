@@ -185,6 +185,9 @@ type Label = {
 	slides?: number;
 	/** its words end before this, in widths of the photograph: the line is shorter where it has to be */
 	until?: Record<FrameId, number>;
+	/** the gas pipe runs down the wall here, in widths of the photograph: words that would lie on it begin beyond it, where the
+	 *  frame leaves them room there, and the line goes over it */
+	pipe?: Record<FrameId, number>;
 	/** it stands in something round, of this radius in widths of the photograph, and is set no larger than that lets it */
 	round?: Record<FrameId, number>;
 	/** what it names has a picture of its own, for which the room does not wait: it does, the kettle's steam */
@@ -217,7 +220,9 @@ const LABELS: Label[] = [
 	},
 	{ says: { en: 'Light', ko: '빛' }, figure: '88%', at: { L: [0.751, 0.307], V: [0.778, 0.263] }, goes: 'on', when: [0.68, OFF], round: { L: 0.0418, V: 0.0637 } },
 	{
-		says: { en: 'Hot wire', ko: '달군 열선' },
+		says: { en: 'Hot wire', ko: '뜨거운 열선' },
+		// (on a phone the wire at the wall comes close to it)
+		short: { en: ['Hot wire'], ko: ['열선'] },
 		figure: '72%',
 		at: { L: [0.539, 0.4667], V: [0.586, 0.4124] },
 		goes: 'over',
@@ -287,7 +292,7 @@ const LABELS: Label[] = [
 		when: [2.16, OFF]
 	},
 	{
-		says: { en: 'Room', ko: '방' },
+		says: { en: 'Room', ko: '실내' },
 		figure: '7%',
 		// (on the wall, over the shelf and what stands on it; or under the shelf, in a low box, where it would lie over those)
 		at: { L: [0.345, 0.17], V: [0.385, 0.155] },
@@ -312,8 +317,8 @@ const LABELS: Label[] = [
 		when: [2.85, PUMP]
 	},
 	{
-		says: { en: 'Kept by a heat pump', ko: '히트펌프가 남기는 쓸모' },
-		short: { en: ['Kept by a', 'heat pump'], ko: ['히트펌프가', '남기는 쓸모'], always: true },
+		says: { en: 'Kept by a heat pump', ko: '히트펌프일 때 남는 쓸모' },
+		short: { en: ['Kept by a', 'heat pump'], ko: ['히트펌프일 때', '남는 쓸모'], always: true },
 		figure: '24%',
 		at: { L: [0.698, 0.4073], V: [0.725, 0.359] },
 		goes: 'left',
@@ -321,12 +326,13 @@ const LABELS: Label[] = [
 		when: [3.36, Infinity]
 	},
 	{
-		says: { en: 'Kept by a boiler', ko: '보일러가 남기는 쓸모' },
-		short: { en: ['Kept by a', 'boiler'], ko: ['보일러가', '남기는 쓸모'], always: true },
+		says: { en: 'Kept by a boiler', ko: '보일러일 때 남는 쓸모' },
+		short: { en: ['Kept by a', 'boiler'], ko: ['보일러일 때', '남는 쓸모'], always: true },
 		figure: '7%',
 		at: { L: [0.153, 0.215], V: [0.161, 0.175] },
 		goes: 'right',
 		far: { L: 16, V: 130 },
+		pipe: { L: 0.25, V: 0.268 },
 		slides: 0.16,
 		when: [3.47, Infinity]
 	}
@@ -458,6 +464,11 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		const gap = 8;
 		// where the frame would cut the words, or something stands in their way, the line is shorter, or they stand beside its end
 		if (goes === 'right') far = Math.max(Math.min(far, 10), Math.min(far, v.W - EDGE - wide - gap - x, v.ox + (it.until?.[frame] ?? 9) * v.dw - wide - gap - x));
+		if (it.pipe) {
+			const [at, half] = [v.ox + it.pipe[frame] * v.dw, 0.004 * v.dw];
+			const beyond = at + half + 10 - gap - x;
+			if (x + far + gap + wide > at - half - 4 && x + beyond + gap + wide <= v.W - EDGE) far = Math.max(far, beyond);
+		}
 		if (goes === 'left') far = Math.max(Math.min(far, 10), Math.min(far, x - gap - wide - EDGE));
 		if (goes === 'over') far = Math.max(Math.min(far, 10), Math.min(far, y - gap - high - 9));
 		const lies = (from: number, to: number, size: number, much: number) => clamp(from < 0 ? -from : to > size ? size - to : 0, -much, much);

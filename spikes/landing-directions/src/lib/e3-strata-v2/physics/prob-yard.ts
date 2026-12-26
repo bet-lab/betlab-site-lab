@@ -126,7 +126,7 @@ type Block = {
 const COMES_ON = MANY.from + 0.06;
 /** When the numbers at the things are there: from the twentieth future on. Of fewer, each new one would throw the shares about. */
 const COUNTING: [number, number] = [MANY.from + 0.13, SETTLES[0]];
-const less = (n: string, lang: Lang) => (lang === 'ko' ? `${n}% 감소` : `${n}% less`);
+const less = (n: string, lang: Lang) => (lang === 'ko' ? `${n.replace('–', '~')}% 감소` : `${n}% less`);
 /** how much less electricity it buys: from so much to so much, until it is built */
 const range = (w: number) => {
 	const y = yearsAt(w).filter((u) => u > 0.5).length;
@@ -145,13 +145,13 @@ const BLOCKS: Block[] = [
 	{
 		place: 'left',
 		name: { en: 'For a new library', ko: '새로 지을 도서관' },
-		says: (_, lang) => ({ en: 'What is worth buying?', ko: '무엇을 사야 본전을 뽑을까' })[lang],
+		says: (_, lang) => ({ en: 'What is worth buying?', ko: '무엇을 사야 할까?' })[lang],
 		when: [-1, FIRST.futures]
 	},
 	...FUTURES.map(
 		({ why }, i): Block => ({
 			place: 'left',
-			name: { en: 'If this is the future, these pay back', ko: '이런 상황에서 본전을 뽑는 것' },
+			name: { en: 'If this is the future, these pay back', ko: '이런 상황에서 투자비를 회수하는 것' },
 			says: (_, lang) => why[lang],
 			when: [FIRST.futures + i * FIRST.each, FIRST.futures + (i + 1) * FIRST.each]
 		})
@@ -162,7 +162,7 @@ const BLOCKS: Block[] = [
 		place: 'left',
 		name: { en: 'Across 100 futures', ko: '100가지 상황을 가정해 계산' },
 		counts: true,
-		says: (_, lang) => ({ en: 'Chance each pays for itself', ko: '하나하나 본전을 뽑을 확률' })[lang],
+		says: (_, lang) => ({ en: 'Chance each pays for itself', ko: '투자비를 회수할 확률' })[lang],
 		when: [COMES_ON, SETTLES[0]]
 	},
 	...(['foot', 'left'] as const).map(
@@ -200,10 +200,10 @@ const BLOCKS: Block[] = [
 ];
 /** What stands beside each row: its name first, and at the end how much of it is bought. */
 const NAMES: { row: Row; says: Text; when: [number, number] }[] = [
-	{ row: 'S', says: { en: 'Solar', ko: '태양광' }, when: [-1, FIRST.futures] },
+	{ row: 'S', says: { en: 'Solar', ko: '태양광 패널' }, when: [-1, FIRST.futures] },
 	{ row: 'I', says: { en: 'Insulation', ko: '단열재' }, when: [-1, FIRST.futures] },
 	{ row: 'H', says: { en: 'Heat pumps', ko: '히트펌프' }, when: [-1, FIRST.futures] },
-	{ row: 'S', says: { en: `${BOUGHT.S} solar rows`, ko: `태양광 ${BOUGHT.S}줄` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] },
+	{ row: 'S', says: { en: `${BOUGHT.S} solar rows`, ko: `태양광 패널 ${BOUGHT.S}줄` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] },
 	{ row: 'I', says: { en: `${BOUGHT.I} insulation layers`, ko: `단열재 ${BOUGHT.I}겹` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] },
 	{ row: 'H', says: { en: `${BOUGHT.H} heat pumps`, ko: `히트펌프 ${BOUGHT.H}대` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] }
 ];

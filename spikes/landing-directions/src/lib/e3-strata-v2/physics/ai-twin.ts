@@ -187,9 +187,9 @@ const SHORT: Name = {
 	measured: { en: 'Measured', ko: '실측' },
 	plan: {
 		spread: { en: 'spread out', ko: '흩어질 때' },
-		two: { en: 'on two floors', ko: '두 층일 때' },
-		one: { en: 'on one floor', ko: '한 층일 때' },
-		end: { en: 'at one end', ko: '한쪽 끝일 때' }
+		two: { en: 'on two floors', ko: '두 층에 모일 때' },
+		one: { en: 'on one floor', ko: '한 층에 모일 때' },
+		end: { en: 'at one end', ko: '한쪽에 모일 때' }
 	}
 };
 const PLANS = [...new Set(DAYS.flatMap(({ plans }) => plans.map(([, , where]) => where)))];

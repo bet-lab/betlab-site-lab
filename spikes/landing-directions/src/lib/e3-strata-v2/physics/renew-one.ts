@@ -388,7 +388,7 @@ const LINE = [12, 14] as const;
 const EDGE = 8;
 const NAMES = { en: ['Outside', 'Inside', 'By the pipe'], ko: ['바깥', '실내', '관 옆 땅'] } as const;
 /** and how far down the boreholes go, where there is room for it: smaller and fainter than any of the three */
-const DEEP = { en: '150 m deep', ko: '깊이 150m' } as const;
+const DEEP = { en: '150 m deep', ko: '깊이 150 m' } as const;
 const FAINT = 'rgba(255, 255, 255, 0.8)';
 const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}°`;
 /** Where they are, px of the wide picture: beside the top floor, over the neighbours' roofs; on the side wall of one of the top
