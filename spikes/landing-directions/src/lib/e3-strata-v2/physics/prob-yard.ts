@@ -155,15 +155,15 @@ const BLOCKS: Block[] = [
 	},
 	{
 		place: 'foot',
-		name: { en: 'Futures in which each pays back', ko: '저마다 제값을 하는 앞날의 수' },
-		slim: { en: ['Futures in which', 'each pays back'], ko: ['저마다 제값을 하는', '앞날의 수'] },
-		says: (w, lang) => ({ en: `of ${Math.floor(counted(w))}`, ko: `${Math.floor(counted(w))}번 가운데` })[lang],
+		name: { en: 'Times each pays for itself', ko: '저마다 제값을 하는 횟수' },
+		slim: { en: ['Times each', 'pays for itself'], ko: ['저마다', '제값을 하는 횟수'] },
+		says: (w, lang) => ({ en: `in ${Math.floor(counted(w))} futures`, ko: `앞날 ${Math.floor(counted(w))}번 가운데` })[lang],
 		when: [COMES_ON, SETTLES[0]]
 	},
 	{
 		place: 'right',
-		name: { en: 'Checked against an older library’s', ko: '오래된 도서관의 자료로 고쳐 셈' },
-		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `요금 고지서 ${bills(w)}년 치` })[lang],
+		name: { en: 'Checked against an older library’s', ko: '오래된 도서관의' },
+		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `고지서 ${bills(w)}년 치로 고쳐 셈` })[lang],
 		when: [BILLS.from, SETTLES[0]]
 	},
 	{
@@ -226,7 +226,7 @@ const NARROW = 640;
 /** and lower than this, on a phone's side or in its short window, everything is written smaller; the blocks stand beside one
  *  another again where the box is as wide as `BESIDE` */
 const SHALLOW = 440;
-const BESIDE = 500;
+const BESIDE = 450;
 
 /** The photograph a canvas was last seen with. On a turned screen it stands in the new box until that one's own has come. */
 const LAST = new WeakMap<HTMLCanvasElement, { frame: FrameId; im: HTMLImageElement }>();
@@ -308,7 +308,9 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		return px(v, [a / q, b / q]);
 	};
 	const block = (v: View, it: Block, a: number) => {
-		const { low, narrow, small, big, side, top } = sizes(v);
+		const { low, narrow, small, side, top, ...its } = sizes(v);
+		// (at the foot of the smallest it ends before the insulation)
+		const big = it.place === 'foot' && low && narrow ? 16 : its.big;
 		const over = Math.round(big * 0.98 + 2);
 		const row = Math.round(small * 1.24);
 		const says = it.says(told(), lang);
@@ -326,7 +328,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (it.place === 'inner' || (!low && it.when[0] < TELLS_ALL)) [align, x] = ['left', side];
 		} else if (it.place === 'inner') {
 			const cost = BLOCKS[BLOCKS.length - 1];
-			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(told(), lang), 0, 0, 'left', false)) + Math.round(small * 2.6);
+			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(told(), lang), 0, 0, 'left', false)) + Math.round(small * (low ? 1.6 : 2.6));
 		}
 		ink(a);
 		for (const [i, s] of lines.entries()) line(NAME, small, s, x, y + i * row, align);
@@ -350,7 +352,11 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ink(a);
 		if (row === 'H' && low) line(NAME, size, says[lang], Math.min((left + right) / 2 + size, v.W - 8 - long), foot + size * 1.5, 'left');
 		else if (row === 'H') line(NAME, size, says[lang], Math.min(frame === 'V' ? right : (left + right) / 2, v.W - 8 - long / 2), foot + size * 1.2, 'center');
-		else line(NAME, size, says[lang], Math.min(right + size * 0.6, v.W - 8 - long), Math.min(low && row === 'S' ? foot + size * 0.4 : mix(top, foot, LOW[frame][row]), v.H - 10), 'left');
+		// (in a low box, short of the pumps)
+		else if (row === 'S' && low) line(NAME, size, says[lang], Math.min(right + size * 0.6, boxOf(v, 'H0')[0] - size * 0.5 - long), foot + size * 0.4, 'left');
+		// (in the smallest, under the pumps' own)
+		else if (row === 'I' && low && narrow) line(NAME, size, says[lang], right + size * 0.6, v.H - 8, 'left');
+		else line(NAME, size, says[lang], Math.min(right + size * 0.6, v.W - 8 - long), Math.min(mix(top, foot, LOW[frame][row]), v.H - 10), 'left');
 	};
 	/** the number at a thing: in how many futures it pays; where the bills have changed it much, from what to what */
 	const count = (v: View, { row, k }: Item, i: number, counts: number[], all: number, a: number) => {
@@ -366,7 +372,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const [x0, y0] = yardAt(frame, row, k);
 		const [dx, dy] = FOOT[frame][row];
 		let [x, y] = world(v, x0 + dx, y0 + dy);
-		const aside = ELSEWHERE[frame][`${row}${k}`];
+		const aside = low && narrow && row === 'I' ? 'right' : ELSEWHERE[frame][`${row}${k}`];
 		/** where its line begins: about its place, to the left of it or from it on */
 		let from = 0.5;
 		if (aside) {
@@ -422,7 +428,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.setTransform(k, 0, 0, k, 0, 0);
 		ctx.textBaseline = 'alphabetic';
 		ctx.shadowBlur = 8 * k;
-		coats = v.W < 900 ? 2 : 1;
+		const { low, narrow } = sizes(v);
+		coats = low && !narrow ? 3 : v.W < 900 ? 2 : 1;
 		const numbers = ease(much[NUMBERS], 0, 1);
 		if (numbers > 0.004) {
 			const counts = countsAt(at);

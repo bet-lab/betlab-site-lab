@@ -172,7 +172,7 @@
 - **렌더.** Blender 5.3(Cycles), 화소마다 56 표본에 노이즈 제거. 구도는 둘이고 가로는 2336 × 1752, 세로는 1817 × 2271이다. 세로는 가로를 자른 그림이 아니라,
   마당의 물건을 다시 놓고 카메라를 옮긴 것이다(태양광이 두 줄로 선다).
 - **섞기.** 톤을 끝낸 화면 값에서 섞는다. 물건마다 저만 렌더한 색, 그 물건이 덮은 몫, 땅에 드리운 그늘의 몫을 따로 떼어, 물건이 옅어지면 그림자도 같은 만큼 옅어진다.
-- **모델과 재질.** Poly Haven(CC0): 콘크리트 벽(`concrete_wall_009`), 돌바닥과 받침(`concrete_wall_006`), 발치의 자갈(`gravel_floor_02`), 회벽(`white_plaster_02`), 단열재의 겉면과
+- **모델과 재질.** Poly Haven(CC0): 콘크리트 벽(`concrete_wall_009`. 사진 가장자리의 깨진 자국과 긁힌 자국을 지우고 이음선을 고른 가는 선으로 다시 그림), 돌바닥과 받침(`concrete_wall_006`), 발치의 자갈(`gravel_floor_02`), 회벽(`white_plaster_02`), 단열재의 겉면과
   속(`white_plaster_rough_01` · `polar_fleece`), 참나무 무늬(`oak_veneer_02` · `oak_veneer_04` · `oak_veneer_05`), 받침목(`rough_wood`), 잔디(`leafy_grass` · `grass_medium_02`), 나무(`tree_small_02` ·
   `jacaranda_tree`), 의자(`painted_wooden_chair_01`), 화분과 화병(`potted_plant_01` · `ceramic_vase_02`), 등(`modern_ceiling_lamp_01`), 하늘(`kloofendal_overcast_puresky`). 건물, 태양광, 단열재,
   히트펌프, 책장, 탁자, 벤치, 먼 마을은 직접 만든 형상이다.
@@ -189,4 +189,4 @@
 | `yard` | 끝의 뜰. 모션을 줄인 화면과 조각을 섞어 그릴 수 없는 기기가 쓰는 정지 그림이기도 하다 |
 | `sky` | 한 색. 하늘은 `fg`에 들어 있다. 폭 1200 · 2336, 세로 1080 |
 
-한 벌의 무게는 가로 393KB · 832KB, 세로 513KB · 839KB다.
+한 벌의 무게는 가로 391KB · 819KB, 세로 514KB · 842KB다.
