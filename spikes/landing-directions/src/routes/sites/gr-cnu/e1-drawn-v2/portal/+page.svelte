@@ -74,7 +74,7 @@
 
 	<section aria-labelledby="activity-head">
 		<h2 class="rule-head" id="activity-head">비교과 활동</h2>
-		<h3>활동 신청{#if applying}<span class="count num">{applying}건 신청함</span>{/if}</h3>
+		<h3>활동 신청{#if applying}{' '}<span class="count num">{applying}건 신청함</span>{/if}</h3>
 		<p class="intro">신청과 제출 내역은 이 브라우저 탭에만 남고,<br />사업단에는 전송되지 않습니다.</p>
 		<ul>
 			{#each open as activity (activity.id)}
@@ -82,7 +82,7 @@
 				<li>
 					<div>
 						<time class="muted num" datetime={iso(activity.date)}>{activity.date}</time>
-						<p>{activity.title}{#if applied}<span class="state accent">신청함</span>{/if}</p>
+						<p>{activity.title}{#if applied}{' '}<span class="state accent">신청함</span>{/if}</p>
 					</div>
 					<button type="button" class="action" class:quiet={applied}
 						aria-label={activity.title + (applied ? ' 신청 취소' : ' 신청')}

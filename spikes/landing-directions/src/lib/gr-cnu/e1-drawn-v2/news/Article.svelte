@@ -35,7 +35,13 @@
 	/** the title in its own lines: by hand where given, else after its comma or its dash */
 	const lines = $derived(item.lines ?? partsOf(item.title));
 	/** its rows hold names, or works and those who made them: these want more room than a day and a place */
-	const roomy = $derived(!!item.people || !!item.facts?.some(([, said]) => [said].flat().some((one) => one.includes('\n'))));
+	const roomy = $derived(!!item.people?.length || !!item.facts?.some(([, said]) => [said].flat().some((one) => one.includes('\n'))));
+	const rows = $derived(!!item.facts?.length || !!item.people?.length);
+	/** the year one came in stands last, two figures and its word; whatever else there is belongs to the name */
+	const person = (one: string) => {
+		const [, name, year] = /^(.*?)(?:\s+(\d{2}\S*))?$/.exec(one)!;
+		return { name, year };
+	};
 </script>
 
 <svelte:head>
@@ -72,50 +78,52 @@
 				</figure>
 			{/if}
 			<div class="text">
-				{#each item.body as p (p)}<p>{p}</p>{/each}
+				{#each item.body as p, i (i)}<p>{p}</p>{/each}
 			</div>
-			{#if item.more}<Shots photos={item.more} />{/if}
-			<div class="text rest">
-				{#if item.facts || item.people}
-					<dl class:roomy>
-						{#each item.facts ?? [] as [name, said] (name)}
-							<div>
-								<dt>{name}</dt>
-								{#each [said].flat() as one (one)}<dd class:by={one.includes('\n')}>{one}</dd>{/each}
-							</div>
-						{/each}
-						{#each item.people ?? [] as [head, names] (head)}
-							{@const years = names.some((n) => n.includes(' '))}
-							<div>
-								<dt>{head}</dt>
-								<dd>
-									<ul class="names" class:years>
-										{#each names as one (one)}
-											{@const [name, year] = one.split(' ')}
-											<li>{name}{#if year}<span class="num">{year}</span>{/if}</li>
-										{/each}
-									</ul>
-								</dd>
-							</div>
-						{/each}
-					</dl>
-				{/if}
-				{#if item.poster}
-					<a class="poster" href={srcOf(item.poster)}>
-						<Pic photo={item.poster} natural sizes="(max-width: 560px) 92vw, 500px" />
-						<span class="under">포스터 크게 보기</span>
-					</a>
-				{/if}
-				{#if item.call}
-					<div class="links">
-						<a class="under" href={to('apply/')}>모집 안내</a>
-						<a class="under" href={to('apply/scholarship/')}>장학 제도</a>
-						<a class="under" href={to('curriculum/')}>이수 체계</a>
-					</div>
-				{:else if item.kind === '학사'}
-					<a class="under" href={to('curriculum/courses/')}>교과목 보기</a>
-				{/if}
-			</div>
+			{#if item.more?.length}<Shots photos={item.more} />{/if}
+			{#if rows || item.poster || item.call || item.kind === '학사'}
+				<div class="text rest">
+					{#if rows}
+						<dl class:roomy>
+							{#each item.facts ?? [] as [name, said], i (i)}
+								<div>
+									<dt>{name}</dt>
+									{#each [said].flat() as one, j (j)}<dd class:by={one.includes('\n')}>{one}</dd>{/each}
+								</div>
+							{/each}
+							{#each item.people ?? [] as [head, names], i (i)}
+								{@const years = names.some((n) => person(n).year)}
+								<div>
+									<dt>{head}</dt>
+									<dd>
+										<ul class="names" class:years>
+											{#each names as one, j (j)}
+												{@const { name, year } = person(one)}
+												<li>{name}{#if year}{' '}<span class="num">{year}</span>{/if}</li>
+											{/each}
+										</ul>
+									</dd>
+								</div>
+							{/each}
+						</dl>
+					{/if}
+					{#if item.poster}
+						<a class="poster" href={srcOf(item.poster)}>
+							<Pic photo={item.poster} natural sizes="(max-width: 560px) 92vw, 500px" />
+							<span class="under">포스터 크게 보기</span>
+						</a>
+					{/if}
+					{#if item.call}
+						<div class="links">
+							<a class="under" href={to('apply/')}>모집 안내</a>
+							<a class="under" href={to('apply/scholarship/')}>장학 제도</a>
+							<a class="under" href={to('curriculum/')}>이수 체계</a>
+						</div>
+					{:else if item.kind === '학사'}
+						<a class="under" href={to('curriculum/courses/')}>교과목 보기</a>
+					{/if}
+				</div>
+			{/if}
 		</article>
 
 		{#if side.older || side.newer}
@@ -187,9 +195,6 @@
 		max-width: none;
 		margin-top: 28px;
 	}
-	.rest:empty {
-		display: none;
-	}
 	/* when, where, who: a row each, on the hairlines of the lists */
 	dl {
 		width: 100%;
@@ -234,7 +239,7 @@
 		grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
 	}
 	.names span {
-		margin-left: 0.5em;
+		margin-left: 0.25em;
 		font-size: var(--fs-small);
 		color: var(--paper-ink-3);
 	}

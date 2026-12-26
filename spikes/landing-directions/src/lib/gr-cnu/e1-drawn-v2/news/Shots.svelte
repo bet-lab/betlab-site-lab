@@ -21,9 +21,9 @@
 </script>
 
 <div class="shots">
-	{#each rows as row (row[0].name)}
+	{#each rows as row, i (i)}
 		<div class="row" style:--sum={wide(row)}>
-			{#each row as p (p.name)}
+			{#each row as p, j (j)}
 				<figure style:--r={p.ratio}>
 					<Pic photo={p} natural sizes="(max-width: 560px) 92vw, {Math.ceil((736 * p.ratio) / wide(row))}px" />
 					{#if p.caption}<figcaption>{p.caption}</figcaption>{/if}
