@@ -33,8 +33,6 @@ export type Programme = {
 	length: { usual: string; most: string };
 	/** The same in figures, the first to be tried first: for one who comes in in the second year, and later. */
 	spans: { second: number[]; later: number[] };
-	/** How often a year a student meets their teacher. */
-	talks: string;
 	/** `left`: the terms one in the last year must still have before them. */
 	who: { year: string; credits: number; gpa: string; of: string; left: string };
 	/** The terms one may come in. */

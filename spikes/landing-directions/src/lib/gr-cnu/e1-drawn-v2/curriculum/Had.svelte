@@ -1,6 +1,7 @@
 <script lang="ts">
-	// The courses one had before one comes in: those of the first round, some of which count, and the core ones, which change what
-	// is asked for. Pressed, a course is hatched, as what stands already is on a drawing.
+	// The courses one had before one comes in: those of the first round, some of which count, the core ones, which change what is
+	// asked for, and the general ones. None of them comes onto the way again. Pressed, a course is hatched, as what stands already
+	// is on a drawing.
 	import CourseName from '../CourseName.svelte';
 	import Phrases from '../Phrases.svelte';
 	import type { Programme } from '../programme.js';
@@ -10,7 +11,7 @@
 
 	let { plan }: { plan: Programme } = $props();
 	const own = $derived(itemsOf(plan, choice.major));
-	const rows = $derived((['base', 'core'] as const).map((kind) => ({ kind, of: own.filter((i) => i.kind === kind) })));
+	const rows = $derived((['base', 'general', 'core'] as const).map((kind) => ({ kind, of: own.filter((i) => i.kind === kind) })));
 	const on = $derived(asksBefore());
 </script>
 
@@ -67,7 +68,6 @@
 	.row {
 		display: grid;
 		grid-template-columns: 104px 1fr;
-		align-items: center;
 		margin-top: 3px;
 		font-size: 15px;
 		line-height: 1.32;
@@ -78,12 +78,18 @@
 		--much: 46%;
 		margin-top: 10px;
 	}
+	.general {
+		--c: #e6bd93;
+		--much: 42%;
+	}
 	.core {
 		--c: var(--lamp-deep);
 		--much: 22%;
 	}
+	/* on one line with the first of its courses */
 	.kind {
 		font-weight: var(--fw-item);
+		line-height: 52px;
 	}
 	ul {
 		display: grid;
@@ -153,12 +159,13 @@
 		.row {
 			display: block;
 		}
-		.row.core {
+		.row + .row {
 			margin-top: 14px;
 		}
 		.kind {
 			display: block;
 			margin-bottom: 6px;
+			line-height: inherit;
 		}
 		ul {
 			grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

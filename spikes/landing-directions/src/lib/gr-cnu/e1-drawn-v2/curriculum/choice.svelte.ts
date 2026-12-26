@@ -16,17 +16,16 @@ type Choice = {
 	start: number | undefined;
 	/** the courses one had before, by their ids */
 	had: string[];
-	/** the courses put on the way by hand, and those taken off it; and the whole way after the last of it, for whom it was made */
-	yes: string[];
-	no: string[];
-	pick?: { who: string; of: string[] };
+	/** the courses put on the way by hand, and those taken off it, of each major by itself; and the whole way after the last of it, for whom it was made */
+	hand: Record<Major, { yes: string[]; no: string[]; pick?: { who: string; of: string[] } }>;
 	/** asked only of one who would apply: the credits so far, the grades, and the terms still to come */
 	credits?: Answer;
 	grade?: Answer;
 	stay?: Answer;
 };
 
-export const choice = $state<Choice>({ major: 'eng', start: undefined, had: [], yes: [], no: [] });
+export const choice = $state<Choice>({ major: 'eng', start: undefined, had: [], hand: { eng: { yes: [], no: [] }, des: { yes: [], no: [] } } });
+const hand = $derived(choice.hand[choice.major]);
 
 /** One who comes in in the first of the terms had none of them. */
 const asks = $derived(choice.start !== undefined && choice.start > STARTS[0].value);
@@ -34,10 +33,10 @@ const who = $derived<Who | undefined>(
 	choice.start === undefined ? undefined : { major: choice.major, start: choice.start, had: new Set(asks ? choice.had.filter((h) => h.startsWith(choice.major)) : []) }
 );
 const whoIs = $derived(who && [who.major, who.start, ...[...who.had].sort()].join('|'));
-const wish = $derived<Wish>({ yes: choice.yes, no: choice.no, pick: choice.pick?.who === whoIs ? choice.pick?.of : undefined });
+const wish = $derived<Wish>({ yes: hand.yes, no: hand.no, pick: hand.pick?.who === whoIs ? hand.pick?.of : undefined });
 const found = $derived<Way | No | undefined>(PLAN && who ? wayOf(PLAN, who, wish) : undefined);
 /** The way there would be had nothing been changed by hand. */
-const first = $derived(PLAN && who && choice.yes.length ? wayOf(PLAN, who) : found);
+const first = $derived(PLAN && who && hand.yes.length ? wayOf(PLAN, who) : found);
 const asked = $derived(PLAN && who ? needOf(PLAN, who) : undefined);
 const changes = $derived(PLAN && who && typeof found === 'object' ? changesOf(PLAN, who, wish, found) : {});
 
@@ -54,6 +53,13 @@ export const theShut = () => (asked ? shutOf(asked) : []);
 export const theChanges = () => changes;
 /** Whether what was changed by hand shows; it goes on after more is said of the courses one had. */
 export const changed = () => typeof found === 'object' && first !== found && coursesOf(first) !== coursesOf(found);
+/** Whose courses are on the way: one's own major's alone; the other's too, where one's own do not do; or the other's because one put them there. */
+export const whose = (): 'own' | 'short' | 'picked' => {
+	const others = typeof found === 'object' ? Object.keys(found.put).filter((id) => !id.startsWith(choice.major)) : [];
+	return !others.length ? 'own' : others.some((id) => hand.yes.includes(id)) ? 'picked' : 'short';
+};
+/** The course that was taken off by hand last. */
+export const lastOut = () => hand.no.at(-1);
 /** What it comes to, in words. */
 export const said = () =>
 	found === undefined ? undefined : typeof found === 'string' ? MAP.no[theShut().length > 1 ? 'both' : found] : [...(asks && !who?.had.size ? MAP.none : []), ...MAP.yes(found.terms.length, Object.keys(found.put).length)];
@@ -63,11 +69,10 @@ export function toggle(id: string) {
 }
 /** Take `out` off the way and put the other on it. */
 export function change(out: string, to: Change) {
-	choice.pick = { who: whoIs!, of: to.pick };
-	choice.yes = [...choice.yes.filter((i) => i !== out && i !== to.item.id), to.item.id];
-	choice.no = [...choice.no.filter((i) => i !== out && i !== to.item.id), out];
+	const but = (of: string[]) => of.filter((i) => i !== out && i !== to.item.id);
+	choice.hand[choice.major] = { pick: { who: whoIs!, of: to.pick }, yes: [...but(hand.yes), to.item.id], no: [...but(hand.no), out] };
 }
 /** As it was before anything was changed by hand. */
 export function again() {
-	[choice.pick, choice.yes, choice.no] = [undefined, [], []];
+	choice.hand[choice.major] = { yes: [], no: [] };
 }

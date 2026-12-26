@@ -47,6 +47,9 @@
 		});
 	});
 
+	/** How many the longest of the lists names. */
+	const most = Math.max(...LAYERS.map((l) => l.people.length));
+
 	const now = $derived(wide ? on : read);
 	const look = $derived(LAYERS[read]?.look ?? { x: W / 2, y: H / 2, w: W, h: H });
 </script>
@@ -93,7 +96,7 @@
 				</div>
 			</div>
 			<div class="tapes" aria-hidden="true" style:--top={TOP} style:--foot={FOOT}><i></i><i></i><i></i><i></i></div>
-			<ol class="parts" bind:this={parts}>
+			<ol class="parts" bind:this={parts} style:--most={most}>
 				{#each LAYERS as l, i (l.name)}
 					<li
 						class="part"
@@ -292,10 +295,27 @@
 		letter-spacing: 0;
 		color: var(--paper-ink-3);
 	}
-	.people {
-		display: grid;
-		gap: 24px;
+	.people > li {
 		margin-top: 24px;
+	}
+	/* side by side the lists go line by line: the head of each, and for every one it names the name, the fields and the courses */
+	@media (min-width: 1200px) {
+		.part {
+			display: grid;
+			grid-row: span calc(1 + 3 * var(--most));
+			grid-template-rows: subgrid;
+		}
+		.people {
+			display: grid;
+			grid-row: span calc(3 * var(--most));
+			grid-template-rows: subgrid;
+		}
+		.people > li {
+			display: grid;
+			grid-row: span 3;
+			grid-template-rows: subgrid;
+			align-items: start;
+		}
 	}
 	.name {
 		font-size: 17px;
