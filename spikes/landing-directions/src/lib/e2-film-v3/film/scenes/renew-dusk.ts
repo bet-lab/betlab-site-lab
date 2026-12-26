@@ -140,7 +140,8 @@ uniform float uTown;
 uniform float uDrift;
 float haloGate(vec2 q) { return 1.0; }
 const vec3 AMBIENT = vec3(0.084, 0.119, 0.190);
-const vec3 LAMP = vec3(1.0, 0.735, 0.44);
+// (tubes, as a school has them: warm light here is the ground's alone)
+const vec3 LAMP = vec3(0.78, 0.92, 1.0);
 const vec3 WARM = vec3(1.0, 0.50, 0.16);
 const vec3 DEEP = vec3(1.0, 0.405, 0.095);
 float mirror(float x) { return 1.0 - abs(1.0 - mod(x, 2.0)); }
@@ -179,7 +180,7 @@ void main() {
 		float who = texelFetch(uLamp, ivec2(q * vec2(textureSize(uLamp, 0))), 0).b * 9.0;
 		if (who < 8.0) {
 			float on = uOn[int(who)];
-			c += on * (l.r * LAMP * 0.66 + l.g * l.g * a * LAMP * 1.5);
+			c += on * (l.r * LAMP * 0.54 + l.g * l.g * a * LAMP * 1.3);
 		} else {
 			// (hot water stands on cold: the tank warms from its top down)
 			float full = 1.0 - smoothstep(uTank * 1.25 - 0.25, uTank * 1.25, l.g);
