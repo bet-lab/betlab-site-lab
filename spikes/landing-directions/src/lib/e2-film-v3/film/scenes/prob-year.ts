@@ -200,23 +200,23 @@ export const roomsAfter = (evenings: number) => roomsIn(theYear().plan[evenings]
 
 export const yearSays = {
 	/** (the line's words read on as one sentence: this, the number, what follows it on its own line, and `enough`) */
-	lead: { en: 'Plan evening cooling for', ko: '저녁 냉방을' },
-	rooms: (n: number): Text => ({ en: `${n} rooms`, ko: `${n}실` }),
+	lead: { en: 'Plan evening cooling for', ko: '저녁 냉방 규모를' },
+	rooms: (n: number): Text => ({ en: `${n} rooms`, ko: `방 ${n}개` }),
 	goes: { en: '', ko: '에 맞춘다' },
 	/** In two lines, and so broken that they fit beside the line where there is little room (`tight`). */
 	enough: (tight: boolean) => ({
 		en: tight ? [`to be enough on ${SURE}`, 'evenings out of 100'] : [`to be enough on ${SURE} evenings`, 'out of 100'],
-		ko: ['저녁 100번 가운데', `${SURE}번은 충분하게`]
+		ko: ['저녁 100일 가운데', `${SURE}일은 충분하게`]
 	}),
 	/** Under the number alone, on a frame too low for the sentence. */
-	brief: { en: `enough on ${SURE} of 100`, ko: `100번에 ${SURE}번은 충분` },
-	all: { en: `All ${ROOMS} rooms`, ko: `${ROOMS}실 모두` },
+	brief: { en: `enough on ${SURE} of 100`, ko: `100일에 ${SURE}일은 충분` },
+	all: { en: `All ${ROOMS} rooms`, ko: `방 ${ROOMS}개 모두` },
 	/** What the hill counts, and over how many evenings so far: two lines at its shoulder. */
 	counts: { en: 'Rooms lit on', ko: '불 켜진 방의 수' },
-	count: (n: number): Text => ({ en: `${n} ${n === 1 ? 'evening' : 'evenings'}`, ko: `저녁 ${n}번` }),
+	count: (n: number): Text => ({ en: `${n} ${n === 1 ? 'evening' : 'evenings'}`, ko: `저녁 ${n}일 동안` }),
 	heard: (): Text => ({
 		en: `Before an evening has been counted, evening cooling has to be planned for all ${ROOMS} rooms; after one evening, for ${roomsAfter(1)}. After ${EVENINGS} evenings, ${roomsAfter(EVENINGS)} rooms are enough on ${SURE} evenings out of 100.`,
-		ko: `저녁을 한 번도 세어 보지 않았으면 저녁 냉방을 ${ROOMS}실 모두에 맞춰야 하고, 하룻저녁을 세어 보면 ${roomsAfter(1)}실이면 된다. 저녁 ${EVENINGS}번을 세어 보면 ${roomsAfter(EVENINGS)}실로도 저녁 100번 가운데 ${SURE}번은 충분하다.`
+		ko: `저녁 기록이 하루도 없으면 저녁 냉방 규모를 방 ${ROOMS}개 모두에 맞춰야 하고, 하루 치를 살펴보면 방 ${roomsAfter(1)}개면 된다. 저녁 ${EVENINGS}일을 살펴보면 방 ${roomsAfter(EVENINGS)}개로도 저녁 100일 가운데 ${SURE}일은 충분하다.`
 	})
 };
 
@@ -224,18 +224,18 @@ export const yearSays = {
 export const yearAlt: Record<string, Text> = {
 	a: {
 		en: 'An office block after sunset, a year of its evenings laid over one another: rooms that are in use most evenings glow bright, others faintly, and some stay dark. The evenings stand beside it as a hill of thin upright lights, one step for each evening at the number of rooms in use. One line, how many rooms to plan the cooling for, starts at all of them and moves in with every evening until it stands on the far slope of the hill.',
-		ko: '해가 진 뒤의 사무소 건물에 한 해의 저녁이 겹쳐 있다. 저녁마다 쓰이는 방은 환하고, 가끔 쓰이는 방은 희미하고, 거의 비는 방은 어둡다. 그 저녁들이 쓰인 방의 수 자리에 한 칸씩 쌓여 가는 빛의 언덕을 이룬다. 냉방을 몇 실에 맞출지를 나타내는 선 하나가 모든 방의 자리에서 시작해, 저녁이 쌓일 때마다 안으로 들어와 언덕의 오른쪽 비탈에 선다.'
+		ko: '해가 진 뒤의 사무 건물에 한 해의 저녁이 겹쳐 있다. 거의 매일 저녁 쓰이는 방은 환하고, 가끔 쓰이는 방은 희미하고, 거의 비어 있는 방은 어둡다. 건물 옆에는 저녁마다 불이 켜진 방 수에 해당하는 자리에 가는 빛이 한 칸씩 쌓여 언덕을 이룬다. 냉방 규모를 방 몇 개에 맞출지 나타내는 선 하나가 방 전체에 해당하는 자리에서 시작해, 저녁이 쌓일 때마다 안으로 들어와 언덕의 오른쪽 비탈에서 멈춘다.'
 	}
 };
 export const yearStillAlt: Record<string, Text> = {
 	a: {
 		en: 'An office block after sunset, a year of its evenings laid over one another: rooms that are in use most evenings glow bright, others faintly, and some stay dark.',
-		ko: '해가 진 뒤의 사무소 건물에 한 해의 저녁이 겹쳐 있다. 저녁마다 쓰이는 방은 환하고, 가끔 쓰이는 방은 희미하고, 거의 비는 방은 어둡다.'
+		ko: '해가 진 뒤의 사무 건물에 한 해의 저녁이 겹쳐 있다. 거의 매일 저녁 쓰이는 방은 환하고, 가끔 쓰이는 방은 희미하고, 거의 비어 있는 방은 어둡다.'
 	}
 };
 
 /** Its photograph, before a room is lit. */
-export const yearPhotoAlt: Text = { en: 'An office block after sunset, its windows still dark.', ko: '해가 진 뒤의 사무소 건물. 창은 아직 어둡다.' };
+export const yearPhotoAlt: Text = { en: 'An office block after sunset, its windows still dark.', ko: '해가 진 뒤의 사무 건물. 창은 아직 어둡다.' };
 
 /** The three keyed windows on the photograph (0..1): the ends of each one's sill, and its share as written. */
 export const keyed = () => {
@@ -248,7 +248,7 @@ export const keyed = () => {
 	// (the first of them says of what)
 	return KEYED.map((w, k) => {
 		const share = `${Math.round((y.sum[EVENINGS * ROOMS + w] / EVENINGS) * 100)}%`;
-		return { sill: sills[k], says: k ? { en: share, ko: share } : { en: `lit ${share}`, ko: `켜짐 ${share}` } };
+		return { sill: sills[k], says: k ? { en: share, ko: share } : { en: `lit ${share}`, ko: `점등 ${share}` } };
 	});
 };
 

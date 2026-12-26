@@ -104,12 +104,12 @@ const now: Scene = {
 				}
 				const spread = Math.round(1.64 * Math.sqrt(v));
 				return {
-					title: lang === 'ko' ? '창마다, 다음 구간에 불이 켜져 있을 확률' : 'Each window, the odds that it is lit one interval from now',
+					title: lang === 'ko' ? '창마다 다음 시간대에 불이 켜져 있을 확률' : 'Each window, the odds that it is lit one interval from now',
 					rows:
 						lang === 'ko'
 							? [
 									['지금 켜진 창', `${n}개 중 ${lit}개`],
-									['다음 구간', `${Math.round(mean)} ± ${spread}개`]
+									['다음 시간대', `${Math.round(mean)} ± ${spread}개`]
 								]
 							: [
 									['Lit now', `${lit} of ${n}`],

@@ -496,7 +496,7 @@ ${
 /** The name texture's rows: each name, then its note (in the shader's order). */
 const NAMES: Record<Lang, [string, string, string, string]> = {
 	en: ['Source', 'long record', 'Target', 'few readings'],
-	ko: ['소스', '오래 쌓은 기록', '타깃', '측정값 몇 개']
+	ko: ['학습한 건물', '오래 쌓은 기록', '예측할 건물', '측정값 몇 개']
 };
 
 const TAG_W = 512;
@@ -1234,20 +1234,20 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 						title:
 							l === 'ko'
 								? way === 'b'
-									? '타깃 동의 부하와 예측 — 주변 두 동에서 배운 모델로'
-									: '타깃 동의 부하와 예측 — 소스 동에서 배운 모델로'
+									? '예측할 건물의 지금까지 부하와 예측, 주변 두 동을 학습한 모델로'
+									: '예측할 건물의 지금까지 부하와 예측, 다른 한 동을 학습한 모델로'
 								: way === 'b'
 									? 'Load of the target block and its forecast, by a model learned on two blocks around it'
 									: 'Load of the target block and its forecast, by a model learned on the source block',
 						rows:
 							l === 'ko'
 								? [
-										['타깃에서 잰 곳', `${NM}곳`],
-										['예측의 폭', `± ${pct} %`]
+										['예측할 건물의 측정 지점', `${NM}곳`],
+										['예측 범위', `±${pct}%`]
 									]
 								: [
 										['Read on the target', `${NM} points`],
-										['Forecast spread', `± ${pct} %`]
+										['Forecast spread', `±${pct}%`]
 									],
 						chart: { kind: 'forecast', past: past.values.slice(), ahead, spread, now: 0.6 }
 					};
@@ -1274,19 +1274,19 @@ export const wayOf = (): Way | '' => {
 export const aiTrialAlt: Record<Way, { en: string; ko: string }> = {
 	a: {
 		en: 'Apartment blocks of a city seen from above. One block, named Source, wears a fine blue triangle mesh on its walls and roof, each cell tinted by its load. Thin strokes of light leave its nodes and cross to another block, named Target, which has only a dashed outline and four marked points; from where each stroke lands, its mesh fills in as small dots.',
-		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 한 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 마디에서 가는 빛의 선이 떠나 점선 윤곽과 표시된 네 점만 있는 타깃 동으로 건너가고, 선이 닿은 자리에서부터 타깃의 망이 작은 점으로 채워진다.'
+		ko: '위에서 본 도시의 아파트 여러 동. ‘학습한 건물’이라 적힌 한 동은 벽과 지붕이 가는 푸른 삼각 격자로 덮여 있고, 칸마다 부하만큼 푸르게 물들어 있다. 그 꼭짓점에서 가는 빛의 선이 뻗어 나와 점선 윤곽과 표시된 네 점만 있는 ‘예측할 건물’로 건너가고, 선이 닿은 자리에서부터 그 건물의 격자가 작은 점으로 채워진다.'
 	},
 	b: {
 		en: 'Apartment blocks of a city seen from above. Two blocks, each named Source, wear fine blue triangle meshes on their walls and roofs, each cell tinted by its load. Small points of light rise from them, gather above another block, named Target, which has only a dashed outline and four marked points, and settle on it, filling its mesh cell by cell.',
-		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 두 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망에서 작은 빛의 점들이 떠올라 점선 윤곽과 표시된 네 점만 있는 타깃 동 위에 모였다가 내려앉으며, 그 동의 망을 한 칸씩 채운다.'
+		ko: '위에서 본 도시의 아파트 여러 동. ‘학습한 건물’이라 적힌 두 동은 벽과 지붕이 가는 푸른 삼각 격자로 덮여 있고, 칸마다 부하만큼 푸르게 물들어 있다. 거기서 작은 빛의 점들이 떠올라 점선 윤곽과 표시된 네 점만 있는 ‘예측할 건물’ 위에 모였다가 내려앉으며, 그 건물의 격자를 한 칸씩 채운다.'
 	},
 	c: {
 		en: 'Apartment blocks of a city seen from above. One block, named Source, wears a fine blue triangle mesh on its walls and roof, each cell tinted by its load. A copy of the mesh lifts off, crosses to another block, named Target, which has only a dashed outline and four marked points, and takes its shape; then, spreading out from the four points, its colours turn to the target’s own.',
-		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 한 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망의 사본이 떠올라 점선 윤곽과 표시된 네 점만 있는 타깃 동으로 건너가 그 모양에 맞춰 앉고, 이어 네 점에서부터 바깥으로 타깃 자신의 빛깔로 바뀐다.'
+		ko: '위에서 본 도시의 아파트 여러 동. ‘학습한 건물’이라 적힌 한 동은 벽과 지붕이 가는 푸른 삼각 격자로 덮여 있고, 칸마다 부하만큼 푸르게 물들어 있다. 똑같은 격자 하나가 떠올라 점선 윤곽과 표시된 네 점만 있는 ‘예측할 건물’로 건너가 그 모양에 맞춰 자리 잡고, 이어 네 점에서부터 바깥으로 그 건물 고유의 빛깔로 바뀐다.'
 	}
 };
 /** b's photograph, before anything is laid on the blocks. */
 export const aiTransferPhotoAlt = {
 	en: 'Pale apartment blocks round a street junction, seen from a rooftop under an overcast sky. Beyond them the city runs to the horizon.',
-	ko: '흐린 하늘 아래 옥상에서 내려다본 도시. 갈림길 둘레에 밝은 빛깔의 아파트 동들이 서 있고, 그 너머로 건물들이 지평선까지 이어진다.'
+	ko: '흐린 하늘 아래 옥상에서 내려다본 도시. 교차로 둘레에 밝은 빛깔의 아파트가 여러 동 서 있고, 그 너머로 건물들이 지평선까지 이어진다.'
 };

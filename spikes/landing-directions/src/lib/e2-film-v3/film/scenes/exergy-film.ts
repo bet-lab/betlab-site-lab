@@ -93,7 +93,7 @@ const reading = () => {
 	const top = pl.at(share(1)).exergy;
 	const curve = Array.from({ length: 33 }, (_, k) => pl.at(share(k / 32)).exergy / mouth);
 	return (lang: 'en' | 'ko') => ({
-		title: lang === 'ko' ? '굴뚝 입에서 대기까지, 배기의 건공기 1 kg당' : 'From the mouth of the stack to the air, per kg of dry air in the exhaust',
+		title: lang === 'ko' ? '굴뚝 입구에서 대기까지, 배기 중 건공기 1 kg당' : 'From the mouth of the stack to the air, per kg of dry air in the exhaust',
 		rows: (lang === 'ko'
 			? [
 					['에너지', `${pl.energy.toFixed(0)} kJ, 그대로`],

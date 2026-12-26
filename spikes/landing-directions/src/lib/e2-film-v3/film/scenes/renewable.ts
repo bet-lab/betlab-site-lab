@@ -100,7 +100,7 @@ const now: Scene = {
 				const d = Math.round(Math.abs(sun - load) * OF_CLEAR * 100);
 				const into = sun >= load;
 				return {
-					title: lang === 'ko' ? '지붕의 태양과 건물의 수요, 그 차이를 메우는 땅' : 'Sun on the roof, demand below, and the ground between them',
+					title: lang === 'ko' ? '지붕 태양광과 건물 수요, 그 차이를 메우는 땅' : 'Sun on the roof, demand below, and the ground between them',
 					rows:
 						lang === 'ko'
 							? [

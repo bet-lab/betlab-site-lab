@@ -163,7 +163,7 @@ const now: Scene = {
 				}
 				const e = errs.values.reduce((a, b) => a + b, 0) / errs.values.length;
 				return {
-					title: lang === 'ko' ? '일곱 동의 부하: 지금까지와 예측' : 'Load of the seven blocks, up to now and forecast',
+					title: lang === 'ko' ? '일곱 동의 부하: 지금까지의 값과 예측' : 'Load of the seven blocks, up to now and forecast',
 					rows:
 						lang === 'ko'
 							? [
