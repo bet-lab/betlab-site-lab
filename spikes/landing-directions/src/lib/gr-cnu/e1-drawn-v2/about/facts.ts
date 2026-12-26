@@ -25,10 +25,10 @@ export const PRIVATE: Private | null = Object.values(found)[0] ?? null;
 
 /** The words the public repo may hold: what the programme is, why, its aim, the education it aims at. */
 export const ABOUT = {
-	lead: '전남대학교 건축학부의 그린리모델링 인재양성 사업단입니다. 건축공학전공과 건축 · 도시설계전공이 함께, 오래된 건물을 고쳐 에너지 사용과 탄소 배출을 줄일 전문가를 기릅니다.',
+	lead: '전남대학교 건축학부의 그린리모델링 인재양성 사업단입니다. 건축공학전공과 건축·도시설계전공이 함께, 오래된 건물을 고쳐 에너지 사용과 탄소 배출을 줄일 전문가를 기릅니다.',
 
 	why: {
-		head: '사업단이 생긴 까닭',
+		head: '사업단을 만든 이유',
 		/** the aim the country has set, the region's old homes, and who there is to mend them */
 		lines: [
 			'2050 탄소중립을 이루려면 이미 지어진 건물의 에너지 효율을 높여야 합니다.',
@@ -42,7 +42,7 @@ export const ABOUT = {
 		/** the programme's aim in its plan's words, broken as the landing ends on it */
 		title: { d: ['탄소중립 건축의', '기술과 공간을 잇는', '융합 전문가 양성'], p: ['탄소중립 건축의', '기술과 공간을 잇는', '융합 전문가 양성'] } as Lines,
 		personHead: '인재상',
-		person: '건축공학의 기술과 건축 · 도시설계의 공간 설계 역량을 아우르는 융합적 사고력과 문제 해결 역량을 갖춘 실무형 전문가'
+		person: '건축공학의 기술과 건축·도시설계의 공간 설계를 아우르며, 융합적 사고력과 문제 해결 능력을 갖춘 실무형 전문가'
 	},
 
 	/** the plan's three strategies, under its own names */
@@ -50,11 +50,11 @@ export const ABOUT = {
 		head: '지향하는 교육',
 		items: [
 			{ key: '교육 혁신', head: '두 전공이 한 건물을 함께 다룹니다' },
-			{ key: '산학 연계', head: '지역의 기관 · 기업과 함께 가르칩니다' },
-			{ key: '글로벌 역량', head: '세계의 연구와 만납니다' }
+			{ key: '산학 연계', head: '지역 기관·기업과 함께 가르칩니다' },
+			{ key: '글로벌 역량', head: '해외 연구자와 교류합니다' }
 		]
 	},
 
 	facultyHead: '교수진',
-	facultyLead: '건축공학전공과 건축 · 도시설계전공의 전임교원이 함께 가르칩니다. 구조와 재료, 시공, 환경과 설비, 에너지, 건축 계획과 설계, 도시와 역사까지 한 건물의 모든 켜를 맡습니다.'
+	facultyLead: '건축공학전공과 건축·도시설계전공의 전임교원이 함께 가르칩니다. 구조와 재료, 시공, 환경과 설비, 에너지, 건축 계획과 설계, 도시와 역사까지 건축의 여러 분야를 맡습니다.'
 };

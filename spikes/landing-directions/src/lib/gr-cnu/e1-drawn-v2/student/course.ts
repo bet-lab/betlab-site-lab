@@ -21,6 +21,10 @@ export const review = {
 	]
 };
 
+/** The programme's three stages, and the one this student is in. */
+export const STAGES = ['기초', '심화', '완수'];
+export const stage = 1;
+
 export const activities = [
 	{ id: 'drawing', title: '단면도 함께 읽기', date: '2026.12.23' },
 	{ id: 'model', title: '모형 제작 워크숍', date: '2026.12.26' },
@@ -31,9 +35,9 @@ export const activities = [
 export const courseDate = '2026.12.20';
 
 const comments: Record<string, string[]> = {
-	[midterm.id]: ['도면을 붙일 때 쓸 집게는 저희 조가 가져갈게요.'],
+	[midterm.id]: ['도면을 고정할 집게는 저희 조가 가져갈게요.'],
 	[review.id]: [
-		'기존 단면과 고친 단면은 어떻게 배치하실 건가요?',
+		'기존 단면과 개선 단면은 어떻게 배치하실 건가요?',
 		'저희 조는 창턱 높이를 맞춰서 좌우로 나란히 놓았어요.',
 		'저희는 바뀐 부분에만 색을 넣고, 두 도면에 같은 번호를 달았어요.',
 		'번호를 맞춰 두면 멀리서도 알아보기 좋겠네요. 감사합니다!'
@@ -50,7 +54,7 @@ const comments: Record<string, string[]> = {
 	'model-materials': [
 		'저는 얇은 미색 종이를 여러 겹 붙였어요.',
 		'골판지 단면을 보이게 자르면 다른 재료와 구별하기 편해요.',
-		'남은 골판지로 작은 견본부터 만들어 볼게요. 감사합니다!'
+		'남은 골판지로 작은 샘플부터 만들어 볼게요. 감사합니다!'
 	],
 	'energy-model-help': [
 		'지금 바꾸려는 값은 유리만의 값인가요, 창틀을 포함한 값인가요?',
@@ -65,12 +69,24 @@ const comments: Record<string, string[]> = {
 	]
 };
 
+/** What the board's posts say here, where E1 has them in other words. */
+const bodies: Record<string, string[]> = {
+	[review.id]: [
+		'기말 리뷰에서는 조마다 맡은 건물의 진단 결과와 개선안을 발표합니다. 진단, 개선안, 검증 순서로 발표해 주세요.',
+		'단면도와 입면도의 축척을 맞춘 뒤, 발표 자료를 파일 하나로 정리해 주세요.'
+	],
+	'thermal-camera-tip': [
+		'외벽을 낮에 찍으면 햇볕에 데워진 부분이 열이 새는 곳처럼 보입니다. 해가 지고 한두 시간 지나 바깥이 식은 뒤에 찍으면 틈과 열교가 훨씬 또렷합니다.',
+		'찍을 때 벽과 카메라 사이의 거리와 각도를 기록해 두면 나중에 비교하기 좋습니다.'
+	],
+	'model-materials': ['1:20 단면 모형에서 단열층을 어떤 재료로 만드는지 궁금합니다. 우드락은 너무 두껍게 보여서요.'],
+	'energy-model-help': ['워크숍에서 만든 모델에서 창만 교체해 보려는데, 성능 값을 어디에서 바꾸는지 모르겠습니다.'],
+	'site-visit-photos': ['창틀과 단열층이 만나는 부분과, 외벽에 단열판을 고정하는 모습을 모았습니다.']
+};
+
 export const posts = [...BOARD, midterm].map(({ id, kind, date, title, body }) => ({
-	id, kind, date, title,
-	body: id === review.id
-		? [body[0], '단면도와 입면도의 축척을 맞춘 뒤, 발표 자료를 한 파일로 정리해 주세요.']
-		: id === 'site-visit-photos'
-			? ['창틀과 단열층이 만나는 자리, 외벽에 단열판을 고정하는 모습을 함께 모았습니다.']
-			: body,
+	id, date, title,
+	kind: kind === '나눔' ? '공유' : kind,
+	body: bodies[id] ?? body,
 	comments: comments[id] ?? []
 })).sort((a, b) => b.date.localeCompare(a.date));

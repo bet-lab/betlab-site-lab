@@ -1,7 +1,8 @@
 <script lang="ts">
 	// One post of the blog, to be read: its title on the dusk ground, then on the paper the picture and
-	// what it shows, the words in one reading column, and the posts before and after it in its branch. A notice
-	// may have more: what one looks for in it, in rows (when, where, who), and the sheet that was put up for it.
+	// what it shows, the words in one reading column, and the posts before and after it in its branch. A post may
+	// have more: the other pictures of it, what one looks for in it, in rows (when, where, who by name), and the
+	// sheet that was put up for it.
 	// The side column stays, with the months of the post's branch; its lists are in the layout the reader
 	// last chose. A notice read among the notices of one kind (?kind=…) keeps to that kind.
 	import { onMount } from 'svelte';
@@ -13,6 +14,7 @@
 	import Pic from './Pic.svelte';
 	import { LABEL, itemsOf, keptView, months, near, partsOf, routes, type Item, type View } from './feed.js';
 	import { srcOf } from './pictures.js';
+	import Shots from './Shots.svelte';
 	import Side from './Side.svelte';
 
 	let { item }: { item: Item } = $props();
@@ -32,6 +34,8 @@
 	const label = $derived(LABEL[item.branch]);
 	/** the title in its own lines: by hand where given, else after its comma or its dash */
 	const lines = $derived(item.lines ?? partsOf(item.title));
+	/** its rows hold names, or works and those who made them: these want more room than a day and a place */
+	const roomy = $derived(!!item.people || !!item.facts?.some(([, said]) => [said].flat().some((one) => one.includes('\n'))));
 </script>
 
 <svelte:head>
@@ -69,12 +73,29 @@
 			{/if}
 			<div class="text">
 				{#each item.body as p (p)}<p>{p}</p>{/each}
-				{#if item.facts}
-					<dl>
-						{#each item.facts as [name, said] (name)}
+			</div>
+			{#if item.more}<Shots photos={item.more} />{/if}
+			<div class="text rest">
+				{#if item.facts || item.people}
+					<dl class:roomy>
+						{#each item.facts ?? [] as [name, said] (name)}
 							<div>
 								<dt>{name}</dt>
-								{#each [said].flat() as one (one)}<dd>{one}</dd>{/each}
+								{#each [said].flat() as one (one)}<dd class:by={one.includes('\n')}>{one}</dd>{/each}
+							</div>
+						{/each}
+						{#each item.people ?? [] as [head, names] (head)}
+							{@const years = names.some((n) => n.includes(' '))}
+							<div>
+								<dt>{head}</dt>
+								<dd>
+									<ul class="names" class:years>
+										{#each names as one (one)}
+											{@const [name, year] = one.split(' ')}
+											<li>{name}{#if year}<span class="num">{year}</span>{/if}</li>
+										{/each}
+									</ul>
+								</dd>
 							</div>
 						{/each}
 					</dl>
@@ -161,10 +182,18 @@
 		font-size: clamp(16px, 1.3vw, 18px);
 		line-height: 1.85;
 	}
+	/* the rows are as wide as the pictures over them and the rule under them */
+	.rest {
+		max-width: none;
+		margin-top: 28px;
+	}
+	.rest:empty {
+		display: none;
+	}
 	/* when, where, who: a row each, on the hairlines of the lists */
 	dl {
 		width: 100%;
-		margin: 8px 0 0;
+		margin: 0;
 		border-top: 1px solid var(--paper-ink-3);
 		font-size: var(--fs-body);
 		line-height: 1.65;
@@ -176,6 +205,9 @@
 		padding: 14px 0;
 		border-bottom: 1px solid var(--paper-rule);
 	}
+	dl.roomy div {
+		grid-template-columns: 8.6em minmax(0, 1fr);
+	}
 	dt {
 		color: var(--paper-ink-3);
 	}
@@ -183,6 +215,28 @@
 		grid-column: 2;
 		margin: 0;
 		text-wrap: balance;
+		/* a work, and those who made it on the next line */
+		white-space: pre-line;
+	}
+	dd.by + dd.by {
+		margin-top: 10px;
+	}
+	/* names in even columns, as many as the width holds */
+	.names {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(4.4em, 1fr));
+		gap: 4px 12px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.names.years {
+		grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+	}
+	.names span {
+		margin-left: 0.5em;
+		font-size: var(--fs-small);
+		color: var(--paper-ink-3);
 	}
 	.poster {
 		display: grid;
@@ -248,6 +302,13 @@
 		}
 	}
 	@media (max-width: 560px) {
+		/* what a row is about stands over it, and the names have the whole width */
+		dl.roomy div {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		dl.roomy dd {
+			grid-column: 1;
+		}
 		.near {
 			grid-template-columns: minmax(0, 1fr);
 		}

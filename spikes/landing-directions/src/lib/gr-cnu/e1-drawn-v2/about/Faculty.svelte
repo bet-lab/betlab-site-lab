@@ -107,7 +107,7 @@
 						onpointerenter={(e) => e.pointerType === 'mouse' && (on = i)}
 						onpointerleave={() => (on = -1)}
 					>
-						<h3>{l.name}<span class="major">{l.major.replaceAll('·', ' · ')}</span></h3>
+						<h3>{l.name}<span class="major">{l.major}</span></h3>
 						<ul class="people">
 							{#each l.people as m (m.name)}
 								<li>

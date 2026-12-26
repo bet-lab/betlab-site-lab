@@ -309,7 +309,7 @@
 	const alt = $derived(done && atBuilding(here) ? SCENES[here - 1].altAfter : SAYS[here].alt);
 </script>
 
-<section class="walk" bind:this={track} style:--reel={REEL} aria-label="설계실 창에서 동네까지">
+<section class="walk" bind:this={track} style:--reel={REEL} aria-label="낡은 건물 다섯 곳을 고치는 이야기">
 	<!-- Each anchor occupies the actual scroll position of a finished building. -->
 	{#each SCENES as scene, i (scene.field)}
 		<div class="marker" id="walk-{i + 1}" style:--at={holdTime(i + 1)}
