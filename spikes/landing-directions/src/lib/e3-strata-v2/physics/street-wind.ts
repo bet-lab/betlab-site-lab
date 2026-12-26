@@ -134,7 +134,7 @@ const HANGS = 0.09;
 
 /** the cover of a drain in the upright photograph's road: on a phone it lies against the end of the name like a mark of it, so
  *  the road is painted over it, in its own colour (shares of the photograph) */
-const DRAIN = { x: 0.5333, y: 0.909, w: 0.0102, h: 0.0059, road: 'rgb(141, 140, 138)' };
+const DRAIN = { x: 0.5333, y: 0.909, w: 0.013, h: 0.0059, road: 'rgb(141, 140, 138)' };
 
 /** how much of the smoke is away about a word, from its middle out */
 const THINS = [
