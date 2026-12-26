@@ -13,7 +13,9 @@ type Subject = { box: [number, number, number, number]; cx: number; cy: number; 
 export const SUBJECT: Record<SceneId, Subject> = {
 	open: { box: [0, 0.3, 1, 0.88], cx: 0.3, cy: 0.56 },
 	prob: { box: [0.07, 0.555, 0.95, 0.9], cx: 0.27, cy: 0.74 },
-	ai: { box: [0, 0.375, 1, 1], cx: 0.5, cy: 0.6 },
+	// the building and its reflection; a strip too low for both keeps the water line in its middle, the lit windows over it
+	// and the warm ones under it, and a narrow one some of the end in use and some of the other
+	ai: { box: [0, 0.24, 1, 0.94], cx: 0.5, cy: 0.59 },
 	// the kitchen from the boiler to the lamp, down to the pipes' end; a strip too low for all of it keeps the height of
 	// the gas pipe, the kettle and the toaster, down to the hob; one still lower leaves the lamp out, and a narrow one
 	// steps back until the boiler and the lamp are both in it
