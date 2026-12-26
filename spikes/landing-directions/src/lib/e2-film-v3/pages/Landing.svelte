@@ -821,13 +821,6 @@
 		}
 	}
 
-	/* (held upright and wide, it takes the height its words and its low panel leave) */
-	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
-		.high .pic {
-			flex-grow: 1;
-		}
-	}
-
 	/* the empty box a lookup of the panel by name finds, past the frame's right edge by more than the 12px the opening
 	   keeps round a panel, so what it keeps clear of starts off the frame */
 	.nowhere {

@@ -29,7 +29,7 @@ export const read = (pathname: string): { lang: Lang; path: string } => {
 	return { lang: ko ? 'ko' : 'en', path: ko ? rest.slice(3) : rest };
 };
 
-export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
+const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
 
 /** The page that is open in another language, its query kept letter for letter — but for `panel`, which old addresses
  *  carry and nothing reads any more. */
