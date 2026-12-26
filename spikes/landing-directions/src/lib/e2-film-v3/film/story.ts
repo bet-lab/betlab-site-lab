@@ -64,10 +64,11 @@ export const leftAt = (id: SceneId, search: string): number | undefined => {
 };
 
 /** A frame whose page was written out with its still standing (a research area's head) begins such a story at its
- *  photograph: the pictures are named so before the first paint, after a version has named its own. */
-export const onceEarly = (id: SceneId) => {
+ *  photograph: the pictures are named so before the first paint, after a version has named its own, and described so
+ *  (`photo`: what the photograph shows, by version). */
+export const onceEarly = (id: SceneId, photo: Record<string, string>) => {
 	const of = STORIES[id];
 	if (!of) return '';
 	const here = JSON.stringify(Object.keys(of.long).filter((v) => !of.landing?.includes(v)));
-	return `<script>(function(){var q=new URLSearchParams(location.search);if(q.get('by')!=='scroll'${of.key ? `||${here}.indexOf(q.get('${of.key}'))<0` : ''}||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.currentScript.parentNode.querySelectorAll('img').forEach(function(i){i.setAttribute('src',i.getAttribute('src').replace(/-read\\.webp$/,'.webp'))})})()</script>`;
+	return `<script>(function(){var q=new URLSearchParams(location.search);if(q.get('by')!=='scroll'${of.key ? `||${here}.indexOf(q.get('${of.key}'))<0` : ''}||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var a=${JSON.stringify(photo).replaceAll('<', '\\u003c')}[${of.key ? `q.get('${of.key}')` : `''`}];document.currentScript.parentNode.querySelectorAll('img').forEach(function(i){i.setAttribute('src',i.getAttribute('src').replace(/-read\\.webp$/,'.webp'));if(a)i.alt=a})})()</script>`;
 };

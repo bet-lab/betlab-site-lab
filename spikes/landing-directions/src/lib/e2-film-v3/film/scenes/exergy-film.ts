@@ -106,11 +106,21 @@ const along = (way: number): [number, number] => {
 	const [a, b] = [WAY[i], WAY[i + 1]];
 	return [a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i)];
 };
+/** How far along the way the point has come to so much of the photograph from its left (`axis` 0) or its top (1): it goes
+ *  left and up all along. */
+const comesTo = (axis: 0 | 1, to: number) => {
+	const i = WAY.findIndex((p) => p[axis] <= to);
+	if (i < 1) return i ? FAR : 0;
+	const [a, b] = [WAY[i - 1][axis], WAY[i][axis]];
+	return (i - 1 + (a - to) / (a - b)) / 20;
+};
 /** What part of the story the point is under way. Before it, it waits at the mouth; after it, at the end. */
 const GOES = [0.06, 0.88] as const;
-/** The room the point keeps to the frame's side (of its width) and to its top, where the page's own head line and its shade
- *  lie (px; on a window held upright, on any other), but no more than so much of a low frame's height. */
+/** The room the point keeps to the frame's side (of its width), to its foot (px) and to its top, where the page's own head
+ *  line and its shade lie (px; on a phone held upright, on any other window), but no more than so much of a low frame's
+ *  height. */
 const SIDE = 0.09;
+const FOOT = 16;
 const TOP = [80, 136] as const;
 const TOP_MOST = 0.32;
 /** Where the words stand: in the open sky under the plume; in a low window, where the area's own words lie there, in the
@@ -172,8 +182,10 @@ export const exergy: Scene = {
 		const curve = Array.from({ length: 33 }, (_, k) => pl.at(share(k / 32)).exergy / mouth);
 		/** How far the page has the story told; none, where it is not told by the page. */
 		let at: number | undefined;
-		/** How far the point may go in the part of the photograph the frame shows, and where on its way it is, now and when
-		 *  the words were last asked for. */
+		/** Where on its way the point is first and last in the part of the photograph the frame shows, and where it is, now
+		 *  and when the words were last asked for. (The mouth of the stack is in sight but in a window many times as wide as
+		 *  it is high.) */
+		let from = 0;
 		let far = FAR;
 		let way = 0;
 		let said = -1;
@@ -193,16 +205,12 @@ export const exergy: Scene = {
 		return {
 			frame(_t, _dt, _clip, _filmed, _read, told) {
 				at = told;
-				way = told === undefined ? 0 : far * clamp((told - GOES[0]) / (GOES[1] - GOES[0]), 0, 1);
+				way = told === undefined ? 0 : from + (far - from) * clamp((told - GOES[0]) / (GOES[1] - GOES[0]), 0, 1);
 			},
-			shows(part, w, h) {
-				const top = part[1] + Math.min(TOP[w < h ? 0 : 1] / h, TOP_MOST) * part[3];
-				const ok = (f: number) => {
-					const [x, y] = along(f);
-					return x >= part[0] + SIDE * part[2] && y >= top;
-				};
-				far = FAR;
-				while (far > 0.1 && !ok(far)) far -= 0.005;
+			shows(part, h, upright) {
+				const down = (share: number) => part[1] + share * part[3];
+				far = Math.min(comesTo(0, part[0] + SIDE * part[2]), comesTo(1, down(Math.min(TOP[upright ? 0 : 1] / h, TOP_MOST))));
+				from = Math.min(far, comesTo(1, down(1 - FOOT / h)));
 			},
 			due: () => at !== undefined && way !== said,
 			probe(lang: Lang): Probe | undefined {
@@ -212,14 +220,14 @@ export const exergy: Scene = {
 			reading(lang): Reading {
 				if (at === undefined) return read(lang);
 				const { s, rows } = here(lang);
-				return { title: WORDS[lang].title, rows, chart: { kind: 'plume', fall: curve, now: s, names: [...WORDS[lang].names] } };
+				return { title: WORDS[lang].title, rows, chart: { kind: 'plume', fall: curve, now: s, names: [...WORDS[lang].names] }, alt: exergyOnceAlt[lang] };
 			}
 		};
 	}
 };
 
 /** What the frame shows as the page's scroll tells it, and its photograph, where that begins (film/alts.ts). */
-export const exergyOnceAlt = {
+const exergyOnceAlt = {
 	en: 'Steam rolling out of a rooftop stack under an overcast sky. It is shown in deep red at the mouth, where it is at 50 degrees, and the red gives way to its own grey as it mixes with the air and cools. A point goes along with it from the mouth. All of the energy stays on the way; the exergy, the work it could do, falls fast, to a half and on toward a third.',
 	ko: '흐린 하늘 아래 옥상 굴뚝에서 뿜어져 나오는 김. 입구의 김은 50도이고 짙은 붉은색으로 표시된다. 김은 공기와 섞여 식으며 붉은빛을 잃고 본래의 회색으로 돌아간다. 점 하나가 굴뚝 입구부터 김을 따라 올라간다. 올라가는 동안 에너지는 그대로지만, 할 수 있는 일을 뜻하는 엑서지는 절반으로, 다시 3분의 1 수준으로 빠르게 줄어든다.'
 };

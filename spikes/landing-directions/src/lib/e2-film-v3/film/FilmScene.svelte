@@ -13,6 +13,7 @@
 	// the picture follows it, a little behind.
 	import { onMount, tick, untrack } from 'svelte';
 	import { media, getSite, trialsOf } from '../context.js';
+	import { photoAltsOf } from './alts.js';
 	import { uprightEarly } from './early.js';
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
@@ -319,7 +320,7 @@
 			if (run?.marks || run?.probe) {
 				const now = [map[0] + (1 - zw[0]) * fx * map[2], map[1] + (1 - zw[1]) * fy * map[3], zw[0] * map[2], zw[1] * map[3]];
 				if (now.some((v, i) => Math.abs(v - part[i]) > 1e-5)) part = now;
-				run.shows?.(now, w / ratio, h / ratio);
+				run.shows?.(now, h / ratio, untrack(() => upright));
 			}
 		};
 
@@ -794,7 +795,7 @@
 	{@html uprightEarly(def)}
 	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
 	{#if scene === 'renewable'}{@html renewEarly()}{/if}
-	{#if !bare}{@html onceEarly(scene)}{/if}
+	{#if !bare}{@html onceEarly(scene, photoAltsOf(scene, site.lang))}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>

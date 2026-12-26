@@ -86,9 +86,10 @@ export type Run = {
 	/** What the frame writes on the picture while its canvas draws (?renew=a). */
 	marks?(lang: Lang): Mark[];
 	/** The point the frame follows on the picture while its canvas draws, where it has one now (?exergy=b); `shows` is told
-	 *  before each frame what part of the photograph is in view (left, top, width, height, 0..1) and the frame's own size (px). */
+	 *  before each frame what part of the photograph is in view (left, top, width, height, 0..1), how high the frame is (px)
+	 *  and whether that is on a phone held upright. */
 	probe?(lang: Lang): Probe | undefined;
-	shows?(part: readonly number[], w: number, h: number): void;
+	shows?(part: readonly number[], h: number, upright: boolean): void;
 	/** The reading is to be asked for with this frame, not when it next would be: what it tells of comes or goes with
 	 *  something drawn on the frame. */
 	due?(): boolean;

@@ -1,10 +1,10 @@
 // What a frame shows, for someone who cannot see it: the scene's own description, or, when the
 // address asks for another version of the scene (TRIALS), that version's.
-import type { Text } from '#lib/site/topics.js';
+import type { Lang, Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { aiTransferPhotoAlt } from './scenes/ai-transfer.js';
-import { exergyOnceAlt, exergyPhotoAlt } from './scenes/exergy-film.js';
+import { exergyPhotoAlt } from './scenes/exergy-film.js';
 import { officeAlt, officePhotoAlt, officeStillAlt, officeToldAlt } from './scenes/office-alt.js';
 import { openAlt, openOnceAlt, openPhotoAlt, openStillAlt } from './scenes/open-alt.js';
 import { roofAlt, roofAsked, roofPhotoAlt, roofStillAlt } from './scenes/prob-roof.js';
@@ -32,7 +32,8 @@ const OWN: Record<SceneId, Shows> = {
 const TRIAL: Partial<Record<SceneId, { key: string; shows: Record<string, Shows> }>> = {
 	probabilistic: { key: 'prob', shows: { a: { alt: yearAlt.a, still: yearStillAlt.a, photo: yearPhotoAlt } } },
 	ai: { key: 'ai', shows: Object.fromEntries(Object.entries(aiTrialAlt).map(([v, alt]) => [v, { alt, photo: aiTransferPhotoAlt }])) },
-	exergy: { key: 'exergy', shows: { b: { alt: pictures.exergy, once: exergyOnceAlt, photo: exergyPhotoAlt } } },
+	// (told by the scroll, it says itself what it then shows: Reading.alt)
+	exergy: { key: 'exergy', shows: { b: { alt: pictures.exergy, photo: exergyPhotoAlt } } },
 	renewable: { key: 'renew', shows: { a: { alt: renewDuskAlt, once: renewDuskOnceAlt, still: renewDuskStill, photo: renewDuskPhotoAlt } } }
 };
 const ROOF: Shows = { alt: roofAlt, still: roofStillAlt, photo: roofPhotoAlt };
@@ -54,3 +55,7 @@ export const altOf = (id: SceneId, search: string, still = false): Text => {
 
 /** The description of a frame's bare photograph, where that shows less than its still. */
 export const photoAltOf = (id: SceneId, search: string): Text | undefined => showsOf(id, search).photo;
+/** The same of each of the frame's versions, by the letter its parameter takes ('': the frame itself), for a page that is
+ *  written out before the address is known (story.ts, onceEarly). */
+export const photoAltsOf = (id: SceneId, lang: Lang): Record<string, string> =>
+	Object.fromEntries(Object.entries({ '': OWN[id], ...TRIAL[id]?.shows }).flatMap(([v, s]) => (s.photo ? [[v, s.photo[lang]]] : [])));
