@@ -1,4 +1,4 @@
-// The panel's words in their short form (?panel=g, h, i, r; panel.svelte.ts): a title on one line and row
+// The panel's words in their short form (panel.svelte.ts): a title on one line and row
 // names of a word or two, so the panel covers less of the frame. A line the scenes say that is not listed
 // here stands as it is; the full title stays the panel's name for those who hear it.
 const SHORT: Record<string, string> = {

@@ -565,13 +565,13 @@ const between = (pass: number, back: boolean): Places => {
 };
 const cut = (lang: Lang, at: ReturnType<typeof state>[], shut: [number, number]): Chart => ({ kind: 'skins', at, shut, words: say.words[lang] as [string, string, string], warmth: WARMTH });
 
-// The chart says it all; the rows stand alone where the panel is one line of words (?panel=i), three in every season.
+// The chart says it all; the rows stand alone where the panel is one line of words, three in every season.
 type Season = 'summer' | 'autumn' | 'winter' | 'spring' | 'both';
-const told = (lang: Lang, at: Places[]): Pick<Reading, 'rows' | 'lead' | 'heard'> => {
+const told = (lang: Lang, at: Places[]): Pick<Reading, 'rows' | 'heard'> => {
 	const names = say.words[lang];
 	const values = [(p: Places) => p.street, (p: Places) => p.gap[1], (p: Places) => p.room].map((of) => at.map((p) => (at.length > 1 ? deg : wide)(of(p))).join(', '));
 	const heard = [(p: Places) => deg(p.street), (p: Places) => (n0(p.gap[0]) === n0(p.gap[1]) ? deg(p.gap[1]) : RISES[lang](deg(p.gap[0]), deg(p.gap[1]))), (p: Places) => deg(p.room)].map((of) => at.map((p, j) => (at.length > 1 ? `${say.each[lang][j]} ${of(p)}` : of(p))).join(', '));
-	return { rows: names.map((name, i): [string, string] => [name, values[i]]), lead: [names[1], values[1]], heard };
+	return { rows: names.map((name, i): [string, string] => [name, values[i]]), heard };
 };
 const readings = (lang: Lang): Record<Season, Reading> => {
 	const of = (season: Season, at: Places[], chart: Chart): Reading => ({ title: say[season][lang], ...told(lang, at), chart, even: true });

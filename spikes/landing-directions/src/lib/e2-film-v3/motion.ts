@@ -7,9 +7,9 @@ import type { Attachment } from 'svelte/attachments';
 const watched = new Map<HTMLElement, 'word' | 'sheet'>();
 /** What thins is gone a little before the head line; a sheet over this much below that, a word over that much: the words of
  *  a frame rest no higher than 100 px, and there they are whole. */
-export const MARGIN = 4;
+const MARGIN = 4;
 const FADE = 28;
-export const FADE_WORD = 32;
+const FADE_WORD = 32;
 let raf = 0;
 let head = 64;
 let sizes: ResizeObserver | null = null;
@@ -49,13 +49,13 @@ const watch = (el: HTMLElement, how: 'word' | 'sheet') => {
 		sizes.observe(document.body);
 	}
 	watched.set(el, how);
-	// …or when it changes height itself (a panel that opens upward)
+	// …or when it changes height itself (a panel whose title takes another line)
 	sizes?.observe(el);
 	measure();
 	return () => {
 		watched.delete(el);
 		sizes?.unobserve(el);
-		// what it set goes with it (the same element may be watched again the other way)
+		// what it set goes with it
 		for (const p of ['opacity', 'visibility', '-webkit-mask-image', 'mask-image']) el.style.removeProperty(p);
 		if (!watched.size) {
 			removeEventListener('scroll', on);

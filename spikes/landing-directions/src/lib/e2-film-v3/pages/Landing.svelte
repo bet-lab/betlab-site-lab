@@ -16,16 +16,15 @@
 	import { altOf, photoAltOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
-	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
 	import Year from '../film/Year.svelte';
 	import { byScroll } from '../film/story.js';
-	import { aloneOf, highOf, inkOf, shadeOf } from '../film/index.js';
+	import { highOf, inkOf, shadeOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts, openTitleKo } from '../lines.js';
 	import { carry, thinned, underHead } from '../motion.js';
-	import { holds, isOff, isShort, keepsOwn, lies, panelOf, standOf } from '../panel.svelte.js';
+	import { alongFoot, keepsOwn, lies } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
 	import { EARLY_LONG, FILM, LONG, READ, STEP, WIPE, scriptOf } from './film-script.js';
 
@@ -44,15 +43,8 @@
 		void site.search;
 		return highOf(id);
 	};
-	/** whether it says all it has to say on its picture, with no panel (Scene.alone) */
-	const aloneFor = (id: SceneId) => {
-		void site.search;
-		return aloneOf(id);
-	};
 	const lang = $derived(site.lang);
-	/** How the panel stands (?panel=, panel.svelte.ts): on the words' line as made, or off it. */
-	const way = $derived(panelOf(site.search));
-	/** The opening's version (?open=): a new one is a new picture, so b and f place its panel afresh. */
+	/** The opening's version (?open=). */
 	const version = $derived(new URLSearchParams(site.search).get('open') ?? '');
 
 	const frames: { id: SceneId; topic?: Topic }[] = [{ id: 'open' }, ...topics.map((topic) => ({ id: topic.id, topic }))];
@@ -257,9 +249,9 @@
 		{#each frames as f, k (f.id)}
 			{@const a = at[k]}
 			{@const r = readings[k]}
-			<!-- how this frame's panel stands: the way, except in an opening that draws its own small panel -->
-			{@const stand = standOf(way, k === 0 && keepsOwn(version, r))}
-			{@const off = isOff(stand)}
+			<!-- where this frame's panel stands (panel.svelte.ts) -->
+			{@const own = k === 0 && keepsOwn(version, r)}
+			{@const foot = alongFoot(upright, own)}
 			<!-- On the frame the next one wipes up over it. On an upright phone, where words stand under
 			     the frame, the next frame and its words rise as one sheet, so no line of words is cut. -->
 			<article
@@ -267,8 +259,6 @@
 				class:first={k === 0}
 				class:told={!!r}
 				class:high={k > 0 && highFor(f.id)}
-				class:alone={k > 0 && aloneFor(f.id)}
-				class:banded={stand === 'c' && !!r?.rows.length}
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
 			>
@@ -289,11 +279,6 @@
 					/>
 				</div>
 				<div class="shade" style:opacity={shadeFor(f.id)}></div>
-				{#if k === 0 && stand === 'c' && r && r.rows.length && !upright}
-					<!-- ?panel=c: the opening keeps the point its zoom grows from (its scenes place their marks
-					     by it), so a slate that does not fade with the panel lies over the picture's foot -->
-					<div class="slate"></div>
-				{/if}
 				{#if r?.chart.kind === 'year'}
 					<!-- ?prob=a: its hill stands in the frame's own sky (under the words where the frame stands over them) -->
 					<Year stage={r.chart.stage} zoom={a.zoom} fade={a.words} moves={calm} {upright} />
@@ -301,7 +286,7 @@
 				<div
 					class="wrap low"
 					class:stand={r?.chart.kind === 'profile' || r?.chart.kind === 'wall'}
-					class:hang={r?.chart.kind === 'skins' || ((way === 'a' || way === 'd' || way === 'h' || stand === 'g' || way === 'g') && r?.chart.kind === 'scale')}
+					class:hang={r?.chart.kind === 'skins' || (!own && r?.chart.kind === 'scale')}
 				>
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
@@ -321,56 +306,21 @@
 						{/if}
 					</div>
 					{#if r?.chart.kind === 'year' && upright}<Year stage={r.chart.stage} moves={calm} ground />{/if}
-					{#if r && r.rows.length && !(off && !upright)}
-						<!-- (a folded panel's button, reached by the keyboard, brings its frame on as the link does) -->
-						<!-- (a press on a folded panel not yet in sight, from a key with the focus left on it, brings its
-						     frame on rather than opening it unseen) -->
-						<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-						<div
-							class="panel"
-							style:opacity={a.words.toFixed(3)}
-							style:pointer-events={way === 'e' && (a.words < 0.5 || !a.seen) ? 'none' : undefined}
-							onfocusin={(e) => (e.target as HTMLElement).matches(':focus-visible') && bring(k)}
-							onclickcapture={way === 'e'
-								? (e) => {
-										if (a.words < 0.5 || !a.seen) {
-											e.stopPropagation();
-											bring(k);
-										}
-									}
-								: undefined}
-						>
-							<div {@attach way === 'e' ? thinned : underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} short={isShort(stand)} /></div>
+					{#if r && r.rows.length && !foot}
+						<div class="panel" style:opacity={a.words.toFixed(3)}>
+							<div {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} /></div>
 						</div>
-					{:else if r && r.rows.length}
-						<!-- the panel's room on the words' line is kept, so the words break as they did (a room, not a
-						     panel: what looks the panel up by that name finds the one that stands) -->
-						<div class="room" aria-hidden="true"></div>
 					{/if}
 				</div>
-				<!-- ?panel=c: the panel on a band under the frame; i (and r, on a window not wide): in one line on the
-				     picture's foot; b, f: on the frame, where it covers least -->
-				{#if r && r.rows.length && off && !upright}
-					{#if stand === 'c' || stand === 'i'}
-						<!-- c, i: no panel stands at the frame's top right. What looks the page's panel up there by its
-						     name (the opening's rings and notes, open-j4) finds this, an empty box past the frame's right
-						     edge, and keeps clear of nothing on the frame, rather than of the panel a wide frame is
-						     otherwise taken to have. Outside .panel, so what keeps clear of the strip finds the strip. -->
-						<div class="readout nowhere" aria-hidden="true"></div>
-					{/if}
-					{#if stand === 'c'}
-						<div class="panel band" style:opacity={a.words.toFixed(3)} {@attach holds}>
-							<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
-						</div>
-					{:else if stand === 'i'}
-						<div class="panel line" style:opacity={a.words.toFixed(3)} {@attach lies}>
-							<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip short /></div>
-						</div>
-					{:else}
-						{#key `${way} ${f.id} ${k === 0 ? version : ''}`}
-							<Placed scene={f.id} reading={r} ink={inkFor(f.id)} how={way === 'f' ? 'corner' : 'pointer'} high={k === 0 || highFor(f.id)} fade={a.words} />
-						{/key}
-					{/if}
+				{#if r && r.rows.length && foot}
+					<!-- No panel stands in the frame's corner. What looks the page's panel up there by its name (the
+					     opening's rings and notes, open-j4) finds this, an empty box past the frame's right edge, and
+					     keeps clear of nothing on the frame, rather than of the panel a wide frame is otherwise taken
+					     to have. Outside .panel, so what keeps clear of the line finds the line. -->
+					<div class="readout nowhere" aria-hidden="true"></div>
+					<div class="panel line" style:opacity={a.words.toFixed(3)} {@attach lies}>
+						<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
+					</div>
 				{/if}
 			</article>
 		{/each}
@@ -453,15 +403,8 @@
 	/* ?by=scroll: a frame's words, its panel and what stands with them come and go in a moment, wherever the page stops. */
 	.by .words,
 	.by .panel,
-	.by :global(.placed),
 	.by :global(.year) {
 		transition: opacity 0.26s var(--ease);
-	}
-	.by :global(.placed .lead path) {
-		transition: stroke-dashoffset 0.4s var(--ease);
-	}
-	.by :global(.placed .lead .end) {
-		transition: opacity 0.2s 0.2s var(--ease);
 	}
 	.stage {
 		position: sticky;
@@ -520,44 +463,34 @@
 		.first .low.stand {
 			align-items: flex-start;
 		}
-		/* ?panel= (panel.svelte.ts): the seven-point scale (the office, ?open=j…) is also taller than the words.
-		   Where it stays open on their line (a, d), both hang from the top as well, so the words keep to the
-		   sky and do not sink with it onto the bright windows. */
+		/* The seven-point scale (the office, ?open=j…) and the section through the tower's two skins (?open=g10) are also
+		   taller than the words: hung from the top as well, the words keep to the sky and do not sink with the panel
+		   onto the bright windows. */
 		.first .low.hang {
 			align-items: flex-start;
 		}
 		/* The opening's words stand on the picture wherever its brightest part lies: the office's windows
-		   (?open=j…), the low sky of a phone on its side. A soft shade pooled behind them (no edge to it) and
-		   a shadow under each letter and line, as a's panel has, keep them read there. */
-		:global(:root[data-e2-panel]) .first .words {
+		   (?open=j…), the low sky of a phone on its side. A soft shade pooled behind them (no edge to it, and so
+		   wide and faint that it does not show as a cloud in a clear sky) and a shadow under each letter and line,
+		   as the panel has, keep them read there. (An opening that draws its own small panel stands as
+		   it was made, its words too.) */
+		.first .words {
 			position: relative;
 			isolation: isolate;
 		}
-		:global(:root[data-e2-panel]) .first .words::before {
+		:global(:root:not([data-e2-open='own'])) .first .words::before {
 			content: '';
 			position: absolute;
 			z-index: -1;
-			inset: -56px -88px -52px -64px;
+			inset: -96px -150px -92px -120px;
 			pointer-events: none;
-			background: radial-gradient(closest-side, rgb(11 15 19 / 0.45), rgb(11 15 19 / 0.3) 60%, rgb(11 15 19 / 0));
+			background: radial-gradient(closest-side, rgb(11 15 19 / 0.28), rgb(11 15 19 / 0.2) 45%, rgb(11 15 19 / 0.07) 76%, rgb(11 15 19 / 0));
 		}
-		:global(:root[data-e2-panel]) .first .words :is(.t-page, .about) {
+		:global(:root:not([data-e2-open='own'])) .first .words :is(.t-page, .about) {
 			text-shadow:
 				0 1px 2px rgb(0 0 0 / 0.45),
 				0 0 16px rgb(8 11 14 / 0.6),
 				0 0 40px rgb(8 11 14 / 0.4);
-		}
-		/* (r: the pool half as dark and half again as wide, so it does not show as a cloud in a clear sky) */
-		:global(:root[data-e2-panel='r']) .first .words::before {
-			inset: -96px -150px -92px -120px;
-			background: radial-gradient(closest-side, rgb(11 15 19 / 0.28), rgb(11 15 19 / 0.2) 45%, rgb(11 15 19 / 0.07) 76%, rgb(11 15 19 / 0));
-		}
-		/* (an opening that keeps its own small panel stands under r as it was made, its words too) */
-		:global(:root[data-e2-panel='r'][data-e2-open='own']) .first .words::before {
-			content: none;
-		}
-		:global(:root[data-e2-panel='r'][data-e2-open='own']) .first .words :is(.t-page, .about) {
-			text-shadow: none;
 		}
 	}
 	.first .words {
@@ -599,12 +532,8 @@
 	.go:focus-visible {
 		text-decoration-color: #fff;
 	}
-	.panel,
-	.room {
+	.panel {
 		flex: none;
-	}
-	.room {
-		width: 320px;
 	}
 
 	.paper {
@@ -821,12 +750,10 @@
 		.about {
 			font-size: 15.5px;
 		}
-		.panel :global(svg),
-		.scene :global(.placed .readout svg) {
+		.panel :global(svg) {
 			display: none;
 		}
-		.panel :global(dl),
-		.scene :global(.placed .readout dl) {
+		.panel :global(dl) {
 			margin-top: 0;
 		}
 	}
@@ -867,7 +794,7 @@
 		.high .about {
 			color: rgb(255 255 255 / 0.94);
 		}
-		.high .panel:not(.band, .line) {
+		.high .panel:not(.line) {
 			align-self: flex-end;
 		}
 		.scene.high .shade,
@@ -901,28 +828,8 @@
 		}
 	}
 
-	/* ?panel=c: the frame gives up a band at its foot to the panel, which lies along it on the film's slate. */
-	.slate {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		height: var(--strip, 0px);
-		background: var(--film);
-	}
-	.band {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		height: var(--strip);
-		border-top: 1px solid rgb(255 255 255 / 0.1);
-	}
-	.band > .wrap {
-		height: 100%;
-	}
-	/* c, i: the empty box a lookup of the panel by name finds, past the frame's right edge by more than the 12px
-	   the opening keeps round a panel, so what it keeps clear of starts off the frame */
+	/* the empty box a lookup of the panel by name finds, past the frame's right edge by more than the 12px the opening
+	   keeps round a panel, so what it keeps clear of starts off the frame */
 	.nowhere {
 		position: absolute;
 		top: 0;
@@ -931,64 +838,48 @@
 		height: 0;
 		pointer-events: none;
 	}
-	/* ?panel=i: the panel lies in one line on the picture's foot, on a shade that fades up into it; a research
-	   area's name, which stands at the foot as well, rises above it. */
+	/* On a window that is not wide the panel lies in one line on the picture's foot (panel.svelte.ts). The words above it
+	   have the frame's width to themselves, the research areas' own shade already lies under it, and the opening, whose
+	   foot is often its brightest part, takes a dark there and only there. */
 	.line {
 		position: absolute;
 		left: 0;
 		right: 0;
 		bottom: 0;
-		padding: 40px 0 clamp(14px, 2.4vh, 24px);
+		padding: 18px 0 clamp(14px, 2.4vh, 24px);
 		pointer-events: none;
-		background: linear-gradient(to top, rgb(11 15 19 / 0.5), rgb(11 15 19 / 0.3) 55%, rgb(11 15 19 / 0));
 	}
 	.line > .wrap {
 		pointer-events: auto;
 	}
-	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-panel='i']) .scene:not(.first) .low {
-			bottom: calc(var(--lying, 96px) - 8px);
-		}
+	.first .line {
+		padding-top: 72px;
+		background: linear-gradient(to top, rgb(11 15 19 / 0.78), rgb(11 15 19 / 0.6) 44%, rgb(11 15 19 / 0.24) 74%, rgb(11 15 19 / 0));
 	}
-	/* ?panel=r, on a window that is not wide: the same line. The words above it have the frame's width to
-	   themselves (no room is kept for a panel beside them), the research areas' own shade already lies under
-	   it, and the opening, whose foot is often its brightest part, takes a dark there and only there. */
-	@media (max-width: 1199.98px) {
-		:global(:root[data-e2-panel='r']) .room {
-			display: none;
-		}
-		:global(:root[data-e2-panel='r']) .line {
-			padding-top: 18px;
-			background: none;
-		}
-		:global(:root[data-e2-panel='r']) .first .line {
-			padding-top: 72px;
-			background: linear-gradient(to top, rgb(11 15 19 / 0.78), rgb(11 15 19 / 0.6) 44%, rgb(11 15 19 / 0.24) 74%, rgb(11 15 19 / 0));
-		}
-	}
+	/* (a research area's name, which stands at the foot as well, rises above it) */
 	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
 		/* (until the line's own height is read: its shade, its hairline and a chart, and the space under it) */
-		:global(:root[data-e2-panel='r']) .scene:not(.first) .low {
+		.scene:not(.first) .low {
 			bottom: calc(var(--lying, calc(51px + clamp(14px, 2.4vh, 24px))) + 10px);
 		}
 		/* (a line with no chart in it is as high as one with a chart, so the areas' names stand at one height) */
-		:global(:root[data-e2-panel='r'] .scene:not(.first) .line .strip.short) {
+		.scene:not(.first) .line :global(.strip) {
 			min-height: 33px;
 		}
 		/* the opening's words, on the frame's whole width, stand a little higher, clear of what rises into its sky */
-		:global(:root[data-e2-panel='r']:not([data-e2-open='own'])) .first .low {
+		:global(:root:not([data-e2-open='own'])) .first .low {
 			top: clamp(100px, 11.6vh, 140px);
 		}
 		/* (and run wider, so their last line ends short of the roof's corner under it) */
-		:global(:root[data-e2-panel='r']:not([data-e2-open='own'])) .first .about {
+		:global(:root:not([data-e2-open='own'])) .first .about {
 			max-width: 43em;
 		}
 	}
-	/* r on a tablet or an unfolded phone held upright: its panel says less, so the frame takes what that leaves.
+	/* On a tablet or an unfolded phone held upright the panel says little, so the frame takes what that leaves.
 	   (On a narrow phone it does not: a taller frame there shows less of the photograph's width, and cuts the
 	   person at the desk.) */
 	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
-		:global(:root[data-e2-panel='r']) .pic {
+		.pic {
 			flex-grow: 1;
 		}
 	}
@@ -1005,114 +896,79 @@
 	:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
 		content: '';
 		flex: none;
-		width: 320px;
-	}
-	:global(:root[data-e2-open='tower'][data-e2-panel='a']) .scene.first:not(.told) .low::after {
-		width: 300px;
-	}
-	:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first:not(.told) .low::after {
 		width: 268px;
-	}
-	:global(:root[data-e2-open='tower']:is([data-e2-panel='g'], [data-e2-panel='h'])) .scene.first:not(.told) .low::after {
-		width: 240px;
-	}
-	/* On a window that lies on its side and is not wide the tower starts near the middle of the frame: the words keep to
-	   the sky beside it. (r, whose panel leaves them the frame's width, has its own rules above.) */
-	@media (max-width: 1199.98px) and (min-height: 521px) and (orientation: landscape) {
-		:global(:root[data-e2-open='tower']:not([data-e2-panel='r'])) .first .words {
-			max-width: calc(50vw - 32px);
-		}
 	}
 	/* The tower's panel lies on the open sky, where a pool of shade as small as the panel shows as a cloud: wider here, and
 	   so even that it has no middle. */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-open='tower']:is([data-e2-panel='g'], [data-e2-panel='r'])) .first .panel :global(.readout::before) {
+		:global(:root[data-e2-open='tower']) .first .panel :global(.readout::before) {
 			inset: -150px -210px -150px;
 			background: radial-gradient(closest-side, rgb(11 15 19 / 0.36), rgb(11 15 19 / 0.335) 30%, rgb(11 15 19 / 0.24) 52%, rgb(11 15 19 / 0.11) 74%, rgb(11 15 19 / 0.03) 90%, rgb(11 15 19 / 0));
 		}
 	}
-	/* (r: they have the frame's width, so the tower stands a little lower instead, its corner clear of their last line; the
+	/* (where the opening's words have the frame's width, the tower stands a little lower, its corner clear of their last line; the
 	   photograph's own first colours stand over its top edge until the canvas draws the sky on: FilmScene's --fall. The
 	   nearer to square a window is, the larger the tower in it, and the more lines of them on a small one: lower still.) */
 	@media (max-width: 1199.98px) and (min-height: 521px) and (orientation: landscape), (min-width: 1200px) and (max-aspect-ratio: 31/20) and (orientation: landscape) {
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame) {
+		:global(:root[data-e2-open='tower']) .scene.first .pic :global(.frame) {
 			--fall: 32px;
 		}
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame > img) {
+		:global(:root[data-e2-open='tower']) .scene.first .pic :global(.frame > img) {
 			translate: 0 var(--fall);
 			-webkit-mask-image: linear-gradient(transparent, #000 64px);
 			mask-image: linear-gradient(transparent, #000 64px);
 		}
 	}
 	@media (min-width: 1200px) and (max-aspect-ratio: 31/20) and (orientation: landscape) {
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame) {
+		:global(:root[data-e2-open='tower']) .scene.first .pic :global(.frame) {
 			--fall: 48px;
 		}
 	}
 	@media (max-width: 749.98px) and (min-height: 521px) and (orientation: landscape) {
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame) {
+		:global(:root[data-e2-open='tower']) .scene.first .pic :global(.frame) {
 			--fall: 120px;
 		}
 	}
-	/* (r, on a window low or wide enough that the roof's corner still reaches their last line: they keep to the sky beside
+	/* (on a window low or wide enough that the roof's corner still reaches their last line: they keep to the sky beside
 	   the tower after all, where there is room for more of them under one another. On a small window nearer square the
 	   tower's shoulder would meet them there, and they run on over it.) */
 	@media (min-height: 521px) and (max-height: 720px) and (min-width: 750px) and (max-width: 1199.98px) and (orientation: landscape), (min-width: 1120px) and (max-width: 1199.98px) and (min-height: 521px) and (orientation: landscape) {
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .first .words {
+		:global(:root[data-e2-open='tower']) .first .words {
 			max-width: calc(50vw - 32px);
 		}
 	}
 	/* (lower still, the end of its last line would touch the roof's corner: three lines rather than two) */
 	@media (min-width: 1120px) and (max-width: 1199.98px) and (min-height: 521px) and (max-height: 579.98px) {
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .first .words {
+		:global(:root[data-e2-open='tower']) .first .words {
 			max-width: calc(50vw - 56px);
 		}
 	}
 	/* (the same on a wide window as low as that, or nearer square) */
 	@media (min-width: 1200px) and (min-height: 521px) and (max-height: 720px), (min-width: 1200px) and (max-aspect-ratio: 31/20) and (orientation: landscape) {
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .first .words {
+		:global(:root[data-e2-open='tower']) .first .words {
 			max-width: min(760px, calc(50vw - var(--gut)));
 		}
 	}
-	/* (no room beside the words where the panel lies under them or in a band: .room's own rules) */
+	/* (no room beside the words where the panel lies along the foot) */
 	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first:not(.told) .low::after {
-			content: none;
-		}
-	}
-	@media (max-width: 900px) and (orientation: landscape), (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-open='tower']:is([data-e2-panel='c'], [data-e2-panel='i'])) .scene.first:not(.told) .low::after {
+		:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
 			content: none;
 		}
 	}
 	@media (max-height: 520px) and (orientation: landscape) {
 		:global(:root[data-e2-open='tower']) .scene.first {
 			--plot: 52px;
-			/* (?panel=c: what its band holds, until it is measured) */
-			--need: 88px;
 		}
 	}
 	@media (max-width: 900px) and (orientation: portrait) {
 		:global(:root[data-e2-open='tower']) .scene.first {
 			--plot: 74px;
-			--rest: 76px;
-		}
-		:global(:root[data-e2-open='tower']:is([data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='i'], [data-e2-panel='r'])) .scene.first {
-			--rest: 70px;
-		}
-		:global(:root[data-e2-open='tower'][data-e2-panel='a']) .scene.first {
-			--rest: 64px;
-		}
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first {
 			--rest: 56px;
 		}
 		:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
 			content: '';
 			width: auto;
 			height: calc(var(--rest) + var(--plot));
-		}
-		:global(:root[data-e2-open='tower'][data-e2-panel='e']) .scene.first:not(.told) .low::after {
-			height: 67px;
 		}
 	}
 	@media (max-width: 900px) and (orientation: portrait) and (max-height: 720px) {
@@ -1124,62 +980,22 @@
 	:global(:root[data-e2-open='tower']) .scene.first .shade {
 		opacity: 0.82 !important;
 	}
-	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */
+	/* on a phone on its side the line stands lower on the picture */
 	@media (max-height: 520px) and (orientation: landscape) {
 		.line {
-			padding: 28px 0 10px;
-			background: linear-gradient(to top, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 55%, rgb(11 15 19 / 0));
+			padding-bottom: 10px;
 		}
 	}
 	@media (max-width: 1199.98px) and (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='r']) .scene:not(.first) .low {
+		.scene:not(.first) .low {
 			bottom: calc(var(--lying, 61px) + 10px);
 		}
 	}
 	/* (the tower, ?open=g10, starts at the middle of the frame: the words keep to the sky beside it, unless that would
 	   break them down onto the line at the frame's foot) */
 	@media (min-width: 640px) and (max-width: 1199.98px) and (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='r'][data-e2-open='tower']) .first .words {
+		:global(:root[data-e2-open='tower']) .first .words {
 			max-width: calc(50vw - 32px);
-		}
-	}
-
-	/* Only a frame with a reading gives up the band. The research frames always have one, and give it up
-	   from the first paint, as the tower's opening does (?open=g10); the opening has one in some of its other
-	   versions only, known once the page runs. (A research frame that is told on its picture alone, ?prob=a, gives up
-	   nothing.) */
-	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone),
-		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first,
-		.scene.first.banded {
-			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
-		}
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone) :is(.pic, .shade),
-		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first :is(.pic, .shade),
-		.scene.first.banded :is(.pic, .shade) {
-			bottom: var(--strip);
-		}
-		/* the slow zoom grows from the picture's foot, so it never reaches down into the band */
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone) .pic {
-			transform-origin: 50% 100%;
-		}
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone) .low {
-			bottom: calc(var(--strip) + clamp(28px, 6.2vh, 60px));
-		}
-	}
-	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
-	@media (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone),
-		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first,
-		.scene.first.banded {
-			--strip: max(72px, var(--need, 0px));
-		}
-	}
-	/* Where the window is narrow or short, the band can grow tall, so the words take the width the panel
-	   left rather than run long down a narrow column into it. */
-	@media (max-width: 900px), (max-height: 520px) and (orientation: landscape) {
-		:global(:root:is([data-e2-panel='c'], [data-e2-panel='i'])) .room {
-			display: none;
 		}
 	}
 

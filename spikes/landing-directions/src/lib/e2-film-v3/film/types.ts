@@ -69,8 +69,6 @@ export type Reading = {
 	rows: [string, string | string[]][];
 	chart: Chart;
 	compact?: Compact;
-	/** What the panel says while it is folded to one line (?panel=e), a name and its value; the first row's value unless given. */
-	lead?: [string, string];
 	/** The rows' values as they are read out, where what is written leaves something to the eye (whose each is, of two). */
 	heard?: string[];
 	/** Each row's name and value stand on one line of type and in one typeface, whatever mark stands by the name (?open=g10). */
@@ -146,8 +144,6 @@ export type Scene = {
 	focusIn?(share: number): [number, number];
 	/** The area's words stand in this frame's sky, as the opening's do, wherever the words lie on the picture. */
 	high?: boolean;
-	/** All it says is written on its picture: its reading has no rows, and no panel is set for it. */
-	alone?: boolean;
 	/** Where the upright composition sits in the wide photograph: x, y, width, height (0..1). */
 	upright: [number, number, number, number];
 	/** The point of the upright composition kept in view where a window narrower than it crops it: its
