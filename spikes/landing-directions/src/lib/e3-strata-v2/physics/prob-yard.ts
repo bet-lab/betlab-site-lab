@@ -303,6 +303,10 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	let kept = false;
 	/** what stood here before the screen was turned */
 	let was = LAST.get(canvas);
+	const drop = () => {
+		if (was) LAST.delete(canvas);
+		was = undefined;
+	};
 	/** since when there is something to be seen in this shape, ms */
 	let since = 0;
 	/** how long its pictures have been waited for, s */
@@ -435,6 +439,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			// (short of the tree's twigs, where there is sky for a second line)
 			else if (align === 'right' && x - Math.max(...it.when.map((w) => long(FIGURE, big, it.says(w, lang).replace('\n', ' ')))) < ox + PLAIN.twigs * dw && y + over + big * 1.16 < oy + PLAIN.sky * dh) says = it.says(w, lang).split('\n');
 		}
+		if (narrow && says.length < 2 && long(FIGURE, big, says[0]) > v.W - 2 * side) says = it.says(w, lang).split('\n');
 		// (measured as it is at its longest, all the while it counts)
 		if (it.counts) lines = lines.map((s) => s.replace('100', `${Math.floor(counted(w))}`));
 		return { align, x, y, lines, says, row, over, next, small, big };
@@ -630,6 +635,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const places = [...BLOCKS.map((b) => (b.place === 'inner' ? 'right' : b.place)), ...NAMES.map(() => 'things'), 'things'];
 	let said: number[] | undefined;
 	let saidAt = 0;
+	/** and whether two took turns then */
+	let took = false;
 	/** what is said at two places is at one of them at a time; and two that take turns are at one place */
 	const placeOf = (i: number, turns: boolean) => (turns && i < BLOCKS.length && second(BLOCKS[i]) ? 'left' : places[i]);
 	const same = (i: number, j: number, turns: boolean) => placeOf(i, turns) === placeOf(j, turns) || (j < BLOCKS.length && BLOCKS[i]?.name === BLOCKS[j].name);
@@ -642,12 +649,14 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		return (tells[i] ??= Math.max(a, 0));
 	};
 	const say = (now: number, dt: number) => {
-		const last = now - saidAt < 0.3 ? said : undefined;
+		const turns = !!view && roomFor().turns;
+		// (where that is another in this box, they are in their places at once)
+		const last = now - saidAt < 0.3 && turns === took ? said : undefined;
+		took = turns;
 		// (nor is it on its way back where only its beginning is to be seen)
 		const gone = back > 0 && !alone();
 		const w = told();
 		const there = ([a, b]: [number, number]) => !gone && w >= a && w < b;
-		const turns = !!view && roomFor().turns;
 		/** (one that takes the first's place is said now) */
 		const taken = turns && BLOCKS.some((it) => second(it) && there(it.when));
 		const on = whens.map((when, i) => there(when) && !(taken && places[i] === 'left'));
@@ -723,8 +732,9 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const plain = () => asked && (!yard || yard.lost());
 	/** its pictures are not in, and none are on the canvas */
 	const waiting = () => !calm && !plain() && !mixed && !yard?.ready();
-	/** what it was before the screen was turned stands, until its pictures are in (or will not be) */
-	const turned = () => !!was?.at && !whole() && !(plain() && end.lost());
+	/** what it was before the screen was turned stands, until its pictures are in (or will not be); where nothing is to move, only
+	 *  its end does */
+	const turned = () => !!was?.at && !(calm && was.at < LONG) && !whole() && !(plain() && end.lost());
 	/** the stage's photograph, of its beginning, stands alone */
 	const alone = () => !calm && !turned() && (plain() ? !end.img() : waiting());
 	/** where its words are: with the pictures of its beginning and its end alone, at one of those; at its beginning where the
@@ -748,8 +758,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			const from = nearer(v, at, back);
 			if (yard.draw(ctx, from, momentAt(at, back))) {
 				mixed = true;
-				if (was) LAST.delete(canvas);
-				was = undefined;
+				drop();
 				if (here) keep();
 				if (said) write(from, said);
 				return;
@@ -758,6 +767,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		// the browser took the drawing away: what was drawn last stands until it can go on, or its picture has come (or will not)
 		if (mixed && !calm && !(bad && (all || end.lost()))) return;
 		wipe();
+		if (all && (calm || bad)) drop();
 		if (here && !turned()) keep();
 		if (turned() || (!here && !all)) stand(v);
 		if (calm) {
@@ -871,6 +881,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (calm) ask(performance.now() / 1000, v);
 			if ((calm || plain()) && !lacks(v)) seek(v);
 			else if (asked) begin(v);
+			if (said) say(performance.now() / 1000, 0);
 			draw();
 		},
 		pace: PACE,
@@ -895,6 +906,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			}
 			if (eye.step(dt) !== 'on') {
 				[at, back, clock] = [0, 0, 0];
+				if (was?.at) drop();
 				story.keep(clock);
 				if (!idle) {
 					said = undefined;
