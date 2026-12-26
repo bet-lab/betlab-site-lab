@@ -39,7 +39,7 @@
 	const rows = $derived(!!item.facts?.length || !!item.people?.length);
 	/** the year one came in stands last, two figures and its word; whatever else there is belongs to the name */
 	const person = (one: string) => {
-		const [, name, year] = /^(.*?)(?:\s+(\d{2}\S*))?$/.exec(one)!;
+		const [, name, year] = /^(.*?)(?:\s+(\d{2}\S*))?$/s.exec(one)!;
 		return { name, year };
 	};
 </script>
