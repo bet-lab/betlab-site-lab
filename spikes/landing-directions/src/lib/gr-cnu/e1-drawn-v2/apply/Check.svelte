@@ -5,7 +5,7 @@
 	import type { Programme } from '../programme.js';
 	import Ask from '../curriculum/Ask.svelte';
 	import Blank from '../curriculum/Blank.svelte';
-	import { choice, said, theWay } from '../curriculum/choice.svelte.js';
+	import { choice, said, theShut, theWay } from '../curriculum/choice.svelte.js';
 	import { MAP } from '../curriculum/copy.js';
 	import Had from '../curriculum/Had.svelte';
 	import { itemsOf, yearOf } from '../curriculum/planner.js';
@@ -19,17 +19,17 @@
 	const leaves = $derived(choice.start === undefined ? Infinity : yearOf(Math.max(...itemsOf(plan, choice.major).map((i) => i.at))) * 2 - choice.start);
 	const unsure = $derived(leaves < plan.spans.later[0]);
 	const asked = $derived([choice.credits, choice.grade, ...(unsure ? [choice.stay] : [])]);
-	/** With all of the core had there is none left to take, whatever else one says. */
-	const full = $derived(theWay() === 'core');
+	/** With all of the first round had, or all of the core, there is none left to take, whatever else one says. */
+	const shut = $derived(theShut());
 	const no = $derived([
-		...(full ? [CHECK.no.core] : []),
+		...shut.map((k) => CHECK.no[k]),
 		...(choice.credits === 'no' ? [CHECK.no.credits] : []),
 		...(choice.grade === 'no' ? [CHECK.no.grade] : []),
 		...(unsure && choice.stay === 'no' ? [CHECK.no.stay] : [])
 	]);
-	const open = $derived(choice.start !== undefined && !full && asked.every((a) => a === 'yes'));
+	const open = $derived(choice.start !== undefined && !shut.length && asked.every((a) => a === 'yes'));
 	const says = $derived(
-		no.length ? [full || (unsure && choice.stay === 'no') ? CHECK.never : CHECK.notYet, ...no] : open ? (typeof theWay() === 'string' ? [said()!] : [CHECK.yes, said()!]) : CHECK.wait
+		no.length ? [shut.length || (unsure && choice.stay === 'no') ? CHECK.never : CHECK.notYet, ...no] : open ? (typeof theWay() === 'string' ? [said()!] : [CHECK.yes, said()!]) : CHECK.wait
 	);
 </script>
 

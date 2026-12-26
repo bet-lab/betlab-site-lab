@@ -5,7 +5,7 @@
 	// in, over the heavy line, is always as long.
 	import Phrases from '../Phrases.svelte';
 	import { plain, type Programme } from '../programme.js';
-	import { choice, theNeed, theWay } from './choice.svelte.js';
+	import { choice, theNeed, theShut, theWay } from './choice.svelte.js';
 	import { MAP } from './copy.js';
 
 	let { plan }: { plan: Programme } = $props();
@@ -15,31 +15,31 @@
 		const w = theWay();
 		return typeof w === 'object' ? w : undefined;
 	});
-	/** With all of the core had there is none left to take, and no way in. */
-	const none = $derived(!!need && !need.left.length);
+	/** With all of the first round had, or all of the core, there is none left to take, and no way in. */
+	const shut = $derived(theShut());
 	const parts = $derived([
 		{
 			id: 'base',
 			name: MAP.kinds.base,
-			all: `${plan.credits.base}학점`,
-			was: need?.back ?? 0,
-			as: '인정',
-			of: [{ kind: 'base', name: '새로', n: need?.need.base ?? plan.credits.base }],
-			line: need ? MAP.why.base(need.back) : []
+			all: shut.includes('base') ? '' : `${plan.credits.base}학점`,
+			was: (shut.includes('base') ? need?.was.base : need?.back) ?? 0,
+			as: shut.includes('base') ? '들음' : '인정',
+			of: shut.includes('base') ? [] : [{ kind: 'base', name: '새로', n: need?.need.base ?? plan.credits.base }],
+			line: need ? MAP.why.base(need.back, need.left.base.length) : []
 		},
 		{
 			id: 'deep',
 			name: '심화',
-			all: none ? '' : need ? MAP.once : `${plan.credits.deep}학점`,
-			was: need?.was ?? 0,
+			all: shut.includes('core') ? '' : need ? MAP.once : `${plan.credits.deep}학점`,
+			was: need?.was.core ?? 0,
 			as: '들음',
-			of: none
+			of: shut.includes('core')
 				? []
 				: [
 						{ kind: 'core', name: '코어', n: way?.sum.core ?? need?.need.core ?? plan.credits.core },
 						{ kind: 'general', name: '일반', n: way?.sum.general ?? need?.need.general ?? plan.credits.general }
 					],
-			line: need ? MAP.why.deep(need.was / one, need.left.map((i) => plain(i.name))) : MAP.why.more
+			line: need ? MAP.why.deep(need.was.core / one, need.left.core.map((i) => plain(i.name))) : MAP.why.more
 		}
 	]);
 	const cells = (p: (typeof parts)[number]) => [...Array(p.was / one).fill('was'), ...p.of.flatMap((o) => Array(o.n / one).fill(o.kind))] as string[];
@@ -48,7 +48,7 @@
 <div class="credits" class:asked={choice.start !== undefined}>
 	{#each parts as p (p.id)}
 		{@const was = p.was / one}
-		<div class="part {p.id}">
+		<div class="part {p.id}" style:--room={Math.max(p.id === 'base' ? plan.credits.base / one : 0, cells(p).length)}>
 			<p class="name"><b>{p.name}</b> {p.all}</p>
 			<div class="bar" aria-hidden="true">
 				{#each cells(p) as kind, i (i)}<i class={kind} style:--i={i}></i>{/each}
@@ -74,9 +74,9 @@
 		font-size: var(--fs-small);
 		line-height: 1.5;
 	}
-	/* three of the first round, and eight at the most of the second */
+	/* three of the first round, or as many as one had when there is none left; and eight at the most of the second */
 	.part {
-		--cell: calc(100% / 3);
+		--cell: calc(100% / var(--room));
 		flex: 3 1 0;
 		min-width: 0;
 	}

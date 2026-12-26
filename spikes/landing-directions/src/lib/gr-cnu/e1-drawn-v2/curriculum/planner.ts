@@ -5,15 +5,17 @@
 //    `deep`, whatever one had. How much of that has to be core hangs on how many of the core one had before (`before`): the more
 //    one had, the less is left to ask for, and the general ones make up for it;
 //  - core may always stand in for general, never the other way round;
-//  - at least one core course has to be left: whoever had all of the core of their major cannot come in;
+//  - something has to be left to take new of the first round and of the core: whoever had all of either in their major cannot come
+//    in;
 //  - a second-round course of the other major counts as what it is there.
 // A course is given once a year, in its own term or, for one who is past it, in that term of a later year. How many terms it
 // takes is the plan's too (`spans`). A student may change a course on the way for another (`changesOf`): the rest stays as it
 // is, but for what the rules need.
 import type { Course, Major, Programme, Round } from '../programme.js';
 
-/** What a course counts towards. */
+/** What a course counts towards; and the two one is asked about, as what one had of them changes what is left. */
 export type Kind = 'base' | 'general' | 'core';
+export type Asked = 'base' | 'core';
 export type Item = {
 	/** the major that gives it, and its name */
 	id: string;
@@ -38,16 +40,16 @@ export type Way = {
 	put: Record<string, number>;
 	/** the least that is asked for once one is in; of the second round, core and general come to all of it */
 	need: Record<Kind, number>;
-	/** the credits of the first round that count from before; the credits of core one had, which do not */
+	/** the credits of the first round that count from before */
 	back: number;
-	was: number;
-	/** the core courses of the major one has not had */
-	left: Item[];
+	/** the credits one had of the first round and of the core; and the courses of the major one has not had of them */
+	was: Record<Asked, number>;
+	left: Record<Asked, Item[]>;
 	/** the credits taken on this way */
 	sum: Record<Kind, number>;
 };
-/** No way: one had all of the core; or all of the first round; or what is left cannot be taken in these terms. */
-export type No = 'core' | 'base' | 'none';
+/** No way: one had all of the first round, or all of the core; or what is left cannot be taken in these terms. */
+export type No = Asked | 'none';
 
 export const termIndex = (term: string) => (Number(term[0]) - 1) * 2 + Number(term[2]) - 1;
 export const yearOf = (at: number) => Math.floor(at / 2) + 1;
@@ -81,16 +83,15 @@ const deepOf = (of: readonly Item[]) => of.filter((i) => i.kind !== 'base');
 export function needOf(plan: Programme, { major, had }: Pick<Who, 'major' | 'had'>) {
 	const { base, back: most, deep } = plan.credits;
 	const own = itemsOf(plan, major);
-	const was = (k: Kind) => own.filter((i) => i.kind === k && had.has(i.id));
-	const back = Math.min(most, total(was('base')));
-	const core = plan.before[was('core').length]?.core ?? 0;
-	return {
-		need: { base: base - back, core, general: deep - core },
-		back,
-		was: total(was('core')),
-		left: own.filter((i) => i.kind === 'core' && !had.has(i.id))
-	};
+	const of = (k: Asked, before: boolean) => own.filter((i) => i.kind === k && had.has(i.id) === before);
+	const was = { base: total(of('base', true)), core: total(of('core', true)) };
+	const back = Math.min(most, was.base);
+	const core = plan.before[of('core', true).length] ?? 0;
+	return { need: { base: base - back, core, general: deep - core }, back, was, left: { base: of('base', false), core: of('core', false) } };
 }
+
+/** Of which of the two there is nothing left to take new: then one cannot come in. */
+export const shutOf = ({ left }: Pick<Way, 'left'>) => (['base', 'core'] as Asked[]).filter((k) => !left[k].length);
 
 /** The heaviest a term may be, in courses: three, and four where it cannot be helped. */
 const FULL = [3, 4];
@@ -182,12 +183,11 @@ const sumOf = (set: readonly Item[]): Record<Kind, number> => {
 
 /** One way through it for a student who comes in at `start` and had `had` before, or why there is none. */
 export function wayOf(plan: Programme, who: Who, wish: Wish = { yes: [], no: [] }): Way | No {
-	const own = itemsOf(plan, who.major);
 	const unit = plan.heavy.rest;
 	const asked = needOf(plan, who);
-	if (!asked.left.length) return 'core';
-	if (total(own.filter((i) => i.kind === 'base' && !who.had.has(i.id))) < asked.need.base) return 'base';
-	const items = [...own, ...othersOf(plan, who.major)];
+	const [shut] = shutOf(asked);
+	if (shut) return shut;
+	const items = [...itemsOf(plan, who.major), ...othersOf(plan, who.major)];
 	const picked = wish.pick && items.filter((i) => wish.pick!.includes(i.id));
 	for (const { full, terms } of spansOf(plan, who.start)) {
 		const put = picked && place(picked, terms, unit, full, who.had)?.put;

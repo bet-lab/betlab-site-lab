@@ -75,35 +75,24 @@ export const NEED: { id: string; title: string[]; items: Need[] } = {
 				},
 				{
 					name: '지도교수 면담',
-					line: [[`해마다 ${PLAN.talks} 이상 만납니다.`], ['학기 초에 이수 계획을 세우고,', `${PLAN.check}에 함께 점검합니다.`]],
+					line: [[`해마다 ${PLAN.talks} 이상 만납니다.`]],
 					link: { label: '교수진 보기', path: 'about/#about-faculty' }
 				}
 			]
 		: [
 				{ name: '교과', line: [['기초와 심화 과목을 듣고,', '심화의 핵심인', '코어 과목을 채웁니다.']], link: COURSES },
 				{ name: '비교과', line: [['이론 · 탐색과', '경험 · 실습, 성과 창출의', '세 갈래에 고루 참여합니다.']], link: PROGRAMS },
-				{ name: '지도교수 면담', line: [['학기 초에 이수 계획을 세우고,', '학기 중간에 함께 점검합니다.']] }
+				{ name: '지도교수 면담', line: [['학생마다', '지도교수를 정하고,', '해마다 만납니다.']] }
 			]
 };
 
-/** The courses by the term they are given in (./Terms.svelte). */
-export const TERMS = {
-	title: '학기마다 듣는 과목',
-	majors: { eng: '건축공학전공', des: '건축 · 도시설계전공' },
-	/** the rounds a course counts towards, and how much of each is asked for */
-	rounds: [
-		{ id: 'base', name: '기초', asks: PLAN ? `${PLAN.credits.base}학점` : '' },
-		{ id: 'general', name: '심화 일반', asks: PLAN ? `${PLAN.credits.general}학점 이상` : '' },
-		{ id: 'core', name: '심화 코어', asks: PLAN ? `${PLAN.credits.core}학점 이상` : '' }
-	] as const,
-	note: PLAN ? `${PLAN.heavy.name}은 ${PLAN.heavy.credits}학점, 나머지는 모두 ${PLAN.heavy.rest}학점입니다.` : ''
-};
-
+const MAJORS = { eng: '건축공학전공', des: '건축 · 도시설계전공' };
 const COUNT = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
 const MORE = ['일반 대신', '코어를 더 들어도 됩니다.'];
 /** Why it is as many of each for one who had some before (./Credits.svelte). */
 const WHY = {
-	base: (back: number) => (back ? ['기초는', `${PLAN?.credits.back}학점까지`, '인정됩니다.'] : []),
+	/** `back`: the credits that count; `left`: how many courses there still are */
+	base: (back: number, left: number) => (!left ? ['들어온 뒤에 새로 들을', '기초가 남지 않습니다.'] : back ? ['기초는', `${PLAN?.credits.back}학점까지`, '인정됩니다.'] : []),
 	more: MORE,
 	/** `had`: how many of the core one had; `left`: the names of those one has not */
 	deep: (had: number, left: string[]) => {
@@ -117,9 +106,9 @@ const WHY = {
 /** The map of the courses, and what is asked and said on it (./Take.svelte, ./Had.svelte, ./Credits.svelte, ./CourseMap.svelte). */
 export const MAP = {
 	name: '학기마다 듣는 과목',
-	majors: TERMS.majors,
+	majors: MAJORS,
 	/** the same two, to choose from */
-	of: (['eng', 'des'] as const).map((value) => ({ value, name: TERMS.majors[value] })),
+	of: (['eng', 'des'] as const).map((value) => ({ value, name: MAJORS[value] })),
 	kinds: { base: '기초', general: '심화 일반', core: '심화 코어' },
 	/** a term past the last year of a major */
 	after: '이듬해',
@@ -136,11 +125,11 @@ export const MAP = {
 	example: ['한 가지 예입니다.', '이미 들었거나', '듣지 않을 과목은', '눌러서 바꿔 주세요.'],
 	change: '다른 과목으로 바꾸기',
 	again: '처음 예로 되돌리기',
-	real: ['실제 계획은', '학기 초에', '지도교수와 함께 세웁니다.'],
 	late: PLAN ? [`졸업까지 ${PLAN.who.left}가 남아 있어야`, '지원할 수 있습니다.'] : [],
 	no: {
+		base: ['기초 과목을', '모두 들었다면', '지원할 수 없습니다.'],
 		core: ['심화 코어 과목을', '모두 들었다면', '지원할 수 없습니다.'],
-		base: ['새로 들을', '기초 과목이 없습니다.', '사업단에 이메일로', '물어봐 주세요.'],
+		both: ['기초와 심화 코어 과목을', '모두 들었다면', '지원할 수 없습니다.'],
 		none: ['이 학기에 들어오면', '남은 과목으로 학점을', '다 채우지 못합니다.', '사업단에 이메일로', '물어봐 주세요.']
 	}
 };
@@ -158,28 +147,21 @@ export const FLOW = {
 	]
 };
 
-/** For one who had some of the courses before, on the same paper. */
-export const BEFORE = {
-	title: ['미리 들은', '과목이 있다면'],
-	lead: PLAN
-		? [
-				['기초 과목은', `${PLAN.credits.back}학점까지 인정되어,`, `${PLAN.credits.anew}학점만`, '새로 들으면 됩니다.'],
-				['심화 과목은', '인정되지 않습니다.', '미리 들은 코어만큼', '일반을 더 들어', `${PLAN.credits.deep}학점 이상을`, '채웁니다.', '일반 대신', '코어를 더 들어도 됩니다.']
-			]
-		: [
-				['기초 과목은', '일부가 인정됩니다.'],
-				['심화 과목은', '인정되지 않습니다.', '미리 들은 코어만큼', '심화 일반을', '더 듣습니다.']
-			],
-	heads: [
-		['들어오기 전에', '들은 코어'],
-		['들어온 뒤에', '들을 코어'],
-		['들어온 뒤에', '들을 일반']
-	],
-	none: { had: PLAN?.allBefore ?? '모두', say: '지원할 수 없습니다.' }
-};
-
 /** What else to read on about. */
 export const NOTES = [
+	{
+		title: '미리 들은 과목',
+		line: PLAN
+			? [
+					['기초 과목은', `${PLAN.credits.back}학점까지 인정되어,`, `${PLAN.credits.anew}학점만`, '새로 들으면 됩니다.'],
+					['심화 과목은', '인정되지 않습니다.', '미리 들은 코어만큼', '일반을 더 들어', `${PLAN.credits.deep}학점 이상을`, '채웁니다.', '일반 대신', '코어를 더 들어도 됩니다.']
+				]
+			: [
+					['기초 과목은', '일부가 인정됩니다.'],
+					['심화 과목은', '인정되지 않습니다.', '미리 들은 코어만큼', '심화 일반을', '더 듣습니다.']
+				],
+		link: { label: '지원 자격 보기', path: 'apply/' }
+	},
 	{
 		title: '서로의 전공 과목',
 		line: PLAN
@@ -202,17 +184,3 @@ export const ALT = {
 	one: '두 장이 한 장으로 포개졌다. 창과 설비, 툇마루와 뜰이 한 건물의 그림이 되었다.',
 	done: '종이를 걷자 그린 대로 고친 어린이집이 서 있다. 깊은 새 창마다 블라인드가 달리고 그 앞에 나무 툇마루와 발코니가, 지붕에 태양광 패널이, 마당에 놀이집과 경사로가 있다.'
 };
-
-export const NOTES_A = [
-	{
-		title: '미리 들은 과목',
-		line: PLAN
-			? [
-					['기초 과목은', `${PLAN.credits.back}학점까지 인정되어,`, `${PLAN.credits.anew}학점만`, '새로 들으면 됩니다.'],
-					['심화 과목은', '인정되지 않습니다.', '미리 들은 코어만큼', '일반을 더 들어', `${PLAN.credits.deep}학점 이상을`, '채웁니다.', '일반 대신', '코어를 더 들어도 됩니다.']
-				]
-			: BEFORE.lead,
-		link: { label: '지원 자격 보기', path: 'apply/' }
-	},
-	...NOTES
-];

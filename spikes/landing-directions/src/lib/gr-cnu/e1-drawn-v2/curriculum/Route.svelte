@@ -31,13 +31,10 @@
 			{/if}
 		</div>
 	{/each}
-	{#if way}
+	{#if late || changed()}
 		<!-- the way back stands under the map, so that nothing moves under the finger that changed a course -->
 		<div class="note">
-			<p>
-				<Phrases of={MAP.real} />
-				{#if late}<Phrases of={MAP.late} />{/if}
-			</p>
+			{#if late}<p><Phrases of={MAP.late} /></p>{/if}
 			{#if changed()}<button type="button" class="under" onclick={again}>{MAP.again}</button>{/if}
 		</div>
 	{/if}

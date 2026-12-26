@@ -2,7 +2,7 @@
 // would rather take. Two pages ask it (the courses by their terms, and who may apply), and what was said on one holds on the
 // other. It lives as long as the visit to the site: nothing of it is put into the address, the browser's storage, or anywhere
 // else.
-import { changesOf, needOf, wayOf, type Change, type No, type Way, type Who, type Wish } from './planner.js';
+import { changesOf, needOf, shutOf, wayOf, type Change, type No, type Way, type Who, type Wish } from './planner.js';
 import { PLAN, type Major } from '../programme.js';
 import { MAP } from './copy.js';
 import { STARTS } from './starts.js';
@@ -48,13 +48,15 @@ export const hadBefore = () => who?.had ?? new Set<string>();
 export const theWay = () => found;
 /** What is asked of them, with a way or without. */
 export const theNeed = () => asked;
+/** Of which there is nothing left to take: one who had all of the first round, or all of the core, cannot come in. */
+export const theShut = () => (asked ? shutOf(asked) : []);
 /** What each course on the way may be changed for. */
 export const theChanges = () => changes;
 /** Whether what was changed by hand shows; it goes on after more is said of the courses one had. */
 export const changed = () => typeof found === 'object' && first !== found && coursesOf(first) !== coursesOf(found);
 /** What it comes to, in words. */
 export const said = () =>
-	found === undefined ? undefined : typeof found === 'string' ? MAP.no[found] : [...(asks && !who?.had.size ? MAP.none : []), ...MAP.yes(found.terms.length, Object.keys(found.put).length)];
+	found === undefined ? undefined : typeof found === 'string' ? MAP.no[theShut().length > 1 ? 'both' : found] : [...(asks && !who?.had.size ? MAP.none : []), ...MAP.yes(found.terms.length, Object.keys(found.put).length)];
 
 export function toggle(id: string) {
 	choice.had = choice.had.includes(id) ? choice.had.filter((h) => h !== id) : [...choice.had, id];
