@@ -5,6 +5,7 @@
 import type { MakePainter, Pt, View } from '../scenes.js';
 import { px } from '../scenes.js';
 import { makeProbOdds } from './prob-odds.js';
+import { makeProbYard } from './prob-yard.js';
 
 type Option = { centre: Pt; base: number; spread: number; peak: number };
 
@@ -32,6 +33,7 @@ const normal = () => {
 
 export const makeProb: MakePainter = (stage) => {
 	if (stage.trial === 'a') return makeProbOdds(stage);
+	if (stage.trial === 'b') return makeProbYard(stage);
 	const { front, frame } = stage;
 	const options = PLACES[frame];
 	let view: View | undefined;

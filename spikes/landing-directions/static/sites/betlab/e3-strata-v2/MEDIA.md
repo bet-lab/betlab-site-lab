@@ -164,3 +164,29 @@
 | `prob-odds-{clear,cloud,rain,snow}-sky-1400.webp`, `prob-odds-v-{clear,cloud,rain,snow}-sky-1000.webp` | 네 날씨의 하늘만 | 위와 같음 | 집 뒤는 둘레 하늘로 메움. 비 사진에 찍힌 빗줄기와 먼 나무를 지우고, 비 하늘의 위쪽은 글이 읽히게 어둡게 함 |
 | `prob-odds-water.webp`, `prob-odds-v-water.webp` | 비 사진의 잔디에 고인 물만 | 위와 같음 | 마른 잔디와 다른 만큼만 남긴 투명 그림 |
 | `prob-odds-shutters.webp`, `prob-odds-v-shutters.webp` | 두 집 창 일곱의 나무 덧문, 날씨마다 한 줄 | 생성 없음 | 네 사진에 찍힌 나무 벽의 결을 떼어 창 크기로 만듦 |
+
+## 마당에서 판 (확률 `?prob=b`)
+
+생성한 그림은 없다. 작은 도서관과 그 앞마당을 3차원으로 지어 같은 자리에서 여러 번 렌더하고, 화면이 그 조각을 때마다 섞어 그린다(`physics/prob-yard-board.ts`).
+
+- **렌더.** Blender 5.3(Cycles), 화소마다 56 표본에 노이즈 제거. 구도는 둘이고 가로는 2336 × 1752, 세로는 1817 × 2271이다. 세로는 가로를 자른 그림이 아니라,
+  마당의 물건을 다시 놓고 카메라를 옮긴 것이다(태양광이 두 줄로 선다).
+- **섞기.** 톤을 끝낸 화면 값에서 섞는다. 물건마다 저만 렌더한 색, 그 물건이 덮은 몫, 땅에 드리운 그늘의 몫을 따로 떼어, 물건이 옅어지면 그림자도 같은 만큼 옅어진다.
+- **모델과 재질.** Poly Haven(CC0): 콘크리트 벽(`concrete_wall_009`), 돌바닥과 받침(`concrete_wall_006`), 발치의 자갈(`gravel_floor_02`), 회벽(`white_plaster_02`), 단열재의 겉면과
+  속(`white_plaster_rough_01` · `polar_fleece`), 참나무 무늬(`oak_veneer_02` · `oak_veneer_04` · `oak_veneer_05`), 받침목(`rough_wood`), 잔디(`leafy_grass` · `grass_medium_02`), 나무(`tree_small_02` ·
+  `jacaranda_tree`), 의자(`painted_wooden_chair_01`), 화분과 화병(`potted_plant_01` · `ceramic_vase_02`), 등(`modern_ceiling_lamp_01`), 하늘(`kloofendal_overcast_puresky`). 건물, 태양광, 단열재,
+  히트펌프, 책장, 탁자, 벤치, 먼 마을은 직접 만든 형상이다.
+
+이름은 `prob-yard-<조각>-<폭>.webp`이고, 세로는 `prob-yard-v-<조각>-<폭>.webp`이다. 폭은 작은 것과 큰 것 둘이다(가로 1200 · 2336, 세로 1080 · 1817). 한 화면은 그 가운데 한 벌만 받는다.
+`parts` · `goods` · `shade`는 조각을 모아 놓은 그림이고, 조각의 자리는 `physics/prob-yard-sheets.ts`에 있다.
+
+| 조각 | 무엇 |
+|---|---|
+| `fg` | 스물한 개가 다 놓인 마당. 무대의 사진이자 이야기의 첫 순간이다 |
+| `parts` | 빈 마당, 산 것이 다 붙은 건물, 벽을 마감한 건물, 벽 옆에 앉은 히트펌프, 그 받침돌 |
+| `goods` | 물건 스물한 개와, 산 것이 떠난 뒤 남는 받침 열 개. 저마다 따로, 투명 그림 |
+| `shade` | 그 하나하나가 땅의 빛을 가리는 몫. 해상도는 절반 |
+| `yard` | 끝의 뜰. 모션을 줄인 화면과 조각을 섞어 그릴 수 없는 기기가 쓰는 정지 그림이기도 하다 |
+| `sky` | 한 색. 하늘은 `fg`에 들어 있다. 폭 1200 · 2336, 세로 1080 |
+
+한 벌의 무게는 가로 393KB · 832KB, 세로 513KB · 839KB다.
