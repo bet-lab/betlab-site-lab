@@ -139,7 +139,7 @@ vec4 nearest(float x, float z, float side, vec2 w) {
 // warmer its air is. The line itself is quiet; up it run strokes, each with a slim point the way it goes and a long tail. (h: how
 // far over the louvres it is, where it widens and loses its edge.)
 float run(float off, float y, float own, float side, float m, float warm, float h) {
-	float half_ = max(mix(0.060, 0.098, warm) * m, 0.6) * (1.0 + 0.045 * h), soft = 0.5 + 0.009 * m * h, apart = 27.0;
+	float half_ = max(mix(0.060, 0.098, warm) * m, 0.6) * (1.0 + 0.08 * h), soft = 0.5 + 0.010 * m * h, apart = 27.0;
 	float q = fract(y / apart + OWN[which(own, side)].w), back = (0.95 - q) * apart * m, tail = back > 0.0 ? exp(-back / m / 8.0) * smoothstep(0.0, 0.25, q) : 0.0;
 	// (beside the point the stroke is no wider than the point is, or its end would be blunt)
 	float point = max(1.5 * m, 9.0) * (1.0 + 0.05 * h), wide = back > 0.0 && back < point ? 0.21 * back : -1.0, body = half_ * (1.0 + tail);
@@ -219,9 +219,9 @@ const about = `
 			float a = run(n.y, way(n.w) - (k == 1 ? uUp.y : uUp.x), n.x, sd, n.z, most, h) * fall(max(0.38 * far, 5.2), far, h) * within(ends(along(n.x, 0.0, sd), sd, T), Z) * on * d.g;
 			if (a < 0.003) continue;
 			a *= clearOfWords();
-			// (as the sky takes its warmth back it pales; and it is brighter than behind the glass, for the page darkens the sky
-			// here, for its words)
-			lin = mix(lin, mix(1.0, 1.25, smoothstep(5.2, 9.0, h)) * heat(most * (1.0 - 0.50 * smoothstep(5.2, 0.8 * far, h))), a);
+			// (as the sky takes its warmth back it pales; and it is brighter than behind the glass, the more so where the page has
+			// its words over the picture, for it darkens the sky for them)
+			lin = mix(lin, mix(1.0, uWords[0].w > 0.0 ? 1.65 : 1.2, smoothstep(2.0, 9.0, h)) * heat(most * (1.0 - 0.50 * smoothstep(5.2, 0.8 * far, h))), a);
 		}
 	}
 `;
