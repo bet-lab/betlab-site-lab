@@ -24,9 +24,11 @@ export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${
  * `strip`: the one whole picture (`<stem>-<strip>-1200.webp`, `-2336`) the strips show, where the two layers are not
  * what the cards show. The kitchen of exergy has its own colours in its layers, as its scene begins; the cards and the
  * strips show it with its wires, pipes, flames and water in the red of their use. The renewables' building is closed in
- * them; the cards and the strips show it open.
+ * them; the cards and the strips show it open. The AI's building stands dark over its plain reflection in them; the cards
+ * and the strips show how its scene ends, one end of it warm in the water and lit above.
  */
 export const chosenPhoto: Partial<Record<SceneId, { stem: string; strip?: string }>> = {
+	ai: { stem: 'ai-twin', strip: 'still' },
 	exergy: { stem: 'exergy-kitchen-2', strip: 'still' },
 	renew: { stem: 'renew-one', strip: 'open' }
 };
@@ -59,7 +61,7 @@ export const sceneOf: Record<TopicId, SceneId> = {
 export const focus: Record<SceneId, Record<FrameId, Pt>> = {
 	open: { L: [0.5, 0.04], V: [0.5, 0.6] },
 	prob: { L: [0.5, 0.72], V: [0.5, 0.7] },
-	ai: { L: [0.5, 0.62], V: [0.5, 0.6] },
+	ai: { L: [0.5, 1], V: [0.5, 1] },
 	exergy: { L: [0.1, 0.4], V: [0.1, 0.4] },
 	renew: { L: [0.42, 0.85], V: [0.4, 0.6] },
 	env: { L: [0.5, 0.45], V: [0.5, 0.45] }
@@ -77,9 +79,10 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
  */
 export type Keep = { y: [number, number]; mid?: undefined; x?: [number, number] } | { mid: number; y?: undefined; x?: [number, number] };
 export const keep: Partial<Record<SceneId, Record<FrameId, Keep>>> = {
-	// the roofs with their machines (the lowest first) and some sky above the highest, room for the
-	// forecast: a low box (820 × 600) had cropped that sky and brought the highest roof up into the chart
-	ai: { L: { y: [0.2, 0.7] }, V: { y: [0.2, 0.7] } },
+	// a building and its twin in the water (physics/ai-twin.ts): the middle between the roof's highest edge and that edge's
+	// reflection in the middle of a box lower than the photograph, so that there is as much room over the one as under the
+	// other for the two readings
+	ai: { L: { mid: 0.5874, x: [0.14, 0.86] }, V: { mid: 0.5825, x: [0.06, 0.94] } },
 	// a kitchen by what its energy is good for (physics/exergy-room.ts): from the boiler at the left to the heat pump
 	// outside the window; a lower box gives up the wall's top and the front of the floor alike
 	exergy: { L: { mid: 0.48, x: [0.03, 0.81] }, V: { mid: 0.46, x: [0.005, 0.835] } },
@@ -167,11 +170,11 @@ export type Painter = {
 };
 
 /**
- * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, on the landing and on the areas'
- * pages), shown side by side before one is kept. '' is the default.
+ * A trial version of a scene's computed layer (`?prob=` for probability, on the landing and on the area's page), shown side
+ * by side before one is kept. '' is the default.
  */
-/** the names a trial version may have in the address, a letter, or a letter and a later version of it (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', 't3'] as const;
+/** the names a trial version may have in the address: those that have been drawn */
+export const TRIAL_LETTERS = ['a', 'b'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /**
@@ -185,35 +188,6 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		// b — a library and all that could be bought for it, in its yard (physics/prob-yard.ts): from over the tree behind it to
 		// the foot of the nearest pallet, and from the farthest of those to the heat pumps
 		b: { stem: 'prob-yard', focus: { L: [0.55, 0.8], V: [0.6, 0.9] }, keep: { L: { y: [0.17, 0.97], x: [0.145, 0.93] }, V: { y: [0.2, 1], x: [0.01, 0.955] } } }
-	},
-	ai: {
-		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
-		// s2 — the same two buildings (physics/ai-transfer-2.ts), the sky between them cut again
-		s2: { stem: 'ai-transfer-2', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.9] }, V: { y: [0.29, 0.93] } } },
-		// t — a building and its twin in the water (physics/ai-twin.ts): the rooms it sets, on the building and in the
-		// water, kept in view (a low box crops the roof and the reflection's far end), the middle bays first.
-		t: { stem: 'ai-twin', focus: { L: [0.5, 0.59], V: [0.5, 0.59] }, keep: { L: { y: [0.34, 0.76], x: [0.14, 0.86] }, V: { y: [0.34, 0.76], x: [0.06, 0.94] } } },
-		// t2 — the same photograph, its rooms lit, in the water first (physics/ai-twin-2.ts): the middle between the roof's highest
-		// edge and that edge's reflection in the middle of a box lower than the photograph, so that there is as much room over
-		// the one as under the other for the two readings
-		t2: { stem: 'ai-twin', focus: { L: [0.5, 1], V: [0.5, 1] }, keep: { L: { mid: 0.5874, x: [0.14, 0.86] }, V: { mid: 0.5825, x: [0.06, 0.94] } } },
-		// t3 — as t2, with the warmth of the rooms in the water in place of their light (physics/ai-twin-heat.ts)
-		t3: { stem: 'ai-twin', focus: { L: [0.5, 1], V: [0.5, 1] }, keep: { L: { mid: 0.5874, x: [0.14, 0.86] }, V: { mid: 0.5825, x: [0.06, 0.94] } } },
-		// u — occupancy-predictive control (physics/ai-occupancy.ts): kept, the inner bays from the top floor's
-		// glass to the paving well out in front of the door, where the walkers come in (a box too low for that
-		// drops the top floors, not the door; the tall photograph, centred, cuts both sides alike)
-		u: { stem: 'ai-occupancy', focus: { L: [0.5, 0.6], V: [0.5, 0.7] }, keep: { L: { y: [0.29, 0.93], x: [0.27, 0.74] }, V: { y: [0.34, 0.8] } } },
-		n: { stem: 'ai-dust', focus: { L: [0.5, 0.4], V: [0.5, 0.4] }, keep: { L: { y: [0.1, 0.42], x: [0.24, 0.8] }, V: { y: [0.24, 0.5], x: [0.18, 0.86] } } },
-		// i, j — the axonometric version (physics/ai-iso.ts), the tall frame cut from the wide one; kept: the drawing above
-		// the campus and the roofs under it, the drawing first where the box is too low for both
-		i: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.05, 0.6], x: [0.11, 0.89] }, V: { y: [0.16, 0.5] } } },
-		j: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.09, 0.62], x: [0.17, 0.84] }, V: { y: [0.19, 0.45] } } },
-		// k, l — in the photograph's own perspective, the avenue of office blocks from high above (physics/ai-depth.ts): the
-		// present over the avenue and the roofs with their machines kept in view (a low box keeps the upper roofs, over the
-		// nearest one; the tall photograph in a low box, 441 × 441 or 900 × 900, keeps the present and the middle roofs)
-		k: { stem: 'ai-depth', focus: { L: [0.4, 0.55], V: [0.45, 0.6] }, keep: { L: { y: [0.14, 0.64], x: [0.1, 0.85] }, V: { y: [0.4, 0.66], x: [0.05, 0.9] } } },
-		m: { stem: 'ai-warm', focus: { L: [0.55, 0.6], V: [0.55, 0.6] }, keep: { L: { y: [0.4, 0.86], x: [0.25, 0.96] }, V: { y: [0.3, 0.96], x: [0.35, 0.98] } } },
-		l: { stem: 'ai-depth', focus: { L: [0.4, 0.55], V: [0.45, 0.6] }, keep: { L: { y: [0.14, 0.64], x: [0.1, 0.85] }, V: { y: [0.4, 0.66], x: [0.05, 0.9] } } }
 	}
 };
 
@@ -223,7 +197,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
  */
 export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
 	prob: { a: 2, b: 4 },
-	ai: { t2: 1.8, t3: 1.8, s2: 2 },
+	ai: { '': 1.8 },
 	exergy: { '': 3.7 },
 	renew: { '': 2.6 },
 	env: { '': 1.4 }

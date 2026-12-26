@@ -1,4 +1,4 @@
-// The heat of the rooms behind a facade as the still pool shows it (`?ai=t3`, ai-twin-2.ts): the reflected building in one
+// The heat of the rooms behind a facade as the still pool shows it (ai-twin.ts): the reflected building in one
 // warm colour (the one the street's warm air has), deep where the room behind is at the temperature people keep and none
 // where it is as cold as an unused building gets.
 //
@@ -20,7 +20,7 @@ import { COLOUR } from './street-wind-heat.js';
 const WARM = 21;
 const COLD = 8;
 type Zones = readonly (readonly [number, number, number, number])[];
-/** by day and plan (ai-twin-2.ts `DAYS`): the zones' temperatures, °C, from the ground floor up and from left to right */
+/** by day and plan (ai-twin.ts `DAYS`): the zones' temperatures, °C, from the ground floor up and from left to right */
 const TEMPERATURES: readonly (readonly Zones[])[] = [
 	[
 		[[21, 17.1, 21, 16], [18.2, 21, 18.8, 21], [21, 18.8, 21, 18.2], [15.3, 21, 16.6, 21]],

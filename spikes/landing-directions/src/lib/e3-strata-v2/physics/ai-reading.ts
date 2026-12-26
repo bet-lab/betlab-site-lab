@@ -1,5 +1,4 @@
-// How a reading is set in the AI scenes that have one (ai-twin-2.ts, ai-transfer-2.ts): a name and, larger, its figure, in ink
-// straight on the photograph.
+// How a reading is set in the AI scene (ai-twin.ts): a name and, larger, its figure, in ink straight on the photograph.
 import { clamp } from './depth-cam.js';
 
 const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
