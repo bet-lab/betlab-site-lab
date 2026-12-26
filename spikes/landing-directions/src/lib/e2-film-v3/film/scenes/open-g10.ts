@@ -68,47 +68,19 @@ const held = [(0.2 * (W.tL - WINTER_DAY.street)) / (W.tR - WINTER_DAY.street), 0
 const LATE = 0.3;
 const SOON = 0.72;
 
-const frag = `${HEAD}
-uniform sampler2D uAlt; // the winter photograph
-uniform sampler2D uBare; // a patch of the wide photograph: the open louvres behind the bare branches of the trees before them
-uniform sampler2D uAir; // noise that tiles: two smooth fields
-uniform float uPass; // the season's wave: 0 all summer … 1 all winter
-uniform float uBack; // 1: on the way back to summer
-uniform float uBoth; // 1: both seasons at once, the tower's corner between them
-uniform float uCome; // how far up the air has come (m), as the frame opens
-uniform vec2 uUp; // how far the air has risen on each face (m, left and right)
-uniform float uStay; // how long the shut gap's air has stirred (s)
-uniform vec2 uSun; // the winter sun: how far its light runs along the face, and falls, for each metre into a room
-uniform vec2 uFall; // the leaves in the air: how long they have been falling (s), how many (0..1)
-const mat3 LEFT = ${mat(LEFT)};
-const mat3 RIGHT = ${mat(RIGHT)};
-const float FW = ${FACE_W.toFixed(1)}, FH = ${FACE_H.toFixed(1)}, GAP = ${GAP_H.toFixed(1)};
-const float EXHAUST = 62.3; // where the glass ends and the louvres under the roof begin (m)
-const vec2 REACH = vec2(${v2(reach)});
-const vec2 LAM = vec2(${v2(lam)});
-const vec2 HELD = vec2(${v2(held)});
-const vec4 BARE = vec4(0.485, 0.8, 0.2625, 0.102222); // where that patch lies: its corner, its size
-float haloGate(vec2 q) { return 0.0; }
-vec3 ok(float l, float c, float h) { return vec3(l, c * cos(radians(h)), c * sin(radians(h))); }
-vec2 onFace(mat3 m, vec2 w) { vec3 f = m * vec3(w, 1.0); return abs(f.z) < 1e-5 ? vec2(-9.0) : f.xy / f.z; }
-// Light laid on what is there: it only ever adds, and what is bright already takes less of it.
-vec3 light(vec3 b, vec3 c, float a) { return b + max(1.0 - b, 0.0) * c * a; }
-// A smooth step down, from 1 at a to 0 at b (a < b).
-float fall(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); }
-// The facade's own grid, read off the photographs: how many storeys up a point is, how many windows along.
-float storeys(float x, float z, float side) {
-	vec4 a = side > 0.5 ? vec4(-0.04693, 0.22536, 5.552e-4, -5.105e-6) : vec4(-0.05655, 0.22346, 4.986e-4, -3.49e-6);
-	return a.x + z * (a.y + z * (a.z + z * a.w)) + x * (side > 0.5 ? 0.00429 : 0.00491 - 0.00006 * z);
+/** The summer's air: what draws it, and how it is laid on the picture. (One frame can be asked for with another: open-g11.ts.) */
+export interface Air {
+	/** Its functions: the ones over the gap, and the ones on the way in. */
+	rises: string;
+	enters: string;
+	/** In main(): the air laid on `lin`, given where the point is on the tower. */
+	laid: string;
+	/** …and on the sky and the street about it, before those are done with. */
+	about?: string;
 }
-float windows(float x, float z, float side) {
-	return max(side > 0.5 ? x * (0.43539 + 0.00024 * z) + 0.00035 * z - 0.24063 : x * (0.50956 + 0.0004 * z) - 0.00118 * z + 0.00684, 0.0);
-}
-// How warm a face's air is at a height (0 the street, 1 the warmest of the day), by the model.
-float warmed(float z, float side) {
-	float l = mix(LAM.x, LAM.y, side);
-	return (1.0 - exp(-clamp(z / GAP, 0.0, 1.0) * l)) / (1.0 - exp(-l)) * mix(REACH.x, REACH.y, side);
-}
-// Where the streams stand: one to every third window. Along the face (m), how wide, and two numbers of its own.
+
+const VEIL_AIR: Air = {
+	rises: `// Where the streams stand: one to every third window. Along the face (m), how wide, and two numbers of its own.
 float apartOn(float side) { return side > 0.5 ? 5.9 : 5.7; }
 vec4 streamAt(float i, float side) {
 	vec2 h = texture(uAir, vec2(i * 0.173 + side * 0.31, 0.61 + side * 0.31)).rg;
@@ -155,38 +127,8 @@ float lost(float x, float h, float side) {
 	vec2 q = vec2(x / 34.0 + side * 0.37 + 0.02 * h, (h * 0.8 - uTime * 2.2) / 40.0);
 	float n = 0.65 * texture(uAir, q).g + 0.35 * texture(uAir, q * vec2(2.3, 1.6) + 0.31).r;
 	return smoothstep(0.40, 0.74, n) * exp(-h / 2.4) * fall(2.5, 6.5, h);
-}
-// The air shut in through the winter turns over between the two skins and does not get out: it goes up slowly, bends round under
-// the shut louvres, comes down beside itself, fainter as the outer glass takes its warmth, and bends up again over the
-// lower ones. Every other loop goes the other way round, so two rise side by side and two come down.
-float turning(float x, float z, float side) {
-	const float APART = 12.0, R = 3.6, PI = 3.14159265;
-	float i0 = floor(x / APART), s = 0.0;
-	for (int j = -1; j <= 1; j++) {
-		float i = i0 + float(j);
-		if (i < 0.0 || i > 2.0) continue;
-		vec2 h = texture(uAir, vec2(i * 0.211 + side * 0.43, 0.83)).rg;
-		float top = EXHAUST - 0.9 - 2.6 * h.y - R, foot = 1.2 + 5.0 * h.x + R, high = top - foot;
-		float hung = smoothstep(foot, foot + 9.0, z) * fall(top - 9.0, top, z);
-		float u = x - (i + 0.5) * APART - (h.x - 0.5) * 1.6 - (texture(uAir, vec2(i * 0.13 + side * 0.3, z / 130.0 - uStay * 0.010)).r - 0.5) * 3.0 * hung;
-		if (mod(i, 2.0) > 0.5) u = -u;
-		float dz = z > top ? z - top : min(z - foot, 0.0);
-		float turn = dz == 0.0 ? 0.0 : atan(dz, u);
-		for (int n = 0; n < 2; n++) {
-			float r = R * (0.60 + 0.40 * float(n));
-			float off = (dz == 0.0 ? abs(u) : length(vec2(u, dz))) - r;
-			float line = 0.62 * exp(-off * off / 0.16) + 0.42 * exp(-off * off / 1.3);
-			if (line < 0.01) continue;
-			// how far round the loop, from the foot of its rising side
-			float along = dz > 0.0 ? high + r * (PI - turn) : dz < 0.0 ? 2.0 * high + r * (PI - turn) : u < 0.0 ? z - foot : 2.0 * high + PI * r - (z - foot);
-			float b = fract(along / (2.0 * high + 2.0 * PI * r) * 5.0 - uStay * 0.16 + 0.37 * float(n) + h.y * 3.0);
-			float breath = 0.34 + 0.80 * b * b * fall(0.70, 1.0, b);
-			s = 1.0 - (1.0 - s) * (1.0 - clamp(line * breath * mix(mix(0.62, 0.30, smoothstep(-r, r, u)), 1.0, smoothstep(foot, top, z)) * (1.0 + 0.4 * smoothstep(top - 3.0, top + 1.5, z)), 0.0, 1.0));
-		}
-	}
-	return s;
-}
-// The air on its way in: to the foot of each stream, from just before the face, up along it and in between the blades,
+}`,
+	enters: `// The air on its way in: to the foot of each stream, from just before the face, up along it and in between the blades,
 // in a few fine lines side by side, faint where they set out, close and bright where they go in; behind the blades each
 // turns up and is one of the threads its stream begins with. Before the face they are placed in depth: the eye's ray through
 // this point of the face meets the upright plane each line lies in at a distance out from the face and a height.
@@ -227,7 +169,119 @@ float intake(float x, float z, vec3 eye, float t, float side) {
 		}
 	}
 	return s;
+}`,
+	laid: `	// ---- the air
+	// Where it has come to, from below, and where the last of it is: toward winter it is cut off at the lower louvres and
+	// climbs away within a second or so; toward summer it climbs in again. Every stream keeps its own time, a little.
+	float rise = side > 0.5 ? uUp.y : uUp.x;
+	float h = max(z - FH, 0.0);
+	vec3 st = z > -4.6 && on36 ? streams(x, z, way(z) - rise, side, z < 0.0 ? 0.8 : 1.0 + 0.26 * h, smoothstep(-1.0, 2.5, z - FH)) : vec3(0.0);
+	float lag = st.y * 5.0;
+	float from = -40.0, to = uCome + lag;
+	if (uBoth < 0.5) {
+		if (uBack < 0.5) from = (T < 0.02 ? mix(-40.0, -14.0, T / 0.02) : T < 0.10 ? mix(-14.0, 0.0, (T - 0.02) / 0.08) : (T - 0.10) * 330.0) + lag;
+		else to = min(to, mix(100.0, -14.0, clamp((T - 0.06) / 0.90, 0.0, 1.0)) + lag);
+	}
+	float air = (uBoth > 0.5 ? 1.0 - side : 1.0) * smoothstep(from - 2.0, from + 9.0, z) * fall(to - 9.0, to, z) * on;
+	if (air > 0.003) {
+		float warm = warmed(z, side);
+		// (its warmth is told by how bright it is, and by how fast it goes; its colour hardly turns)
+		vec3 c = labToLin(mix(ok(0.985, 0.012, 230.0), ok(0.985, 0.024, 92.0), smoothstep(0.2, 1.0, warm) * fall(56.0, EXHAUST, z)));
+		float a = 0.0;
+		if (z > 0.0) {
+			float lead = z - to + 5.0; // the first of it is the brightest
+			a = st.x * smoothstep(-0.3, 0.7, x) * fall(FW - 1.6, FW, x) * mix(0.46, 1.0, warm) * mix(0.46, 1.0, side) * (1.0 + 0.7 * exp(-lead * lead / 60.0));
+			if (z < 7.0) a = max(a, intake(x, z, eye, uTime, side) * 0.55);
+			// out between the blades and just over the roof, spreading and gone within a storey
+			// (what is left of each stream runs into one thin haze, so that neither smoke nor a flame stands on the edge of the roof;
+			// it thins out toward both ends of the face, or the last stream would be cut off along an upright line in the sky)
+			if (z > FH - 1.6) a = mix(min(a, 0.55) * fall(FH - 1.6, FH + 1.6, z), 0.24 * mix(0.55, 1.0, side) * lost(x, h, side) * smoothstep(-0.5, 1.5, x) * fall(FW - 3.0, FW + 1.0, x), smoothstep(FH - 1.0, FH + 1.2, z));
+			else if (z > EXHAUST) a = min(a, 0.55) * mix(0.18, 1.0, fall(0.22, 0.42, lum(sum)));
+			// (behind the frames, and behind the floors: a good part of it is hidden there)
+			if (z < EXHAUST) a *= smoothstep(0.35, 0.92, d.g) * mix(1.0 - 0.38 * smoothstep(0.68, 0.82, v), 1.0, fall(0.0, 1.6, z));
+			// warm air bends the light that goes through it: beside a stream the sunlit blinds are a little darker
+			if (glass) lin *= 1.0 - (0.10 + 0.14 * side) * st.z * (1.0 - st.x) * air * d.g * smoothstep(0.0, 4.0, z);
+		} else {
+			if (z > -4.6 && on36) a = st.x * 0.9 * smoothstep(-3.6, -0.4, z) * mix(0.10, 1.0, fall(0.22, 0.42, lum(sum)));
+			a = max(a, intake(x, z, eye, uTime, side) * 0.66);
+		}
+		lin = light(lin, c, clamp(a * d.g * air, 0.0, 0.92));
+	}
+`
+};
+
+export const towerFrag = (air: Air) => `${HEAD}
+uniform sampler2D uAlt; // the winter photograph
+uniform sampler2D uBare; // a patch of the wide photograph: the open louvres behind the bare branches of the trees before them
+uniform sampler2D uAir; // noise that tiles: two smooth fields
+uniform float uPass; // the season's wave: 0 all summer … 1 all winter
+uniform float uBack; // 1: on the way back to summer
+uniform float uBoth; // 1: both seasons at once, the tower's corner between them
+uniform float uCome; // how far up the air has come (m), as the frame opens
+uniform vec2 uUp; // how far the air has risen on each face (m, left and right)
+uniform float uStay; // how long the shut gap's air has stirred (s)
+uniform vec2 uSun; // the winter sun: how far its light runs along the face, and falls, for each metre into a room
+uniform vec2 uFall; // the leaves in the air: how long they have been falling (s), how many (0..1)
+const mat3 LEFT = ${mat(LEFT)};
+const mat3 RIGHT = ${mat(RIGHT)};
+const float FW = ${FACE_W.toFixed(1)}, FH = ${FACE_H.toFixed(1)}, GAP = ${GAP_H.toFixed(1)};
+const float EXHAUST = 62.3; // where the glass ends and the louvres under the roof begin (m)
+const vec2 REACH = vec2(${v2(reach)});
+const vec2 LAM = vec2(${v2(lam)});
+const vec2 HELD = vec2(${v2(held)});
+const vec4 BARE = vec4(0.485, 0.8, 0.2625, 0.102222); // where that patch lies: its corner, its size
+float haloGate(vec2 q) { return 0.0; }
+vec3 ok(float l, float c, float h) { return vec3(l, c * cos(radians(h)), c * sin(radians(h))); }
+vec2 onFace(mat3 m, vec2 w) { vec3 f = m * vec3(w, 1.0); return abs(f.z) < 1e-5 ? vec2(-9.0) : f.xy / f.z; }
+// Light laid on what is there: it only ever adds, and what is bright already takes less of it.
+vec3 light(vec3 b, vec3 c, float a) { return b + max(1.0 - b, 0.0) * c * a; }
+// A smooth step down, from 1 at a to 0 at b (a < b).
+float fall(float a, float b, float x) { return 1.0 - smoothstep(a, b, x); }
+// The facade's own grid, read off the photographs: how many storeys up a point is, how many windows along.
+float storeys(float x, float z, float side) {
+	vec4 a = side > 0.5 ? vec4(-0.04693, 0.22536, 5.552e-4, -5.105e-6) : vec4(-0.05655, 0.22346, 4.986e-4, -3.49e-6);
+	return a.x + z * (a.y + z * (a.z + z * a.w)) + x * (side > 0.5 ? 0.00429 : 0.00491 - 0.00006 * z);
 }
+float windows(float x, float z, float side) {
+	return max(side > 0.5 ? x * (0.43539 + 0.00024 * z) + 0.00035 * z - 0.24063 : x * (0.50956 + 0.0004 * z) - 0.00118 * z + 0.00684, 0.0);
+}
+// How warm a face's air is at a height (0 the street, 1 the warmest of the day), by the model.
+float warmed(float z, float side) {
+	float l = mix(LAM.x, LAM.y, side);
+	return (1.0 - exp(-clamp(z / GAP, 0.0, 1.0) * l)) / (1.0 - exp(-l)) * mix(REACH.x, REACH.y, side);
+}
+${air.rises}
+// The air shut in through the winter turns over between the two skins and does not get out: it goes up slowly, bends round under
+// the shut louvres, comes down beside itself, fainter as the outer glass takes its warmth, and bends up again over the
+// lower ones. Every other loop goes the other way round, so two rise side by side and two come down.
+float turning(float x, float z, float side) {
+	const float APART = 12.0, R = 3.6, PI = 3.14159265;
+	float i0 = floor(x / APART), s = 0.0;
+	for (int j = -1; j <= 1; j++) {
+		float i = i0 + float(j);
+		if (i < 0.0 || i > 2.0) continue;
+		vec2 h = texture(uAir, vec2(i * 0.211 + side * 0.43, 0.83)).rg;
+		float top = EXHAUST - 0.9 - 2.6 * h.y - R, foot = 1.2 + 5.0 * h.x + R, high = top - foot;
+		float hung = smoothstep(foot, foot + 9.0, z) * fall(top - 9.0, top, z);
+		float u = x - (i + 0.5) * APART - (h.x - 0.5) * 1.6 - (texture(uAir, vec2(i * 0.13 + side * 0.3, z / 130.0 - uStay * 0.010)).r - 0.5) * 3.0 * hung;
+		if (mod(i, 2.0) > 0.5) u = -u;
+		float dz = z > top ? z - top : min(z - foot, 0.0);
+		float turn = dz == 0.0 ? 0.0 : atan(dz, u);
+		for (int n = 0; n < 2; n++) {
+			float r = R * (0.60 + 0.40 * float(n));
+			float off = (dz == 0.0 ? abs(u) : length(vec2(u, dz))) - r;
+			float line = 0.62 * exp(-off * off / 0.16) + 0.42 * exp(-off * off / 1.3);
+			if (line < 0.01) continue;
+			// how far round the loop, from the foot of its rising side
+			float along = dz > 0.0 ? high + r * (PI - turn) : dz < 0.0 ? 2.0 * high + r * (PI - turn) : u < 0.0 ? z - foot : 2.0 * high + PI * r - (z - foot);
+			float b = fract(along / (2.0 * high + 2.0 * PI * r) * 5.0 - uStay * 0.16 + 0.37 * float(n) + h.y * 3.0);
+			float breath = 0.34 + 0.80 * b * b * fall(0.70, 1.0, b);
+			s = 1.0 - (1.0 - s) * (1.0 - clamp(line * breath * mix(mix(0.62, 0.30, smoothstep(-r, r, u)), 1.0, smoothstep(foot, top, z)) * (1.0 + 0.4 * smoothstep(top - 3.0, top + 1.5, z)), 0.0, 1.0));
+		}
+	}
+	return s;
+}
+${air.enters}
 // Leaves in the air under the crowns, turning as they come down: gold flecks, so many of them (uFall.y).
 vec2 flecks(vec2 w, float size, float seed) {
 	vec2 q = w * vec2(1600.0, 900.0) / size;
@@ -396,49 +450,13 @@ void main() {
 		// each in the light of where it is
 		lin = mix(lin, labToLin(ok(0.52 + 0.14 * f.y + 0.2 * smoothstep(0.0, 0.3, lum(lin)), 0.105, 76.0 + 20.0 * f.y)), f.x * 0.9);
 	}
+	${air.about ?? ''}
 	if (!(on36 || (x > 0.0 && x < 46.0 && z < 0.0)) || z < -10.5 || z > FH + 9.0) {
 		o = vec4(finish(grain(under(toSrgb(lin), p), 0.6), p), 1.0);
 		return;
 	}
 
-	// ---- the air
-	// Where it has come to, from below, and where the last of it is: toward winter it is cut off at the lower louvres and
-	// climbs away within a second or so; toward summer it climbs in again. Every stream keeps its own time, a little.
-	float rise = side > 0.5 ? uUp.y : uUp.x;
-	float h = max(z - FH, 0.0);
-	vec3 st = z > -4.6 && on36 ? streams(x, z, way(z) - rise, side, z < 0.0 ? 0.8 : 1.0 + 0.26 * h, smoothstep(-1.0, 2.5, z - FH)) : vec3(0.0);
-	float lag = st.y * 5.0;
-	float from = -40.0, to = uCome + lag;
-	if (uBoth < 0.5) {
-		if (uBack < 0.5) from = (T < 0.02 ? mix(-40.0, -14.0, T / 0.02) : T < 0.10 ? mix(-14.0, 0.0, (T - 0.02) / 0.08) : (T - 0.10) * 330.0) + lag;
-		else to = min(to, mix(100.0, -14.0, clamp((T - 0.06) / 0.90, 0.0, 1.0)) + lag);
-	}
-	float air = (uBoth > 0.5 ? 1.0 - side : 1.0) * smoothstep(from - 2.0, from + 9.0, z) * fall(to - 9.0, to, z) * on;
-	if (air > 0.003) {
-		float warm = warmed(z, side);
-		// (its warmth is told by how bright it is, and by how fast it goes; its colour hardly turns)
-		vec3 c = labToLin(mix(ok(0.985, 0.012, 230.0), ok(0.985, 0.024, 92.0), smoothstep(0.2, 1.0, warm) * fall(56.0, EXHAUST, z)));
-		float a = 0.0;
-		if (z > 0.0) {
-			float lead = z - to + 5.0; // the first of it is the brightest
-			a = st.x * smoothstep(-0.3, 0.7, x) * fall(FW - 1.6, FW, x) * mix(0.46, 1.0, warm) * mix(0.46, 1.0, side) * (1.0 + 0.7 * exp(-lead * lead / 60.0));
-			if (z < 7.0) a = max(a, intake(x, z, eye, uTime, side) * 0.55);
-			// out between the blades and just over the roof, spreading and gone within a storey
-			// (what is left of each stream runs into one thin haze, so that neither smoke nor a flame stands on the edge of the roof;
-			// it thins out toward both ends of the face, or the last stream would be cut off along an upright line in the sky)
-			if (z > FH - 1.6) a = mix(min(a, 0.55) * fall(FH - 1.6, FH + 1.6, z), 0.24 * mix(0.55, 1.0, side) * lost(x, h, side) * smoothstep(-0.5, 1.5, x) * fall(FW - 3.0, FW + 1.0, x), smoothstep(FH - 1.0, FH + 1.2, z));
-			else if (z > EXHAUST) a = min(a, 0.55) * mix(0.18, 1.0, fall(0.22, 0.42, lum(sum)));
-			// (behind the frames, and behind the floors: a good part of it is hidden there)
-			if (z < EXHAUST) a *= smoothstep(0.35, 0.92, d.g) * mix(1.0 - 0.38 * smoothstep(0.68, 0.82, v), 1.0, fall(0.0, 1.6, z));
-			// warm air bends the light that goes through it: beside a stream the sunlit blinds are a little darker
-			if (glass) lin *= 1.0 - (0.10 + 0.14 * side) * st.z * (1.0 - st.x) * air * d.g * smoothstep(0.0, 4.0, z);
-		} else {
-			if (z > -4.6 && on36) a = st.x * 0.9 * smoothstep(-3.6, -0.4, z) * mix(0.10, 1.0, fall(0.22, 0.42, lum(sum)));
-			a = max(a, intake(x, z, eye, uTime, side) * 0.66);
-		}
-		lin = light(lin, c, clamp(a * d.g * air, 0.0, 0.92));
-	}
-
+${air.laid}
 	// ---- a winter noon
 	float kept = s * on * (tower && z > 0.0 ? 1.0 : 0.0);
 	if (kept > 0.004) {
@@ -664,7 +682,7 @@ const VEIL = {
 const UNIT = 8;
 
 export const openG10 = {
-	frag,
+	frag: towerFrag(VEIL_AIR),
 	more: { uAlt: 'w.webp', uBare: 's.webp' } as Record<string, string>,
 	own: {
 		stem: 'own/open-g10',

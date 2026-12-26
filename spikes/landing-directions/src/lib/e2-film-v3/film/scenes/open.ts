@@ -29,6 +29,7 @@ import { openG7, openG7Alt } from './open-g7.js';
 import { openG8, openG8Alt } from './open-g8.js';
 import { openG9, openG9Alt } from './open-g9.js';
 import { openG10, openG10Alt, openG10PhotoAlt, openG10StillAlt } from './open-g10.js';
+import { openG11 } from './open-g11.js';
 import { openG4, openG4Alt } from './open-g4.js';
 import { openH, openHAlt } from './open-h.js';
 import { openI, openIAlt } from './open-i.js';
@@ -161,6 +162,7 @@ const WAYS: Record<string, Way> = {
 	g8: openG8,
 	g9: openG9,
 	g10: openG10,
+	g11: openG11,
 	g4: openG4,
 	h: openH,
 	i: openI,
@@ -225,6 +227,7 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 	j4f: openJ4FStillAlt,
 	g9: openG7Alt,
 	g10: openG10StillAlt,
+	g11: openG10StillAlt,
 	j5a: openJ5AStillAlt,
 	j5b: openJ5BStillAlt,
 	j5c: openJ5CStillAlt,
@@ -234,7 +237,7 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 };
 
 /** A version whose photograph, before its canvas draws, shows less than its still does. */
-export const openTrialPhotoAlt: Record<string, { en: string; ko: string }> = { g10: openG10PhotoAlt, j6b: openJ6PhotoAlt, j6c: openJ6PhotoAlt };
+export const openTrialPhotoAlt: Record<string, { en: string; ko: string }> = { g10: openG10PhotoAlt, g11: openG10PhotoAlt, j6b: openJ6PhotoAlt, j6c: openJ6PhotoAlt };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
 export const openTrialAlt: Record<
@@ -255,6 +258,7 @@ export const openTrialAlt: Record<
 	| 'g8'
 	| 'g9'
 	| 'g10'
+	| 'g11'
 	| 'g4'
 	| 'h'
 	| 'i'
@@ -307,6 +311,7 @@ export const openTrialAlt: Record<
 	g8: openG8Alt,
 	g9: openG9Alt,
 	g10: openG10Alt,
+	g11: openG10Alt,
 	g4: openG4Alt,
 	h: openHAlt,
 	i: openIAlt,
