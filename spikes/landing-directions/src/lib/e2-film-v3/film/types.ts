@@ -55,6 +55,9 @@ export type Chart =
 	/** The year of evenings (?prob=a, film/Year.svelte): no panel (its `rows` are empty). It stands in the frame's sky, or
 	 *  under the words where the frame stands over them, once the frame draws (`live`), or whole by the still (`still`). */
 	| { kind: 'year'; stage: 'wait' | 'live' | 'still' }
+	/** The roof whose machines the futures disagree on (?prob=b, film/Roof.svelte): no panel (its `rows` are empty). What is
+	 *  written stands on the frame once it draws (`live`). */
+	| { kind: 'roof'; stage: 'wait' | 'live' }
 	/** One day against the ground (?renew=a): the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between

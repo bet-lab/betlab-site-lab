@@ -9,6 +9,7 @@ import { envTrialAlt } from './scenes/env-trial.js';
 import { openG10OnceAlt } from './scenes/open-g10.js';
 import { renewDuskAlt, renewDuskOnceAlt, renewDuskPhotoAlt, renewDuskStill } from './scenes/renew-dusk.js';
 import { openOwnStill, openTrialAlt, openTrialPhotoAlt, openTrialStillAlt } from './scenes/open.js';
+import { roofAlt, roofAsked, roofPhotoAlt, roofStillAlt } from './scenes/prob-roof.js';
 import { yearAlt, yearPhotoAlt, yearStillAlt } from './scenes/prob-year.js';
 import { storyOf } from './story.js';
 import type { SceneId } from './types.js';
@@ -27,6 +28,7 @@ const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Te
 /** The description of the frame `id` under the address's query `search`; `still`: of its still
  *  picture (a page's tile, or where the canvas cannot draw). */
 export const altOf = (id: SceneId, search: string, still = false): Text => {
+	if (id === 'probabilistic' && search && roofAsked()) return still ? roofStillAlt : roofAlt;
 	const trial = TRIAL_ALTS[id];
 	const v = trial ? new URLSearchParams(search).get(trial.key) : null;
 	if (!trial || !v || !Object.hasOwn(trial.alts, v) || (still && !trial.ownStill(v))) return pictures[id];
@@ -40,6 +42,7 @@ const ONCE_PHOTO: Partial<Record<SceneId, Text>> = { ai: aiTransferPhotoAlt, ren
 /** The description of a frame's bare photograph, where a version's shows less than its still (it stands until the
  *  canvas draws). */
 export const photoAltOf = (id: SceneId, search: string): Text | undefined => {
+	if (id === 'probabilistic' && search && roofAsked()) return roofPhotoAlt;
 	if (id === 'probabilistic' && new URLSearchParams(search).get('prob') === 'a') return yearPhotoAlt;
 	if (ONCE_PHOTO[id] && storyOf(id, search)) return ONCE_PHOTO[id];
 	const v = id === 'open' ? new URLSearchParams(search).get('open') : null;

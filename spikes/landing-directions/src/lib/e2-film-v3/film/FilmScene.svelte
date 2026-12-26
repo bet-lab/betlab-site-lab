@@ -16,6 +16,7 @@
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { openEarly } from './scenes/open.js';
+	import { roofEarly } from './scenes/prob-roof.js';
 	import { yearEarly } from './scenes/prob-year.js';
 	import { renewEarly } from './scenes/renew-dusk.js';
 	import { BEHIND, FASTEST, PACE, SLOWEST, byScroll, leave, leftAt, onceEarly, storyOf } from './story.js';
@@ -757,7 +758,7 @@
 	/>
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{#if scene === 'open'}{@html openEarly()}{/if}
-	{#if scene === 'probabilistic'}{@html yearEarly()}{/if}
+	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
 	{#if scene === 'renewable'}{@html renewEarly()}{/if}
 	{#if !bare}{@html onceEarly(scene)}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>

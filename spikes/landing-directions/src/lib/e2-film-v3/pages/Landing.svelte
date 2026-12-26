@@ -17,6 +17,7 @@
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
 	import Readout from '../film/Readout.svelte';
+	import Roof from '../film/Roof.svelte';
 	import Year from '../film/Year.svelte';
 	import { byScroll } from '../film/story.js';
 	import { highOf, inkOf, shadeOf } from '../film/index.js';
@@ -262,7 +263,7 @@
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
 			>
-				<div class="pic" style:scale={a.zoom.toFixed(4)}>
+				<div class="pic" style:scale={r?.chart.kind === 'roof' ? 1 : a.zoom.toFixed(4)}>
 					<FilmScene
 						scene={f.id}
 						read={a.read}
@@ -282,6 +283,9 @@
 				{#if r?.chart.kind === 'year'}
 					<!-- ?prob=a: its hill stands in the frame's own sky (under the words where the frame stands over them) -->
 					<Year stage={r.chart.stage} zoom={a.zoom} fade={a.words} moves={calm} {upright} />
+				{:else if r?.chart.kind === 'roof'}
+					<!-- ?prob=b: a sentence at a time in the frame's sky, and the shares over its machines -->
+					<Roof stage={r.chart.stage} fade={a.words} {upright} />
 				{/if}
 				<div
 					class="wrap low"
@@ -403,7 +407,7 @@
 	/* ?by=scroll: a frame's words, its panel and what stands with them come and go in a moment, wherever the page stops. */
 	.by .words,
 	.by .panel,
-	.by :global(.year) {
+	.by :global(:is(.year, .roof)) {
 		transition: opacity 0.26s var(--ease);
 	}
 	.stage {

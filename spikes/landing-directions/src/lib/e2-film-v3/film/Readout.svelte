@@ -42,7 +42,7 @@
 			? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : ''))
 			: (chart.kind === 'profile' || chart.kind === 'wall') && chart.keys
 				? chart.keys
-				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'], skins: [], year: [], day: ['plain', 'ink', ''] } as const)[chart.kind] as readonly string[]
+				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'], skins: [], year: [], roof: [], day: ['plain', 'ink', ''] } as const)[chart.kind] as readonly string[]
 	);
 	/** A cut through a double skin (`wall`): the temperature upward, as tall as a profile; the outer skin, and
 	 *  the inner skin's two panes, across it. */
