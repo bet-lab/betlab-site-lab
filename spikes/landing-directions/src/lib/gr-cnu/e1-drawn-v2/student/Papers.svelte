@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Where the plan of an activity, or the report of it, is handed in: each as a PDF and as the Hangul file it was made of.
 	import { onMount, tick } from 'svelte';
+	import { LOCATION } from '../pages.js';
 	import { iso } from '../site.js';
 	import { today } from './calendar.js';
 	import { FORMS, getStudent } from './session.js';
@@ -61,6 +62,7 @@
 
 <section id="papers" aria-labelledby="papers-head">
 	<h2 tabindex="-1" bind:this={heading} id="papers-head">활동 서류 제출</h2>
+	<p>서류는 <a class="under" href="mailto:{LOCATION.mail}">사업단 메일</a>로 보내 주세요.</p>
 	<p class="muted">고른 파일은 전송하거나 저장하지 않습니다. 제출한 서류의 종류와 날짜, 파일 크기만 이 브라우저 탭에 남습니다.</p>
 
 	{#if student.papers.length}
