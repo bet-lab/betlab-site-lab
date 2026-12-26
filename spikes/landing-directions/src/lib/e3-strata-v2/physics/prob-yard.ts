@@ -435,7 +435,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (aside === 'over') [x, y] = [mix(left, right, k === 4 ? 0.7 : 0.55), top - size * (k === 4 ? 1.3 : 0.75)];
 			else if (aside === 'foot') [x, y] = [(left + right) / 2, boxOf(v, `${row}0`)[3] + size * 0.75];
 			// (at its foot on the near side, where the pumps leave room)
-			else if (aside === 'corner') [x, y, from] = [right - size * 2.7, foot + size * 0.4, 0];
+			else if (aside === 'corner') [x, y, from] = [right - size * 3.2, foot + size * 0.4, 0];
 			else [x, y, from] = [aside === 'left' ? left - size * 0.3 : right + size * 0.5, mix(top, foot, row === 'I' ? 0.8 : 0.5), Number(aside === 'left')];
 		}
 		const old = COUNT[0][i];
