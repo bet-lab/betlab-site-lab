@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { pathOf, SITE, to, visitingPortal } from '#lib/gr-cnu/e1-drawn-v2/site.js';
-	import { restore, setStudent, studentKey, type Student } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
+	import { blank, restore, setStudent, studentKey, type Student } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
 	import '#lib/gr-cnu/e1-drawn-v2/student/student.css';
 
 	let { children } = $props();
 
-	const student = $state<Student>({ activities: [], submission: null, comments: {} });
+	const student = $state<Student>(blank());
 	setStudent(student);
 	let signed = $state<boolean | null>(null);
 	let saved = $state(true);
@@ -42,7 +42,7 @@
 	{:else}
 		<div class="mast"><div class="frame"><h1>과정생 포털</h1></div></div>
 		<div class="body">
-			<p>계정 없이 과정생의 수업 일정과 게시판을 둘러볼 수 있습니다.</p>
+			<p>계정 없이 학사 일정과 비교과 활동, 게시판을 둘러볼 수 있습니다.</p>
 			<a class="more under" href={to('login/') + '?next=' + encodeURIComponent(pathOf(page.url.pathname))}>포털 입장 안내</a>
 		</div>
 	{/if}
