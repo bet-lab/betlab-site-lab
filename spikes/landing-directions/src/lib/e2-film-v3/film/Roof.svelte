@@ -2,18 +2,19 @@
 	// ?prob=b (scenes/prob-roof.ts): what is written on the roof. In the sky, one sentence at a time, each there or not
 	// there and coming or going in a moment of its own. Over the machines, held to them: how many a future needs, over the
 	// last one it does, or the share of the futures that needs each. The scene draws the moment; this follows it frame by
-	// frame.
+	// frame. Where the frame cannot be drawn its still stands there, the roof as it is in the end; by it one sentence says
+	// how it came to that.
 	import { onMount, untrack } from 'svelte';
 	import { getSite } from '../context.js';
 	import { MACHINES } from './scenes/prob-roof-futures.js';
-	import { AT, TOPS, monthSays, neededSays, panelSays, roofHeard, roofSays, shareSays, viewOf, watchRoof, type Roof } from './scenes/prob-roof.js';
+	import { AT, TOPS, monthSays, neededSays, panelSays, roofHeard, roofSays, roofStill, shareSays, viewOf, watchRoof, type Roof, type Stage } from './scenes/prob-roof.js';
 
 	let {
 		stage,
 		fade = 1,
 		upright = false
 	}: {
-		stage: 'wait' | 'live';
+		stage: Stage;
 		/** How far the frame's words have come. */
 		fade?: number;
 		/** The frame stands over its words. */
@@ -34,8 +35,12 @@
 	let needed = $state(MACHINES);
 	let over = $state<Roof['over']>('none');
 	let given = $state(false);
+	/** By a still: its picture has come (one that has not leaves nothing to write on). */
+	let stands = $state(false);
 	const lines = $derived(roofSays.map(({ line, under }) => ({ line: line[lang], under: under?.[lang] })));
 
+	/** The sentence the record's months go by under. */
+	const RECORDED = 5;
 	/** The machines whose share is written each by itself; the rest share one. */
 	const EACH = 4;
 	/** px of what is written over a machine so many px wide */
@@ -50,9 +55,10 @@
 	};
 	const show = (r: Roof) => {
 		says = r.says;
-		month = r.month;
 		over = r.over;
-		needed = r.needed;
+		// (what goes out goes out as it last was, at the machine it stood over)
+		if (r.says === RECORDED) month = r.month;
+		if (r.over === 'needed') needed = r.needed;
 		given = r.told >= AT.same;
 		const { x, y, w, h } = box;
 		if (!w) return;
@@ -68,7 +74,7 @@
 		}
 		{
 			// (the last machine needed: the row is counted from its far end)
-			const [X, Y, wide] = at(Math.min(MACHINES - 1, Math.max(0, MACHINES - r.needed)));
+			const [X, Y, wide] = at(Math.min(MACHINES - 1, Math.max(0, MACHINES - needed)));
 			put(sum, X, Y - 7, Math.max(upright ? 14 : 18, type(wide)));
 		}
 		{
@@ -77,7 +83,7 @@
 			const half = far ? (far.firstElementChild as HTMLElement).offsetWidth / 2 : 0;
 			put(far, Math.min(X, x + w - half - 8), (X + half + 8 > x + w ? at(4)[1] : Y) - 7, type(wide));
 		}
-		put(gives, Math.min(x + (BY[0] - ox) * s, x + w - (gives?.offsetWidth ?? 0) - 20), y + (BY[1] - oy) * s + (upright ? 26 : 0));
+		put(gives, Math.min(x + (BY[0] - ox) * s, x + w - (gives?.offsetWidth ?? 0) - 20), y + Math.min((BY[1] - oy) * s + (upright ? 26 : 0), h - 24));
 	};
 
 	const measure = () => {
@@ -98,7 +104,22 @@
 		void sum;
 		return watchRoof((r) => untrack(() => show(r)));
 	});
+	$effect(() => {
+		if (stage !== 'still') return;
+		// the picture that stands: the one of the two the window shows
+		void upright;
+		const img = [...root.closest('.scene')!.querySelectorAll<HTMLImageElement>('.frame > img')].find((i) => i.offsetWidth);
+		if (!img) return;
+		const come = () => (stands = img.naturalWidth > 0);
+		if (img.complete) come();
+		img.addEventListener('load', come);
+		return () => img.removeEventListener('load', come);
+	});
 </script>
+
+{#snippet parts(text: string)}
+	{#each text.split('|') as part, i (i)}{i ? ' ' : ''}<span class="part">{part}</span>{/each}
+{/snippet}
 
 <div bind:this={root} class="roof" class:upright class:ko={lang === 'ko'} style:opacity={fade < 1 ? fade.toFixed(3) : undefined}>
 	<p class="heard">{roofHeard[lang]}</p>
@@ -106,8 +127,8 @@
 		<div class="seen" aria-hidden="true">
 			{#each lines as { line, under }, i (i)}
 				<div class="says" class:on={says === i}>
-					<p class="line">{line}</p>
-					{#if i === 5}
+					<p class="line">{@render parts(line)}</p>
+					{#if i === RECORDED}
 						<p class="under month">{monthSays(month)[lang]}</p>
 					{:else if under}
 						<p class="under">{under}</p>
@@ -120,6 +141,17 @@
 			<p class="top" class:on={over === 'shares'} bind:this={far}><b>{lang === 'ko' && !upright ? '각각 ' : ''}&gt;99%{lang === 'ko' || upright ? '' : ' each'}</b></p>
 			<p class="top" class:on={over === 'needed'} bind:this={sum}><b>{neededSays(needed)[lang]}</b></p>
 			<p class="gives" class:on={given} bind:this={gives}>{panelSays[lang]}</p>
+		</div>
+	{:else if stage === 'still'}
+		<div class="seen" aria-hidden="true">
+			<div class="says" class:on={stands}>
+				<p class="line">{@render parts(roofStill.line[lang])}</p>
+				<p class="under">{roofStill.under[lang]}</p>
+				{#if !upright}<p class="under">{@render parts(roofStill.foot[lang])}</p>{/if}
+			</div>
+			{#if upright}
+				<p class="under foot" class:on={stands} style:top="{box.y + box.h}px">{@render parts(roofStill.foot[lang])}</p>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -164,6 +196,21 @@
 		line-height: 1.4;
 		color: rgb(255 255 255 / 0.92);
 		text-wrap: balance;
+	}
+	.under + .under {
+		margin-top: 0;
+	}
+	.part {
+		display: inline-block;
+	}
+	/* (on the floor before the panels, whose concrete is light: it darkens under the words) */
+	.foot {
+		left: 0;
+		right: 0;
+		translate: 0 -100%;
+		margin: 0;
+		padding: 28px var(--gut) 9px;
+		background: linear-gradient(transparent, rgb(8 11 14 / 0.52) 30px, rgb(8 11 14 / 0.6));
 	}
 	.ko .line {
 		font-stretch: 100%;
@@ -227,12 +274,37 @@
 		z-index: -1;
 		background: linear-gradient(rgb(8 11 14 / 0.03), rgb(8 11 14 / 0.17) 40%, rgb(8 11 14 / 0.17) 66%, transparent);
 	}
+	/* (a frame taller than this for its width would cut off the ends of the row: viewOf) */
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(.pic:is([data-roof], :has(~ .roof))) {
+			max-height: 112.5vw;
+		}
+	}
+	/* (a phone on its side has the row where the sky would be: the sentences stand on the floor before it, by the title) */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.says {
+			left: 48%;
+			top: auto;
+			bottom: 20px;
+		}
+		.line {
+			font-size: 20px;
+			line-height: 1.2;
+		}
+		.under {
+			margin-top: 4px;
+			font-size: 15px;
+			line-height: 1.3;
+		}
+	}
 	.upright .line {
 		font-size: clamp(18px, 5.1vw, 24px);
 		line-height: 1.2;
 	}
-	.upright .under {
+	.upright .under:not(.foot) {
 		margin-top: 4px;
+	}
+	.upright .under {
 		font-size: clamp(14px, 3.8vw, 17px);
 		line-height: 1.32;
 	}
