@@ -34,7 +34,7 @@
 
 <svelte:head>
 	<title>로그인 · 과정생 포털 — {SITE.name}</title>
-	<meta name="description" content="과정생 포털에서 수업 일정과 발표 자료, 비교과 활동과 게시판을 확인할 수 있습니다." />
+	<meta name="description" content="과정생 포털에서 학사 일정과 비교과 활동, 과정생 게시판을 확인할 수 있습니다." />
 </svelte:head>
 
 {#snippet lines(all: string[][])}
