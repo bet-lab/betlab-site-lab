@@ -49,7 +49,7 @@ import { canvasSize, canvasTexture, pictureOf, real } from './canvas.js';
 import { officeHeldAlt, officeSeatedAlt, officeToldAlt } from './office-alt.js';
 import { MOVING, SITTING } from './office-bodies.js';
 import { BUSY, CHAIRS, IDS, LOOP, MARKS, NUM, PEOPLE, SPAN, STRIDE, WALK } from './office-people.js';
-import { COMFORT, JET, LAB, OPEN, RAMP_B, ROOM, SCALE, SUN_DTR, cssB, dotB, signed, toAxis, within, type Inputs } from './office-scale.js';
+import { COMFORT, JET, LAB, OPEN, RAMP_B, ROOM, SCALE, SUN_DTR, dotB, signed, toAxis, within, type Inputs } from './office-scale.js';
 
 // ---------------------------------------------------------------------------------------------------- the people
 
@@ -725,10 +725,16 @@ const SAT = 80;
 const TURNING = 180;
 /** Who takes a turn, where the words stand (null: nowhere, the panel says them), and what the frame shows then. */
 type Cast = { m: number; spot: Spot | null; view: View };
+/** Whether the words of two are of the same person, in the same place, with the frame as it is. */
+const alike = (a: Cast, b: Cast | null) =>
+	!!b && a.m === b.m && a.view[0] === b.view[0] && a.spot?.x === b.spot?.x && a.spot?.y === b.spot?.y && a.spot?.ways[0].side === b.spot?.ways[0].side;
 /** Something worked out a little at a time. */
 type Work<T> = Generator<void, T>;
 /** How long a frame may go on looking for places (ms). */
 const SLICE = 4;
+/** The places last found, by the turn, and of which frames they are: where the scene is made again (its frame had been far
+ *  out of view, or the tab hidden) none is looked for twice. */
+const FOUND: { of: string; stood: readonly number[]; cast: (Cast | null | undefined)[] }[] = [];
 
 /** A turn's people but the one shown, all the places they pass through while it lasts, as cells of the film; with no
  *  turn, everyone as they are at the loop's first frame. */
@@ -946,12 +952,16 @@ export const office: Scene = {
 		let turn = -1;
 		/** Who takes each at this size (null: no one), and where their words stand, looked for a little with each frame
 		 *  (undefined: not found yet). It is of this size, and of what of the page then stood where (`stood`), and of words
-		 *  as large as they then were (`measured`). */
+		 *  as large as they then were (`measured`), and of the picture as it moves or as it stands still (`iced`). */
 		let cast: (Cast | null | undefined)[] = [];
 		let jobs: (Work<Cast | null> | undefined)[] = [];
 		let sized = '';
 		let stood: number[] = [];
 		let measured = '';
+		let iced = false;
+		/** Told by the scroll, who first had each turn in this window (by the turn): though the film stops, or goes on, it is
+		 *  theirs, and only their words may go elsewhere. */
+		let stays: (Cast | undefined)[] = [];
 		const castOf = (k: number) => (k >= 0 ? (cast[k] ?? null) : null);
 		// the light on the one shown and on the one before (into MARKS; −1: no one); the room's; the words' own coming and going
 		const pick = { m: -1, w: 0, m0: -1, w0: 0, turn: -1 };
@@ -959,7 +969,8 @@ export const office: Scene = {
 		let lift = 1;
 		// what the room keeps lit for the turn's reason (the sun, the slot), and the slot's air
 		const stay = { sun: 0, slot: 0, wind: 0 };
-		let said = { turn: -1, a: 0 };
+		/** The words that are up: whose turn they are of, how far they are there, and who says them where. */
+		let said: { turn: number; a: number; at: Cast | null } = { turn: -1, a: 0, at: null };
 		/** What the panel is to say of the one shown, and what it last said. */
 		let news = '';
 		let given = '';
@@ -967,7 +978,7 @@ export const office: Scene = {
 		const clear = () => {
 			pick.w = pick.w0 = 0;
 			stay.sun = stay.slot = stay.wind = 0;
-			said = { turn: -1, a: 0 };
+			said = { turn: -1, a: 0, at: null };
 		};
 		let airOf = [0, 0, 1, 1];
 		let sink: [number, number] = [0, BEND[0]];
@@ -1081,8 +1092,8 @@ export const office: Scene = {
 		};
 		/** Where a person's words stand for the whole of a turn, or null: the frame does not show the person whole, or
 		 *  has nowhere for the words that is off everyone else, the person, the page's words and its panel, with a line from
-		 *  them that comes to no one else on its way, for less than `most`. */
-		function* spotOf(k: number, m: number, cssW: number, cssH: number, view: View, up: boolean, off: readonly Box[], f: Fonts, panel: Box | null, most: number): Work<{ spot: Spot; cost: number } | null> {
+		 *  them that comes to no one else on its way, for less than `most`. Of no other place than that of `only`, if given. */
+		function* spotOf(k: number, m: number, cssW: number, cssH: number, view: View, up: boolean, off: readonly Box[], f: Fonts, panel: Box | null, most: number, only?: Spot): Work<{ spot: Spot; cost: number } | null> {
 			const l = lens(cssW, cssH, view);
 			const path = pathOf(k, m);
 			if (!path.every((b) => whole(b, l, cssW, cssH))) return null;
@@ -1125,13 +1136,13 @@ export const office: Scene = {
 			const [xs, ys] = [ends[0].map((e) => e.x), ends[0].map((e) => e.y)];
 			const [x0, x1] = [Math.min(...xs) - reach - w, Math.min(Math.max(...xs) + reach, last)];
 			const [y0, y1] = [Math.max(Math.min(...ys) - reach - h, top), Math.max(...ys) + reach];
-			const across = Array.from({ length: Math.max(Math.floor((x1 - m0) / 8) + 1, 0) }, (_, i) => m0 + 8 * i);
-			if (x1 === last && last > m0) across.push(last);
-			for (let y = cssH - h - foot; y >= y0; y -= 4) {
+			const across = only ? [only.x] : Array.from({ length: Math.max(Math.floor((x1 - m0) / 8) + 1, 0) }, (_, i) => m0 + 8 * i);
+			if (!only && x1 === last && last > m0) across.push(last);
+			for (let y = only ? only.y : cssH - h - foot; y >= (only ? Math.max(only.y, y0) : y0); y -= 4) {
 				yield;
 				if (y > y1) continue;
 				for (const x of across) {
-					if (x < x0) continue;
+					if (x < x0 || x > x1) continue;
 					if (off.some((q) => x < q[2] && x + w > q[0] && y < q[3] && y + h > q[1])) continue;
 					if (path.some((b) => x - gap < l.X(b[2]) && x + w + gap > l.X(b[0]) && y - gap < l.Y(b[3]) && y + h + gap > l.Y(b[1]))) continue;
 					let floor = 0;
@@ -1287,17 +1298,24 @@ export const office: Scene = {
 			const f = fonts();
 			const base = viewOf(cssW, cssH, up);
 			const l = lens(cssW, cssH, base);
+			// (whoever had the turn has it still, and their words stay where they are if nobody is in their way there)
+			const was = stays[k];
+			if (was?.spot) {
+				const at = yield* spotOf(k, was.m, cssW, cssH, was.view, up, off, f, panel, WORST, was.spot);
+				if (at) return { ...was, spot: at.spot };
+			}
+			const from = (was?.view ?? base)[0];
 			/** What is so of someone at how much of the turn (0 … 1). */
 			const part = (m: number, so: (b: number[]) => number) => pathOf(k, m).reduce((n, b, _, all) => n + so(b) / all.length, 0);
 			const over = (a: number, b: number, c: number, d: number) => Math.max(Math.min(b, d) - Math.max(a, c), 0) / (b - a);
-			const who = TURNS[k].who.filter((m) => !panel || scrolled || part(m, (b) => over(l.X(b[0]), l.X(b[2]), panel[0], panel[2]) * over(l.Y(b[1]), l.Y(b[3]), panel[1], panel[3])) < 0.75);
+			const who = was ? [was.m] : TURNS[k].who.filter((m) => !panel || scrolled || part(m, (b) => over(l.X(b[0]), l.X(b[2]), panel[0], panel[2]) * over(l.Y(b[1]), l.Y(b[3]), panel[1], panel[3])) < 0.75);
 			// the first who can, unless the words would stand far off and the next has them nearer
 			let best: Cast | null = null;
 			let least = WORST;
 			for (const [n, m] of who.entries()) {
 				const tiny = scrolled ? TINY[1] * Math.max(TINY[0] - part(m, (b) => l.Y(b[3]) - l.Y(b[1])), 0) : 0;
-				for (const view of viewsOf(k, m, base)) {
-					const less = 70 * n + tiny + (30 * Math.abs(view[0] - base[0])) / base[2];
+				for (const view of was ? [was.view, ...viewsOf(k, m, base)] : viewsOf(k, m, base)) {
+					const less = 70 * n + tiny + (30 * Math.abs(view[0] - from)) / base[2];
 					const at = yield* spotOf(k, m, cssW, cssH, view, up, off, f, panel, least - less);
 					if (!at) continue;
 					least = at.cost + less;
@@ -1307,7 +1325,7 @@ export const office: Scene = {
 			if (best) return best;
 			const seen = (m: number) => part(m, (b) => +whole(b, l, cssW, cssH));
 			const m = who.find((m) => seen(m) > 0.99) ?? who.find((m) => seen(m) > 0.7) ?? (scrolled ? who[0] : undefined);
-			return m === undefined ? null : { m, spot: null, view: viewsOf(k, m, base)[0] };
+			return m === undefined ? null : { m, spot: null, view: was?.view ?? viewsOf(k, m, base)[0] };
 		}
 		// The words are drawn, so the face they are set in is asked for by them (it comes in pieces, by the letters): nothing on
 		// the page may have asked for these. What was measured and drawn before a piece came is measured and drawn again.
@@ -1336,9 +1354,9 @@ export const office: Scene = {
 			const f = fonts();
 			return TURNS.map((q, k) => q.who.map((m) => sizeOf(sayOf(m, k)[lang], f, small)).join()).join();
 		};
-		/** Of the turns that may take a place in the story, the one that does: the first with room for its words (or whose place
-		 *  is still to be looked for), else the first the frame shows. */
-		const asked = (js: readonly number[]) => js.find((j) => cast[j] === undefined || castOf(j)?.spot) ?? js.find((j) => castOf(j)) ?? js[0];
+		/** Of the turns that may take a place in the story, the one that does: the one that has had it, or the first with room for
+		 *  its words (or whose place is still to be looked for), else the first the frame shows. */
+		const asked = (js: readonly number[]) => js.find((j) => stays[j]) ?? js.find((j) => cast[j] === undefined || castOf(j)?.spot) ?? js.find((j) => castOf(j)) ?? js[0];
 		const toward = (v: number, to: number, by: number) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), by);
 		const ease = (v: number) => v * v * (3 - 2 * v);
 
@@ -1346,7 +1364,7 @@ export const office: Scene = {
 			frame(t, dt, clip, filmed, read = 1, told) {
 				if (canvas && gl.isContextLost()) {
 					turn = -1;
-					said = { turn: -1, a: 0 };
+					said = { turn: -1, a: 0, at: null };
 					return;
 				}
 				if (t0 < 0) t0 = went = t;
@@ -1361,14 +1379,18 @@ export const office: Scene = {
 				const film = filmed && moved;
 				const halt = film ? t - went >= STOPPED : t - t0 >= ALONE;
 				hush = toward(hush, film && halt !== halted ? 1 : 0, dt / (halt !== halted ? SEAM.fall : SEAM.rise));
+				scrolled = told !== undefined;
 				if (halt !== halted && (!film || hush === 1)) {
-					[halted, clocked, dark, lift] = [halt, t, 0, 1];
-					clear();
+					[halted, clocked] = [halt, t];
+					// (told by the scroll, where no film has moved, nothing in the picture changes with this: whoever has the light keeps it)
+					if (film || !scrolled) {
+						[dark, lift] = [0, 1];
+						clear();
+					}
 				}
 				const playing = film && !halted;
 				stuck = toward(stuck, playing && t - went > STUCK ? 1 : 0, dt / 0.5);
 				frozen = still || halted;
-				scrolled = told !== undefined;
 				step = playing ? Math.min(Math.floor(clamp(clip) * LOOP.steps), LOOP.steps - 1) : 0;
 				/** Seconds into the loop of film. */
 				const c = clamp(clip) * LOOP_S;
@@ -1413,11 +1435,22 @@ export const office: Scene = {
 					return [...(around ? [grow(around, 18)] : []), ...panels.map((b) => grow(b, 14))];
 				};
 				const base = viewOf(cssW, cssH, up);
-				const key = `${cssW}x${cssH}@${ratio}:${up}:${lang}:${frozen}:${scrolled}`;
+				const key = `${cssW}x${cssH}@${ratio}:${up}:${lang}:${scrolled}`;
 				const bounds = [around, panel].flatMap((b) => b ?? [0, 0, 0, 0]);
 				const sizes = key !== sized || faced !== faces ? measure() : measured;
 				faced = faces;
-				if (key !== sized || sizes !== measured || bounds.some((v, i) => Math.abs(v - stood[i]) > 1.5)) [sized, measured, stood, cast, jobs] = [key, sizes, bounds, [], []];
+				const shifted = (at: readonly number[]) => bounds.some((v, i) => Math.abs(v - at[i]) > 1.5);
+				const other = key !== sized || sizes !== measured || shifted(stood);
+				if (other || frozen !== iced) {
+					if (key !== sized) stays = [];
+					else if (scrolled && frozen !== iced) for (const j of STORY.map(asked)) stays[j] ??= castOf(j) ?? undefined;
+					// (words that stand by what the page then was are not left there)
+					if (other) said.at = null;
+					const of = `${key}:${frozen}:${sizes}`;
+					const had = FOUND.find((q) => q.of === of && !shifted(q.stood));
+					[sized, measured, stood, iced, cast, jobs] = [key, sizes, bounds, frozen, had?.cast ?? [], []];
+					if (!had) FOUND.splice(0, FOUND.length, { of, stood, cast }, ...FOUND.slice(0, 3));
+				}
 				gl.uniform4fv(u('uCopy'), around ? around.map((v) => v * ratio) : [0, 0, 0, 0]);
 				gl.uniform1f(u('uShade'), around ? thereOf(title) : 0);
 				gl.uniform4fv(u('uPanel'), panel ? panel.map((v) => v * ratio) : [0, 0, 0, 0]);
@@ -1488,7 +1521,11 @@ export const office: Scene = {
 				const frame_ = `${cssW}x${cssH}:${up}`;
 				if (framed !== frame_) [gaze, speed] = [leftIn(base), 0];
 				const goal = !scrolled ? base[0] : shownNow ? shownNow.view[0] : m >= 0 ? gaze : base[0];
-				if (!scrolled || there || framed !== frame_ || said.turn === turn || said.a < 0.04) aimed = goal;
+				/** The words that are up are those to be up, where they are to stand; or that is being looked for again, the film having
+				 *  stopped or gone on, and they wait. */
+				const same = said.turn === turn && (!said.at || alike(said.at, shownNow));
+				const waits = !!said.at && said.turn === k && cast[k] === undefined;
+				if (!scrolled || there || framed !== frame_ || same || said.a < 0.04) aimed = goal;
 				[framed, across_] = [frame_, base[2]];
 				if (!scrolled || there) [gaze, speed] = [aimed, 0];
 				else {
@@ -1513,7 +1550,7 @@ export const office: Scene = {
 				if (still || there) {
 					[pick.m, pick.w, pick.m0, pick.w0, pick.turn] = [m, m < 0 ? 0 : 1, -1, 0, k];
 					[dark, lift] = m < 0 ? [0, 1] : [1, 0];
-					said = { turn, a: turn < 0 ? 0 : 1 };
+					said = { turn, a: turn < 0 ? 0 : 1, at: shownNow };
 					[stay.sun, stay.slot, stay.wind] = [+BY_SUN.includes(how), +(how === 'slot'), +(how === 'slot')];
 				} else {
 					// (past the end of a breath, whatever was there before it is over, though not one frame was drawn within it)
@@ -1540,10 +1577,14 @@ export const office: Scene = {
 						lift = toward(lift, m < 0 ? 1 : 0, dt / (m < 0 ? COME : LEAVE));
 					}
 					// the words are gone as their turn ends, before the next ones come (told by the scroll no one knows beforehand
-					// when that is: they go then), and those come once the frame shows whom they are of
-					if (said.turn !== turn && scrolled && castOf(said.turn)) said.a = toward(said.a, 0, dt / OUT);
-					if (said.turn !== turn && (!scrolled || !said.a || !castOf(said.turn))) said = { turn, a: 0 };
-					if (said.turn === turn && turn >= 0 && left >= 0.28 && pick.w > 0.6 && Math.abs(gaze - goal) < NEAR * base[2]) said.a = toward(said.a, 1, dt / 0.35);
+					// when that is: they go then, as they do where they are to stand elsewhere), and those come once the frame shows
+					// whom they are of
+					if (same) said.at = shownNow;
+					else if (!waits) {
+						if (scrolled && said.at) said.a = toward(said.a, 0, dt / OUT);
+						if (!scrolled || !said.a || !said.at) said = { turn, a: 0, at: shownNow };
+					}
+					if (said.at && said.at === shownNow && left >= 0.28 && pick.w > 0.6 && Math.abs(gaze - goal) < NEAR * base[2]) said.a = toward(said.a, 1, dt / 0.35);
 					said.a = Math.min(said.a, clamp((left - 0.06) / 0.22), 1 - hush);
 					// what the last turn before a seam leaves is gone by the film's own time, however few frames are drawn of it:
 					// none of it is there in the dark, nor after it
@@ -1587,7 +1628,7 @@ export const office: Scene = {
 				gl.uniform1f(u('uDark'), ease(dark));
 				const idOf = (i: number) => (i < 0 ? -9 : MARKS[i].id);
 				gl.uniform4f(u('uPick'), idOf(pick.m), ease(pick.w), idOf(pick.m0), ease(pick.w0));
-				const now = castOf(said.turn);
+				const now = said.at;
 				news = `${now ? now.m : ''}:${+!!now?.spot}:${said.a}:${lang}:${+still}${+halted}`;
 				gl.uniform1f(u('uOf'), idOf(now ? now.m : -1));
 				const said_ = now?.spot ? ease(said.a) : 0;
@@ -1634,7 +1675,7 @@ export const office: Scene = {
 				const ok = votes.filter(within).length;
 				given = news;
 				// (the scale's mark comes and goes with the words, not before them)
-				const one = said.a > 0 ? castOf(said.turn) : null;
+				const one = said.a > 0 ? said.at : null;
 				const says = one && sayOf(one.m, said.turn)[l];
 				const who = one ? MARKS[one.m].who : -1;
 				const v = who >= 0 ? voteNow(who) : 0;

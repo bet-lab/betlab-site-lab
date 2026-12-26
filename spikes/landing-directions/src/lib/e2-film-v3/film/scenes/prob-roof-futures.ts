@@ -21,8 +21,9 @@ export const RECORD: readonly number[] = [
 	3.59, 2.59, 2.31, 3.09, 3.41, 4.33, 4.71, 5.07, 5.1, 3.29, 2.72, 3.03,
 	3.23, 3.84, 3.2, 3.37, 3.55, 4.32, 5.29, 5.07, 4.66, 3.63, 2.8, 3.0
 ];
-/** The most the record ever needed. */
-export const MOST = Math.ceil(Math.max(...RECORD));
+/** The whole machines each month of it took, and the most it ever needed. */
+export const TOOK: readonly number[] = RECORD.map((load) => Math.ceil(load));
+export const MOST = Math.max(...TOOK);
 
 /** After so many futures, the share of them that needs the `m`-th machine (a part of one: that future is coming in). */
 const sums = (of: Uint8Array) => {

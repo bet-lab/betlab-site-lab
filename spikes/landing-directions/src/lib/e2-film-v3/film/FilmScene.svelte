@@ -128,6 +128,9 @@
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
+		/** The same, for its event alone: where the page has rules by the same query, Chromium does not tell a list of the change
+		 *  that is asked in every frame, as `still_` is while the frame moves. */
+		const calms = matchMedia(still_.media);
 		const phone = matchMedia(UPRIGHT);
 		upright = phone.matches;
 		quiet = still_.matches;
@@ -480,7 +483,10 @@
 		const release = (inView = false, leaving = false) => {
 			if (!ctx) return;
 			const cv = ctx.canvas as HTMLCanvasElement;
-			resumed = standing = inView && (resumed || drawn);
+			resumed = inView && (resumed || drawn);
+			// (a story's still is how it ends. It stands in for the moment a page come back to takes to be drawn again only where
+			// the reader had come about so far; elsewhere the photograph it begins with does)
+			standing = resumed && (!long || still_.matches || (at ?? 1) >= 0.9);
 			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
 			// a frame far away is taken up where the page then is; one that goes by itself, where it had got to
@@ -694,7 +700,7 @@
 		// The phone turned; motion turned off or on (a scene may then be another version of itself).
 		const turned = () => rebuild();
 		const calmed = () => rebuild(true);
-		still_.addEventListener('change', calmed);
+		calms.addEventListener('change', calmed);
 		phone.addEventListener('change', turned);
 		/** Take in what the address asks for. */
 		const ask = (search: string) => {
@@ -760,7 +766,7 @@
 			density?.removeEventListener('change', denser);
 			removeEventListener('resize', resized);
 			document.removeEventListener('visibilitychange', settle);
-			still_.removeEventListener('change', calmed);
+			calms.removeEventListener('change', calmed);
 			phone.removeEventListener('change', turned);
 			release(false, true);
 		};

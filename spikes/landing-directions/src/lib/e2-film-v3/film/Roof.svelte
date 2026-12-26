@@ -6,7 +6,7 @@
 	// how it came to that.
 	import { onMount, untrack } from 'svelte';
 	import { getSite } from '../context.js';
-	import { MACHINES } from './scenes/prob-roof-futures.js';
+	import { BEFORE, MACHINES } from './scenes/prob-roof-futures.js';
 	import { AT, TOPS, monthSays, neededSays, panelSays, roofHeard, roofSays, roofStill, shareSays, viewOf, watchRoof, type Roof, type Stage } from './scenes/prob-roof.js';
 
 	let {
@@ -26,14 +26,19 @@
 
 	let root: HTMLElement;
 	let box = $state.raw({ x: 0, y: 0, w: 0, h: 0 });
+	/** What is written over the machines comes there more than once, and each time in words of its own: what is still going
+	 *  out keeps its number and its place while the next comes in. How many are needed: in the one future, in the other,
+	 *  through the record. The shares: before the record, and after it. */
+	const sums: HTMLElement[] = $state([]);
 	const tops: HTMLElement[] = $state([]);
-	let sum: HTMLElement | undefined = $state();
-	let far: HTMLElement | undefined = $state();
+	const fars: HTMLElement[] = $state([]);
 	let gives: HTMLElement | undefined = $state();
 	let says = $state(0);
 	let month = $state(0);
-	let needed = $state(MACHINES);
+	const needed: number[] = $state([BEFORE[0], BEFORE[1], MACHINES]);
 	let over = $state<Roof['over']>('none');
+	/** Which time it is. */
+	let time = $state(0);
 	let given = $state(false);
 	/** By a still: its picture has come (one that has not leaves nothing to write on). */
 	let stands = $state(false);
@@ -56,9 +61,11 @@
 	const show = (r: Roof) => {
 		says = r.says;
 		over = r.over;
+		if (r.over === 'needed') time = r.told < AT.two ? 0 : r.told < AT.pile ? 1 : 2;
+		else if (r.over === 'shares') time = +(r.told >= AT.record);
 		// (what goes out goes out as it last was, at the machine it stood over)
 		if (r.says === RECORDED) month = r.month;
-		if (r.over === 'needed') needed = r.needed;
+		if (r.over === 'needed') needed[time] = r.needed;
 		given = r.told >= AT.same;
 		const { x, y, w, h } = box;
 		if (!w) return;
@@ -66,22 +73,23 @@
 		const at = (k: number): [number, number, number] => [x + (TOPS[k][0] - ox) * s, y + (TOPS[k][1] - oy) * s, TOPS[k][2] * s];
 		for (let k = 0; k < EACH; k++) {
 			const [X, Y, wide] = at(k);
-			put(tops[k], X, Y - 7, type(wide));
-			if (r.over === 'shares' && tops[k]) {
+			for (const n of [0, 1]) put(tops[n * EACH + k], X, Y - 7, type(wide));
+			const top = r.over === 'shares' && tops[time * EACH + k]?.firstElementChild;
+			if (top) {
 				const now = shareSays(r.share[k]);
-				if (tops[k].firstElementChild!.textContent !== now) tops[k].firstElementChild!.textContent = now;
+				if (top.textContent !== now) top.textContent = now;
 			}
 		}
-		{
+		for (const [n, sum] of sums.entries()) {
 			// (the last machine needed: the row is counted from its far end)
-			const [X, Y, wide] = at(Math.min(MACHINES - 1, Math.max(0, MACHINES - needed)));
+			const [X, Y, wide] = at(Math.min(MACHINES - 1, Math.max(0, MACHINES - needed[n])));
 			put(sum, X, Y - 7, Math.max(upright ? 14 : 18, type(wide)));
 		}
 		{
 			const [X, Y, wide] = at(6);
 			// (where the row runs out of the frame, at its edge)
-			const half = far ? (far.firstElementChild as HTMLElement).offsetWidth / 2 : 0;
-			put(far, Math.min(X, x + w - half - 8), (X + half + 8 > x + w ? at(4)[1] : Y) - 7, type(wide));
+			const half = fars[0] ? (fars[0].firstElementChild as HTMLElement).offsetWidth / 2 : 0;
+			for (const far of fars) put(far, Math.min(X, x + w - half - 8), (X + half + 8 > x + w ? at(4)[1] : Y) - 7, type(wide));
 		}
 		put(gives, Math.min(x + (BY[0] - ox) * s, x + w - (gives?.offsetWidth ?? 0) - 20), y + Math.min((BY[1] - oy) * s + (upright ? 26 : 0), h - 24));
 	};
@@ -101,7 +109,7 @@
 		void box;
 		void upright;
 		void lang;
-		void sum;
+		void sums.length;
 		return watchRoof((r) => untrack(() => show(r)));
 	});
 	$effect(() => {
@@ -135,11 +143,15 @@
 					{/if}
 				</div>
 			{/each}
-			{#each { length: EACH }, k (k)}
-				<p class="top" class:on={over === 'shares'} bind:this={tops[k]}><b></b></p>
+			{#each { length: 2 }, n (n)}
+				{#each { length: EACH }, k (k)}
+					<p class="top" class:on={over === 'shares' && time === n} bind:this={tops[n * EACH + k]}><b></b></p>
+				{/each}
+				<p class="top" class:on={over === 'shares' && time === n} bind:this={fars[n]}><b>{lang === 'ko' && !upright ? '각각 ' : ''}&gt;99%{lang === 'ko' || upright ? '' : ' each'}</b></p>
 			{/each}
-			<p class="top" class:on={over === 'shares'} bind:this={far}><b>{lang === 'ko' && !upright ? '각각 ' : ''}&gt;99%{lang === 'ko' || upright ? '' : ' each'}</b></p>
-			<p class="top" class:on={over === 'needed'} bind:this={sum}><b>{neededSays(needed)[lang]}</b></p>
+			{#each needed as many, n (n)}
+				<p class="top" class:on={over === 'needed' && time === n} bind:this={sums[n]}><b>{neededSays(many)[lang]}</b></p>
+			{/each}
 			<p class="gives" class:on={given} bind:this={gives}>{panelSays[lang]}</p>
 		</div>
 	{:else if stage === 'still'}
@@ -274,8 +286,9 @@
 		z-index: -1;
 		background: linear-gradient(rgb(8 11 14 / 0.03), rgb(8 11 14 / 0.17) 40%, rgb(8 11 14 / 0.17) 66%, transparent);
 	}
-	/* (a frame taller than this for its width would cut off the ends of the row: viewOf) */
-	@media (max-width: 900px) and (orientation: portrait) {
+	/* (a frame taller than this for its width would cut off the ends of the row: viewOf; with motion reduced it is another
+	   picture, and what the first paint was told may still stand) */
+	@media (max-width: 900px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
 		:global(.pic:is([data-roof], :has(~ .roof))) {
 			max-height: 112.5vw;
 		}

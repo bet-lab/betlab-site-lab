@@ -1,4 +1,4 @@
-// The air in the opening's double-skin tower (open-tower.ts): how a facade of two skins is run through the year.
+// The air in the opening's double-skin tower (open.ts): how a facade of two skins is run through the year.
 //
 // Summer: the blinds are lowered in the gap between the skins and catch the sun before it reaches the rooms. The vents at the
 // foot (the louvres over the lobby) and at the top (the louvres under the roof) are open, so the air the blinds warm rises

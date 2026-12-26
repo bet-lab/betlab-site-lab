@@ -36,8 +36,8 @@ const TOUR = join(
 	},
 	BOTH
 );
-/** Who is second where the page's scroll tells it: she who gets up, someone who walks (where the window has no room for her),
- *  or she at her desk, where no film moves. */
+/** Who is second where the page's scroll tells it: she who gets up (at her desk, where no film moves), or someone who walks,
+ *  where the window has no room for her words. */
 const SECOND = {
 	rise: { en: 'a woman who gets up from her desk and walks', ko: '책상에서 일어나 걷는 여자' },
 	walk: { en: 'someone walking the aisle', ko: '통로를 걷는 사람' },
@@ -78,7 +78,7 @@ const PANEL = {
 export const officeAlt = join(ROOM, COLOUR, COVER, TOUR, WORDS, PANEL);
 /** The page's scroll goes from one person to the next: `second` is the turn that comes second at this window; `frozen`, no
  *  film moves. */
-export const officeToldAlt = (second: 'rise' | 'walk', frozen: boolean): Two => join(ROOM, COLOUR, COVER, told(SECOND[frozen ? 'desk' : second]), WORDS, PANEL);
+export const officeToldAlt = (second: 'rise' | 'walk', frozen: boolean): Two => join(ROOM, COLOUR, COVER, told(SECOND[frozen && second === 'rise' ? 'desk' : second]), WORDS, PANEL);
 /** The still: everyone in their colour. (Printed beside the picture too, on the page of all the areas: as short as theirs.) */
 export const officeStillAlt: Two = {
 	en: 'An open-plan office on a winter morning. Each person takes the colour of how warm or cool the room is for them: red in the sun by the windows, blue under the ceiling vent.',

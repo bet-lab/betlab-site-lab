@@ -12,7 +12,7 @@ import { ROOT, media, onLanding } from '../../context.js';
 import { HEAD } from '../glsl.js';
 import { noGL, U, clamp, type Reading, type Run, type Scene } from '../types.js';
 import { UPRIGHT } from '../upright.js';
-import { AFTER, BEFORE, MACHINES, MOST, RECORD, YEARS, after, before, sure } from './prob-roof-futures.js';
+import { AFTER, BEFORE, MACHINES, MOST, TOOK, YEARS, after, before, sure } from './prob-roof-futures.js';
 
 let heard: string | null = null;
 let asked = false;
@@ -105,6 +105,8 @@ const FITTED = 0.635;
  *  futures that fit it comes back. */
 const MONTHS = [AT.record + 0.02, 0.512] as const;
 const HELD = 0.57;
+/** How much of the story they take to come back after the last month; halfway through it that is what is written. */
+const SUMMED = 0.008;
 
 /** How clearly a machine stands that so many of the futures need: even steps to the eye, and never nothing. */
 const clearly = (p: number) => (p <= 0 ? 0 : 0.06 * Math.min(1, p / 0.01) + 0.94 * Math.pow(p, 0.8));
@@ -138,18 +140,20 @@ const pileAt = (t: number, from: number, a: number, b: number) => {
 	const s = clamp((t - a) / (b - a));
 	return Math.pow(from, 1 - s) * Math.pow(100, s);
 };
-/** The machines standing at a moment of the record: those its load takes. */
-const recordAt = (month: number) => {
-	const x = clamp(month, 0, RECORD.length - 1);
-	const i = Math.min(RECORD.length - 2, Math.floor(x));
-	return RECORD[i] + (RECORD[i + 1] - RECORD[i]) * ease(x - i);
+/** How much of the `m`-th machine stands at a moment of the record: in each month those its load takes, whole, and on the
+ *  way to the next the ones that come or go. */
+const recordAt = (month: number, m: number) => {
+	const x = clamp(month, 0, TOOK.length - 1);
+	const i = Math.min(TOOK.length - 2, Math.floor(x));
+	const [now, next] = [+(TOOK[i] >= m), +(TOOK[i + 1] >= m)];
+	return now + (next - now) * ease(x - i);
 };
 
 export const roofAt = (told: number, into?: Roof): Roof => {
 	const s = into ?? { told, here: new Float32Array(MACHINES), fresh: 0, many: 0, share: new Float32Array(MACHINES), over: 'none', needed: MACHINES, says: 0, month: 0, panels: 0, open: 0 };
 	s.told = told;
-	const month = ((told - MONTHS[0]) / (MONTHS[1] - MONTHS[0])) * (RECORD.length - 1);
-	const load = recordAt(month);
+	const month = ((told - MONTHS[0]) / (MONTHS[1] - MONTHS[0])) * (TOOK.length - 1);
+	const summed = told >= MONTHS[1] + SUMMED / 2;
 	const count = told < HELD ? pileAt(told, 2, AT.pile + 0.015, DOWN) : pileAt(told, 1, AT.fit + 0.01, FITTED);
 	for (let k = 0; k < MACHINES; k++) {
 		const m = MACHINES - k;
@@ -160,13 +164,12 @@ export const roofAt = (told: number, into?: Roof): Roof => {
 			s.share[k] = before(count, m);
 			v = two + (clearly(s.share[k]) - two) * span(told, AT.pile, AT.pile + 0.015);
 		} else if (told < MONTHS[1]) {
-			const stands = ease((load - (m - 1) + 0.12) / 0.24);
 			const was = clearly(before(100, m));
-			v = was + (stands - was) * span(told, AT.record, MONTHS[0]);
+			v = was + (recordAt(month, m) - was) * span(told, AT.record, MONTHS[0]);
 		} else {
 			s.share[k] = Math.max(LEAST, after(count, m));
-			const last = ease((RECORD[RECORD.length - 1] - (m - 1) + 0.12) / 0.24);
-			const most = last + (+(m <= MOST) - last) * span(told, MONTHS[1], MONTHS[1] + 0.008);
+			const last = recordAt(month, m);
+			const most = last + (+(m <= MOST) - last) * span(told, MONTHS[1], MONTHS[1] + SUMMED);
 			v = most + (clearly(s.share[k]) - most) * span(told, HELD, AT.fit + 0.012);
 			v += (+(m <= BOUGHT) - v) * span(told, AT.decide, AT.decide + 0.04);
 		}
@@ -181,9 +184,9 @@ export const roofAt = (told: number, into?: Roof): Roof => {
 				? 'shares'
 				: 'none';
 	s.says = SAYS.findLastIndex((a) => told >= a);
-	s.month = told < MONTHS[1] ? clamp(Math.floor(month + 0.5), 0, RECORD.length - 1) : RECORD.length;
+	s.month = summed ? TOOK.length : clamp(Math.floor(month + 0.5), 0, TOOK.length - 1);
 	// (the named month's own number, while the machines pass from one month's to the next's)
-	s.needed = told < AT.two ? BEFORE[0] : told < AT.pile ? BEFORE[1] : told < MONTHS[1] ? Math.ceil(RECORD[s.month]) : MOST;
+	s.needed = told < AT.two ? BEFORE[0] : told < AT.pile ? BEFORE[1] : summed ? MOST : TOOK[s.month];
 	s.panels = PANELS * clamp((told - AT.sun - 0.01) / (AT.same - 0.01 - AT.sun - 0.01));
 	s.open = span(told, AT.sun - 0.01, AT.same + 0.03);
 	return s;
@@ -220,7 +223,7 @@ export const roofSays: readonly { line: Text; under?: Text }[] = [
 export const neededSays = (n: number): Text => ({ en: `${n} needed`, ko: `${n}대 필요` });
 /** The month of the record as it goes by; once it has, the most it needed. */
 export const monthSays = (month: number): Text =>
-	month >= RECORD.length
+	month >= TOOK.length
 		? { en: `Never more than ${MOST} needed`, ko: `${NUMBERS.ko[MOST]} 대를 넘긴 적이 없다` }
 		: {
 				en: `Year ${Math.floor(month / 12) + 1}, ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][month % 12]}`,
@@ -421,6 +424,11 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	};
 };
 
+/** The still and the photograph hold the whole row to its last machine; a window that shows less than so much of their
+ *  width shows their middle, where the machines that stay are. */
+const NARROW = 0.7;
+const FOCUS = [0.371, 0.5] as const;
+
 let version: Scene | null = null;
 /** The frame's version, over the frame as it is (`now`: its colour stays the area's). */
 export const probRoof = (now: Scene): Scene =>
@@ -429,7 +437,8 @@ export const probRoof = (now: Scene): Scene =>
 		more: { uMask: 'm.png', uLate: 'e.webp' },
 		silent: true,
 		frag,
-		focus: [0.371, 0.5],
+		focus: [FOCUS[0], 0.5],
+		focusIn: (share) => [FOCUS[+(share < NARROW)], 0.5],
 		upright: [0, 0, 1, 1],
 		ink: now.ink,
 		film: { box: [0, 0, 1, 1], matte: 0 },
@@ -438,4 +447,4 @@ export const probRoof = (now: Scene): Scene =>
 
 /** The frame's pictures, named before the first paint where the address asks for this version. */
 export const roofEarly = () =>
-	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('prob')!=='b'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('prob'))},t=${JSON.stringify(media('own/prob-roof'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img');n.parentNode.setAttribute('data-roof','');if(!matchMedia('${UPRIGHT}').matches)n.style.setProperty('--fx','37.1%'),n.style.setProperty('--fy','50%');for(var i=0;i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
+	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('prob')!=='b'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('prob'))},t=${JSON.stringify(media('own/prob-roof'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img');n.parentNode.setAttribute('data-roof','');if(!matchMedia('${UPRIGHT}').matches)n.style.setProperty('--fx',innerWidth/innerHeight<${((NARROW * 16) / 9).toFixed(3)}?'${FOCUS[1] * 100}%':'${FOCUS[0] * 100}%'),n.style.setProperty('--fy','50%');for(var i=0;i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
