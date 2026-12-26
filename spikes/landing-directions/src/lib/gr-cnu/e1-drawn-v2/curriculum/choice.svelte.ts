@@ -53,8 +53,11 @@ export const theShut = () => (asked ? shutOf(asked) : []);
 export const theChanges = () => changes;
 /** Whether what was changed by hand shows; it goes on after more is said of the courses one had. */
 export const changed = () => typeof found === 'object' && first !== found && coursesOf(first) !== coursesOf(found);
-/** Whether one's own major alone does not do for the way, before anything is changed by hand. */
-export const short = () => typeof first === 'object' && Object.keys(first.put).some((id) => !id.startsWith(choice.major));
+/** Whose courses are on the way: one's own major's alone; the other's too, where one's own do not do; or the other's because one put them there. */
+export const whose = (): 'own' | 'short' | 'picked' => {
+	const others = typeof found === 'object' ? Object.keys(found.put).filter((id) => !id.startsWith(choice.major)) : [];
+	return !others.length ? 'own' : others.some((id) => hand.yes.includes(id)) ? 'picked' : 'short';
+};
 /** The course that was taken off by hand last. */
 export const lastOut = () => hand.no.at(-1);
 /** What it comes to, in words. */

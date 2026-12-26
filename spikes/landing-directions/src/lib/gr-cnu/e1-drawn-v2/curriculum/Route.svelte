@@ -5,7 +5,7 @@
 	import { tick } from 'svelte';
 	import Phrases from '../Phrases.svelte';
 	import type { Major, Programme } from '../programme.js';
-	import { again, change, changed, choice, lastOut, short, theChanges, theWay } from './choice.svelte.js';
+	import { again, change, changed, choice, lastOut, theChanges, theWay, whose } from './choice.svelte.js';
 	import { MAP } from './copy.js';
 	import CourseMap from './CourseMap.svelte';
 	import Credits from './Credits.svelte';
@@ -33,7 +33,7 @@
 
 <Credits {plan} />
 {#if typeof found !== 'string'}
-	<p class="hint"><Phrases of={way ? MAP.example(choice.major, short()) : MAP.start} /></p>
+	<p class="hint"><Phrases of={way ? MAP.example(choice.major, whose()) : MAP.start} /></p>
 	{#each MAJORS as m, i (m)}
 		<div bind:this={maps[i]} class="major" class:shown={choice.major === m}>
 			<h3>{MAP.majors[m]}</h3>

@@ -95,7 +95,7 @@
 	.stages li {
 		display: grid;
 		grid-row: span 3;
-		grid-template-rows: subgrid;
+		grid-template: subgrid / minmax(0, 1fr);
 	}
 	img {
 		display: block;

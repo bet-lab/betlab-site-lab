@@ -116,9 +116,13 @@ export const MAP = {
 	once: `들어온 뒤 ${PLAN?.credits.deep}학점`,
 	why: WHY,
 	start: ['들어올 학기를 고르면', '들을 과목만 남습니다.'],
-	/** `short`: one's own major does not do for all of it */
-	example: (major: keyof typeof MAJORS, short: boolean) => [
-		...(short ? [`${MAJORS[major]} 과목으로 짜고,`, '모자란 만큼만', '다른 전공의 과목으로', '채운 예입니다.'] : [`${MAJORS[major]} 과목으로`, '짠 예입니다.']),
+	/** `short`: one's own major does not do for all of it; `picked`: one put a course of the other major there */
+	example: (major: keyof typeof MAJORS, whose: 'own' | 'short' | 'picked') => [
+		...{
+			own: [`${MAJORS[major]} 과목으로`, '짠 예입니다.'],
+			short: [`${MAJORS[major]} 과목으로 짜고,`, '모자란 만큼만', '다른 전공의 과목으로', '채운 예입니다.'],
+			picked: [`${MAJORS[major]} 과목에`, '다른 전공의 과목을', '더한 예입니다.']
+		}[whose],
 		'과목을 누르면',
 		'다른 과목으로 바꿀 수 있습니다.'
 	],
