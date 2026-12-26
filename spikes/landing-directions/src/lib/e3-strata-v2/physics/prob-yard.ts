@@ -108,10 +108,12 @@ const nearer = (v: View, w: number, back: number): View => {
 
 // ---- the words -----------------------------------------------------------------------------------------------------------------
 type Text = Record<Lang, string>;
+type Rect = readonly [left: number, top: number, right: number, foot: number];
 /** A name and under it, larger, what is said of it. It stands at the top left, under that (`second`), at the top right, or at the
  *  foot, right. In a narrow box what stood at the right stands under the first. Either may have a place (`\n`) where it goes on in
  *  a second line, where the tree leaves too little sky for one. In the lowest of the narrow boxes (`strip`) the first stands right
- *  of the tree, what stood at the right on the roof, and what it all comes to at the foot. */
+ *  of the tree, and what it all comes to at the foot. Where there is no room for a second beside or under the first, it takes the
+ *  first's place for as long as it is said (`turns`). */
 type Block = {
 	place: 'left' | 'right' | 'inner' | 'foot';
 	name: Text;
@@ -121,12 +123,14 @@ type Block = {
 	short?: Record<Lang, string[]>;
 	/** where the tree would stand behind that */
 	thin?: Record<Lang, string[]>;
-	/** at the foot of a low one, beside what lies in the yard */
+	/** at the foot of a low one, beside what lies in the yard, or where two lines would reach up to the numbers under the pumps */
 	slim?: Record<Lang, string[]>;
 	says: (w: number, lang: Lang) => string;
 	/** from when to when it is there, in window heights of the story */
 	when: [number, number];
 };
+/** where it stands, in a box: its lines, those under them, larger, the first one's place, and from one to the next */
+type Placed = { align: 'left' | 'right'; x: number; y: number; lines: string[]; says: string[]; row: number; over: number; next: number; small: number; big: number };
 const COMES_ON = MANY.from + 0.06;
 /** When the numbers at the things are there: from the twentieth future on. Of fewer, each new one would throw the shares about. */
 const COUNTING: [number, number] = [MANY.from + 0.13, SETTLES[0]];
@@ -217,9 +221,8 @@ const CROWN: Record<FrameId, readonly (readonly [down: number, from: number])[]>
 	L: [[0.205, 0.45], [0.215, 0.4], [0.243, 0.298], [0.268, 0.234]],
 	V: [[0.27, 0.455], [0.277, 0.405], [0.296, 0.28], [0.317, 0.22]]
 };
-/** In the wide photograph: where the tree ends at the right and its topmost twigs do; how far down there is sky right of it; and
- *  the plain roof, the right end of a line on it and how far down two of them stand, a name and what is said under it. */
-const PLAIN = { tree: 0.603, twigs: 0.56, sky: 0.36, roof: { right: 0.8, down: 0.49 } };
+/** In the wide photograph: where the tree ends at the right and its topmost twigs do; and how far down there is sky right of it. */
+const PLAIN = { tree: 0.603, twigs: 0.56, sky: 0.36 };
 /** The words at the things: beside the nearest of a row, so far down it; a pump's under it. */
 const LOW: Record<FrameId, Record<'S' | 'I', number>> = { L: { S: 0.86, I: 0.86 }, V: { S: 1.1, I: 0.8 } };
 /** The numbers stand on the ground before each, m from it. Those that have no room there, behind others or at the picture's foot,
@@ -267,8 +270,10 @@ const BESIDE = 450;
 /** lower than this there is hardly any sky over the library */
 const FLAT = 290;
 
-/** The photograph a canvas was last seen with. On a turned screen it stands in the new box until that one's own has come. */
-const LAST = new WeakMap<HTMLCanvasElement, { frame: FrameId; im: HTMLImageElement }>();
+/** What a canvas was last seen with: a photograph, or the yard as it was where the story was then (`at`, window heights). On a
+ *  turned screen it stands in the new box until that one's own pictures have come. */
+type Seen = { frame: FrameId; im: HTMLImageElement | HTMLCanvasElement; at?: number };
+const LAST = new WeakMap<HTMLCanvasElement, Seen>();
 
 export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) => {
 	const canvas = ctx.canvas;
@@ -296,6 +301,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	let mixed = false;
 	const stage = canvas.parentElement?.querySelector<HTMLImageElement>(`img.${frame}`);
 	let kept = false;
+	/** what stood here before the screen was turned */
+	let was = LAST.get(canvas);
 	/** since when there is something to be seen in this shape, ms */
 	let since = 0;
 	/** how long its pictures have been waited for, s */
@@ -366,8 +373,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const from = CROWN[frame].findLast(([down]) => oy + down * dh < y)?.[1];
 		return from === undefined ? Infinity : ox + from * dw - 8 - x;
 	};
-	/** where a block stands: its lines, those under them, larger, and the first one's place */
-	const placed = (v: View, it: Block, w: number) => {
+	/** where a block stands; `first`: in the first one's place */
+	const placed = (v: View, it: Block, w: number, first = inTurns(it)): Placed => {
 		const { low, narrow, flat, strip, small, side, top, ...its } = sizes(v);
 		const long = (font: (px: number) => string, size: number, s: string) => line(font, size, s, 0, 0, 'left', false);
 		// (at the foot of the smallest it ends before the insulation)
@@ -378,12 +385,19 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		// (the first has two lines only where it does not fit beside those at the right)
 		let lines = (foot ? (low ? it.slim : narrow ? it.short : undefined) : !narrow && (low || v.W < 900) ? it.short : undefined)?.[lang] ?? [it.name[lang].replace('\n', ' ')];
 		let says = [it.says(w, lang).replace('\n', ' ')];
-		const right = it.place === 'right' || it.place === 'inner';
+		const right = !first && (it.place === 'right' || it.place === 'inner');
 		// (what stands at the foot, at the left where the yard is small: the pumps are at the right)
 		let align: 'left' | 'right' = right || (foot && !low) ? 'right' : 'left';
 		let x = align === 'right' ? v.W - side : side;
 		let y = top + Math.round(small * 0.8);
-		if (foot) y = v.H - (low && narrow ? 8 : Math.max(low ? 12 : 14, Math.round(side * 0.9))) - over - (lines.length - 1) * row;
+		if (foot) {
+			// (clear of the numbers under the pumps: it goes down to the edge for them, and then without its second line)
+			const under = boxOf(v, 'H0')[3] + its.count * 1.11 + 4 + small * 0.82;
+			const last = () => v.H - 8 - over - (lines.length - 1) * row;
+			if (lines.length > 1 && last() < under) lines = it.slim![lang];
+			y = last() + 8 - (low && narrow ? 8 : Math.max(low ? 12 : 14, Math.round(side * 0.9)));
+			if (!low && y < under) y = Math.min(under, last());
+		}
 		else if (right && narrow) {
 			y += over + Math.round(small * 1.9);
 			// (in a short one there is no sky left under the first: only at the right)
@@ -395,7 +409,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		}
 		/** from one of the larger lines to the next */
 		const next = Math.round(big * 1.16);
-		if (it.place === 'left' && !narrow && view) {
+		if ((it.place === 'left' || first) && !narrow && view) {
 			if (lines.length < 2 && long(NAME, small, lines[0]) > sky(x, y)) lines = it.name[lang].split('\n');
 			// (what stands there to the end does so before a tree that has come nearer)
 			if (it.thin && lines.length > 1 && lines.some((s, i) => long(NAME, small, s) > sky(x, y + i * row, nearer(view!, LONG, 0)))) lines = it.thin[lang];
@@ -405,7 +419,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		if (right && flat && !narrow && it.when[0] >= TELLS_ALL) lines = it.name[lang].split('\n');
 		if (low && narrow && view && frame === 'L') {
 			const { ox, oy, dw, dh } = view;
-			if (strip && it.place === 'left') {
+			if (strip && (it.place === 'left' || first)) {
 				const [name, said] = [it.short?.[lang] ?? it.name[lang].split('\n'), it.says(w, lang).split('\n')];
 				const room = v.W - 8 - (ox + PLAIN.tree * dw);
 				if (long(NAME, small, lines[0]) > room) lines = name;
@@ -414,11 +428,9 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				x = Math.min(ox + PLAIN.tree * dw, v.W - 8 - Math.max(...lines.map((s) => long(NAME, small, s)), ...says.map((s) => long(FIGURE, big, s))));
 			} else if (strip && right) {
 				align = 'right';
-				if (it.when[0] >= TELLS_ALL) {
-					const cost = BLOCKS[BLOCKS.length - 1];
-					y = v.H - 7 - over;
-					x = v.W - side - (it.place === 'inner' ? Math.max(long(NAME, small, cost.name[lang].replace('\n', ' ')), long(FIGURE, big, cost.says(w, lang))) + Math.round(small * 1.2) : 0);
-				} else [x, y] = [ox + PLAIN.roof.right * dw, oy + PLAIN.roof.down * dh];
+				const cost = BLOCKS[BLOCKS.length - 1];
+				y = v.H - 7 - over;
+				x = v.W - side - (it.place === 'inner' ? Math.max(long(NAME, small, cost.name[lang].replace('\n', ' ')), long(FIGURE, big, cost.says(w, lang))) + Math.round(small * 1.2) : 0);
 			}
 			// (short of the tree's twigs, where there is sky for a second line)
 			else if (align === 'right' && x - Math.max(...it.when.map((w) => long(FIGURE, big, it.says(w, lang).replace('\n', ' ')))) < ox + PLAIN.twigs * dw && y + over + big * 1.16 < oy + PLAIN.sky * dh) says = it.says(w, lang).split('\n');
@@ -433,17 +445,45 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		for (const [i, s] of lines.entries()) line(NAME, small, s, x, y + i * row, align);
 		for (const [i, s] of says.entries()) line(FIGURE, big, s, align === 'left' ? x - big * 0.04 : x, y + (lines.length - 1) * row + over + i * next, align);
 	};
-	/** In a small low box the words at the right reach down among the things: whether what is written there (left, top, right, foot)
-	 *  during `when` would stand in them. It is left out then, all the while. */
-	const clash = (v: View, [left, top, right, foot]: readonly number[], when: readonly [number, number]) => {
-		const { low, narrow } = sizes(v);
-		if (!low || !narrow) return false;
-		return BLOCKS.some((it) => {
-			if (it.place !== 'right' || it.when[0] >= when[1] || it.when[1] <= when[0]) return false;
-			const { x, y, lines, over, small, big } = placed(v, it, it.when[0]);
-			const long = Math.max(line(NAME, small, lines[0], 0, 0, 'left', false), ...it.when.map((w) => line(FIGURE, big, it.says(w, lang).replace('\n', ' '), 0, 0, 'left', false)));
-			return left < x && right > x - long && top < y + over + big * 0.25 && foot > y - small;
-		});
+	/** What has room in the box as it is, asked once for it. `turns`: what stands beside the first, or under it, has none there, and
+	 *  takes its place; `at`: where the lines of each block stand, as long as they get, and none where it would stand in another or
+	 *  out of the box; `numbers`: which of those at the things have it. */
+	let rooms: { v: View; lang: Lang; turns: boolean; at: Rect[][]; numbers: Map<number, boolean> } | undefined;
+	const together = (a: readonly [number, number], b: readonly [number, number]) => a[0] < b[1] && b[0] < a[1];
+	/** two are nearer than so much, px */
+	const near = (a: Rect, b: Rect, by: number) => a[0] < b[2] + by && b[0] < a[2] + by && a[1] < b[3] + by && b[1] < a[3] + by;
+	const meet = (a: Rect[], b: Rect[]) => a.some((p) => b.some((q) => near(p, q, 3)));
+	const outside = (v: View, [left, top, right, foot]: Rect) => left < 0 || top < 0 || right > v.W || foot > v.H;
+	const second = (it: Block) => it.place === 'right' && it.when[0] < TELLS_ALL;
+	const roomFor = () => {
+		const v = view!;
+		if (rooms?.v === v && rooms.lang === lang) return rooms;
+		const stands = (it: Block, first: boolean) =>
+			it.when.flatMap((w) => {
+				const { align, x, y, lines, says, row, over, next, small, big } = placed(v, it, w, first);
+				const of = (font: (px: number) => string, size: number, s: string, y: number): Rect => {
+					const long = line(font, size, s, 0, 0, 'left', false);
+					const left = align === 'left' ? x : x - long;
+					return [left, y - size * 0.8, left + long, y + size * 0.22];
+				};
+				return [...lines.map((s, i) => of(NAME, small, s, y + i * row)), ...says.map((s, i) => of(FIGURE, big, s, y + (lines.length - 1) * row + over + i * next))];
+			});
+		const { strip } = sizes(v);
+		const turns = strip || BLOCKS.some((it) => second(it) && BLOCKS.some((b) => b.place === 'left' && together(it.when, b.when) && meet(stands(it, false), stands(b, false))));
+		const at: Rect[][] = [];
+		for (const [i, it] of BLOCKS.entries()) {
+			const mine = stands(it, turns && second(it));
+			const taken = BLOCKS.some((b, j) => j < i && together(it.when, b.when) && !(turns && second(it) && b.place === 'left') && meet(mine, at[j]));
+			at.push(taken || mine.some((r) => outside(v, r)) ? [] : mine);
+		}
+		return (rooms = { v, lang, turns, at, numbers: new Map() });
+	};
+	const inTurns = (it: Block): boolean => second(it) && !!view && roomFor().turns;
+	/** Whether what is written there during `when` would stand in one of the blocks, or out of the box: it is left out then, all the
+	 *  while. */
+	const clash = (v: View, mine: Rect, when: readonly [number, number]) => {
+		const { at } = roomFor();
+		return outside(v, mine) || BLOCKS.some((it, i) => together(it.when, when) && at[i].some((r) => near(mine, r, 0)));
 	};
 	const ink = (a: number) => {
 		ctx.fillStyle = `rgba(${INK}, ${(0.98 * a).toFixed(3)})`;
@@ -473,7 +513,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		}
 		// (in the smallest, under the pumps' own)
 		else if (row === 'I' && low && narrow) [x, y] = [right + size * 0.6, v.H - 6];
-		if (clash(v, [x, y - size, x + long, y + size * 0.25], when)) return;
+		if (clash(v, [x, y - size * 0.8, x + long, y + size * 0.22], when)) return;
 		ink(a);
 		line(NAME, size, says[lang], x, y, 'left');
 	};
@@ -532,10 +572,12 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			else [x, y, from] = [aside === 'left' ? left - size * 0.3 : right + size * 0.5, mix(top, foot, row === 'I' ? 0.8 : 0.5), Number(aside === 'left')];
 		}
 		const old = COUNT[0][i];
+		const was = `${old} → `;
 		const moved = move(i);
 		/** a number's width, and how far from its middle a chance reaches at the most */
 		const wide = (s: string, larger = 0) => line(COUNTED, size + larger, s, 0, 0, 'left', false);
-		const half = wide(k ? '88%' : '100%') / 2 + size * 0.2;
+		const most = wide(k ? '88%' : '100%');
+		const half = most / 2 + size * 0.2;
 		// (under the pumps the first one's leaves the change of the third's its room)
 		if (row === 'H' && !k) {
 			const [l, , r] = boxOf(v, 'H2');
@@ -548,24 +590,31 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (x < 0 || world(v, xb + dx, yb + dy)[0] < half * 3 + 6) return;
 			x = half + 6;
 		}
-		const now = `${Math.round((c / all) * 100)}%`;
 		const base = y + size * 0.36;
-		// (as wide as it gets)
-		const out = Math.abs(COUNT[COUNT.length - 1][i] - old) >= TOLD ? line(NAME, size, `${old} → `, 0, 0, 'left', false) : 0;
-		if (clash(v, [x - half - out, base - size, x + half, base + 2], COUNTING)) return;
+		/** The change, told so far: the new number stays where the number was, for the most part, and the old one comes out to its left
+		 *  (under the pumps, clear of the number before it; in the long line of panels it is the whole of it that goes left, to where
+		 *  there is room). How large the new one is, how long either, and where it begins. */
+		const change = (moved: number, now: string) => {
+			const larger = size + 2.5 * moved;
+			const [l0, l1] = [line(NAME, size, was, 0, 0, 'left', false), line(COUNTED, larger, now, 0, 0, 'left', false)];
+			const clear = aside === 'foot' && !(least && low) ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.7 + l0 * moved : 6 + l0 * moved;
+			return { larger, l0, x1: clamp(x + (row === 'S' && frame === 'L' ? 0 : l0 * moved * (1 - from)) - l1 * from, clear, v.W - 6 - l1), l1 };
+		};
+		// (it is left out all the while where it would not have the room it needs in the end)
+		const fits = roomFor().numbers;
+		if (!fits.has(i)) {
+			const to = Math.abs(COUNT[COUNT.length - 1][i] - old) >= TOLD ? change(1, '88%') : undefined;
+			const [left, right] = [Math.min(x - most * from, to ? to.x1 - to.l0 : Infinity), Math.max(x + most * (1 - from), to ? to.x1 + to.l1 : 0)];
+			fits.set(i, !clash(v, [left, base - size * 0.75, right, base], COUNTING));
+		}
+		if (!fits.get(i)) return;
+		const now = `${Math.round((c / all) * 100)}%`;
 		if (moved < 0.01) {
 			ink(a * some);
 			line(COUNTED, size, now, x, base, from ? (from === 1 ? 'right' : 'center') : 'left');
 			return;
 		}
-		const larger = size + 2.5 * moved;
-		const was = `${old} → `;
-		const [l0, l1] = [line(NAME, size, was, 0, 0, 'left', false), line(COUNTED, larger, now, 0, 0, 'left', false)];
-		// (the new number stays where the number was, for the most part, and the old one comes out to its left)
-		// (under the pumps, clear of the number before it)
-		const clear = aside === 'foot' && !(least && low) ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.7 + l0 * moved : 6 + l0 * moved;
-		// (in the long line of panels it is the whole of it that goes left, to where there is room)
-		const x1 = clamp(x + (row === 'S' && frame === 'L' ? 0 : l0 * moved * (1 - from)) - l1 * from, clear, v.W - 6 - l1);
+		const { larger, l0, x1 } = change(moved, now);
 		ink(a * some);
 		line(COUNTED, larger, now, x1, base, 'left');
 		// (and is seen once there is room for it)
@@ -581,8 +630,9 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const places = [...BLOCKS.map((b) => (b.place === 'inner' ? 'right' : b.place)), ...NAMES.map(() => 'things'), 'things'];
 	let said: number[] | undefined;
 	let saidAt = 0;
-	/** what is said at two places is at one of them at a time */
-	const same = (i: number, j: number) => places[i] === places[j] || (j < BLOCKS.length && BLOCKS[i]?.name === BLOCKS[j].name);
+	/** what is said at two places is at one of them at a time; and two that take turns are at one place */
+	const placeOf = (i: number, turns: boolean) => (turns && i < BLOCKS.length && second(BLOCKS[i]) ? 'left' : places[i]);
+	const same = (i: number, j: number, turns: boolean) => placeOf(i, turns) === placeOf(j, turns) || (j < BLOCKS.length && BLOCKS[i]?.name === BLOCKS[j].name);
 	/** where the story was when each was last to be there: what goes says to its end what it said */
 	const tells: number[] = [];
 	const tellsAt = (i: number) => {
@@ -595,12 +645,16 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const last = now - saidAt < 0.3 ? said : undefined;
 		// (nor is it on its way back where only its beginning is to be seen)
 		const gone = back > 0 && !alone();
-		const there = (w: number, [a, b]: [number, number]) => !gone && w >= a && w < b;
-		said = whens.map((when, i) => {
-			const on = there(told(), when);
-			if (!last) return Number(on);
-			const waits = !last[i] && last.some((a, j) => j !== i && a > 0.05 && same(i, j) && !there(told(), whens[j]));
-			return clamp(last[i] + (!on ? -dt / GOES : waits ? 0 : dt / COMES));
+		const w = told();
+		const there = ([a, b]: [number, number]) => !gone && w >= a && w < b;
+		const turns = !!view && roomFor().turns;
+		/** (one that takes the first's place is said now) */
+		const taken = turns && BLOCKS.some((it) => second(it) && there(it.when));
+		const on = whens.map((when, i) => there(when) && !(taken && places[i] === 'left'));
+		said = on.map((is, i) => {
+			if (!last) return Number(is);
+			const waits = !last[i] && last.some((a, j) => j !== i && a > 0.05 && same(i, j, turns) && !on[j]);
+			return clamp(last[i] + (!is ? -dt / GOES : waits ? 0 : dt / COMES));
 		});
 		saidAt = now;
 	};
@@ -621,7 +675,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			const a = ease(much[i], 0, 1);
 			if (a < 0.004) continue;
 			if ('row' in it) beside(v, it, a);
-			else block(v, it, a, tellsAt(i));
+			else if (roomFor().at[i].length) block(v, it, a, tellsAt(i));
 		}
 		ctx.shadowColor = 'transparent';
 		ctx.shadowBlur = 0;
@@ -635,7 +689,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.globalAlpha = 1;
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 	};
-	const lay = (im: HTMLImageElement, to: View, a: number) => {
+	const lay = (im: Seen['im'], to: View, a: number) => {
 		if (a <= 0) return;
 		const k = scaleOf(canvas, to);
 		ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -643,25 +697,40 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.drawImage(im, to.ox, to.oy, to.dw, to.dh);
 		ctx.globalAlpha = 1;
 	};
-	/** the photograph this canvas had last, where the stage's own is not in */
+	/** what this canvas had last: where the stage's own photograph is not in, and over it where the story is past its beginning */
 	const stand = (v: View) => {
-		const it = LAST.get(canvas);
-		if (it) lay(it.im, viewOf(v.W, v.H, it.frame, fit(v.W, v.H, it.frame, focus.prob[it.frame], inView.prob?.[it.frame])), 1);
+		const it = turned() ? was : LAST.get(canvas);
+		if (it) lay(it.im, nearer(viewOf(v.W, v.H, it.frame, fit(v.W, v.H, it.frame, focus.prob[it.frame], inView.prob?.[it.frame])), it.at ?? 0, 0), 1);
 	};
 	const keep = () => {
 		if (kept || !stage?.currentSrc) return;
 		kept = true;
 		picture(stage.currentSrc, (im) => active() && LAST.set(canvas, { frame, im }), () => {});
 	};
+	/** left for the one that is made for the turned screen: the whole of the photograph as it is now, the box shows another part of it */
+	const leave = () => {
+		if (!stage || getComputedStyle(stage).display !== 'none') return;
+		const im = calm || plain() ? end.img() : undefined;
+		if (im && told() === LONG) LAST.set(canvas, { frame, im, at: LONG });
+		if (calm || back || at < FIRST.futures || !yard?.ready()) return;
+		const c = document.createElement('canvas');
+		const [w, h] = [FRAMES[frame].w, FRAMES[frame].h].map((n) => Math.round(n / 2));
+		[c.width, c.height] = [w, h];
+		const own = c.getContext('2d');
+		if (own && yard.draw(own, { ...view!, W: w, H: h, dw: w, dh: h, ox: 0, oy: 0 }, momentAt(at))) LAST.set(canvas, { frame, im: c, at });
+	};
 	/** it cannot be drawn here: the picture of its end has to do */
 	const plain = () => asked && (!yard || yard.lost());
 	/** its pictures are not in, and none are on the canvas */
 	const waiting = () => !calm && !plain() && !mixed && !yard?.ready();
+	/** what it was before the screen was turned stands, until its pictures are in (or will not be) */
+	const turned = () => !!was?.at && !whole() && !(plain() && end.lost());
 	/** the stage's photograph, of its beginning, stands alone */
-	const alone = () => !calm && (plain() ? !end.img() : waiting());
+	const alone = () => !calm && !turned() && (plain() ? !end.img() : waiting());
 	/** where its words are: with the pictures of its beginning and its end alone, at one of those; at its beginning where the
 	 *  stage's photograph stands alone */
 	const told = () => {
+		if (turned()) return was!.at!;
 		if (alone()) return 0;
 		return calm || !plain() ? at : at < (FLIES[0] + SUN[1]) / 2 ? 0 : LONG;
 	};
@@ -679,24 +748,26 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			const from = nearer(v, at, back);
 			if (yard.draw(ctx, from, momentAt(at, back))) {
 				mixed = true;
+				if (was) LAST.delete(canvas);
+				was = undefined;
 				if (here) keep();
-				write(from, said ?? []);
+				if (said) write(from, said);
 				return;
 			}
 		}
 		// the browser took the drawing away: what was drawn last stands until it can go on, or its picture has come (or will not)
 		if (mixed && !calm && !(bad && (all || end.lost()))) return;
 		wipe();
-		if (here) keep();
-		if (!here && !all) stand(v);
+		if (here && !turned()) keep();
+		if (turned() || (!here && !all)) stand(v);
 		if (calm) {
 			// (what stands still is not drawn again by itself)
 			if (!here && !all) stage?.addEventListener('load', () => ((drawn = ''), draw()), { once: true });
 			const im = end.img();
-			if (!im) return;
+			if (!im && !turned()) return;
 			at = END;
 			const from = nearer(v, at, 0);
-			lay(im, from, 1);
+			if (im) lay(im, from, 1);
 			return write(
 				from,
 				[...WORDS.map(({ when: [a, b] }) => Number(END >= a && END < b)), 0]
@@ -704,8 +775,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		}
 		const im = end.img();
 		if (bad && im) lay(im, nearer(v, at, back), ease(at, FLIES[0], SUN[1]) * (1 - back));
-		// (before the photograph is in, what is asked of it alone: there are no things yet for their names)
-		if (said && (bad || !all)) write(nearer(v, told() ? at : 0, back), here ? said : said.map((a, i) => (i < BLOCKS.length ? a : 0)));
+		// (before the photograph is in, what is asked of it alone: there are no things yet for their names, or they lie elsewhere)
+		if (said && (bad || !all)) write(nearer(v, told() ? at : 0, back), here && !turned() ? said : said.map((a, i) => (i < BLOCKS.length ? a : 0)));
 	};
 	const shown = stagePhoto(canvas, frame, STEM, active, () => ((drawn = ''), photo() && calm && draw()));
 	const photo = () => {
@@ -756,10 +827,10 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		sought = undefined;
 		seek(v);
 	};
-	/** how much of each word there is now: none while the pictures may be in at any moment */
+	/** how much of each word there is now: none while the pictures may be in at any moment, but on a turned screen what there was */
 	const speaks = (now: number, dt: number) => {
-		waited = waiting() ? waited + dt : 0;
-		if (waiting() && waited < SOON) return (said = undefined);
+		waited = waiting() && !turned() ? waited + dt : 0;
+		if (waiting() && !turned() && waited < SOON) return (said = undefined);
 		if (waited && !said) [said, saidAt] = [[...WORDS.map(() => 0), 0], now];
 		say(now, dt);
 	};
@@ -774,7 +845,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				() => {
 					if (!active()) return;
 					drawn = '';
-					numbered = undefined;
+					numbered = rooms = undefined;
 					if (calm) draw();
 				},
 				() => {}
@@ -853,6 +924,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			draw();
 		},
 		dispose() {
+			leave();
 			leaveAI(canvas, me);
 			clearTimeout(later);
 			yard?.drop();
