@@ -339,10 +339,10 @@ void main() {
 
 // ---------------------------------------------------------------- the panel
 
-/** The least and the most the chart has room for (kW): it shows how the two part, not all that is under them (what the people
- *  and their machines give off is there whatever the sun does). */
-const [LEAST, MOST] = [20, 39];
-const high = (kw: number) => (kw - LEAST) / (MOST - LEAST);
+/** The most the chart has room for (kW). It begins at none, so that what lies between the two lines is to what lies under them
+ *  as the title says. */
+const MOST = 44;
+const high = (kw: number) => kw / MOST;
 const HALF_PAST_TWO = 14.5;
 const FIVE = 17;
 const total = (kw: readonly number[]) => kw.reduce((a, b, i) => a + (b * (i && i < kw.length - 1 ? 1 : 0.5)) / 12, 0);

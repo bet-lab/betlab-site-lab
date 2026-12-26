@@ -84,6 +84,8 @@
 			{@const n = chart.model.length - 1}
 			{@const k = Math.min(Math.floor(chart.now * n), n - 1)}
 			{@const v = chart.model[k] + (chart.model[k + 1] - chart.model[k]) * (chart.now * n - k)}
+			<!-- what is taken out with the model, down to none, and what more it takes with the blinds up -->
+			<path class="fill rest" d={area(chart.model, chart.model.map(() => 0))} />
 			<path class="fill" d={area(chart.open, chart.model)} />
 			<path class="plain" d={path(chart.open)} />
 			<path class="inkline" d={path(chart.model)} />
@@ -197,6 +199,9 @@
 	}
 	.fill {
 		fill: color-mix(in oklch, var(--tone) 34%, transparent);
+	}
+	.rest {
+		opacity: 0.3;
 	}
 	.end {
 		fill: rgb(255 255 255 / 0.62);
