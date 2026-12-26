@@ -108,7 +108,7 @@ const FEELS = [29.9, 26.9] as const;
 /** the rooms' name, and what it is where there is no more room for it; and how warm it feels in them, shut and aired, °C (SET*) */
 const ROOM_NAMES: Text[] = [
 	{ en: 'Rooms feel', ko: '방의 체감 온도' },
-	{ en: 'Rooms feel', ko: '방 체감' },
+	{ en: 'Rooms feel', ko: '실내 체감' },
 	{ en: 'Rooms', ko: '방' }
 ];
 const ROOMS_FEEL = [27.8, 23.6] as const;

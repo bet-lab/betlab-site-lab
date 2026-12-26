@@ -181,7 +181,7 @@ const BLOCKS: Block[] = [
 	},
 	{
 		place: 'right',
-		name: { en: 'Sized with the bills', ko: '다시 계산해 바꾼 계획' },
+		name: { en: 'Sized with the bills', ko: '고지서를 보고 바꾼 계획' },
 		says: (_, lang) => ({ en: 'One heat pump fewer', ko: '히트펌프 한 대 줄임' })[lang],
 		when: [SETTLES[0], FLIES[0] - 0.02]
 	},

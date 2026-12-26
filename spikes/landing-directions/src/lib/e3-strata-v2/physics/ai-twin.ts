@@ -176,20 +176,20 @@ const FULL: Name = {
 	forecast: { en: 'Heating forecast', ko: '난방 예측' },
 	measured: { en: 'Heating measured', ko: '난방 실측' },
 	plan: {
-		spread: { en: 'people spread out', ko: '사람이 흩어질 때' },
-		two: { en: 'people on two floors', ko: '두 층에 모일 때' },
-		one: { en: 'people on one floor', ko: '한 층에 모일 때' },
-		end: { en: 'people at one end', ko: '한쪽 끝에 모일 때' }
+		spread: { en: 'people spread out', ko: '사람이 흩어졌을 때' },
+		two: { en: 'people on two floors', ko: '두 층에 모였을 때' },
+		one: { en: 'people on one floor', ko: '한 층에 모였을 때' },
+		end: { en: 'people at one end', ko: '한쪽 끝에 모였을 때' }
 	}
 };
 const SHORT: Name = {
 	forecast: { en: 'Forecast', ko: '예측' },
 	measured: { en: 'Measured', ko: '실측' },
 	plan: {
-		spread: { en: 'spread out', ko: '흩어질 때' },
-		two: { en: 'on two floors', ko: '두 층에 모일 때' },
-		one: { en: 'on one floor', ko: '한 층에 모일 때' },
-		end: { en: 'at one end', ko: '한쪽에 모일 때' }
+		spread: { en: 'spread out', ko: '흩어졌을 때' },
+		two: { en: 'on two floors', ko: '두 층에 모였을 때' },
+		one: { en: 'on one floor', ko: '한 층에 모였을 때' },
+		end: { en: 'at one end', ko: '한쪽에 모였을 때' }
 	}
 };
 const PLANS = [...new Set(DAYS.flatMap(({ plans }) => plans.map(([, , where]) => where)))];
