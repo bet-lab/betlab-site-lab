@@ -960,8 +960,8 @@ export const office: Scene = {
 		let stood: number[] = [];
 		let measured = '';
 		let iced = false;
-		/** Told by the scroll, who first had each turn in this window (by the turn): though the film stops, or goes on, it is
-		 *  theirs, and only their words may go elsewhere. */
+		/** Told by the scroll, who has each turn in this window (by the turn), as they last had words by them: though the film
+		 *  stops, or goes on, it is theirs for as long as there is room for those words, which alone may go elsewhere. */
 		let stays: (Cast | undefined)[] = [];
 		const castOf = (k: number) => (k >= 0 ? (cast[k] ?? null) : null);
 		// the light on the one shown and on the one before (into MARKS; −1: no one); the room's; the words' own coming and going
@@ -1312,8 +1312,8 @@ export const office: Scene = {
 			const over = (a: number, b: number, c: number, d: number) => Math.max(Math.min(b, d) - Math.max(a, c), 0) / (b - a);
 			const all = TURNS[k].who.filter((m) => !panel || scrolled || part(m, (b) => over(l.X(b[0]), l.X(b[2]), panel[0], panel[2]) * over(l.Y(b[1]), l.Y(b[3]), panel[1], panel[3])) < 0.75);
 			// the first who can, unless the words would stand far off and the next has them nearer; the others only where whoever
-			// had the turn had words by them and has nowhere for them any more
-			for (const some of !was ? [all] : was.spot ? [[was.m], all.filter((m) => m !== was.m)] : [[was.m]]) {
+			// had the turn had words by them and has nowhere for them any more, or had none and the film goes on
+			for (const some of !was ? [all] : was.spot || !frozen ? [[was.m], all.filter((m) => m !== was.m)] : [[was.m]]) {
 				let best: Cast | null = null;
 				let least = WORST;
 				for (const [n, m] of some.entries()) {
@@ -1455,7 +1455,8 @@ export const office: Scene = {
 					else if (scrolled && frozen !== iced)
 						for (const js of STORY) {
 							const j = asked(js);
-							const kept = stays[j] ?? castOf(j) ?? undefined;
+							const now = castOf(j);
+							const kept = now?.spot ? now : (stays[j] ?? now ?? undefined);
 							for (const i of js) stays[i] = i === j ? kept : undefined;
 						}
 					// (words that stand by what the page then was are not left there: they come anew)
@@ -1464,6 +1465,8 @@ export const office: Scene = {
 					const had = FOUND.find((q) => q.of === of && !shifted(q.stood));
 					[sized, measured, stood, iced, cast, jobs] = [key, sizes, bounds, frozen, had?.cast ?? [], []];
 					if (!had) FOUND.splice(0, FOUND.length, { of, stood, cast }, ...FOUND.slice(0, 3));
+					// (what was found when the turn was another's is not for whoever has it now)
+					for (const [j, one] of stays.entries()) if (one && cast[j] && cast[j].m !== one.m) cast[j] = undefined;
 				}
 				gl.uniform4fv(u('uCopy'), around ? around.map((v) => v * ratio) : [0, 0, 0, 0]);
 				gl.uniform1f(u('uShade'), around ? thereOf(title) : 0);
