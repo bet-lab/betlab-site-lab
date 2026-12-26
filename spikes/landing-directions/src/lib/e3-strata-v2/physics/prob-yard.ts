@@ -109,7 +109,8 @@ const nearer = (v: View, w: number, back: number): View => {
 // ---- the words -----------------------------------------------------------------------------------------------------------------
 type Text = Record<Lang, string>;
 /** A name and under it, larger, what is said of it. It stands at the top left, under that (`second`), at the top right, or at the
- *  foot, right. In a narrow box what stood at the right stands under the first. */
+ *  foot, right. In a narrow box what stood at the right stands under the first. Either may have a place (`\n`) where it goes on in
+ *  a second line, at the top left where the tree leaves too little sky for one. */
 type Block = {
 	place: 'left' | 'right' | 'inner' | 'foot';
 	name: Text;
@@ -145,13 +146,13 @@ const BLOCKS: Block[] = [
 	{
 		place: 'left',
 		name: { en: 'For a new library', ko: '새로 지을 도서관' },
-		says: (_, lang) => ({ en: 'What is worth buying?', ko: '무엇을 사야 할까?' })[lang],
+		says: (_, lang) => ({ en: 'What is\nworth buying?', ko: '무엇을\n사야 할까?' })[lang],
 		when: [-1, FIRST.futures]
 	},
 	...FUTURES.map(
 		({ why }, i): Block => ({
 			place: 'left',
-			name: { en: 'If this is the future, these pay back', ko: '이런 상황에서 투자비를 회수하는 것' },
+			name: { en: 'If this is the future,\nthese pay back', ko: '이런 상황에서\n투자비를 회수하는 것' },
 			says: (_, lang) => why[lang],
 			when: [FIRST.futures + i * FIRST.each, FIRST.futures + (i + 1) * FIRST.each]
 		})
@@ -160,9 +161,9 @@ const BLOCKS: Block[] = [
 	// foot, until the numbers have gone)
 	{
 		place: 'left',
-		name: { en: 'Across 100 futures', ko: '100가지 상황을 가정해 계산' },
+		name: { en: 'Across 100 futures', ko: '100가지 상황을\n가정해 계산' },
 		counts: true,
-		says: (_, lang) => ({ en: 'Chance each pays for itself', ko: '투자비를 회수할 확률' })[lang],
+		says: (_, lang) => ({ en: 'Chance each\npays for itself', ko: '투자비를\n회수할 확률' })[lang],
 		when: [COMES_ON, SETTLES[0]]
 	},
 	...(['foot', 'left'] as const).map(
@@ -207,6 +208,11 @@ const NAMES: { row: Row; says: Text; when: [number, number] }[] = [
 	{ row: 'I', says: { en: `${BOUGHT.I} insulation layers`, ko: `단열재 ${BOUGHT.I}겹` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] },
 	{ row: 'H', says: { en: `${BOUGHT.H} heat pumps`, ko: `히트펌프 ${BOUGHT.H}대` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] }
 ];
+/** Where the tree stands behind the library: from so far down the photograph on its leaves begin so far across it, at the left. */
+const CROWN: Record<FrameId, readonly (readonly [down: number, from: number])[]> = {
+	L: [[0.205, 0.45], [0.215, 0.4], [0.243, 0.298], [0.277, 0.234]],
+	V: [[0.27, 0.455], [0.277, 0.405], [0.296, 0.28], [0.317, 0.22]]
+};
 /** The words at the things: beside the nearest of a row, so far down it; a pump's under it. */
 const LOW: Record<FrameId, Record<'S' | 'I', number>> = { L: { S: 0.86, I: 0.86 }, V: { S: 1.1, I: 0.8 } };
 /** The numbers stand on the ground before each, m from it. Those that have no room there, behind others or at the picture's foot,
@@ -339,7 +345,13 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const [a, b, q] = camera([x, y, 0]);
 		return px(v, [a / q, b / q]);
 	};
-	/** where a block stands: its lines, and the first one's place */
+	/** how long a line may be that begins at `x`, its foot at `y`, short of the tree, as the picture is before it comes nearer */
+	const sky = (x: number, y: number) => {
+		const { ox, oy, dw, dh } = view!;
+		const from = CROWN[frame].findLast(([down]) => oy + down * dh < y)?.[1];
+		return from === undefined ? Infinity : ox + from * dw - 8 - x;
+	};
+	/** where a block stands: its lines, those under them, larger, and the first one's place */
 	const placed = (v: View, it: Block, w: number) => {
 		const { low, narrow, small, side, top, ...its } = sizes(v);
 		// (at the foot of the smallest it ends before the insulation)
@@ -348,9 +360,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const over = Math.round(big * 0.98 + 2);
 		const row = Math.round(small * 1.24);
 		// (the first has two lines only where it does not fit beside those at the right)
-		const lines = (foot ? (low ? it.slim : narrow ? it.short : undefined) : !narrow && (low || v.W < 900) ? it.short : undefined)?.[lang] ?? [
-			it.counts ? it.name[lang].replace('100', `${Math.floor(counted(w))}`) : it.name[lang]
-		];
+		let lines = (foot ? (low ? it.slim : narrow ? it.short : undefined) : !narrow && (low || v.W < 900) ? it.short : undefined)?.[lang] ?? [it.name[lang].replace('\n', ' ')];
+		let says = [it.says(w, lang).replace('\n', ' ')];
 		const right = it.place === 'right' || it.place === 'inner';
 		// (what stands at the foot, at the left where the yard is small: the pumps are at the right)
 		let align: 'left' | 'right' = right || (foot && !low) ? 'right' : 'left';
@@ -365,14 +376,21 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			const cost = BLOCKS[BLOCKS.length - 1];
 			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(w, lang), 0, 0, 'left', false)) + Math.round(small * (low ? 1.6 : 2.6));
 		}
-		return { align, x, y, lines, row, over, small, big };
+		/** from one of the larger lines to the next */
+		const next = Math.round(big * 1.16);
+		if (it.place === 'left' && !narrow && view) {
+			if (lines.length < 2 && line(NAME, small, lines[0], 0, 0, 'left', false) > sky(x, y)) lines = it.name[lang].split('\n');
+			if (line(FIGURE, big, says[0], 0, 0, 'left', false) > sky(x, y + (lines.length - 1) * row + over)) says = it.says(w, lang).split('\n');
+		}
+		// (measured as it is at its longest, all the while it counts)
+		if (it.counts) lines = lines.map((s) => s.replace('100', `${Math.floor(counted(w))}`));
+		return { align, x, y, lines, says, row, over, next, small, big };
 	};
 	const block = (v: View, it: Block, a: number, w: number) => {
-		const { align, x, y, lines, row, over, small, big } = placed(v, it, w);
-		const says = it.says(w, lang);
+		const { align, x, y, lines, says, row, over, next, small, big } = placed(v, it, w);
 		ink(a);
 		for (const [i, s] of lines.entries()) line(NAME, small, s, x, y + i * row, align);
-		line(FIGURE, big, says, align === 'left' ? x - big * 0.04 : x, y + (lines.length - 1) * row + over, align);
+		for (const [i, s] of says.entries()) line(FIGURE, big, s, align === 'left' ? x - big * 0.04 : x, y + (lines.length - 1) * row + over + i * next, align);
 	};
 	/** In a small low box the words at the right reach down among the things: whether what is written there (left, top, right, foot)
 	 *  during `when` would stand in them. It is left out then, all the while. */
@@ -679,7 +697,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	 *  are asked for with the words of its language: each comes in many files, by its letters (the low 2 is drawn with a 2). */
 	const faces = () => {
 		if (typeof document === 'undefined') return;
-		const letters = [...BLOCKS.flatMap((b) => [b.name[lang], b.says(LONG, lang)]), ...[...NAMES.map((n) => n.says), ...FUTURES.map((n) => n.why)].map((l) => l[lang])].join('').replaceAll('₂', '');
+		const letters = [...BLOCKS.flatMap((b) => [b.name[lang], b.says(LONG, lang)]), ...[...NAMES.map((n) => n.says), ...FUTURES.map((n) => n.why)].map((l) => l[lang])].join('').replace(/[₂\n]/g, '');
 		for (const f of [NAME(15), COUNTED(13), FIGURE(24), FIGURE(30)])
 			document.fonts?.load(f, `0123456789%–→${letters}`).then(
 				() => {

@@ -374,11 +374,14 @@ const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, 
 const NAME = (px: number) => `500 ${px}px ${FACE}`;
 const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
 const INK = 'rgba(23, 24, 27, 0.98)';
-const ON_WALL = 'rgba(23, 24, 27, 0.88)';
+const ON_WALL = 'rgba(23, 24, 27, 0.92)';
 const PAPER = 'rgba(255, 255, 255, 0.98)';
 /** the soft shade behind the words in the soil */
 const SHADE = 'rgba(22, 15, 10, 0.8)';
 const DIM = '22, 15, 10';
+/** and the light one behind those on the wall, which gets darker toward the room's far end: how wide, px */
+const LIT = 'rgba(244, 243, 239, 0.9)';
+const GLOWS = 9;
 /** the smallest a name and a figure under it go, px, and the smallest and the largest they go side by side in one line */
 const LEAST = [12, 15] as const;
 /** and a figure on a wall, which is a narrow place on a phone */
@@ -500,7 +503,7 @@ type Shows = {
 	wait: number[];
 };
 /** px of the figure, and of the name over it; or of both in one line, and no name over it; and which room's wall it is on.
- *  `wide`: of the one in the soil, how much of it is dimmed for it. The fourth is no
+ *  `wide`: of what stands in the soil, how much of that is dimmed for it. The fourth is no
  *  reading: how deep it goes, in one line */
 type Word = { i: 0 | 1 | 2 | 3; room?: 0 | 1; wide?: number; x: number; base: number; align: 'left' | 'right' | 'center'; px: number; name: number; ink: string };
 
@@ -1102,7 +1105,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			const px = Math.max(LEAST[0], g.name - 2);
 			const w = long(NAME(px), [DEEP[lang]]);
 			const ok = g.name > 0 && foot - g.base > much * small && (g.align === 'right' ? g.x - w >= EDGE : g.x + w <= v.W - EDGE);
-			return ok ? [g, { i: 3, x: g.x, base: foot, align: g.align, px, name: 0, ink: FAINT }] : [g];
+			return ok ? [g, { i: 3, x: g.x, base: foot, align: g.align, px, name: 0, wide: w, ink: FAINT }] : [g];
 		};
 		const by = v.dw / ww > 0.42 ? at(BESIDE, 0.3) : undefined;
 		const [mid, under] = [at(BETWEEN, 0), at(UNDER_FOOT, 0.35)];
@@ -1115,7 +1118,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			const says = g.i === 3 ? [DEEP[lang]] : [...(g.i ? (g.i === 1 ? kept : soil) : air)].map((q) => (g.name ? degrees(q) : `${NAMES[lang][g.i as 0]} ${degrees(q)}`));
 			const w = Math.max(long(g.name ? FIGURE(g.px) : NAME(g.px), says), g.name ? long(NAME(g.name), [NAMES[lang][g.i as 0]]) : 0);
 			const left = g.x - (g.align === 'right' ? w : g.align === 'center' ? w / 2 : 0);
-			const [mx, my, more] = [left + w / 2, g.base - (g.name ? g.px * 0.72 : g.px * 0.36), g.i > 1 ? 14 + g.px : 4 + 0.1 * g.px];
+			const [mx, my, more] = [left + w / 2, g.base - (g.name ? g.px * 0.72 : g.px * 0.36), g.i > 1 ? 14 + g.px : (g.i ? 4 + GLOWS : 4) + 0.1 * g.px];
 			const [rx, ry] = [Math.max(w / 2 + more, g.wide ? g.wide / 2 + 2.2 * g.px : 0), Math.max(more + tall(g.px, g.name), g.wide ? 1.9 * g.px : 0)];
 			const [x0, y0] = [clamp(Math.floor((mx - rx) * dpr) - 1, 0, canvas.width), clamp(Math.floor((my - ry) * dpr) - 1, 0, canvas.height)];
 			return { x: x0, y: y0, w: clamp(Math.ceil((mx + rx) * dpr) + 1, 0, canvas.width) - x0, h: clamp(Math.ceil((my + ry) * dpr) + 1, 0, canvas.height) - y0 };
@@ -1149,8 +1152,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (wide) dim(align === 'right' ? x - wide / 2 : x + wide / 2, base - (name ? px * 0.72 : px * 0.36), wide / 2 + 2.2 * px, 1.9 * px);
 			ctx.fillStyle = ink;
 			ctx.textAlign = align;
-			ctx.shadowColor = i > 1 ? SHADE : 'transparent';
-			ctx.shadowBlur = i > 1 ? Math.max(6, px * 0.5) * dpr : 0;
+			ctx.shadowColor = i > 1 ? SHADE : i ? LIT : 'transparent';
+			ctx.shadowBlur = (i > 1 ? Math.max(6, px * 0.5) : i ? GLOWS : 0) * dpr;
 			if (i === 3) {
 				ctx.font = NAME(px);
 				ctx.fillText(DEEP[lang], x, base);

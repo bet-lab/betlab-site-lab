@@ -181,12 +181,13 @@ type Label = {
 	when: [number, number];
 	/** where the photograph is drawn less wide than this, px, there is no room for it */
 	least?: number;
-	/** how far down along the thing it may stand, of the photograph's height, where the frame would cut its words or others are */
+	/** how far down along the thing it may stand, of the photograph's height, where the frame would cut its words, others are, or
+	 *  what lies behind them is dark */
 	slides?: number;
 	/** its words end before this, in widths of the photograph: the line is shorter where it has to be */
 	until?: Record<FrameId, number>;
 	/** the gas pipe runs down the wall here, in widths of the photograph: words that would lie on it begin beyond it, where the
-	 *  frame leaves them room there, and the line goes over it */
+	 *  frame and the others leave them room there, and the line goes over it */
 	pipe?: Record<FrameId, number>;
 	/** it stands in something round, of this radius in widths of the photograph, and is set no larger than that lets it */
 	round?: Record<FrameId, number>;
@@ -204,6 +205,12 @@ type Label = {
 };
 /** the ladder's go here */
 const OFF = 2.56;
+/** What is dark in the photograph where words may come to stand, in shares of it: the gap under the worktop, and the foot of the
+ *  kitchen. From, to, and down from, down to. */
+const DARK: Record<FrameId, readonly (readonly [number, number, number, number])[]> = {
+	L: [[0.222, 0.566, 0.5303, 0.5388], [0.222, 0.56, 0.7654, 0.7894]],
+	V: [[0.234, 0.645, 0.4696, 0.477], [0.234, 0.645, 0.6807, 0.7022]]
+};
 /** A label comes and goes in its own time, s, once the story has come to its place or it has no room any more: none stands
  *  half-written where a reader stops. */
 const [COMES, GOES] = [0.3, 0.25];
@@ -278,6 +285,7 @@ const LABELS: Label[] = [
 		at: { L: [0.161, 0.6065], V: [0.167, 0.538] },
 		goes: 'right',
 		far: { L: 46, V: 46 },
+		slides: 0.05,
 		when: [1.77, OFF],
 		least: 320
 	},
@@ -287,6 +295,7 @@ const LABELS: Label[] = [
 		at: { L: [0.2167, 0.856], V: [0.137, 0.785] },
 		goes: 'right',
 		far: { L: 22, V: 24 },
+		slides: 0.07,
 		// (over the dark foot of the kitchen, on its wood)
 		or: { L: { at: { L: [0.2223, 0.836], V: [0, 0] }, goes: 'up', far: { L: 70, V: 0 } } },
 		when: [2.16, OFF]
@@ -438,13 +447,15 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 			const { slides, when } = s.it;
 			if (!slides) continue;
 			const free = (it: Set, i: number) =>
-				settled[i].every((o) => o.it.when[0] >= when[1] || when[0] >= o.it.when[1] || clear(place(it, views[i]), place(o, views[i])));
+				!dark(place(it, views[i]), views[i]) && settled[i].every((o) => o.it.when[0] >= when[1] || when[0] >= o.it.when[1] || clear(place(it, views[i]), place(o, views[i])));
 			let best = -1;
-			for (let down = 0; down <= slides; down += 0.004) {
-				const it = { ...s, down };
-				const good = views.reduce((sum, _, i) => sum + (stands(it, i) ? (free(it, i) ? 2 : 1) * (i ? 1 : 3) : 0), 0);
-				if (good > best) [best, s.down] = [good, down];
-			}
+			// (off the pipe, or on it where that would bring it too near to another)
+			for (const it of s.it.pipe ? [s.it, { ...s.it, pipe: undefined }] : [s.it])
+				for (let down = 0; down <= slides; down += 0.004) {
+					const as = { ...s, it, down };
+					const good = views.reduce((sum, _, i) => sum + (stands(as, i) ? (free(as, i) ? 2 : 1) * (i ? 1 : 3) : 0), 0);
+					if (good > best) [best, s.it, s.down] = [good, it, down];
+				}
 			for (const i of views.keys()) if (stands(s, i)) settled[i].push(s);
 		}
 		return all;
@@ -494,6 +505,14 @@ export const makeExergyRoom: MakePainter = ({ front: ctx, frame, lang: first }) 
 		const [from, to, down] = within[frame];
 		return p.left - 4 > v.ox + from * v.dw && p.right + 4 < v.ox + to * v.dw && p.base < v.oy + down * v.dh;
 	};
+	/** whether something dark in the photograph lies behind its name or its figure */
+	const dark = (p: Place, v: View) =>
+		DARK[frame].some(([x0, x1, y0, y1]) => {
+			const [[left, top], [right, foot]] = [px(v, [x0, y0]), px(v, [x1, y1])];
+			// (a letter of Korean stands a little higher than a capital, by which the height of a line is reckoned)
+			const over = (from: number, to: number) => foot > from - 3 && top < to + 1;
+			return p.right > left && p.left < right && (over(p.top, p.base - p.over) || over(p.base - p.big * CAP, p.base));
+		});
 	/** How much of its words the frame leaves on their way out: they are gone before its side cuts them, however fast the
 	 *  picture goes. (All of them where they stand: `fits` keeps those further in.) */
 	const out = (p: Place, v: View) => clamp(Math.min(p.left / 6, (v.W - p.right) / 6, p.top / 2, (v.H - p.base) / 2));

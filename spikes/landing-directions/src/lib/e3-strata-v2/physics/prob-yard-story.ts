@@ -16,12 +16,12 @@ export const COUNTS: { count: Record<Row, number[]>; less: [number, number] }[] 
 	{ count: { S: [100, 100, 100, 97, 65, 36, 33, 32, 25, 25], I: [100, 100, 1, 0, 0, 0], H: [100, 100, 77, 8, 0] }, less: [62, 69] },
 	{ count: { S: [100, 100, 100, 97, 70, 36, 32, 31, 26, 25], I: [100, 100, 2, 0, 0, 0], H: [100, 100, 73, 8, 0] }, less: [61, 69] }
 ];
-/** four of the hundred, told one by one */
+/** four of the hundred, told one by one (`\n`: where it may go on in a second line) */
 export const FUTURES: { why: { en: string; ko: string }; buys: Set }[] = [
-	{ why: { en: 'Busy library, long hours', ko: '이용자가 많고 운영 시간이 길 때' }, buys: { S: 6, I: 2, H: 4 } },
-	{ why: { en: 'Few readers', ko: '이용자가 적을 때' }, buys: { S: 4, I: 2, H: 2 } },
-	{ why: { en: 'Spare solar sells well', ko: '남는 전기가 비싸게 팔릴 때' }, buys: { S: 10, I: 2, H: 3 } },
-	{ why: { en: 'Cheap power, short hours', ko: '전기요금이 싸고 운영 시간이 짧을 때' }, buys: { S: 3, I: 2, H: 3 } }
+	{ why: { en: 'Busy library,\nlong hours', ko: '이용자가 많고\n운영 시간이 길 때' }, buys: { S: 6, I: 2, H: 4 } },
+	{ why: { en: 'Few readers', ko: '이용자가\n적을 때' }, buys: { S: 4, I: 2, H: 2 } },
+	{ why: { en: 'Spare solar\nsells well', ko: '남는 전기가\n비싸게 팔릴 때' }, buys: { S: 10, I: 2, H: 3 } },
+	{ why: { en: 'Cheap power,\nshort hours', ko: '전기요금이 싸고\n운영 시간이 짧을 때' }, buys: { S: 3, I: 2, H: 3 } }
 ];
 /** what is bought, and what it comes to against a standard library (two layers, five heat pumps, no panels), % less */
 export const BOUGHT: Set = { S: 5, I: 2, H: 3 };
