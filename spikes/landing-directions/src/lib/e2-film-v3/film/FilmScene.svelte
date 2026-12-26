@@ -17,6 +17,7 @@
 	import { uprightEarly } from './early.js';
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
+	import { blindsEarly } from './scenes/ai-blinds.js';
 	import { roofEarly } from './scenes/prob-roof.js';
 	import { yearEarly } from './scenes/prob-year.js';
 	import { renewEarly } from './scenes/renew-dusk.js';
@@ -794,6 +795,7 @@
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{@html uprightEarly(def)}
 	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
+	{#if scene === 'ai'}{@html blindsEarly()}{/if}
 	{#if scene === 'renewable'}{@html renewEarly()}{/if}
 	{#if !bare}{@html onceEarly(scene, photoAltsOf(scene, site.lang))}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>

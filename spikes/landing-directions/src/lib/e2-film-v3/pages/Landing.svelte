@@ -15,6 +15,7 @@
 	import { say } from '../copy.js';
 	import { altOf, photoAltOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
+	import Blinds from '../film/Blinds.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
 	import Readout from '../film/Readout.svelte';
 	import Roof from '../film/Roof.svelte';
@@ -261,7 +262,7 @@
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
 			>
-				<div class="pic" style:scale={r?.chart.kind === 'roof' ? 1 : a.zoom.toFixed(4)}>
+				<div class="pic" style:scale={r?.chart.kind === 'roof' || r?.chart.kind === 'cooling' ? 1 : a.zoom.toFixed(4)}>
 					<FilmScene
 						scene={f.id}
 						read={a.read}
@@ -284,6 +285,9 @@
 				{:else if r?.chart.kind === 'roof'}
 					<!-- ?prob=b: a sentence at a time in the frame's sky, and the shares over its machines -->
 					<Roof stage={r.chart.stage} fade={a.words} {upright} />
+				{:else if r?.chart.kind === 'cooling'}
+					<!-- ?ai=c: a sentence at a time in the frame's sky, and the shadow's edge as the model expects it -->
+					<Blinds stage={r.chart.stage} fade={a.words} {upright} />
 				{/if}
 				<div class="wrap low">
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
@@ -396,7 +400,7 @@
 	/* ?by=scroll: a frame's words, its panel and what stands with them come and go in a moment, wherever the page stops. */
 	.by .words,
 	.by .panel,
-	.by :global(:is(.year, .roof)) {
+	.by :global(:is(.year, .roof, .blinds)) {
 		transition: opacity 0.26s var(--ease);
 	}
 	.stage {

@@ -19,7 +19,7 @@ type Story = {
 export const STORIES: Partial<Record<SceneId, Story>> = {
 	open: { long: { '': 1.4 } },
 	probabilistic: { key: 'prob', long: { a: 1.6, b: 3.2 }, landing: ['b'] },
-	ai: { key: 'ai', long: { b: 1.2 } },
+	ai: { key: 'ai', long: { b: 1.2, c: 2.8 }, landing: ['c'] },
 	exergy: { key: 'exergy', long: { b: 1.4 }, alone: 7 },
 	renewable: { key: 'renew', long: { a: 1.6 } },
 	// (four people, each with a line or two to read)
