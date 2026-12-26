@@ -6,8 +6,9 @@ import type { Link } from '../site.js';
 import type { Span } from './calendar.js';
 import { GUIDES } from './guides.js';
 
-/** A piece of a post: a head, and under it paragraphs, then things in no order or steps in one. */
-export type Part = { head?: string; text?: string[]; list?: string[]; steps?: string[] };
+/** A piece of a post: a head, and under it paragraphs, what goes by e-mail and to where, then things in no order or steps
+ * in one. */
+export type Part = { head?: string; text?: string[]; mail?: { what: string; to: string }; list?: string[]; steps?: string[] };
 export type Comment = { by: string; text: string };
 /** The kinds of posts, in the order the board has them. */
 export const KINDS = ['안내', '질문', '후기'] as const;
