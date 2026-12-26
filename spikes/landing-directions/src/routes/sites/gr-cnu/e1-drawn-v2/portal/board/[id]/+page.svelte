@@ -38,6 +38,7 @@
 			<section>
 				{#if part.head}<h2>{part.head}</h2>{/if}
 				{#each part.text ?? [] as para, j (j)}<p>{para}</p>{/each}
+				{#if part.mail}<p>{part.mail.what}<br /><a class="under" href="mailto:{part.mail.to}">{part.mail.to}</a></p>{/if}
 				{#if part.list}
 					<ul>{#each part.list as one, j (j)}<li>{one}</li>{/each}</ul>
 				{/if}

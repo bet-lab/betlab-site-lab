@@ -1,6 +1,7 @@
 // How the work outside the classes is taken into account: what the programme told its students when they began, and the
 // notes on its two forms. They name no one and no sum, so they are kept here; the rest of the board is in
 // ./private/portal.json (course.ts).
+import { LOCATION } from '../pages.js';
 import type { Post } from './course.js';
 
 /** The guide the papers are handed in on. */
@@ -44,6 +45,7 @@ export const GUIDES: Post[] = [
 			},
 			{
 				head: '파일과 메일',
+				mail: { what: '서류는 사업단 메일로 보냅니다.', to: LOCATION.mail },
 				list: [
 					'PDF와 한글 원본을 모두 냅니다.',
 					'파일 이름은 「제출일_활동명_참여자명」\u2060으로 적습니다.',
