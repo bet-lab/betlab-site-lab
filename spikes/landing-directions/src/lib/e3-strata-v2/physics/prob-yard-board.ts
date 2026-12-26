@@ -29,9 +29,14 @@ export type Yard = {
 	want(view: View, dpr: number): void;
 	/** all that it is drawn with is in */
 	ready(): boolean;
-	/** it cannot be had here; or the browser took it away */
+	/** there is nothing to draw with: it cannot be had here, its files were not to be had or are long in coming, or the browser
+	 *  took it away */
 	lost(): boolean;
+	/** the browser took it away */
 	gone(): boolean;
+	/** a file was not to be had, and is not asked for again until `retry` */
+	missed(): boolean;
+	retry(): void;
 	/** on the canvas, whole; false, if it could not be */
 	draw(to: CanvasRenderingContext2D, view: View, m: Moment): boolean;
 	drop(): void;
@@ -360,14 +365,27 @@ const makeBoard = (frame: FrameId) => {
 /** the page has rested when it was not scrolled for this long; the work on the pictures waits for that, up to `PATIENCE` */
 const RESTS = 120;
 const PATIENCE = 2500;
+/** Pictures that have not come after so long, ms, are not waited for: the still ones do until they are in. They may yet come (a
+ *  slow line's files are not broken off), and are drawn with then. */
+const LATE = 10000;
+
+/** a file that did not come, or came broken */
+class Missed extends Error {}
 
 /** `tried`: the moments it is drawn at once, unseen, before it is; `coarse`: with the smaller pictures only */
 export const makeYard = (frame: FrameId, stem: string, tried: Moment[], coarse = false): Yard | undefined => {
 	if (typeof WebGL2RenderingContext === 'undefined') return;
 	let board: ReturnType<typeof makeBoard>;
 	let have: Pack | undefined;
+	/** the largest size asked for, and the one it has */
 	let asked = 0;
-	let failed = false;
+	let got = 0;
+	/** what is drawn with cannot be had here, and never will */
+	let cannot = false;
+	/** a file did not come, and none has since; none at all are to be had for now */
+	let missed = false;
+	let out = false;
+	let since = 0;
 	let over = false;
 	let stop: AbortController | undefined;
 	let box: { view: View; dpr: number } | undefined;
@@ -379,7 +397,8 @@ export const makeYard = (frame: FrameId, stem: string, tried: Moment[], coarse =
 	/** The files come together, but the page is never held up for long: they are decoded and sent to the GPU one at a time, a
 	 *  frame apart, and none of it is begun while the page is being scrolled. */
 	const load = async (size: number) => {
-		asked = size;
+		asked = Math.max(asked, size);
+		since ||= performance.now();
 		stop?.abort();
 		const mine = (stop = new AbortController());
 		const off = () => over || mine.signal.aborted || !!board?.taken();
@@ -397,16 +416,23 @@ export const makeYard = (frame: FrameId, stem: string, tried: Moment[], coarse =
 			if (!(await turn())) return false;
 			board ??= makeBoard(frame);
 			if (!board) {
-				failed = true;
+				cannot = true;
 				throw new Error('no WebGL 2');
 			}
 			for (const [i, name] of FILES.entries()) {
-				const im = await bitmap(await coming[i]);
+				const im = await coming[i].then(bitmap).catch((e) => {
+					throw new Missed(String(e));
+				});
 				try {
 					if (!(await turn())) return false;
 					// (asked only now: the browser builds the programs aside meanwhile, and would have made the page wait)
 					if (!i) {
-						board.sound();
+						try {
+							board.sound();
+						} catch (e) {
+							cannot = !board.taken();
+							throw e;
+						}
 						board.wrong();
 					}
 					board.put(p, name, im);
@@ -425,6 +451,8 @@ export const makeYard = (frame: FrameId, stem: string, tried: Moment[], coarse =
 			if (wrong) throw new Error(`the GPU: ${wrong}`);
 			board.unload(have);
 			have = p;
+			got = size;
+			out = false;
 			return true;
 		};
 		try {
@@ -434,12 +462,23 @@ export const makeYard = (frame: FrameId, stem: string, tried: Moment[], coarse =
 			if (off()) return;
 			stop.abort();
 			console.warn(e);
+			const lacking = e instanceof Missed;
+			missed ||= lacking;
 			// (one that has the smaller ones goes on with them; one that has none yet asks for those)
-			if (have || failed) return;
-			if (size === SIZES[frame].big) {
-				coarse = true;
-				void load(SIZES[frame].small);
-			} else failed = true;
+			if (have) return;
+			const { small, big } = SIZES[frame];
+			if (!cannot && size === big) {
+				coarse ||= !lacking;
+				return void load(small);
+			}
+			if (lacking && !cannot) {
+				// (what it draws on is kept for when they are asked for again)
+				out = true;
+				return;
+			}
+			cannot = true;
+			board?.drop();
+			board = undefined;
 		}
 	};
 
@@ -448,11 +487,16 @@ export const makeYard = (frame: FrameId, stem: string, tried: Moment[], coarse =
 			box = { view, dpr };
 			const { small, big } = SIZES[frame];
 			const need = !coarse && view.dw * dpr > small * 1.12 ? big : small;
-			if (!failed && need > asked) void load(need);
+			if (!cannot && need > asked) void load(need);
 		},
 		ready: () => !!have,
-		lost: () => failed || !!board?.taken(),
+		lost: () => cannot || out || !!board?.taken() || (!have && since > 0 && performance.now() - since > LATE),
 		gone: () => !!board?.taken(),
+		missed: () => missed,
+		retry() {
+			missed = false;
+			asked = got;
+		},
 		draw(to, view, m) {
 			if (!board || !have || board.taken()) return false;
 			const { width, height } = to.canvas;
