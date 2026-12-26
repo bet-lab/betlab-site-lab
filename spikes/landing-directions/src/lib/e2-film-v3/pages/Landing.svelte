@@ -891,12 +891,50 @@
 		flex: none;
 		width: 268px;
 	}
-	/* The tower's panel lies on the open sky, where a pool of shade as small as the panel shows as a cloud: wider here, and
-	   so even that it has no middle. */
+	/* The tower stands in a clear noon sky, and the air it lets out goes up into it: a dark laid over the whole head of the
+	   picture would turn the noon to dusk and the light air brown. What the words need there is the sky's own blue, deeper
+	   the higher it is, as a clear sky is; and a little more of it round the words and the panel, so much wider than they
+	   are that it has no edge and no middle. */
+	:global(:root[data-e2-open='tower']) .scene.first .shade {
+		background:
+			linear-gradient(to bottom, rgb(9 28 62 / 0.5), rgb(9 28 62 / 0.44) 10%, rgb(9 28 62 / 0.36) 22%, rgb(9 28 62 / 0.24) 34%, rgb(9 28 62 / 0.1) 46%, rgb(9 28 62 / 0) 58%),
+			linear-gradient(to top, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0) 22%);
+	}
 	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-open='tower']) .first .words::before {
+			inset: -200px -320px -180px -330px;
+			background: radial-gradient(closest-side, rgb(9 28 62 / 0.24), rgb(9 28 62 / 0.22) 35%, rgb(9 28 62 / 0.14) 62%, rgb(9 28 62 / 0.05) 84%, rgb(9 28 62 / 0));
+		}
+		:global(:root[data-e2-open='tower']) .first .words :is(.t-page, .about) {
+			text-shadow:
+				0 1px 2px rgb(6 18 42 / 0.4),
+				0 0 20px rgb(9 28 62 / 0.4);
+		}
 		:global(:root[data-e2-open='tower']) .first .panel :global(.readout::before) {
-			inset: -150px -210px -150px;
-			background: radial-gradient(closest-side, rgb(11 15 19 / 0.36), rgb(11 15 19 / 0.335) 30%, rgb(11 15 19 / 0.24) 52%, rgb(11 15 19 / 0.11) 74%, rgb(11 15 19 / 0.03) 90%, rgb(11 15 19 / 0));
+			inset: -190px -260px -200px;
+			background: radial-gradient(closest-side, rgb(9 28 62 / 0.22), rgb(9 28 62 / 0.2) 35%, rgb(9 28 62 / 0.13) 62%, rgb(9 28 62 / 0.05) 84%, rgb(9 28 62 / 0));
+		}
+	}
+	/* (on a low window they reach further down it, and the deeper sky with them) */
+	@media (max-height: 720px) and (orientation: landscape) {
+		:global(:root[data-e2-open='tower']) .scene.first .shade {
+			background:
+				linear-gradient(to bottom, rgb(9 28 62 / 0.52), rgb(9 28 62 / 0.47) 14%, rgb(9 28 62 / 0.41) 28%, rgb(9 28 62 / 0.3) 42%, rgb(9 28 62 / 0.15) 57%, rgb(9 28 62 / 0) 74%),
+				linear-gradient(to top, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0) 22%);
+		}
+		:global(:root[data-e2-open='tower']) .first .words::before {
+			background: radial-gradient(closest-side, rgb(9 28 62 / 0.32), rgb(9 28 62 / 0.3) 35%, rgb(9 28 62 / 0.2) 62%, rgb(9 28 62 / 0.07) 84%, rgb(9 28 62 / 0));
+		}
+	}
+	/* (a phone on its side: down past the middle) */
+	@media (max-height: 520px) and (orientation: landscape) {
+		:global(:root[data-e2-open='tower']) .first .words::before {
+			background: radial-gradient(closest-side, rgb(9 28 62 / 0.48), rgb(9 28 62 / 0.46) 35%, rgb(9 28 62 / 0.38) 62%, rgb(9 28 62 / 0.15) 84%, rgb(9 28 62 / 0));
+		}
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(:root[data-e2-open='tower']) .scene.first .shade {
+			background: linear-gradient(to bottom, rgb(9 28 62 / 0.5), rgb(9 28 62 / 0.36) 10%, rgb(9 28 62 / 0) 26%);
 		}
 	}
 	/* (where the opening's words have the frame's width, the tower stands a little lower, its corner clear of their last line; the

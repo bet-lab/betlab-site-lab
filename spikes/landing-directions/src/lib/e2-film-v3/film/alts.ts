@@ -7,6 +7,7 @@ import { aiTrialAlt } from './scenes/ai.js';
 import { aiTransferPhotoAlt } from './scenes/ai-transfer.js';
 import { envTrialAlt } from './scenes/env-trial.js';
 import { openG10OnceAlt } from './scenes/open-g10.js';
+import { openG12Alt } from './scenes/open-g12.js';
 import { renewDuskAlt, renewDuskOnceAlt, renewDuskPhotoAlt, renewDuskStill } from './scenes/renew-dusk.js';
 import { openOwnStill, openTrialAlt, openTrialPhotoAlt, openTrialStillAlt } from './scenes/open.js';
 import { yearAlt, yearPhotoAlt, yearStillAlt } from './scenes/prob-year.js';
@@ -17,7 +18,7 @@ import type { SceneId } from './types.js';
  *  own (the rest show the scene's). `once`: the same frame where its story goes with the scroll and is told once
  *  (story.ts), for a version whose own description has it come round again. */
 const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Text>; ownStill: (v: string) => boolean; stills?: Record<string, Text>; once?: Record<string, Text> }>> = {
-	open: { key: 'open', alts: openTrialAlt, ownStill: openOwnStill, stills: openTrialStillAlt, once: { g10: openG10OnceAlt, g11: openG10OnceAlt } },
+	open: { key: 'open', alts: openTrialAlt, ownStill: openOwnStill, stills: openTrialStillAlt, once: { g10: openG10OnceAlt, g12: openG12Alt.once } },
 	probabilistic: { key: 'prob', alts: yearAlt, ownStill: () => true, stills: yearStillAlt },
 	ai: { key: 'ai', alts: aiTrialAlt, ownStill: () => false },
 	renewable: { key: 'renew', alts: { a: renewDuskAlt }, ownStill: () => true, stills: { a: renewDuskStill }, once: { a: renewDuskOnceAlt } },

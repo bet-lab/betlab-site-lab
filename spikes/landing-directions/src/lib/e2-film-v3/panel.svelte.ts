@@ -13,7 +13,7 @@ import type { Reading } from './film/types.js';
  *  height is known (`tower`), or nothing (`named`). The CSS leaves the picture and the words where they will be until then. */
 const OPEN_ATTR = 'data-e2-open';
 const OWN_OPEN = /^j[5-9]/;
-const TOWER_OPEN = /^g1[01]$/;
+const TOWER_OPEN = /^g1[02]$/;
 const kindOf = (open: string) => (OWN_OPEN.test(open) ? 'own' : TOWER_OPEN.test(open) ? 'tower' : 'named');
 
 export const readOpen = () => {
