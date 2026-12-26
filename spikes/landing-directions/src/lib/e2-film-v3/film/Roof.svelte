@@ -32,6 +32,7 @@
 	const sums: HTMLElement[] = $state([]);
 	const tops: HTMLElement[] = $state([]);
 	const fars: HTMLElement[] = $state([]);
+	const said: HTMLElement[] = $state([]);
 	let gives: HTMLElement | undefined = $state();
 	let says = $state(0);
 	let month = $state(0);
@@ -91,7 +92,10 @@
 			const half = fars[0] ? (fars[0].firstElementChild as HTMLElement).offsetWidth / 2 : 0;
 			for (const far of fars) put(far, Math.min(X, x + w - half - 8), (X + half + 8 > x + w ? at(4)[1] : Y) - 7, type(wide));
 		}
-		put(gives, Math.min(x + (BY[0] - ox) * s, x + w - (gives?.offsetWidth ?? 0) - 20), y + Math.min((BY[1] - oy) * s + (upright ? 26 : 0), h - 24));
+		// (in the frame, and where the sentences stand on the floor clear of the one it comes with)
+		const last = said.at(-1)?.offsetTop ?? 0;
+		const low = last > h / 2 ? last - 10 - (gives?.offsetHeight ?? 0) : h - 24;
+		put(gives, Math.min(x + (BY[0] - ox) * s, x + w - (gives?.offsetWidth ?? 0) - 20), y + Math.min((BY[1] - oy) * s + (upright ? 26 : 0), low));
 	};
 
 	const measure = () => {
@@ -137,7 +141,7 @@
 	{#if stage === 'live'}
 		<div class="seen" aria-hidden="true">
 			{#each lines as { line, under }, i (i)}
-				<div class="says" class:on={says === i}>
+				<div class="says" class:on={says === i} bind:this={said[i]}>
 					<p class="line">{@render parts(line)}</p>
 					{#if i === RECORDED}
 						<p class="under month">{monthSays(month)[lang]}</p>
@@ -335,7 +339,7 @@
 			font-size: min(30px, 3.25cqw);
 		}
 		:global(.scene > .pic:is([data-roof], :has(~ .roof)) .frame > .wide) {
-			object-position: 0 max(100% + 15cqw - 150px, 71px - 24.6cqw, 100%);
+			object-position: 0 max(100% + 15cqw - 150px, var(--clear, 71px - 24.6cqw), 100%);
 		}
 		.says {
 			left: 48%;
@@ -350,6 +354,11 @@
 			margin-top: 4px;
 			font-size: 15px;
 			line-height: 1.3;
+		}
+	}
+	@media (min-width: 900.02px) and (max-height: 520px) and (orientation: landscape) {
+		:global(.scene > .pic:is([data-roof], :has(~ .roof)) .frame > .wide) {
+			--clear: 71px - 21.8cqw;
 		}
 	}
 	.upright .line {

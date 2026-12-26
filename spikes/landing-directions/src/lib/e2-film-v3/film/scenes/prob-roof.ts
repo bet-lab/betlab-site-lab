@@ -71,16 +71,24 @@ const ease = (x: number) => {
 };
 const span = (t: number, a: number, b: number) => ease((t - a) / (b - a));
 
+let lying: MediaQueryList | null = null;
+let worded: MediaQueryList | null = null;
+/** A phone on its side, asked as Roof.svelte's rules ask it: the frame's own height comes rounded in one way or another. */
+const onItsSide = () => (lying ??= matchMedia('(max-height: 520px) and (orientation: landscape)')).matches;
+/** Whether the head line has the menu's words on it (Header.svelte). */
+const hasMenu = () => (worded ??= matchMedia('(min-width: 900.02px)')).matches;
+
 /** Where the picture lies in a frame of `w` × `h` px: the point of it in the frame's corner, and how many px of the frame
  *  one of its px takes. The whole row is seen, over the words where they stand on the frame. On a window held upright the
  *  frame stands over them, with more sky over the row the higher it is; there it goes up to the four machines the futures
  *  disagree on while the futures lie on the film, and in the end over to the panels. */
 export const viewOf = (w: number, h: number, upright: boolean, told: number): [number, number, number] => {
-	if (!upright && h <= 520) {
-		// (a phone on its side has the title under the row, not on the sky over it: all of the picture's width is seen, and the
-		// row stands as low as the title lets it, or at least so low that what is written over it is clear of the head line)
+	if (!upright && onItsSide()) {
+		// (it has the title under the row, not on the sky over it: all of the picture's width is seen, and the row stands as low
+		// as the title lets it, or at least so low that what is written over it is clear of the head line: over the first
+		// machine of its rule, over the far ones of the menu's words too)
 		const s = Math.max(w / WIDE, h / HIGH);
-		return [0, clamp(Math.min(1395 - (h - 150) / s, 970 - 71 / s), 0, HIGH - h / s), s];
+		return [0, clamp(Math.min(1395 - (h - 150) / s, (hasMenu() ? 898 : 970) - 71 / s), 0, HIGH - h / s), s];
 	}
 	if (!upright) {
 		const s = Math.max(w / 2304, h / 2000);
