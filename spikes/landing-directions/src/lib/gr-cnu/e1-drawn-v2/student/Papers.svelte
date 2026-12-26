@@ -28,8 +28,8 @@
 		const files = [...(control.files ?? [])].map(({ name, size }) => ({ name, size }));
 		control.value = '';
 		const fit = files.filter((f) => PARTS.some((p) => p.is.test(f.name)));
-		// a file chosen again takes the place of the one of its name
-		chosen = [...chosen.filter((f) => !fit.some((n) => n.name === f.name)), ...fit];
+		// of the files of one name, chosen again or together from two folders, the last is kept
+		chosen = [...new Map([...chosen, ...fit].map((f) => [f.name, f])).values()];
 		message = fit.length < files.length ? 'PDF와 한글 파일만 제출할 수 있습니다.' : '';
 	}
 

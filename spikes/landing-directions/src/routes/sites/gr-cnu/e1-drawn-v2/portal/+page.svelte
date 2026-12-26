@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The portal: what is coming in the term, the work outside the classes, and the board. What is under way and what is over
 	// is told by the day it is opened; all of it is drawn in the browser, once the way in has been taken (+layout.svelte).
+	import { STORIES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { PLAN } from '#lib/gr-cnu/e1-drawn-v2/programme.js';
 	import { PORTAL, SITE, iso, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import BoardList from '#lib/gr-cnu/e1-drawn-v2/student/BoardList.svelte';
@@ -9,6 +10,7 @@
 	import { ORDER, PAPERS } from '#lib/gr-cnu/e1-drawn-v2/student/guides.js';
 	import Rows from '#lib/gr-cnu/e1-drawn-v2/student/Rows.svelte';
 	import { getStudent } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
+	import When from '#lib/gr-cnu/e1-drawn-v2/student/When.svelte';
 
 	/** How many of what is over are shown before the rest is asked for. */
 	const FEW = 4;
@@ -19,7 +21,8 @@
 	const past = CALENDAR.filter((d) => endOf(d) < day).reverse();
 	const open = (KEPT?.open ?? []).filter((a) => endOf(a) >= day);
 	const done = KEPT?.done ?? [];
-	const term = KEPT && day <= KEPT.until ? KEPT.terms.findLastIndex((t) => t.from <= day) : -1;
+	/** The term it is: -1 before the first, and past the last once they are over. */
+	const term = !KEPT ? -1 : day > KEPT.until ? KEPT.terms.length : KEPT.terms.findLastIndex((t) => t.from <= day);
 	let notice = $state('');
 
 	function toggle(id: string, title: string) {
@@ -36,13 +39,13 @@
 
 {#snippet date(d: Day)}
 	<p class="what">{d.title}{#if during(d, day)}{' '}<span class="state accent">진행 중</span>{/if}</p>
-	{#each d.note ?? [] as line (line)}<p class="muted">{line}</p>{/each}
+	{#each d.note ?? [] as line, i (i)}<p class="muted">{line}</p>{/each}
 	{#if d.lead}<a class="under small" href={to(d.lead.path)}>{d.lead.label}</a>{/if}
 {/snippet}
 
 {#snippet activity(a: Activity)}
 	<p class="what">
-		{#if a.story}<a class="quiet-link" href={to(`news/stories/${a.story}/`)}>{a.title}</a>{:else}{a.title}{/if}
+		{#if STORIES.some((s) => s.id === a.story)}<a class="quiet-link" href={to(`news/stories/${a.story}/`)}>{a.title}</a>{:else}{a.title}{/if}
 	</p>
 {/snippet}
 
@@ -95,7 +98,7 @@
 					{@const applied = student.activities.includes(a.id)}
 					<li>
 						<div>
-							<time class="muted num" datetime={iso(a.from)}>{a.from}</time>
+							<When of={a} />
 							<p class="what">{a.title}{#if applied}{' '}<span class="state accent">신청함</span>{/if}</p>
 						</div>
 						<button type="button" class="action" class:quiet={applied} aria-label={a.title + (applied ? ' 신청 취소' : ' 신청')} onclick={() => toggle(a.id, a.title)}>{applied ? '신청 취소' : '신청'}</button>

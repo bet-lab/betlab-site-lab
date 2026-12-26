@@ -34,22 +34,22 @@
 <article class="body">
 	<div class="content">
 		{#if p.of}<p class="of">{p.of}</p>{/if}
-		{#each p.parts as part (part)}
+		{#each p.parts as part, i (i)}
 			<section>
 				{#if part.head}<h2>{part.head}</h2>{/if}
-				{#each part.text ?? [] as para (para)}<p>{para}</p>{/each}
+				{#each part.text ?? [] as para, j (j)}<p>{para}</p>{/each}
 				{#if part.list}
-					<ul>{#each part.list as one (one)}<li>{one}</li>{/each}</ul>
+					<ul>{#each part.list as one, j (j)}<li>{one}</li>{/each}</ul>
 				{/if}
 				{#if part.steps}
-					<ol>{#each part.steps as one (one)}<li>{one}</li>{/each}</ol>
+					<ol>{#each part.steps as one, j (j)}<li>{one}</li>{/each}</ol>
 				{/if}
 			</section>
 		{/each}
 		{#if p.by}<p class="muted from">활동보고서의 글을 다듬어 옮겼습니다.</p>{/if}
 		{#if p.leads}
 			<p class="leads">
-				{#each p.leads as l (l.path)}<a class="more under" href={to(l.path)}>{l.label}</a>{/each}
+				{#each p.leads as l, i (i)}<a class="more under" href={to(l.path)}>{l.label}</a>{/each}
 			</p>
 		{/if}
 		{#if p.id === PAPERS}<Papers />{/if}
