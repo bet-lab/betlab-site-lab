@@ -1,13 +1,14 @@
 // The double-skin tower through the year (open-g10.ts) with its summer's air drawn as the evening tower's was (open-g3b.ts), by
 // day (`?open=g12`): the same tower, days and model as g10's.
 //
-// Fine threads stand side by side behind both faces, one to every metre and a half or so. They gather off the street into the
-// louvres over the lobby, go up behind the glass, turn out between the louvres under the roof, each as far as it will, and thin
-// away in the sky. A few metres of each in every ten are bright, and are carried up it, from the street to the roof in some six
-// seconds. Where the threads bend, the bend goes up with the air. Their colour is the air's temperature: the street's 31 °C a
-// cool blue-white, then cream, then the amber of the 37 °C at the top, as the model warms it, and back again as it mixes with the
-// street's air over the roof. While the air goes up, the glass behind it is as dark as glass in the shade is, so that light
-// threads read on pale blinds.
+// Fine threads stand side by side behind both faces, one to every metre and a half or so. They come in from over the street,
+// behind the leaves of its trees, into the louvres over the lobby, go up behind the glass, come out between the louvres under the
+// roof, each a little its own way, and thin away in the sky. Before the walls their way is drawn where it is, out from the wall
+// and up, as the eye has it from the street corner. A few metres of each in every ten are bright, and are carried up it, from the
+// street to the roof in some six seconds; outside the glass there is little of it but those. Where the threads bend, the bend goes
+// up with the air. Their colour is the air's temperature: the street's 31 °C a cool blue-white, then cream, then the amber of the
+// 37 °C at the top, as the model warms it, which pales over the roof as the sky takes it. While the air goes up, the glass behind
+// it is as dark as glass in the shade is, so that light threads read on pale blinds.
 import { U, noGL, type Run } from '../types.js';
 import { openG10, towerAlts, towerFrag } from './open-g10.js';
 import { WORDS, wordsOver } from './open-words.js';
@@ -18,11 +19,14 @@ const float APART = 1.4; // from thread to thread, along a face (m)
 const float HALF = 0.12; // half a thread's width (m)
 const float EVERY = 10.5; // from one bright stretch of a thread to the next (m)
 const float FAST = 1.3; // how much faster than the tower's other ways (open-g10.ts) the air is shown going up
-const float LEAN = 4.5, TURN = 3.2; // how far along the face a thread moves as it turns out, over how many metres up
+const float EYE = 40.6; // how far the eye is out from either face, and short of its near corner (m; the one a metre more or less than the other)
+const float LEAN = 1.9, TURN = 4.8; // how far out from the face the air goes at the top (m), over how many metres up as they are seen: always rising
+const float COMES = 0.075; // how far before the face it is where it is first seen to come in, of the eye's own distance
 const float LOW = -3.2, FROM = -8.0; // the foot of the louvres over the lobby, and from how far under them the air is seen to come
-const float GROWS = 0.10; // how much wider a thread is for every metre it has gone out (of its width)
-const float THIN = 4.0; // over how many metres over the roof the sky thins it
-const float COOL = 2.2; // and takes its warmth
+const float GROWS = 0.06; // how much wider a thread is for every metre it has gone out (of its width)
+const float KEEPS = 3.5, PALES = 5.5; // for how many metres out it is as dense as before, and over how many more it pales
+const float PALE = 0.55, THIN = 4.5; // to how much of itself, and over how many metres the sky thins that
+const float COOL = 9.0; // and takes its warmth
 // The air's colour at a warmth: 0 the street's … 1 the warmest of the day.
 vec3 heat(float k) {
 	vec3 a = ok(0.930, 0.050, 232.0), b = ok(0.945, 0.040, 98.0), c = ok(0.910, 0.092, 86.0), e = ok(0.880, 0.118, 77.0);
@@ -54,8 +58,9 @@ vec4 own(float i, float side) {
 float stir(float x, float y, float side) {
 	return (texture(uAir, vec2(x / 150.0 + side * 0.37, y / 310.0)).r - 0.5) * 2.2 + (texture(uAir, vec2(x / 90.0 + side * 0.21, y / 170.0)).g - 0.5) * 0.7;
 }
-// How bright a thread is along itself: a few metres in every ten, filling toward their upper end and gone soon above it.
-float stretch(float q) { return 0.20 + 0.80 * smoothstep(0.42, 0.88, q) * fall(0.88, 0.98, q); }
+// How bright a thread is along itself: a few metres in every ten, filling toward their upper end and gone soon above it. (lo: the
+// rest of it)
+float stretch(float q, float lo) { return lo + (1.0 - lo) * smoothstep(0.42, 0.88, q) * fall(0.88, 0.98, q); }
 // How far along a face and up it (m) the next pixel to the right is, and the next one down. (on: which way along it is on the
 // photograph)
 mat2 spans(mat3 m, vec2 w, float on) {
@@ -66,32 +71,38 @@ mat2 spans(mat3 m, vec2 w, float on) {
 // What there is of the air at a point of a face's plane, x along it from the near corner, z up it (m): threads side by side,
 // from under the louvres over the lobby to over the roof. (y: how much of their shade is on what is behind them.)
 vec2 air(float x, float z, float side, mat2 px) {
-	// under the louvres they lie further along the face, the further down: they gather out of the street
-	float under = max(LOW - z, 0.0) / (LOW - FROM), apart = 1.0 + 0.3 * under * under, lies = x * 0.6 * under / ((LOW - FROM) * apart * apart);
-	x /= apart;
-	// at the top each turns out through the louvres, away from the near corner, as far as it will, and goes on up
-	float h = max(z - OUT, 0.0), q = h / TURN, e = exp(-q * q), out_ = LEAN * (1.0 - e), turns = LEAN * 2.0 * q * e / TURN;
+	// under the louvres the further down the further before the face, so the further along it as the eye sees them: they come in
+	// from over the street
+	float under = max(LOW - z, 0.0) / (LOW - FROM), apart = 1.0 + COMES * under * under, lies = (x + EYE) * 2.0 * COMES * under / ((LOW - FROM) * apart * apart);
+	x = (x + EYE) / apart - EYE;
+	// at the top each comes out through the louvres, as far as it will, and goes on up
+	float h = max(z - OUT, 0.0), q = h / TURN, e = exp(-q * q), seen = LEAN * (x + EYE) / EYE, out_ = seen * (1.0 - e), turns = seen * 2.0 * q * e / TURN;
 	float y = way(z), rise = FAST * (side > 0.5 ? uUp.y : uUp.x);
-	x -= stir(x, y - rise, side) * (mix(0.5, 0.9, smoothstep(0.0, 40.0, z)) + 0.10 * h) * smoothstep(LOW, 6.0, z) + 0.02 * pow(h, 1.6) * (side > 0.5 ? 1.0 : -1.0);
+	float st = stir(x, y - rise, side), sways = (mix(0.5, 0.9, smoothstep(0.0, 40.0, z)) + 0.10 * h) * smoothstep(LOW, 6.0, z);
+	// (how that moving changes from place to place: over the roof it would tell in how thick they are)
+	vec2 bent = h > 0.0 ? 2.0 * sways * vec2(stir(x + 0.5, y - rise, side) - st, (stir(x, y - rise + 0.5, side) - st) * 90.0 / (90.0 + z)) : vec2(0.0);
+	x -= st * sways + 0.02 * pow(h, 1.6) * (side > 0.5 ? 1.0 : -1.0);
 	// (they are as fine whichever way they run: their width is the screen's, across them)
 	float wide = max(HALF / length(vec2(px[0].x, px[1].x)), 1.05) * (1.0 + GROWS * h);
+	float lo = mix(0.20, 0.05, max(smoothstep(0.0, 3.0, h), 1.0 - smoothstep(-1.0, 9.0, z))); // (outside the glass, little but the bright)
 	float s = 0.0, shade = 0.0, i0 = floor((x - out_) / APART);
 	for (int j = -3; j <= 3; j++) {
 		float i = i0 + float(j);
 		if (i < 0.0 || (i + 0.7) * APART > FW) continue;
 		vec4 o4 = own(i, side);
-		float at = (i + 0.5) * APART + 0.6 * (o4.x - 0.5), k = 0.5 + o4.y;
-		float d = (x - at - k * out_) / length(vec2(1.0 / apart, lies - k * turns) * px);
+		// (each comes out as far as it will, and never keeps quite still)
+		float at = (i + 0.5) * APART + 0.6 * (o4.x - 0.5), k = 0.72 + 0.34 * o4.y + 0.12 * sin(uTime * mix(0.55, 1.0, o4.w) + 6.2832 * o4.x);
+		float d = (x - at - k * out_) / length((vec2(1.0 / apart, lies - k * turns) - bent) * px);
 		float u = d / wide, v = (d + 0.8 * wide) / (2.0 * wide);
 		float line = exp(-u * u), dark = exp(-v * v);
 		if (max(line, dark) < 0.004) continue;
-		float full = stretch(fract((y - rise * mix(0.92, 1.10, fract(61.0 * o4.x))) / EVERY + o4.z)) * mix(0.70, 1.0, o4.w);
+		float full = stretch(fract((y - rise * mix(0.92, 1.10, fract(61.0 * o4.x))) / EVERY + o4.z), lo) * mix(0.70, 1.0, o4.w);
 		// (those from the far end of a face go out past its corner: less of them)
 		full *= mix(1.0, fall(FW - 8.0, FW, at), smoothstep(0.0, 2.0, h));
 		s = max(s, line * full);
 		shade = max(shade, dark * full);
 	}
-	return vec2(s, shade) * exp(-max(z - FH, 0.0) / THIN);
+	return vec2(s, shade) * mix(PALE * exp(-max(h - KEEPS, 0.0) / THIN), 1.0, fall(KEEPS, KEEPS + PALES, h));
 }
 // How much of the air may be drawn here for the page's words.
 uniform vec4 uWords[${WORDS}];
@@ -124,7 +135,7 @@ const laid = `
 		s *= mix(2.1, 1.5, smoothstep(22.0, 46.0, z)) * mix(1.5, 1.0, smoothstep(0.0, 6.0, z)); // (paler air on paler blinds)
 		// (behind the glass it is behind the frames and the floors' edges)
 		if (glass) s *= smoothstep(0.35, 0.92, d.g) * (1.0 - 0.25 * smoothstep(0.72, 0.84, v));
-		s *= there * d.g * clearOfWords();
+		s *= there * d.g * clearOfWords() * (1.0 - smoothstep(0.10, 0.45, leaf) * (1.0 - bare)); // (the leaves of the street's trees are before it)
 		lin *= 1.0 - 0.25 * min(s.y, 1.8);
 		if (glass) lin = mix(lin, c, 0.10 * warm * there * d.g);
 		// (where the page has its words over the picture it darkens the top of it for them: there the threads are as much brighter)
@@ -133,8 +144,9 @@ const laid = `
 	}
 `;
 
-/** Over the roof: the threads go out from each face and on up, fainter and cooler, till the sky has them. With both seasons on the
- *  one tower only the face in summer has air. */
+/** Over the roof: the threads go out from each face and on up, as warm as they came, then paler, till the sky has them. (Amber
+ *  that is thin before a blue sky is grey: they stay dense as long as they are to look warm.) With both seasons on the one tower
+ *  only the face in summer has air. */
 const about = `
 	if (!tower && w.y < 0.75) {
 		vec2 over = wide(photo()); // (where the page has the picture stand lower, they go on over its edge as they would)
@@ -145,7 +157,7 @@ const about = `
 			float X = (k == 1 ? at.x : 1.0 - at.x) * FW, Z = at.y * FH, h = Z - OUT;
 			if (h < 0.0 || h > 20.0 || X < -6.0 || X > FW + 14.0) continue;
 			vec2 s = air(X, Z, sd, k == 1 ? spans(RIGHT, over, 1.0) : spans(LEFT, over, -1.0));
-			float a = s.x * mix(1.12, 0.80, smoothstep(1.0, 7.0, h)) * within(ends(X, sd, T), Z) * on * d.g;
+			float a = s.x * 1.45 * within(ends(X, sd, T), Z) * on * d.g;
 			if (a < 0.003) continue;
 			// (it cools as it mixes with the street's air; and as much brighter as behind the glass)
 			lin = mix(lin, heat(most * exp(-max(h - 0.6, 0.0) / COOL)) * (uWords[0].w > 0.0 ? 1.5 : 1.08), min(a, 0.94) * clearOfWords());
