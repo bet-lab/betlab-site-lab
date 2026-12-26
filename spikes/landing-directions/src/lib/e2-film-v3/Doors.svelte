@@ -8,6 +8,7 @@
 	// bare photograph and the colour comes in behind it, as it does on the film. Lit, a door keeps
 	// drifting slowly, so the row is never a set of stills.
 	import type { Attachment } from 'svelte/attachments';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media } from './context.js';
 	import { doorFootOf, doorOf, GLOW, inkOf, photo, still } from './film/index.js';
@@ -34,20 +35,22 @@
 		else if (at.right > box.right - gut) strip.scrollBy({ left: at.right - box.right + gut });
 	};
 
-	/** A door's picture, bare or with its reading: a trial version (TRIALS) may have pictures of its own, and the page is
-	 *  written out without the query, so they are named again once the browser has read it. */
+	/** What a door shows is asked for again when its area may stand in another version (TRIALS): once the browser has read the
+	 *  query, which the page is written out without, and where motion is turned off or on (prob-roof.ts). */
+	const again = () => [site.search, prefersReducedMotion.current];
+	/** A door's picture, bare or with its reading. */
 	const shot = (id: Topic['id'], bare = false) => {
-		void site.search;
+		again();
 		const wide = !!doorOf(id);
 		return media(bare ? photo(id, !wide) : still(id, wide ? 'l' : 'p'));
 	};
 	const part = (id: Topic['id']) => {
-		void site.search;
+		again();
 		const foot = doorFootOf(id);
 		return (foot ? [0.5, foot.at] : doorOf(id))?.map((v) => `${v * 100}%`).join(' ');
 	};
 	const high = (id: Topic['id']) => {
-		void site.search;
+		again();
 		return doorFootOf(id)?.high;
 	};
 

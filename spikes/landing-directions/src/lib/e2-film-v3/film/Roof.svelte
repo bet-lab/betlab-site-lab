@@ -99,8 +99,11 @@
 		if (pic) box = { x: pic.offsetLeft, y: pic.offsetTop, w: pic.clientWidth, h: pic.clientHeight };
 	};
 	onMount(() => {
+		const pic = root.parentElement!.querySelector<HTMLElement>('.pic')!;
+		// (from here on this stands for what the first paint was told, roofEarly: another version of the scene lays its own frame)
+		pic.removeAttribute('data-roof');
 		const ro = new ResizeObserver(measure);
-		ro.observe(root.parentElement!.querySelector('.pic')!);
+		ro.observe(pic);
 		measure();
 		return () => ro.disconnect();
 	});
@@ -287,22 +290,53 @@
 		background: linear-gradient(rgb(8 11 14 / 0.03), rgb(8 11 14 / 0.17) 40%, rgb(8 11 14 / 0.17) 66%, transparent);
 	}
 	/* (no panel stands under its words, so the frame takes more of the window: up to where a taller one would cut off the ends
-	   of the row, viewOf. With motion reduced it is another picture, and what the first paint was told may still stand) */
-	@media (max-width: 900px) and (orientation: portrait) and (prefers-reduced-motion: no-preference) {
+	   of the row, viewOf. That is measured by the scene's own width: a scrollbar may take some of the window's) */
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(.scene:has(> .pic[data-roof], > .roof)) {
+			container-type: inline-size;
+		}
 		:global(.scene > .pic:is([data-roof], :has(~ .roof))) {
 			flex-basis: 71svh;
-			max-height: 163vw;
+			max-height: 163cqw;
 		}
 		:global(.scene > .pic:is([data-roof], :has(~ .roof)) + .shade) {
 			height: 71svh;
+			max-height: 163cqw;
 		}
-		/* (its picture lies in the frame as the canvas lays it: at its head, and on its foot where the frame is higher) */
+		/* (its picture lies in the frame as the canvas lays it: on its foot where the frame is higher, further up where it is low) */
 		:global(.scene > .pic:is([data-roof], :has(~ .roof)) .frame > .tall) {
-			object-position: 50% max(-46.6vw, 100%);
+			object-position: 50% max(min(-46.6cqw, 100% + 41.1cqw), 100%);
 		}
 	}
-	/* (a phone on its side has the row where the sky would be: the sentences stand on the floor before it, by the title) */
+	/* (no panel stands at the picture's foot here: where the row needs the room, the title comes down to it, and is one line) */
+	@media (max-width: 1199.98px) and (min-height: 520.02px) and (max-height: 680px) and (orientation: landscape) {
+		:global(.scene:has(> .pic[data-roof], > .roof) > .wrap.low) {
+			bottom: clamp(28px, 6.2vh, 60px);
+		}
+	}
+	@media (min-width: 1200px) and (min-height: 520.02px) and (max-height: 740px) {
+		:global(.scene:has(> .pic[data-roof], > .roof) > .wrap.low > .words) {
+			max-width: none;
+		}
+	}
+	/* (a phone on its side has the row where the sky would be: the sentences stand on the floor before it, by the title, which
+	   comes down to their foot; the photograph lies as the canvas lays it, viewOf) */
 	@media (max-height: 520px) and (orientation: landscape) {
+		:global(.scene:has(> .pic[data-roof], > .roof)) {
+			container-type: inline-size;
+		}
+		:global(.scene:has(> .pic[data-roof], > .roof) > .wrap.low) {
+			bottom: 20px;
+		}
+		:global(.scene:has(> .pic[data-roof], > .roof) > .wrap.low > .words) {
+			max-width: calc(48cqw - var(--gut) - 10px);
+		}
+		:global(.scene:has(> .pic[data-roof], > .roof) > .wrap.low .t-page) {
+			font-size: min(30px, 3.25cqw);
+		}
+		:global(.scene > .pic:is([data-roof], :has(~ .roof)) .frame > .wide) {
+			object-position: 0 max(100% + 15cqw - 150px, 71px - 24.6cqw, 100%);
+		}
 		.says {
 			left: 48%;
 			top: auto;
