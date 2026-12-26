@@ -18,9 +18,9 @@ export const COUNTS: { count: Record<Row, number[]>; less: [number, number] }[] 
 ];
 /** four of the hundred, told one by one */
 export const FUTURES: { why: { en: string; ko: string }; buys: Set }[] = [
-	{ why: { en: 'Busy library, long hours', ko: '붐비고 늦게 닫는 도서관' }, buys: { S: 6, I: 2, H: 4 } },
-	{ why: { en: 'Few readers', ko: '이용자가 적은 도서관' }, buys: { S: 4, I: 2, H: 2 } },
-	{ why: { en: 'Spare solar sells well', ko: '남는 태양광이 잘 팔릴 때' }, buys: { S: 10, I: 2, H: 3 } },
+	{ why: { en: 'Busy library, long hours', ko: '도서관이 붐비고 늦게 닫을 때' }, buys: { S: 6, I: 2, H: 4 } },
+	{ why: { en: 'Few readers', ko: '이용자가 적을 때' }, buys: { S: 4, I: 2, H: 2 } },
+	{ why: { en: 'Spare solar sells well', ko: '남는 전기가 잘 팔릴 때' }, buys: { S: 10, I: 2, H: 3 } },
 	{ why: { en: 'Cheap power, short hours', ko: '전기가 싸고 일찍 닫을 때' }, buys: { S: 3, I: 2, H: 3 } }
 ];
 /** what is bought, and what it comes to against a standard library (two layers, five heat pumps, no panels), % less */
