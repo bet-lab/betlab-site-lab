@@ -107,6 +107,12 @@ export const sources: RefSource[] = [
 		what: 'E1 v4 랜딩의 다섯 장면을 고르며 지었다가 고르지 않은 장면 — 그때의 랜딩을 얼려 둠'
 	},
 	{
+		id: 'betlab-scenes-e3v2',
+		date: '2026-12-19',
+		session: 'betlab 랜딩 페이지 추가 후보 다듬기',
+		what: 'E3 v2 랜딩의 재생에너지와 엑서지 장면을 고르며 지었다가 고르지 않은 장면 — 그때의 랜딩을 얼려 둠'
+	},
+	{
 		id: 'gr-cnu-refero',
 		date: '2026-12-10',
 		session: 'GR 인재양성 공개 사이트 — 허브 등록과 레퍼런스 탐색',
