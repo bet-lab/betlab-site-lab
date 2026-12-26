@@ -113,7 +113,7 @@
 	ol, ul { padding: 0; list-style: none; }
 	ol {
 		display: grid;
-		grid-template-columns: 1fr 1fr 1.6fr 1fr;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		margin-top: 16px;
 	}
 	ol li {
@@ -152,8 +152,10 @@
 		.dashboard { grid-template-columns: minmax(0, 1fr); }
 		.intro { min-height: auto; }
 	}
-	@media (max-width: 520px) {
+	@media (max-width: 640px) {
 		ol { grid-template-columns: 1fr 1fr; row-gap: 16px; }
+	}
+	@media (max-width: 520px) {
 		ol li { gap: 6px; padding-top: 6px; font-size: var(--fs-small); }
 		.action { min-width: 88px; padding-inline: 12px; }
 	}

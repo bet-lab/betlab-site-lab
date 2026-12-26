@@ -194,13 +194,22 @@
 		.words {
 			display: grid;
 			grid-template-columns: 1fr 1fr;
-			gap: clamp(28px, 4vw, 44px);
+			grid-template-rows: auto auto;
+			gap: 0 clamp(28px, 4vw, 44px);
 			width: 100%;
 			min-height: 0;
 			padding: clamp(24px, 4vw, 44px) var(--pad) clamp(40px, 6vw, 72px);
 		}
+		/* what the portal is, and under it, on one line, the way in and what to do without an account */
+		.words > :global(:first-child) {
+			display: grid;
+			grid-row: 1 / span 2;
+			grid-template-rows: subgrid;
+			align-items: first baseline;
+		}
 		.words > :global(:last-child) {
-			align-self: end;
+			grid-area: 2 / 2;
+			align-self: first baseline;
 		}
 	}
 	@media (max-width: 639px) {
@@ -208,8 +217,11 @@
 			--tall: max(30.7vw, min(82vw, 58svh));
 		}
 		.words {
-			grid-template-columns: 1fr;
-			gap: 44px;
+			display: block;
+		}
+		.words > :global(:first-child) {
+			display: block;
+			margin-bottom: 44px;
 		}
 		.photo {
 			--wide: none;

@@ -75,14 +75,34 @@
 		font-weight: var(--fw-item);
 		color: var(--ink);
 	}
-	@media (max-width: 1000px) {
+	/* the picture and all the words of the two side by side each on one line, also where one of them has more to say */
+	@media (min-width: 721px) and (max-width: 1000px) {
+		ul {
+			row-gap: 0;
+		}
+		li {
+			display: grid;
+			grid-row: span 4;
+			grid-template-rows: subgrid;
+		}
+		li:nth-child(n + 3) {
+			margin-top: clamp(44px, 5vw, 76px);
+		}
 		.say {
-			grid-template-columns: minmax(0, 1fr);
+			grid-row: span 3;
+			grid-template: subgrid / minmax(0, 1fr);
+			row-gap: 0;
+		}
+		.say p {
+			margin-top: 10px;
 		}
 	}
 	@media (max-width: 720px) {
-		ul {
+		ul,
+		.say {
 			grid-template-columns: minmax(0, 1fr);
+		}
+		ul {
 			padding-inline: 0;
 		}
 		.say {

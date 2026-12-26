@@ -36,7 +36,7 @@
 				<li>
 					<h3>{n.name}</h3>
 					<p>{#each n.line as s (s[0])}<span class="ln"><Phrases of={s} /></span>{/each}</p>
-					{#if n.link}<a class="more under" href={to(n.link.path)}>{n.link.label}</a>{/if}
+					<a class="more under" href={to(n.link.path)}>{n.link.label}</a>
 				</li>
 			{/each}
 		</ul>
@@ -59,8 +59,13 @@
 		inset: 0 0 auto 0;
 		background: linear-gradient(180deg, rgb(11 20 32 / 0), rgb(11 20 32 / 0.62) 56%, var(--ground));
 	}
+	/* what it is about, and beside it the two things */
 	.say {
 		position: relative;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		column-gap: clamp(16px, 2vw, 32px);
+		align-items: first baseline;
 		padding: clamp(64px, 8vw, 112px) max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad))) clamp(72px, 9vw, 128px);
 	}
 	.street .say {
@@ -74,12 +79,20 @@
 		line-height: var(--lh-head);
 	}
 	ul {
+		grid-column: 2 / -1;
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 28px clamp(24px, 4vw, 64px);
+		grid-template-columns: subgrid;
+		grid-template-rows: auto auto auto;
 		list-style: none;
-		margin: clamp(22px, 2.4vw, 34px) 0 0;
+		margin: 0;
 		padding: 0;
+	}
+	/* the name, the words and the link of the two each on one line, also where one of them has more to say */
+	li {
+		display: grid;
+		grid-row: span 3;
+		grid-template-rows: subgrid;
+		justify-items: start;
 	}
 	h3 {
 		font-size: clamp(20px, calc(14px + 0.75vw), 25px);
@@ -98,9 +111,28 @@
 		margin-top: 10px;
 		color: var(--ink-2);
 	}
+	@media (max-width: 960px) {
+		.say {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			row-gap: 24px;
+		}
+		h2,
+		ul {
+			grid-column: 1 / -1;
+		}
+		ul {
+			row-gap: 0;
+		}
+	}
 	@media (max-width: 720px) {
 		ul {
-			grid-template-columns: minmax(0, 1fr);
+			display: block;
+		}
+		li {
+			display: block;
+		}
+		li + li {
+			margin-top: 28px;
 		}
 	}
 </style>

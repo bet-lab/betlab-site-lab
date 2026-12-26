@@ -4,10 +4,12 @@
 	// columns on a wide screen and one stage after another on a narrow one.
 	import CourseName from '../CourseName.svelte';
 	import Phrases from '../Phrases.svelte';
-	import { PLAN, plain, termOf, type Course } from '../programme.js';
+	import { PLAN, plain, termOf, type Course, type Major } from '../programme.js';
 	import { STAGES, TABLE } from './copy.js';
 	import { media } from './pictures.js';
 
+	/** How many courses the longest of the four lists of a major has. */
+	const most = (m: Major) => Math.max(...STAGES.map((s) => PLAN?.courses[m][s.id].length ?? 0));
 	/** Whether a course is one of both majors. */
 	const both = (c: Course) => (plain(c.name) === PLAN?.shared ? TABLE.shared : '');
 </script>
@@ -29,7 +31,7 @@
 	{#each TABLE.majors as m (m.id)}
 		<div class="major">
 			<h3>{m.name}</h3>
-			<div class="rounds">
+			<div class="rounds" class:lists={PLAN} style:--most={most(m.id)}>
 				{#each STAGES as s (s.id)}
 					<div>
 						<h4>{s.name}</h4>
@@ -39,8 +41,7 @@
 									<li>
 										<span class="course"><CourseName of={c.name} /></span>
 										<span class="when">{termOf(c.term)}</span>
-										<p><Phrases of={c.about} /></p>
-										{#if both(c)}<span class="both">{both(c)}</span>{/if}
+										<p><Phrases of={c.about} />{#if both(c)}<span class="both">{both(c)}</span>{/if}</p>
 									</li>
 								{/each}
 							</ul>
@@ -79,7 +80,7 @@
 	.rounds {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 36px var(--gap);
+		column-gap: var(--gap);
 	}
 	ol,
 	ul {
@@ -89,6 +90,12 @@
 	}
 	.stages {
 		margin-top: clamp(22px, 2.4vw, 34px);
+	}
+	/* the picture, the name and the words of each on one line with the others' */
+	.stages li {
+		display: grid;
+		grid-row: span 3;
+		grid-template: subgrid / minmax(0, 1fr);
 	}
 	img {
 		display: block;
@@ -142,12 +149,24 @@
 		line-height: 1.5;
 		color: var(--lamp-deep);
 	}
-	/* the name and its term in one row, and under them what it is about */
+	/* the lists go line by line, also where a course in one of them has more words: each its name over them, and for every course
+	   two lines more */
+	.lists > div {
+		display: grid;
+		grid-row: span calc(1 + 2 * var(--most));
+		grid-template-rows: subgrid;
+	}
+	.lists ul {
+		display: grid;
+		grid-row: span calc(2 * var(--most));
+		grid-template-rows: subgrid;
+	}
+	/* the name and its term, and under them what it is about */
 	.rounds li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
+		display: grid;
+		grid-row: span 2;
+		grid-template: subgrid / minmax(0, 1fr) auto;
+		align-items: first baseline;
 		column-gap: 12px;
 		margin-top: 12px;
 		padding-top: 11px;
@@ -168,8 +187,11 @@
 		line-height: 1.6;
 		color: var(--paper-ink-3);
 	}
+	.both {
+		display: block;
+	}
 	.rounds li p {
-		flex: 0 0 100%;
+		grid-column: 1 / -1;
 		margin-top: 2px;
 		font-size: 15px;
 		line-height: 1.6;
@@ -181,14 +203,23 @@
 	}
 
 	@media (max-width: 1099px) {
+		/* not all four have room for it beside the name */
+		.asks {
+			display: block;
+		}
 		.rounds {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.rounds > :nth-child(n + 3) h4 {
+			margin-top: 36px;
 		}
 	}
 	@media (max-width: 760px) {
 		.stages {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			row-gap: 24px;
+		}
+		.stages > :nth-child(n + 3) {
+			margin-top: 24px;
 		}
 		.name {
 			margin-top: 10px;
@@ -197,7 +228,9 @@
 	@media (max-width: 599px) {
 		.rounds {
 			grid-template-columns: minmax(0, 1fr);
-			row-gap: 32px;
+		}
+		.rounds > :nth-child(n + 2) h4 {
+			margin-top: 32px;
 		}
 	}
 </style>

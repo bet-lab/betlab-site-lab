@@ -25,7 +25,8 @@
 	.notes {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 36px clamp(16px, 2vw, 32px);
+		grid-template-rows: auto auto auto;
+		column-gap: clamp(16px, 2vw, 32px);
 		padding: 0 max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad))) clamp(64px, 7.4vw, 112px);
 		background: var(--paper);
 		color: var(--paper-ink);
@@ -34,7 +35,12 @@
 	.three {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
+	/* the title, the words and the link of each on one line with the others', also where one has more to say */
 	.notes > div {
+		display: grid;
+		grid-row: span 3;
+		grid-template-rows: subgrid;
+		justify-items: start;
 		padding-top: 18px;
 		border-top: 1px solid var(--paper-ink-3);
 	}
@@ -53,12 +59,18 @@
 	}
 	@media (max-width: 860px) {
 		.three {
-			grid-template-columns: minmax(0, 1fr);
+			display: block;
+		}
+		.three > div + div {
+			margin-top: 36px;
 		}
 	}
 	@media (max-width: 620px) {
 		.notes {
-			grid-template-columns: minmax(0, 1fr);
+			display: block;
+		}
+		.notes > div + div {
+			margin-top: 36px;
 		}
 	}
 </style>
