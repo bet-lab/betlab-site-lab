@@ -599,10 +599,10 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	};
 
 	/** Words set before their faces have come in are set again in them (where they do not come, they stand as they are). The faces
-	 *  are asked for with the words of its language: each comes in many files, by its letters. */
+	 *  are asked for with the words of its language: each comes in many files, by its letters (the low 2 is drawn with a 2). */
 	const faces = () => {
 		if (typeof document === 'undefined') return;
-		const letters = [...BLOCKS.flatMap((b) => [b.name[lang], b.says(LONG, lang)]), ...[...NAMES.map((n) => n.says), ...FUTURES.map((n) => n.why)].map((l) => l[lang])].join('');
+		const letters = [...BLOCKS.flatMap((b) => [b.name[lang], b.says(LONG, lang)]), ...[...NAMES.map((n) => n.says), ...FUTURES.map((n) => n.why)].map((l) => l[lang])].join('').replaceAll('₂', '');
 		for (const f of [NAME(15), COUNTED(13), FIGURE(24), FIGURE(30)])
 			document.fonts?.load(f, `0123456789%–→${letters}`).then(
 				() => {
