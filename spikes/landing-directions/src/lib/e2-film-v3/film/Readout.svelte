@@ -30,10 +30,10 @@
 
 	const chart = $derived(reading.chart);
 	/** The frame writes the rows' values on the picture itself, and the chart has a dot for where it is. */
-	const walks = $derived(chart.kind === 'day' || chart.kind === 'plume');
+	const walks = $derived(chart.kind === 'day' || chart.kind === 'plume' || chart.kind === 'cooling');
 
 	/** Which mark each of the two lines answers to in the chart. */
-	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], pair: ['ink', 'fill'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], day: ['plain', 'ink', ''] } as const)[chart.kind] as readonly string[]);
+	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], pair: ['ink', 'fill'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]);
 </script>
 
 {#snippet content()}
@@ -80,6 +80,16 @@
 			<circle class="at" cx={chart.now * W} cy={y(v)} r={strip ? 6.5 : 3.4} />
 			<text class="end" x={W} y={y(1) + 14} text-anchor="end">{chart.names[0]}</text>
 			<text class="end" x={W} y={y(chart.fall[n]) - 6} text-anchor="end">{chart.names[1]}</text>
+		{:else if chart.kind === 'cooling'}
+			{@const n = chart.model.length - 1}
+			{@const k = Math.min(Math.floor(chart.now * n), n - 1)}
+			{@const v = chart.model[k] + (chart.model[k + 1] - chart.model[k]) * (chart.now * n - k)}
+			<path class="fill" d={area(chart.open, chart.model)} />
+			<path class="plain" d={path(chart.open)} />
+			<path class="inkline" d={path(chart.model)} />
+			<circle class="at" cx={chart.now * W} cy={y(v)} r={strip ? 6.5 : 3.4} />
+			<text class="end" x={W} y={y(chart.open[n]) - 7} text-anchor="end">{chart.names[0]}</text>
+			<text class="end" x={W} y={y(chart.model[n]) + 15} text-anchor="end">{chart.names[1]}</text>
 		{:else if chart.kind === 'pair'}
 			<path class="fill" d={area(chart.a, chart.b)} />
 			<path class="plain" d={path(chart.b)} />
@@ -96,7 +106,7 @@
 {/snippet}
 
 {#snippet values()}
-	<dl class:heard={chart.kind === 'plume' || (chart.kind === 'day' && !chart.shown)}>
+	<dl class:heard={chart.kind === 'plume' || chart.kind === 'cooling' || (chart.kind === 'day' && !chart.shown)}>
 		{#each reading.rows as [name, value], i (name)}
 			<div>
 				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>

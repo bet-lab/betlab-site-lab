@@ -33,6 +33,11 @@ export type Chart =
 	/** The roof whose machines the futures disagree on (?prob=b, film/Roof.svelte): no panel (its `rows` are empty). What is
 	 *  written stands on the frame once it draws (`live`); where it cannot, its last sentence by the still (`still`). */
 	| { kind: 'roof'; stage: 'wait' | 'live' | 'still' }
+	/** A façade's cooling through an afternoon (?ai=c told by the scroll, film/scenes/ai-blinds.ts): with its blinds up
+	 *  (`open`) and with the model (`model`), evenly spaced, 0..1 upward; the moment the frame is at (`now`, 0..1 along it);
+	 *  and what the two lines are (`names`). The rows are read out here and not shown. What is written on the frame itself
+	 *  stands there once it draws (`live`), or by its still (`still`): film/Blinds.svelte. */
+	| { kind: 'cooling'; stage: 'wait' | 'live' | 'still'; open: number[]; model: number[]; now: number; names: [string, string] }
 	/** One day against the ground (?renew=a): the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between

@@ -6,6 +6,7 @@
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, gauss, ring, rng, warm, type Scene } from '../types.js';
+import { aiBlinds, blindsAsked } from './ai-blinds.js';
 import { transfer, wayOf, type Way } from './ai-transfer.js';
 
 const M = meta.ai;
@@ -187,7 +188,7 @@ const now: Scene = {
 // another way).
 const ways: Partial<Record<Way, Pick<Scene, 'frag' | 'create'>>> = {};
 const wayFor = (w: Way) => (ways[w] ??= transfer(w));
-export const ai: Scene = {
+const drawn: Scene = {
 	...now,
 	get frag() {
 		const w = wayOf();
@@ -198,4 +199,6 @@ export const ai: Scene = {
 		return w ? wayFor(w).create(gl, prog, shown, again) : now.create(gl, prog, shown, again);
 	}
 };
+// (told by the scroll on the landing, ?by=scroll&ai=c is a frame of its own: ai-blinds.ts. The address is read at every look)
+export const ai: Scene = new Proxy(drawn, { get: (target, key) => Reflect.get(blindsAsked() ? aiBlinds(target) : target, key) });
 export { aiTrialAlt } from './ai-transfer.js';

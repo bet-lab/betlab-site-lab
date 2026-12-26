@@ -3,6 +3,7 @@
 import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
+import { blindsAlt, blindsAsked, blindsPhotoAlt, blindsStillAlt } from './scenes/ai-blinds.js';
 import { aiTransferPhotoAlt } from './scenes/ai-transfer.js';
 import { exergyOnceAlt, exergyPhotoAlt } from './scenes/exergy-film.js';
 import { officeAlt, officePhotoAlt, officeStillAlt, officeToldAlt } from './scenes/office-alt.js';
@@ -10,7 +11,7 @@ import { openAlt, openOnceAlt, openPhotoAlt, openStillAlt } from './scenes/open-
 import { roofAlt, roofAsked, roofPhotoAlt, roofStillAlt } from './scenes/prob-roof.js';
 import { yearAlt, yearPhotoAlt, yearStillAlt } from './scenes/prob-year.js';
 import { renewDuskAlt, renewDuskOnceAlt, renewDuskPhotoAlt, renewDuskStill } from './scenes/renew-dusk.js';
-import { storyOf } from './story.js';
+import { byScroll, storyOf } from './story.js';
 import type { SceneId } from './types.js';
 
 /** What there is to say of one frame: of the frame itself; of it where its story goes with the page's scroll and is told once
@@ -36,9 +37,13 @@ const TRIAL: Partial<Record<SceneId, { key: string; shows: Record<string, Shows>
 	renewable: { key: 'renew', shows: { a: { alt: renewDuskAlt, once: renewDuskOnceAlt, still: renewDuskStill, photo: renewDuskPhotoAlt } } }
 };
 const ROOF: Shows = { alt: roofAlt, still: roofStillAlt, photo: roofPhotoAlt };
+const BLINDS: Shows = { alt: blindsAlt, still: blindsStillAlt, photo: blindsPhotoAlt };
 
 const showsOf = (id: SceneId, search: string): Shows => {
 	if (id === 'probabilistic' && search && roofAsked()) return ROOF;
+	if (id === 'ai' && search && blindsAsked()) return BLINDS;
+	// (c told by the scroll where that frame does not stand: the frame as it is, ai-transfer.ts)
+	if (id === 'ai' && new URLSearchParams(search).get('ai') === 'c' && byScroll(search)) return OWN[id];
 	const trial = TRIAL[id];
 	const v = trial ? new URLSearchParams(search).get(trial.key) : null;
 	return trial && v !== null && Object.hasOwn(trial.shows, v) ? trial.shows[v] : OWN[id];

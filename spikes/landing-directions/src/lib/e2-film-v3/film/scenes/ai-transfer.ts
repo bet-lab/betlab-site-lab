@@ -1266,7 +1266,10 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 /** Which way the address asks for ('' none). */
 export const wayOf = (): Way | '' => {
 	if (typeof location === 'undefined') return '';
-	const v = new URLSearchParams(location.search).get('ai') ?? '';
+	const q = new URLSearchParams(location.search);
+	const v = q.get('ai') ?? '';
+	// (where the stories go with the page's scroll, c is another frame altogether, ai-blinds.ts, and this one never)
+	if (v === 'c' && q.get('by') === 'scroll') return '';
 	return v === 'a' || v === 'b' || v === 'c' ? v : '';
 };
 
