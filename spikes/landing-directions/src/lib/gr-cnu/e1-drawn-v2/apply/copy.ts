@@ -25,7 +25,7 @@ export const WHO = {
 	more: PLAN
 		? [
 				[`지금까지 ${PLAN.who.credits}학점 이상을 이수하고,`, `평균 평점이 ${PLAN.who.gpa} 이상(${PLAN.who.of} 만점)이어야 합니다.`],
-				['과정을 모두 마칠 학기가', '남아 있어야 합니다.', '심화 코어 과목을 모두 들었다면', '지원할 수 없습니다.']
+				['과정을 모두 마칠 학기가', '남아 있어야 합니다.', '기초나 심화 코어를 모두 들었다면', '지원할 수 없습니다.']
 			]
 		: [['과정을 모두 마칠 학기가', '남아 있어야 합니다.'], ['학년과 이수 학점, 평점 기준은', '회차마다 모집 요강에 적습니다.']]
 };
@@ -62,4 +62,33 @@ export const CALLS = {
 	next: PLAN ? [PLAN.calls.next, PLAN.calls.end] : [],
 	all: '모집 공지 전체 보기',
 	faq: '자주 묻는 질문'
+};
+
+/** Whether one may apply, and what the answers come to (./Check.svelte). It is asked where the plan is here to tell. */
+const WHOM = PLAN?.who;
+export const CHECK = {
+	name: '지원 자격 확인',
+	credits: [
+		{ value: 'yes' as const, name: `${WHOM?.credits}학점 이상` },
+		{ value: 'no' as const, name: `${WHOM?.credits}학점 미만` }
+	],
+	grade: [
+		{ value: 'yes' as const, name: `${WHOM?.gpa} 이상` },
+		{ value: 'no' as const, name: `${WHOM?.gpa} 미만` }
+	],
+	stay: [
+		{ value: 'yes' as const, name: `${WHOM?.left} 이상` },
+		{ value: 'no' as const, name: `${WHOM?.left}보다 적게` }
+	],
+	wait: [['빈칸을 채우면', '지원할 수 있는지와', '들을 과목을', '알려 드립니다.'], ['고른 내용은', '저장하지 않습니다.']],
+	yes: ['지원할 수 있습니다.'],
+	notYet: ['아직 지원할 수 없습니다.'],
+	never: ['지원할 수 없습니다.'],
+	no: {
+		credits: [`${WHOM?.credits}학점 이상을`, '이수한 뒤에', '지원해 주세요.'],
+		grade: [`평균 평점이 ${WHOM?.gpa} 이상이어야 합니다.`],
+		base: ['기초 과목을', '모두 들어서', '들어온 뒤에 새로 들을', '기초가 남지 않습니다.'],
+		core: ['심화 코어 과목을', '모두 들어서', '들어온 뒤에 들을', '코어가 남지 않습니다.'],
+		stay: ['과정을 모두 마치려면', '그 학기부터', `${WHOM?.left}를 다녀야 합니다.`]
+	}
 };
