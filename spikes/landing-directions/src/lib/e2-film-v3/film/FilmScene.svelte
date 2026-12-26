@@ -297,6 +297,12 @@
 			const zw = ac > ai ? [1, ai / ac] : [ac / ai, 1];
 			c.viewport(0, 0, w, h);
 			c.uniform2f(loc.uRes, w, h);
+			const own = run?.view?.(w, h);
+			if (own) {
+				c.uniform4f(loc.uCrop, ...own);
+				c.uniform4f(loc.uMap, 0, 0, 1, 1);
+				return;
+			}
 			c.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy - (fall ? (fall / host.clientHeight) * zw[1] : 0), zw[0], zw[1]);
 			c.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
 			if (run?.marks) {
@@ -352,7 +358,10 @@
 			if (point !== undefined && (first || !watched)) run.afresh?.();
 			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving, shown, point);
 			stale = sparing && drawn && !watched;
-			if (!stale) gl.drawArrays(gl.TRIANGLES, 0, 3);
+			if (!stale) {
+				gl.drawArrays(gl.TRIANGLES, 0, 3);
+				run.drew?.();
+			}
 			if (!drawn) drawn = true;
 			// (while a story is told the values keep up with it, and where it stops they are of that very moment)
 			const behind = point !== undefined && point !== saidAt && (now - said > 50 || point === (untrack(() => tell) ?? 1));
@@ -543,7 +552,7 @@
 				c.vertexAttribPointer(at, 2, c.FLOAT, false, 0, 0);
 				for (const n of ['uRes', 'uCrop', 'uMap', 'uFilm', 'uMatte', 'uPar', 'uTime', 'uClip', 'uRead', 'uHasVideo', 'uTone', 'uInk', 'uHalo', 'uLift']) loc[n] = c.getUniformLocation(prog, n);
 
-				const stem = `${d.stem}${untrack(() => upright) ? '-p' : ''}`;
+				const stem = `${d.stem}${untrack(() => upright) && !d.roams ? '-p' : ''}`;
 				const names = ['uBase', 'uFront', 'uData', ...Object.keys(d.more)];
 				const files = [`${stem}${d.base ?? '-b.webp'}`, `${stem}-f.webp`, `${stem}-d.png`, ...Object.values(d.more).map((end) => `${stem}-${end}`)];
 				const imgs = await Promise.all(files.map((f) => load(f, mine)));

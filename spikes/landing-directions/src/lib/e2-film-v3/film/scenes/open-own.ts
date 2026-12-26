@@ -65,3 +65,29 @@ export const canvasTexture = (gl: WebGL2RenderingContext, prog: WebGLProgram, un
 		}
 	};
 };
+
+/** A texture on a unit of its own that takes what the canvas shows, whenever `copy` is called (right after the frame is drawn:
+ *  later there is nothing to take). */
+export const pictureOf = (gl: WebGL2RenderingContext, prog: WebGLProgram, unit: number, name: string) => {
+	const tex = gl.createTexture()!;
+	/** Do something with the texture on its unit, and leave the units as they were. */
+	const on = (go: () => void) => {
+		const was = gl.getParameter(gl.ACTIVE_TEXTURE) as number;
+		gl.activeTexture(gl.TEXTURE0 + unit);
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		go();
+		gl.activeTexture(was);
+	};
+	on(() => {
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+	});
+	gl.uniform1i(gl.getUniformLocation(prog, name), unit);
+	return {
+		copy: (w: number, h: number) => on(() => gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 0, 0, w, h, 0)),
+		dispose: () => gl.deleteTexture(tex)
+	};
+};

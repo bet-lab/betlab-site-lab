@@ -48,6 +48,7 @@ import { openJ5C, openJ5CAlt, openJ5CStillAlt } from './open-j5c.js';
 import { openJ5D, openJ5DAlt, openJ5DStillAlt } from './open-j5d.js';
 import { openJ6B, openJ6BAlt, openJ6BStillAlt } from './open-j6b.js';
 import { openJ6C, openJ6CAlt, openJ6CStillAlt } from './open-j6c.js';
+import { openJ6D, openJ6DAlt, openJ6DStillAlt } from './open-j6d.js';
 import { openJ6PhotoAlt } from './open-j6-alt.js';
 import { openJ4F, openJ4FAlt, openJ4FStillAlt } from './open-j4f.js';
 import { openK, openKAlt } from './open-k.js';
@@ -138,7 +139,7 @@ type Way = {
 	readonly ink?: { l: number; c: number; h: number };
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
 	/** A way with a photograph of its own: its files' stem, framing, colour and film. */
-	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'uprightFocus' | 'ink' | 'film' | 'shade' | 'base' | 'veil'>;
+	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'uprightFocus' | 'ink' | 'roams' | 'film' | 'shade' | 'base' | 'veil'>;
 };
 const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
@@ -182,6 +183,7 @@ const WAYS: Record<string, Way> = {
 	j5d: openJ5D,
 	j6b: openJ6B,
 	j6c: openJ6C,
+	j6d: openJ6D,
 	k: openK,
 	l: openL
 };
@@ -233,11 +235,12 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 	j5c: openJ5CStillAlt,
 	j5d: openJ5DStillAlt,
 	j6b: openJ6BStillAlt,
-	j6c: openJ6CStillAlt
+	j6c: openJ6CStillAlt,
+	j6d: openJ6DStillAlt
 };
 
 /** A version whose photograph, before its canvas draws, shows less than its still does. */
-export const openTrialPhotoAlt: Record<string, { en: string; ko: string }> = { g10: openG10PhotoAlt, g12: openG10PhotoAlt, j6b: openJ6PhotoAlt, j6c: openJ6PhotoAlt };
+export const openTrialPhotoAlt: Record<string, { en: string; ko: string }> = { g10: openG10PhotoAlt, g12: openG10PhotoAlt, j6b: openJ6PhotoAlt, j6c: openJ6PhotoAlt, j6d: openJ6PhotoAlt };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
 export const openTrialAlt: Record<
@@ -278,6 +281,7 @@ export const openTrialAlt: Record<
 	| 'j5d'
 	| 'j6b'
 	| 'j6c'
+	| 'j6d'
 	| 'k'
 	| 'l',
 	{ en: string; ko: string }
@@ -331,6 +335,7 @@ export const openTrialAlt: Record<
 	j5d: openJ5DAlt,
 	j6b: openJ6BAlt,
 	j6c: openJ6CAlt,
+	j6d: openJ6DAlt,
 	k: openKAlt,
 	l: openLAlt
 };
@@ -358,6 +363,9 @@ export const open: Scene = {
 	// way c lays one pale tint on the units, and its reading and light take that colour too
 	get ink() {
 		return way().own?.ink ?? (way() === byLoad ? LOAD_INK : INK);
+	},
+	get roams() {
+		return way().own?.roams;
 	},
 	get film() {
 		return way().own?.film;

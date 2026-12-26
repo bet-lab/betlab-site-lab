@@ -73,7 +73,7 @@ export type Reading = {
 	heard?: string[];
 	/** Each row's name and value stand on one line of type and in one typeface, whatever mark stands by the name (?open=g10). */
 	even?: boolean;
-	/** (?open=j6b, j6c) What the office's panel draws besides its scale. */
+	/** (?open=j6b, j6c, j6d) What the office's panel draws besides its scale. */
 	office?: Office;
 	/** What the frame shows now, for those who cannot see it, where that is not what the scene is described as. */
 	alt?: string;
@@ -108,6 +108,11 @@ export type Run = {
 	reading(lang: Lang): Reading;
 	/** The frame was not in view until now: what comes or goes in a moment of its own is there, or gone, with its next frame. */
 	afresh?(): void;
+	/** What the frame shows of the wide photograph (left, top, width, height, 0..1), of a run that moves across it itself
+	 *  (Scene's `roams`): asked for when the canvas has a new size, before the next frame is drawn. */
+	view?(w: number, h: number): readonly [number, number, number, number];
+	/** The frame has been drawn, and what is on the canvas may still be copied (?open=j6d keeps a picture of it). */
+	drew?(): void;
 	/** Drawn again, the frame would be the picture it is until `told`, `read` or its size changes: nothing in it goes with the time. */
 	rests?(): boolean;
 	/** What the frame writes on the picture while its canvas draws (?renew=a). */
@@ -161,6 +166,9 @@ export type Scene = {
 	/** The file the canvas starts from, where that is not `-b.webp`: a frame whose photograph is that very picture
 	 *  names it (`.webp`), so it is fetched once. */
 	base?: string;
+	/** The frame moves across the wide photograph by itself (Run's `view`): its canvas draws from the wide files on a phone
+	 *  held upright too. */
+	roams?: boolean;
 	/** The frame has no loop of film (nothing in it moves but what is drawn): none is asked for. */
 	silent?: boolean;
 	/** A few pixels of the photograph, wide and upright, as `data:` addresses: they stand behind the pictures, spread
@@ -223,16 +231,17 @@ export const loopAt = (v: readonly number[], phase: number) => {
 	return v[i] + (v[(i + 1) % v.length] - v[i]) * (x - Math.floor(x));
 };
 
-/** (?open=j6b, j6c) The panel of the office (film/ReadoutJ6.svelte): a question and its count (how many are
+/** (?open=j6b, j6c, j6d) The panel of the office (film/ReadoutJ6.svelte): a question and its count (how many are
  *  comfortable, of how many), the scale's colours, the words under its ends and middle, the comfort range's two
  *  edges on it, everyone's place and colour, and the one shown now, if someone is (`who`: which of the dots, `a`: how
  *  far the words about them are in, 0..1). All places 0..1. `key`: what the colours mean, where the scale has no
  *  room. `line`: why the one shown feels as they do, where the frame has no room to say it beside them. `said`: what is
  *  said of the one shown, for those who cannot see it. */
 export type Office = {
-	look: 'j6b' | 'j6c';
+	look: 'j6b' | 'j6c' | 'j6d';
 	ask: string;
-	count: [string, string];
+	/** How many of how many: the words before the number, it, and those after it. */
+	count: [string, string, string];
 	words: readonly [string, string, string];
 	range: [number, number];
 	ramp: string[];

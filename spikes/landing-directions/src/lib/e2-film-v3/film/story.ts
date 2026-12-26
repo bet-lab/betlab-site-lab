@@ -7,7 +7,7 @@ import type { SceneId } from './types.js';
 
 /** Each frame's parameter of the address and, by the version it asks for, the scroll its story takes. */
 export const STORIES: Partial<Record<SceneId, { key: string; long: Record<string, number> }>> = {
-	open: { key: 'open', long: { g10: 1.4, g12: 1.4 } },
+	open: { key: 'open', long: { g10: 1.4, g12: 1.4, j6d: 1.6 } },
 	probabilistic: { key: 'prob', long: { a: 1.6 } },
 	ai: { key: 'ai', long: { b: 1.2 } },
 	renewable: { key: 'renew', long: { a: 1.6 } }

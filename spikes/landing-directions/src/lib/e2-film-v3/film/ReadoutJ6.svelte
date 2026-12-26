@@ -1,7 +1,8 @@
 <script lang="ts">
-	// ?open=j6b, j6c's panel, small and in the hand of what they say beside a person: a question, how many of the
+	// ?open=j6b, j6c, j6d's panel, small and in the hand of what they say beside a person: a question, how many of the
 	// office are comfortable now, and everyone a dot on the scale from cold to hot. j6b on the same faint glass as
-	// its card, j6c on a soft shade with no plate.
+	// its card, j6c on a soft shade with no plate, j6d with nothing behind it: its letters have their own shade, and the
+	// frame holds down what is bright there (open-j6.ts).
 	import type { Reading } from './types.js';
 
 	let { reading }: { reading: Reading } = $props();
@@ -47,7 +48,7 @@
 </script>
 
 <aside class="j6 {o.look}" aria-label={reading.title} data-marked={o.marked?.pmv}>
-	<p class="ask"><span>{o.ask}</span> <b>{o.count[0]}<span class="of">{o.count[1]}</span></b></p>
+	<p class="ask"><span>{o.ask}</span> <b><span class="of">{o.count[0]}</span>{o.count[1]}<span class="of">{o.count[2]}</span></b></p>
 	<svg viewBox="0 0 {W} {AXIS + BAR + 16}" aria-hidden="true">
 		<defs>
 			<linearGradient id="{uid}-r" x1="0" x2="1" y1="0" y2="0">
@@ -96,6 +97,14 @@
 		inset: -2px;
 		background: rgb(11 15 19 / 0.52);
 		filter: blur(9px);
+	}
+	.j6d {
+		text-shadow:
+			0 0 3px rgb(6 9 12 / 0.6),
+			0 0 9px rgb(6 9 12 / 0.5);
+	}
+	.j6d svg {
+		filter: drop-shadow(0 0 2px rgb(6 9 12 / 0.55)) drop-shadow(0 0 6px rgb(6 9 12 / 0.35));
 	}
 	.ask {
 		display: flex;
