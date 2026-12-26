@@ -6,6 +6,7 @@
 // breeze. Up each line run strokes with an arrow's point, the faster and the farther apart the higher they are. Their colour is the
 // air's temperature: the street's 31 °C is white, and it turns cream, then the gold the panel writes its 37 °C in, as the model
 // warms it on its way.
+import { U, noGL, type Run } from '../types.js';
 import { openG10, towerFrag } from './open-g10.js';
 
 /** What is each line's own, from the corner on: the window it goes up behind (how many along, to its middle), how far it leans out
@@ -39,6 +40,33 @@ const LINES = OWN.left.length;
 const all = [...OWN.left, ...OWN.right];
 const f1 = (x: number) => x.toFixed(2);
 
+/** The page's words that stand over the picture, at most so many lines of them: on a window near square the tower's roof is right under
+ *  them, and the lines of air are to be gone before they get there. */
+const WORDS = 6;
+/** Those lines: from where to where across the frame each has the sky, down to where no air is drawn there, and from where on all of
+ *  it is (0 .. 1 of the frame; all 0 where there is none). */
+const wordsOver = (canvas: HTMLCanvasElement) => {
+	const out = new Float32Array(WORDS * 4);
+	const words = canvas.closest('.scene')?.querySelector('.words');
+	const frame = canvas.getBoundingClientRect();
+	if (!words || !frame.width || !frame.height) return out;
+	const lines: DOMRect[] = [];
+	const text = document.createRange();
+	const nodes = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
+	while (nodes.nextNode()) {
+		text.selectNodeContents(nodes.currentNode);
+		lines.push(...text.getClientRects());
+	}
+	lines
+		.filter((r) => r.width > 0 && r.bottom > frame.top && (r.top + r.bottom) / 2 < frame.top + frame.height / 2)
+		.sort((a, b) => b.bottom - a.bottom)
+		.slice(0, WORDS)
+		.forEach((r, i) => {
+			out.set([(r.left - frame.left) / frame.width, (r.right - frame.left) / frame.width, (r.bottom + 2 - frame.top) / frame.height, (r.bottom + 40 - frame.top) / frame.height], i * 4);
+		});
+	return out;
+};
+
 const shared = `
 // The air's colour at a warmth: 0 the street's … 1 the warmest of the day.
 vec3 heat(float k) {
@@ -59,6 +87,17 @@ vec2 ends(float x, float side, float t) {
 	return vec2(from, to);
 }
 float within(vec2 e, float z) { return smoothstep(e.x - 2.0, e.x + 9.0, z) * fall(e.y - 9.0, e.y, z); }
+// How much of the air may be drawn here for the page's words.
+uniform vec4 uWords[${WORDS}];
+float clearOfWords() {
+	vec2 at = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes;
+	float k = 1.0;
+	for (int i = 0; i < ${WORDS}; i++) {
+		vec4 q = uWords[i];
+		if (q.w > 0.0) k = min(k, max(smoothstep(q.z, q.w, at.y), 1.0 - smoothstep(-0.02, 0.0, at.x - q.x) * fall(0.0, 0.02, at.x - q.y)));
+	}
+	return k;
+}
 `;
 
 /** The lines the air goes along, one behind about every other window, and what runs up each. */
@@ -113,18 +152,26 @@ float run(float off, float y, float own, float side, float m, float warm, float 
 
 /** On its way in: off the street, up to the blades, and in. */
 const enters = `
-float entering(float x, float z, vec3 eye, float rise, float side, float m) {
+// Where a line on its way in is seen on the face, o metres out before it: it comes from before the building, a little from the
+// corner's side, up from the street to the louvres, and round up behind the glass.
+vec2 inAt(float o, float xi, vec3 eye) {
+	float k = 1.0 - o / eye.y;
+	return vec2((xi - o * (eye.x + 0.66 * (xi - eye.x)) / eye.y) / k, eye.z + (-2.3 + 2.0 * exp(-o / 0.7) - 0.36 * o * sqrt(o) - eye.z) / k);
+}
+float entering(float x, float z, vec3 eye, float rise, float side, float m, float t) {
 	const float FAR = 5.4;
 	float s = 0.0;
 	for (int j = 0; j < LINES; j++) {
-		// (it comes from before the building, a little from the corner's side)
-		float xi = along(float(j), 0.0, side), den = (x - eye.x) / eye.y - 0.66 * (xi - eye.x) / eye.y, out_ = (x - xi) / den;
-		if (den < 0.05 || out_ < 0.0 || out_ > FAR) continue;
-		float k = 1.0 - out_ / eye.y, up = eye.z + k * (z - eye.z), ds = 1.0 / den - out_ / (den * eye.y);
-		// (up from the street to the louvres, and round up behind the glass)
-		float turn = 2.0 * exp(-out_ / 0.7), at = -2.3 + turn - 0.36 * out_ * sqrt(out_), dz = -turn / 0.7 - 0.54 * sqrt(out_);
-		float off = abs(up - at) / length(vec2(-ds / eye.y * (z - eye.z) - dz * ds, k)) * m;
-		s = max(s, run(off, way(-0.3) - 1.3 * out_ - (2.0 - turn) - rise, float(j), side, m, 0.35, 0.0) * (1.0 - smoothstep(0.5 * FAR, FAR, out_)));
+		float xi = along(float(j), 0.0, side);
+		if (x < xi - 1.0 || x > inAt(FAR, xi, eye).x + 1.0) continue;
+		// (the line's own point that is nearest: from where it has this point's place along the face, a few steps along it)
+		float o = clamp((x - xi) / max((x - eye.x - 0.66 * (xi - eye.x)) / eye.y, 0.05), 0.0, FAR);
+		for (int n = 0; n < 4; n++) {
+			vec2 q = inAt(o, xi, eye), d = (inAt(o + 0.02, xi, eye) - q) / 0.02;
+			o = clamp(o + dot(vec2(x, z) - q, d) / dot(d, d), 0.0, FAR);
+		}
+		float y = way(-0.3) - 1.3 * o - (2.0 - 2.0 * exp(-o / 0.7)) - rise;
+		s = max(s, run(length(vec2(x, z) - inAt(o, xi, eye)) * m, y, float(j), side, m, 0.35, 0.0) * (1.0 - smoothstep(0.5 * FAR, FAR, o)) * within(ends(xi, side, t), z));
 	}
 	return s;
 }
@@ -149,7 +196,7 @@ const laid = `
 		}
 		vec3 c = heat(warm);
 		if (z < 0.6) {
-			float comes = entering(x, z, eye, rise, side, n.z) * air;
+			float comes = entering(x, z, eye, rise, side, n.z, T) * there;
 			if (comes > a) { a = comes; c = heat(0.0); }
 		}
 		lin = mix(lin, c, clamp(a * d.g, 0.0, 1.0));
@@ -169,12 +216,34 @@ const about = `
 			if (h < 0.0 || h > 21.0 || X < -6.0 || X > FW + 12.0) continue;
 			vec4 n = nearest(X, Z, sd, over);
 			float far = HIGH[which(n.x, sd)];
-			float a = run(n.y, way(n.w) - (k == 1 ? uUp.y : uUp.x), n.x, sd, n.z, most, h) * fall(0.38 * far, far, h) * within(ends(along(n.x, 0.0, sd), sd, T), Z) * on * d.g;
+			float a = run(n.y, way(n.w) - (k == 1 ? uUp.y : uUp.x), n.x, sd, n.z, most, h) * fall(max(0.38 * far, 5.2), far, h) * within(ends(along(n.x, 0.0, sd), sd, T), Z) * on * d.g;
+			if (a < 0.003) continue;
+			a *= clearOfWords();
 			// (as the sky takes its warmth back it pales; and it is brighter than behind the glass, for the page darkens the sky
 			// here, for its words)
-			lin = mix(lin, mix(1.0, 1.25, smoothstep(5.2, 9.0, h)) * heat(most * (1.0 - 0.50 * smoothstep(1.0, 0.8 * far, h))), a);
+			lin = mix(lin, mix(1.0, 1.25, smoothstep(5.2, 9.0, h)) * heat(most * (1.0 - 0.50 * smoothstep(5.2, 0.8 * far, h))), a);
 		}
 	}
 `;
 
-export const openG11 = { ...openG10, frag: towerFrag({ rises: shared + lines, enters, laid, about }) };
+export const openG11 = {
+	...openG10,
+	frag: towerFrag({ rises: shared + lines, enters, laid, about }),
+	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean): Run {
+		const run = openG10.create(gl, prog, shown);
+		if (gl === noGL) return run;
+		const words = U(gl, prog)('uWords');
+		/** Frames until the words are looked for again: they move with the window, the language and their typeface. */
+		let wait = 0;
+		return {
+			...run,
+			frame(...now) {
+				if (now[1] === 0 || wait-- <= 0) {
+					wait = 20;
+					gl.uniform4fv(words, wordsOver(gl.canvas as HTMLCanvasElement));
+				}
+				run.frame(...now);
+			}
+		};
+	}
+};
