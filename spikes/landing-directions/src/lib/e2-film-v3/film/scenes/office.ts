@@ -657,8 +657,9 @@ let shader = '';
 
 // ------------------------------------------------------------------------------------------------- where words stand
 
-/** The picture's zoom as the page scrolls (pages/Landing.svelte), and the point it grows from. */
-const ZOOM = 1.035;
+/** How far the picture has grown by the last turn (it does a little all the while the page scrolls: pages/Landing.svelte),
+ *  and the point it grows from. */
+const ZOOM = 1.024;
 const ORIGIN = [0.5, 0.62] as const;
 
 /** Where the slot's two edges meet (of the wide photograph), how much nearer than over the one it falls on the air may
@@ -1103,9 +1104,10 @@ export const office: Scene = {
 			// (told by the scroll the words stand there for as long as the reader does, whoever walks by: those go in front of
 			// them, and of the line, the less the better)
 			const cells = scrolled && !frozen ? null : busyOf(frozen ? -1 : k, m);
-			// (the words begin and end within the page's own column, like all that is written on the frame)
+			// (the words begin and end within the page's own column, like all that is written on the frame: on the right, where
+			// the last ones stand, as far in as the picture's growing has by then carried them out)
 			const m0 = Math.max(Math.min(column, 0.06 * cssW) - D[+small].edge, 4);
-			const last = cssW - w - m0;
+			const last = cssW - w - m0 - (1 - 1 / ZOOM) * ((1 - ORIGIN[0]) * cssW - m0 - D[+small].edge);
 			const top = up ? 66 : 84;
 			let best: Spot | null = null;
 			let least = most;
