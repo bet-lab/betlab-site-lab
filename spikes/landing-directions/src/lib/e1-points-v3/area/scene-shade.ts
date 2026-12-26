@@ -62,11 +62,12 @@ export class Shade extends Scene {
 		this.heading = null;
 		this.old = -1;
 		this.above = wide ? 36 : 0;
-		// in a window that is higher than it is wide there would be nothing but sky over the trees
-		const h = Math.max(Math.min(tall - 1, 0.8 * w), 600), high = wide ? h - 266 : small ? 300 : 380, top = wide ? -36 : 0;
-		if (wide) {
-			const at = { x: pad, y: -8, w: clamp(inner * 0.262, 300, 440), size: Math.round(clamp(inner * 0.037, 34, 60)), column: true };
-			this.heading = at;
+		if (wide) this.heading = { x: pad, y: -8, w: clamp(inner * 0.262, 300, 440), size: Math.round(clamp(inner * 0.037, 34, 60)), column: true };
+		// in a window that is higher than it is wide there would be nothing but sky over the trees; in a low one the words at
+		// the left need more than there is
+		const h = Math.max(Math.min(tall - 1, 0.8 * w), 600, this.heading ? this.measure(this.heading) + 282 : 0), high = wide ? h - 266 : small ? 300 : 380, top = wide ? -36 : 0;
+		if (this.heading) {
+			const at = this.heading;
 			this.dark.push({ x0: -300, y0: -300, x1: pad + at.w - 30, y1: at.y + this.measure(at) - 10, soft: 130 }, { x0: -300, y0: 0, x1: pad + 190, y1: 2000, soft: 170 });
 		}
 		this.show = { left: -60, right: w + 60, side: wide ? 130 : 70, top: wide ? top - 30 : 0, over: wide ? 60 : 70, low: high + 4, under: 54 };

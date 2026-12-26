@@ -145,6 +145,16 @@ export class Quarter extends Scene {
 			const x = pad + inner - shareW, y = low - Share.tall(false) - 4;
 			this.dark.push({ x0: x - 6, y0: y - 2, x1: w + 200, y1: low + 200, soft: 60 });
 			this.corner = { x0: x - 4, y0: y - 4 };
+			// a name that would run into it keeps to its side
+			this.names.forEach((n, i) => {
+				const c = this.clear[i], over = c.x1 + 9 - x;
+				if (n.at !== 'middle' || over <= 0 || c.x0 > x || c.y1 < y || c.y0 > low) return;
+				n.x -= over;
+				c.x0 -= over;
+				c.x1 -= over;
+				// and where it would run into the one before it, it ends there
+				if (this.clear.some((d, j) => j !== i && d.x0 < c.x1 && d.x1 > c.x0 && d.y0 < c.y1 && d.y1 > c.y0)) Object.assign(n, { x: x - 9, at: 'end' });
+			});
 			this.share.lay(x, y, shareW, names, false);
 		}
 

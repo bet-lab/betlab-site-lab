@@ -140,7 +140,7 @@ export class Noon extends Scene {
 			const x = this.px(18), at = { w: Math.min(pad + inner - x, 780), size: clamp(w * 0.0306, 29, 54) }, need = this.measure(at);
 			this.heading = { x, y: 0, ...at };
 			this.sky = { x: x - 8, w: at.w + 16, y: need + 5 };
-			hill = Math.max(hill, (need + 14) / 0.69, (need + 34) / 0.8);
+			hill = Math.max(hill, (need + 28) / 0.69, (need + 34) / 0.8);
 		} else {
 			const at = { w: Math.min(inner, 640), size: clamp(w * 0.068, 23, 27) };
 			this.heading = { x: pad, y: 0, ...at };
