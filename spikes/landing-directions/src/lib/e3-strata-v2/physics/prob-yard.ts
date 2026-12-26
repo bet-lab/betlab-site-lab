@@ -16,7 +16,7 @@ import { makeYard, type Moment, type Yard } from './prob-yard-board.js';
 import { ENDS, cameraOf, yardAt } from './prob-yard-flight.js';
 import { SHEETS } from './prob-yard-sheets.js';
 import { BOUGHT, COUNTS, FUTURES, ITEMS, RESULT, RUN, clearly, isIn, type Item, type Row } from './prob-yard-story.js';
-import { watch } from './sight.js';
+import { storyOf, watch } from './sight.js';
 
 const STEM = 'prob-yard';
 
@@ -155,15 +155,15 @@ const BLOCKS: Block[] = [
 	},
 	{
 		place: 'foot',
-		name: { en: 'Futures in which each pays back', ko: '저마다 제값을 하는 앞날의 수' },
-		slim: { en: ['Futures in which', 'each pays back'], ko: ['저마다 제값을 하는', '앞날의 수'] },
-		says: (w, lang) => ({ en: `of ${Math.floor(counted(w))}`, ko: `${Math.floor(counted(w))}번 가운데` })[lang],
+		name: { en: 'Times each pays for itself', ko: '저마다 제값을 하는 횟수' },
+		slim: { en: ['Times each', 'pays for itself'], ko: ['저마다', '제값을 하는 횟수'] },
+		says: (w, lang) => ({ en: `in ${Math.floor(counted(w))} futures`, ko: `앞날 ${Math.floor(counted(w))}번 가운데` })[lang],
 		when: [COMES_ON, SETTLES[0]]
 	},
 	{
 		place: 'right',
-		name: { en: 'Checked against an older library’s', ko: '오래된 도서관의 자료로 고쳐 셈' },
-		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `요금 고지서 ${bills(w)}년 치` })[lang],
+		name: { en: 'Checked against an older library’s', ko: '오래된 도서관의' },
+		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `고지서 ${bills(w)}년 치로 고쳐 셈` })[lang],
 		when: [BILLS.from, SETTLES[0]]
 	},
 	{
@@ -214,6 +214,12 @@ const TOLD = 8;
 
 /** A word comes and goes in its own time, s: none stands half-written where a reader stops. */
 const [COMES, GOES] = [0.3, 0.2];
+/** The first words are there while the pictures are waited for, but not where those come sooner than this, s. */
+const SOON = 0.5;
+/** Files that were not to be had are asked for again when the box changes, and when the scene is come back to (it has had no
+ *  frames for `AWAY`, s): at once the first time, then after a pause, which doubles from the first of these to the second, s. */
+const AWAY = 1;
+const PAUSES = [2, 60] as const;
 
 const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
 const NAME = (px: number) => `500 ${px}px ${FACE}`;
@@ -226,7 +232,7 @@ const NARROW = 640;
 /** and lower than this, on a phone's side or in its short window, everything is written smaller; the blocks stand beside one
  *  another again where the box is as wide as `BESIDE` */
 const SHALLOW = 440;
-const BESIDE = 500;
+const BESIDE = 450;
 
 /** The photograph a canvas was last seen with. On a turned screen it stands in the new box until that one's own has come. */
 const LAST = new WeakMap<HTMLCanvasElement, { frame: FrameId; im: HTMLImageElement }>();
@@ -236,13 +242,15 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const me = claimAI(canvas);
 	const active = () => ownsAI(canvas, me);
 	const eye = watch(canvas);
+	/** its clock, kept: it goes on where it was on a turned screen, and on the page its link leads to */
+	const story = storyOf<number>(canvas, 'the yard');
 	const camera = cameraOf(frame);
 	const own = trialPhoto.prob?.b;
 	let lang = first;
 	let view: View | undefined;
 	/** where the story is, in window heights; its own clock, s, where it is told by itself, and how far it is on its way back */
 	let at = 0;
-	let clock = 0;
+	let clock = story.from ?? 0;
 	let back = 0;
 	let calm = false;
 	let yard: Yard | undefined;
@@ -258,15 +266,25 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	let kept = false;
 	/** since when there is something to be seen in this shape, ms */
 	let since = 0;
+	/** how long its pictures have been waited for, s */
+	let waited = 0;
+	/** what did not come is to be asked for again; not before then, s; the pause after that; and when it had its last frame */
+	let anew = false;
+	let next = 0;
+	let pause: number = PAUSES[0];
+	let framed = Infinity;
 
 	// ---- its words
 	const sizes = (v: View) => {
 		const low = v.H < SHALLOW && v.W > v.H * 0.95;
 		const narrow = v.W < NARROW && !(low && v.W > BESIDE);
+		/** the smallest phones */
+		const least = v.W < 340;
 		const small = low || v.W < 370 ? 12 : v.W < 520 ? 13 : v.W < 700 ? 14 : v.W < 1200 ? 15 : 17;
 		return {
 			low,
 			narrow,
+			least,
 			small,
 			big: low ? 19 : Math.round(clamp(Math.min(v.W * 0.029, v.H * 0.0415), 21, 36)),
 			side: Math.round(narrow ? clamp(v.W * 0.03, 10, 16) : clamp(v.W * 0.024, 16, 30)),
@@ -308,7 +326,9 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		return px(v, [a / q, b / q]);
 	};
 	const block = (v: View, it: Block, a: number) => {
-		const { low, narrow, small, big, side, top } = sizes(v);
+		const { low, narrow, small, side, top, ...its } = sizes(v);
+		// (at the foot of the smallest it ends before the insulation)
+		const big = it.place === 'foot' && low && narrow ? 16 : its.big;
 		const over = Math.round(big * 0.98 + 2);
 		const row = Math.round(small * 1.24);
 		const says = it.says(told(), lang);
@@ -319,14 +339,14 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		let align: 'left' | 'right' = right || (it.place === 'foot' && !low) ? 'right' : 'left';
 		let x = align === 'right' ? v.W - side : side;
 		let y = top + Math.round(small * 0.8);
-		if (it.place === 'foot') y = v.H - Math.max(low ? 12 : 14, Math.round(side * 0.9)) - over - (lines.length - 1) * row;
+		if (it.place === 'foot') y = v.H - (low && narrow ? 8 : Math.max(low ? 12 : 14, Math.round(side * 0.9))) - over - (lines.length - 1) * row;
 		else if (right && narrow) {
 			y += over + Math.round(small * 1.9);
 			// (in a short one there is no sky left under the first: only at the right)
 			if (it.place === 'inner' || (!low && it.when[0] < TELLS_ALL)) [align, x] = ['left', side];
 		} else if (it.place === 'inner') {
 			const cost = BLOCKS[BLOCKS.length - 1];
-			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(told(), lang), 0, 0, 'left', false)) + Math.round(small * 2.6);
+			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(told(), lang), 0, 0, 'left', false)) + Math.round(small * (low ? 1.6 : 2.6));
 		}
 		ink(a);
 		for (const [i, s] of lines.entries()) line(NAME, small, s, x, y + i * row, align);
@@ -348,13 +368,17 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const size = low && narrow ? 11.5 : small + (low || v.W < 520 ? 0 : 1);
 		const long = line(NAME, size, says[lang], 0, 0, 'left', false);
 		ink(a);
-		if (row === 'H' && low) line(NAME, size, says[lang], Math.min((left + right) / 2 + size, v.W - 8 - long), foot + size * 1.5, 'left');
+		if (row === 'H' && low) line(NAME, size, says[lang], Math.min((left + right) / 2 + size, v.W - 8 - long), foot + size * (narrow ? 1.25 : 1.5), 'left');
 		else if (row === 'H') line(NAME, size, says[lang], Math.min(frame === 'V' ? right : (left + right) / 2, v.W - 8 - long / 2), foot + size * 1.2, 'center');
-		else line(NAME, size, says[lang], Math.min(right + size * 0.6, v.W - 8 - long), Math.min(low && row === 'S' ? foot + size * 0.4 : mix(top, foot, LOW[frame][row]), v.H - 10), 'left');
+		// (in a low box, short of the pumps)
+		else if (row === 'S' && low) line(NAME, size, says[lang], Math.min(right + size * 0.6, boxOf(v, 'H0')[0] - size * 0.5 - long), foot + size * (narrow ? 0.2 : 0.4), 'left');
+		// (in the smallest, under the pumps' own)
+		else if (row === 'I' && low && narrow) line(NAME, size, says[lang], right + size * 0.6, v.H - 6, 'left');
+		else line(NAME, size, says[lang], Math.min(right + size * 0.6, v.W - 8 - long), Math.min(mix(top, foot, LOW[frame][row]), v.H - 10), 'left');
 	};
 	/** the number at a thing: in how many futures it pays; where the bills have changed it much, from what to what */
 	const count = (v: View, { row, k }: Item, i: number, counts: number[], all: number, a: number) => {
-		const { narrow, low, count: size } = sizes(v);
+		const { narrow, low, least, count: size } = sizes(v);
 		const c = counts[i];
 		// (of those that always pay the first says it for all, and those that hardly ever do are not there)
 		/** how far the bills have moved a count that they move much */
@@ -363,10 +387,14 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const room = frame === 'L' && row === 'S' && k === 6 ? 1 - move(i - 1) : 1;
 		const some = (k ? 1 - ease(c / all, 0.975, 0.99) : 1) * ease(c, 2.5, 3.5) * room;
 		if (some < 0.01 || ((narrow || low || (frame === 'V' && row === 'S')) && !FEW[frame][row].includes(k))) return;
+		// (on the smallest phones there is no room under the pumps for two, and the one that changes says more)
+		if (least && low && row === 'H' && !k) return;
 		const [x0, y0] = yardAt(frame, row, k);
 		const [dx, dy] = FOOT[frame][row];
 		let [x, y] = world(v, x0 + dx, y0 + dy);
-		const aside = ELSEWHERE[frame][`${row}${k}`];
+		// (clear of the words at the foot)
+		if (low && narrow && row === 'S') y -= 3;
+		const aside = low && narrow && row === 'I' ? 'right' : ELSEWHERE[frame][`${row}${k}`];
 		/** where its line begins: about its place, to the left of it or from it on */
 		let from = 0.5;
 		if (aside) {
@@ -391,11 +419,12 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const [l0, l1] = [line(NAME, size, was, 0, 0, 'left', false), line(COUNTED, larger, now, 0, 0, 'left', false)];
 		// (the new number stays where the number was, for the most part, and the old one comes out to its left)
 		// (under the pumps, clear of the number before it)
-		const clear = aside === 'foot' ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.5 + l0 * moved : 0;
+		const clear = aside === 'foot' && !(least && low) ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.5 + l0 * moved : 0;
 		const x1 = clamp(x + l0 * moved * (1 - from) - l1 * from, clear, v.W - 6 - l1);
 		ink(a * some);
 		line(COUNTED, larger, now, x1, base, 'left');
-		ink(a * some * 0.72 * moved);
+		// (and is seen once there is room for it)
+		ink(a * some * 0.72 * (clear ? ease(moved, 0.8, 1) : moved));
 		line(NAME, size, was, x1 - l0, base, 'left');
 	};
 
@@ -422,7 +451,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.setTransform(k, 0, 0, k, 0, 0);
 		ctx.textBaseline = 'alphabetic';
 		ctx.shadowBlur = 8 * k;
-		coats = v.W < 900 ? 2 : 1;
+		const { low, narrow } = sizes(v);
+		coats = low && !narrow ? 3 : v.W < 900 ? 2 : 1;
 		const numbers = ease(much[NUMBERS], 0, 1);
 		if (numbers > 0.004) {
 			const counts = countsAt(at);
@@ -466,8 +496,15 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	};
 	/** it cannot be drawn here: the picture of its end has to do */
 	const plain = () => asked && (!yard || yard.lost());
-	/** where its words are: with the pictures of its beginning and its end alone, at one of those */
-	const told = () => (!plain() || calm ? at : at < (FLIES[0] + SUN[1]) / 2 ? 0 : LONG);
+	/** its pictures are not in, and none are on the canvas */
+	const waiting = () => !calm && !plain() && !mixed && !yard?.ready();
+	/** where its words are: with the pictures of its beginning and its end alone, at one of those; at its beginning where the
+	 *  stage's photograph stands alone */
+	const told = () => {
+		if (calm) return at;
+		if (plain()) return !end.img() || at < (FLIES[0] + SUN[1]) / 2 ? 0 : LONG;
+		return waiting() ? 0 : at;
+	};
 	const whole = () => (calm || plain() ? !!end.img() : !!yard?.ready());
 	const draw = () => {
 		const v = view;
@@ -475,7 +512,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const here = photo();
 		const all = whole();
 		const bad = !calm && plain();
-		const to = [at, back, here, all, bad, end.lost(), calm, said?.map((a) => a.toFixed(3))].join();
+		const to = [at, back, here, all, bad, !!end.img(), end.lost(), calm, said?.map((a) => a.toFixed(3))].join();
 		if (to === drawn) return;
 		drawn = to;
 		if (all && !calm && !bad && yard) {
@@ -507,7 +544,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		}
 		const im = end.img();
 		if (bad && im) lay(im, nearer(v, at, back), ease(at, FLIES[0], SUN[1]) * (1 - back));
-		if (bad) write(nearer(v, at, back), said ?? []);
+		if (said && (bad || (here && !all))) write(nearer(v, told() ? at : 0, back), said);
 	};
 	const shown = stagePhoto(canvas, frame, STEM, active, () => ((drawn = ''), photo() && calm && draw()));
 	const photo = () => {
@@ -537,10 +574,37 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		yard?.want(v, scaleOf(canvas, v));
 	};
 
-	// words set before their faces have come in are set again in them (where they do not come, they stand as they are)
-	if (typeof document !== 'undefined')
+	/** what is not to be had is asked for again, when it is time */
+	const ask = (now: number, v: View) => {
+		if (now - framed > AWAY) anew = true;
+		framed = now;
+		if (yard?.ready() && !yard.missed()) pause = PAUSES[0];
+		if (!anew || now < next) return;
+		anew = false;
+		const [own, last] = [!!yard?.missed(), end.lost()];
+		if (!own && !last) return;
+		next = now + pause;
+		pause = Math.min(PAUSES[1], pause * 2);
+		if (own) yard?.retry();
+		if (!last) return;
+		sought = undefined;
+		seek(v);
+	};
+	/** how much of each word there is now: none while the pictures may be in at any moment */
+	const speaks = (now: number, dt: number) => {
+		waited = waiting() ? waited + dt : 0;
+		if (waiting() && waited < SOON) return (said = undefined);
+		if (waited && !said) [said, saidAt] = [[...WORDS.map(() => 0), 0], now];
+		say(now, dt);
+	};
+
+	/** Words set before their faces have come in are set again in them (where they do not come, they stand as they are). The faces
+	 *  are asked for with the words of its language: each comes in many files, by its letters (the low 2 is drawn with a 2). */
+	const faces = () => {
+		if (typeof document === 'undefined') return;
+		const letters = [...BLOCKS.flatMap((b) => [b.name[lang], b.says(LONG, lang)]), ...[...NAMES.map((n) => n.says), ...FUTURES.map((n) => n.why)].map((l) => l[lang])].join('').replaceAll('₂', '');
 		for (const f of [NAME(15), COUNTED(13), FIGURE(24), FIGURE(30)])
-			document.fonts?.load(f, `0123456789%–→${[...BLOCKS.map((b) => b.name), ...NAMES.map((n) => n.says), ...FUTURES.map((n) => n.why)].map((l) => l.en + l.ko).join('')}`).then(
+			document.fonts?.load(f, `0123456789%–→${letters}`).then(
 				() => {
 					if (!active()) return;
 					drawn = '';
@@ -548,10 +612,13 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				},
 				() => {}
 			);
+	};
+	faces();
 
 	return {
 		speak(l) {
 			lang = l;
+			faces();
 			drawn = '';
 			idle = false;
 		},
@@ -561,7 +628,10 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			idle = false;
 			// (a canvas of another size is an empty one)
 			mixed = false;
-			if (calm || plain()) seek(v);
+			anew = true;
+			// (one that was not to be had is asked for in `ask`: a window drawn smaller does not ask at every step)
+			if (calm) ask(performance.now() / 1000, v);
+			if ((calm || plain()) && !end.lost()) seek(v);
 			else if (asked) begin(v);
 			draw();
 		},
@@ -574,21 +644,23 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (!v) return;
 			if (calm) drawn = '';
 			calm = false;
+			ask(now, v);
 			begin(v);
-			if (plain()) seek(v);
+			if (plain() && !end.lost()) seek(v);
 			photo();
 			const all = since > 0 && whole();
 			if (tell !== undefined) {
 				idle = false;
 				[at, back] = [tell * LONG, 0];
-				say(now, dt);
+				speaks(now, dt);
 				return draw();
 			}
 			if (eye.step(dt) !== 'on') {
 				[at, back, clock] = [0, 0, 0];
+				story.keep(clock);
 				if (!idle) {
 					said = undefined;
-					say(now, 0);
+					speaks(now, 0);
 					draw();
 				}
 				idle = all;
@@ -597,8 +669,9 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			idle = false;
 			// (where its pictures are not in, or have been taken from it, it waits where it is)
 			if (all) clock = (clock + dt) % (LONG * PACE + STANDS + RETURNS);
+			story.keep(clock);
 			[at, back] = [Math.min(LONG, clock / PACE), ease(clock - LONG * PACE - STANDS, 0, RETURNS)];
-			say(now, dt);
+			speaks(now, dt);
 			draw();
 		},
 		still() {
