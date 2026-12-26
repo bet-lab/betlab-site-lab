@@ -32,6 +32,7 @@ export const words: SceneWords = {
 		...Object.fromEntries(WAYS.map((name, i) => [`n${i}`, name])),
 		...Object.fromEntries(SHORT.map((name, i) => [`s${i}`, name])),
 		...Object.fromEntries(WAYS.map((_, i) => [`w${i}`, (n: Numbers) => times(n[`w${i}`])])),
+		...Object.fromEntries(WAYS.map((_, i) => [`x${i}`, (n: Numbers) => ({ ...times(n[`w${i}`]), ko: `1/${n[`w${i}`]}` })])),
 		limit: { en: 'classroom limit (1,000_ppm_CO₂)', ko: '교실_기준 (CO₂_1,000_ppm)' },
 		key: (n) => ({ en: `Each red dot: ${n.each} litres of breathed-out air`, ko: `붉은 점 하나: 누군가 내쉰 공기 ${n.each}리터` }),
 		cold: { en: '0 °C outside', ko: '바깥 0 °C' },

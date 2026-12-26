@@ -13,7 +13,7 @@
 
 {#if part}
 	<div class="strip">
-		<nav class="tabs" aria-label="{part.label} 쪽">
+		<nav class="tabs" aria-label="{part.label} 메뉴">
 			{#each tabs as t (t.path)}
 				<a href={to(t.path)} aria-current={on(t.path) ? 'page' : undefined}>{t.label}</a>
 			{/each}

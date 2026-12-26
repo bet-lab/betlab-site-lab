@@ -2,7 +2,7 @@
 // item with the same fields, newest first, their lines ending where the words do (breath.ts). E1's admissions
 // notice says what the notices page says (press/notices.ts). The part is read as a blog's list, or seen as
 // an album of squares; each list has its address in both.
-import { NOTICES, POSTS, STORIES, type Kind, type Notice } from '../content.js';
+import { NOTICES, POSTS, STORIES, type Kind, type Notice, type People } from '../content.js';
 import { admissions, bodyOf } from '../press/notices.js';
 import { kept } from './breath.js';
 import type { Photo } from './pictures.js';
@@ -30,12 +30,12 @@ export const HEAD: Record<On, { title: string; lead: string; description: string
 	},
 	stories: {
 		title: '뉴스',
-		lead: '과정생들이 함께 다녀오고, 듣고, 겨룬 일들입니다.',
-		description: '그린리모델링 인재양성 사업단의 과정생들이 함께한 답사와 특강, 공모전의 기록.'
+		lead: '과정생들의 답사와 특강, 학회와 공모전 소식입니다.',
+		description: '그린리모델링 인재양성 사업단 과정생들의 답사와 특강, 학회와 공모전 소식.'
 	},
 	activity: {
 		title: '활동 사진',
-		lead: '한 학기를 사진으로 남겼습니다.',
+		lead: '답사와 특강, 학회와 공모전에서 찍은 사진입니다.',
 		description: '그린리모델링 인재양성 사업단의 활동 사진.'
 	}
 };
@@ -55,8 +55,12 @@ export type Item = {
 	lead: string;
 	body: string[];
 	photo?: Photo;
-	/** what one looks for in a notice: when, where, who */
+	/** what else was photographed of it */
+	more?: Photo[];
+	/** what one looks for in a post: when, where, who */
 	facts?: Notice['facts'];
+	/** those it is about, by name */
+	people?: People;
 	/** the sheet that was put up for it */
 	poster?: Photo;
 	/** a call for students, which leads to the pages that hold its frame */
@@ -79,6 +83,7 @@ const notices: Given[] = NOTICES.map((n) => ({
 	lead: bodyOf(n)[0],
 	body: bodyOf(n),
 	facts: n.facts,
+	people: n.people,
 	poster: n.poster,
 	call: n.leads || n === admissions
 }));
@@ -91,7 +96,10 @@ const stories: Given[] = STORIES.map((s) => ({
 	date: s.date,
 	lead: plain(s.excerpt),
 	body: s.body,
-	photo: s.photo
+	photo: s.photo,
+	more: s.more,
+	facts: s.facts,
+	people: s.people
 }));
 
 const activity: Given[] = POSTS.map((p) => ({
@@ -103,6 +111,9 @@ const activity: Given[] = POSTS.map((p) => ({
 	body: [p.text],
 	photo: p.photo
 }));
+
+/** A picture with the lines of its caption held together. */
+const held = (p: Photo): Photo => ({ ...p, caption: p.caption && kept(p.caption) });
 
 const ORDER: Record<Branch, number> = { notices: 0, stories: 1, activity: 2 };
 
@@ -118,7 +129,8 @@ const ITEMS: Item[] = [...notices, ...stories, ...activity]
 		phrases: (i.lines ?? partsOf(i.title)).map(kept),
 		lead: kept(i.lead),
 		body: i.body.map(kept),
-		photo: i.photo && { ...i.photo, caption: i.photo.caption && kept(i.photo.caption) }
+		photo: i.photo && held(i.photo),
+		more: i.more?.map(held)
 	}));
 
 export const itemsOf = (on: On) => ITEMS.filter((i) => on === 'all' || i.branch === on);

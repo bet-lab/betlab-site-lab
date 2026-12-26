@@ -37,12 +37,12 @@
 	{#snippet ask()}
 		<span class="line">
 			<span class="unit">저는 <Blank label="전공" of={MAP.of} bind:value={choice.major} /> 학생이고,</span>
-			<span class="unit"><Blank label="들어올 학기" of={STARTS} empty={MAP.when} bind:value={choice.start} />에 들어갑니다.</span>
+			<span class="unit"><Blank label="시작할 학기" of={STARTS} empty={MAP.when} bind:value={choice.start} />에 과정을 시작합니다.</span>
 		</span>
 		<span class="line">
 			<span class="unit">지금까지 이수한 학점은</span>
 			<span class="unit"><Blank label="이수한 학점" of={CHECK.credits} empty="몇 학점" bind:value={choice.credits} />이고,</span>
-			<span class="unit">평균 평점은 {plan.who.of}점 만점에</span>
+			<span class="unit">평균 평점은 {plan.who.of} 만점에</span>
 			<span class="unit"><Blank label="평균 평점" of={CHECK.grade} empty="몇 점" bind:value={choice.grade} />입니다.</span>
 		</span>
 		{#if unsure}

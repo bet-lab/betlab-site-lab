@@ -1,5 +1,7 @@
 <script module lang="ts">
-	import { PHONE } from '../context.js';
+	/** The window whose picture is set out as on a phone: a narrow one, however it is held. (The heads of the pages take
+	 *  their wide form on a small phone that is turned, context.ts; the words of a picture have no room in one) */
+	const PHONE = '(max-width: 700px)';
 
 	/** How high each last stood at a width of the window, none where it could not be had. The page of a reader who comes
 	 *  back is as long as they left it even before the pictures are there, and so they are where they were (whatever the
@@ -16,11 +18,12 @@
 	let spot: readonly [at: Element, by: 'top' | 'bottom', was: number] | undefined;
 	let changing = 0;
 	if (typeof window !== 'undefined') {
+		const kept = () => JSON.parse(sessionStorage.getItem(KEPT) ?? '["", 0, []]') as [page: string, y: number, all: [string, number][]];
 		const [how] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
 		// one that comes to a place in the page by its address goes there, not where they once were
 		if (how?.type === 'reload' || how?.type === 'back_forward')
 			try {
-				const [page, y, all] = JSON.parse(sessionStorage.getItem(KEPT) ?? '["", 0, []]') as [string, number, [string, number][]];
+				const [page, y, all] = kept();
 				if (page === location.pathname) left = y;
 				for (const [k, v] of all) stood.set(k, v);
 			} catch {
@@ -28,7 +31,9 @@
 			}
 		addEventListener('pagehide', () => {
 			try {
-				sessionStorage.setItem(KEPT, JSON.stringify([location.pathname, scrollY, [...stood].filter(([k]) => k.endsWith(` ${innerWidth}`))]));
+				// with what another page of the site has left there: a reader may go back to that one as well
+				const all = [...new Map([...kept()[2], ...stood])].filter(([k]) => k.endsWith(` ${innerWidth}`));
+				sessionStorage.setItem(KEPT, JSON.stringify([location.pathname, scrollY, all]));
 			} catch {
 				// the same
 			}
@@ -45,6 +50,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { watchRatio } from '../engine/engine.js';
+	import Choices from '../Choices.svelte';
 	import { getSite, heldPlace } from '../context.js';
 	import { clamp } from './math.js';
 	import type { Label, Numbers, Range, Scene } from './scene.js';
@@ -71,10 +77,16 @@
 	const words = $derived([...new Map([...labels, ...along].map((l) => [l.key, l])).values()]);
 	let numbers = $state.raw<Numbers | null>(null);
 	let range = $state.raw<Range | null>(null);
+	/** how far the control goes as the picture is now */
+	let limit = $state(Infinity);
 	let rail = $state.raw({ x: 0, w: 0 });
 	/** where the picture has room for the words and for the control */
 	let heading = $state.raw<Scene['heading']>(null);
 	let knob = $state.raw<Scene['knob']>(null);
+	/** the few states of the picture that can be chosen, where their row stands, and which it is in */
+	let picks = $state.raw<readonly string[]>([]);
+	let row = $state.raw<Scene['row']>(null);
+	let picked = $state(0);
 	let beyond = $state(0);
 	let height = $state(0);
 	/** how far the canvas reaches over the picture, under the words that stand there */
@@ -83,6 +95,7 @@
 	let ready = $state(false);
 	let told = $state('');
 	let set: ((v: number) => void) | undefined;
+	let choose: ((i: number) => void) | undefined;
 	let toggle: (() => void) | undefined;
 	let fit: (() => void) | undefined;
 	const here = () => `${name} ${lang} ${innerWidth}`;
@@ -118,6 +131,10 @@
 	const scene: Attachment<HTMLElement> = (box) => {
 		const which = name;
 		const less = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia(PHONE);
+		// Safari tells that the window has taken another size before a query it has given knows of it. One made then does
+		const onPhone = () => matchMedia(PHONE).matches;
+		/** it is set out as on a phone */
+		let phoned = false;
 		let fig: Scene | undefined, r!: Range, gone = false, seen = false, raf = 0, last = 0, ratio = 1, dirty = true;
 		let way = 0, own = false, moved = false, width = 0, high = 0, telling = 0, took = 0;
 		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above, fig.plate);
@@ -153,7 +170,7 @@
 		// how high the title and the longest of the sentences are in a place of the picture, or over it: `room` the
 		// sentences alone, `all` from the title on
 		const measure = (at: Scene['heading']) => {
-			const now = fig!.v, one = head.cloneNode(false) as HTMLElement, h = head.querySelector('h2')!.cloneNode(false) as HTMLElement, p = head.querySelector('.says')!.cloneNode(false) as HTMLElement;
+			const now = fig!.v, then = fig!.pick, one = head.cloneNode(false) as HTMLElement, h = head.querySelector('h2')!.cloneNode(false) as HTMLElement, p = head.querySelector('.says')!.cloneNode(false) as HTMLElement;
 			const own = [...p.classList].filter((c) => c !== 'says').join(' '), span = (t: string) => Object.assign(document.createElement('span'), { textContent: t, className: own });
 			one.classList.toggle('over', !!at);
 			one.removeAttribute('style');
@@ -164,8 +181,16 @@
 			one.append(h, p);
 			stage.append(one);
 			const w = p.clientWidth, top = at ? p.getBoundingClientRect().top - one.getBoundingClientRect().top : 0;
-			const all = new Set(Array.from({ length: 49 }, (_, i) => ((fig!.v = even(r.min + ((r.max - r.min) * i) / 48)), say.say(fig!.numbers())[lang])));
+			const all = new Set<string>();
+			for (let p = 0; p < Math.max(1, fig!.picks.length); p++) {
+				if (fig!.picks.length) fig!.pick = p;
+				for (let i = 0; i < 49; i++) {
+					fig!.v = even(r.min + ((r.max - r.min) * i) / 48);
+					all.add(say.say(fig!.numbers())[lang]);
+				}
+			}
 			fig!.v = now;
+			fig!.pick = then;
 			const ps = [...all].map((t) => {
 				const q = p.cloneNode(false) as HTMLElement;
 				Object.assign(q.style, { position: 'absolute', width: `${w}px` });
@@ -179,12 +204,12 @@
 		};
 		const even = (v: number) => +(Math.round(v / r.step) * r.step).toFixed(4);
 		// how it plays by itself: from its start to its stops in turn, with a stay at each, and where it is `t` s on
-		let legs: [from: number, to: number, time: number, stay: number][] = [], whole = 1;
+		let legs: [from: number, to: number, time: number, stay: number, pick?: number][] = [], whole = 1;
 		const plan = () => {
-			const to = r.stops ?? [[r.rest, 0]], long = to.reduce((a, [v], i) => a + Math.abs(v - (i ? to[i - 1][0] : r.start)), 0) || 1;
-			legs = to.map(([v, stay], i) => {
+			const to: NonNullable<Range['stops']> = r.stops ?? [[r.rest, 0]], long = to.reduce((a, [v], i) => a + Math.abs(v - (i ? to[i - 1][0] : r.start)), 0) || 1;
+			legs = to.map(([v, stay, pick], i) => {
 				const from = i ? to[i - 1][0] : r.start;
-				return [from, v, (r.time * Math.abs(v - from)) / long, stay];
+				return [from, v, (r.time * Math.abs(v - from)) / long, stay, pick];
 			});
 			whole = legs.reduce((a, l) => a + l[2] + l[3], 0);
 		};
@@ -195,8 +220,25 @@
 			}
 			return r.rest;
 		};
+		// which of its states it is in by then: that of the last stop it has got to and that says so
+		const state = (t: number) => {
+			let now = legs.find((l) => l[4] !== undefined)?.[4] ?? 0;
+			for (const [, , time, stay, pick] of legs) {
+				if (t < time) break;
+				now = pick ?? now;
+				if ((t -= time + stay) < 0) break;
+			}
+			return now;
+		};
+		// takes on another of its states, and goes to a value in it
+		const pick = (i: number, v = value) => {
+			picked = fig!.pick = i;
+			at(Math.min(v, fig!.limit));
+		};
 		const at = (v: number) => {
 			value = v;
+			// (one that has not been laid out yet, in a window too narrow for it, takes it on once it is)
+			if (!width) return;
 			fig!.aim(v);
 			tell();
 			dirty = true;
@@ -205,6 +247,7 @@
 		const tell = () => {
 			labels = fig!.labels();
 			numbers = fig!.numbers();
+			limit = fig!.limit;
 		};
 		const keep = () => {
 			const now = fig!.along();
@@ -212,14 +255,17 @@
 		};
 		const lay = () => {
 			const w = box.clientWidth;
-			if (!fig || !w) return;
+			// (a window that is being closed or put away is a few px wide for a moment)
+			if (!fig || w < 200) return;
 			const stay = steady();
 			ratio = Math.min(2, devicePixelRatio || 1);
 			high = innerHeight;
+			phoned = onPhone();
 			fig.measure = (at) => measure({ x: 0, y: 0, ...at }).all;
-			fig.lay(w, parseFloat(getComputedStyle(small).paddingLeft), phone.matches, phone.matches ? 0 : high - TOP - OVER - UNDER - small.offsetHeight - 20);
+			fig.lay(w, parseFloat(getComputedStyle(small).paddingLeft), phoned, phoned ? 0 : high - TOP - OVER - UNDER - small.offsetHeight - 20);
 			heading = fig.heading;
 			knob = fig.knob;
+			row = fig.row;
 			// the picture does not move when the sentence changes: its longest is given room
 			const words = measure(fig.heading);
 			room = words.room;
@@ -237,22 +283,28 @@
 			tell();
 			keep();
 			paint();
+			ready = true;
+			wake();
 			void stay.then(() => gone || stood.set(here(), section.offsetHeight));
 		};
 		const frame = (now: number) => {
 			raf = 0;
-			if (!fig || !seen) return;
+			if (!fig || !seen || !width) return;
 			const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
 			last = now;
 			if (playing) {
 				way = Math.min(1, way + dt / whole);
-				const s = even(track(way * whole));
-				if (s !== value) at(s);
+				const s = even(track(way * whole)), p = state(way * whole);
+				if (p !== picked) pick(p, s);
+				else if (s !== value) at(s);
 				if (way >= 1) playing = false;
 			}
 			if (calm) {
-				fig.live(0, true);
-				fig.arrive();
+				// twice: part of a picture is told by where the rest of it stands, and that has only now changed
+				for (let i = 0; i < 2; i++) {
+					fig.live(0, true);
+					fig.arrive();
+				}
 				keep();
 				paint();
 				last = 0;
@@ -270,15 +322,17 @@
 		const wake = () => {
 			if (!raf && seen && !gone) raf = requestAnimationFrame(frame);
 		};
-		const take = (v: number) => {
+		const take = (v: number, i = picked) => {
 			own = moved = true;
 			playing = false;
-			at(v);
+			fig!.fresh = false;
+			pick(i, v);
 			clearTimeout(telling);
 			const now = fig!.numbers();
 			telling = window.setTimeout(() => (told = tie(say.say(now)[lang])), 900);
 		};
 		const turn = () => {
+			if (fig) fig.fresh = false;
 			if (playing || moving) {
 				playing = moving = false;
 				own = true;
@@ -289,7 +343,7 @@
 				if (way >= 1 || moved) {
 					way = 0;
 					moved = false;
-					at(r.start);
+					pick(state(0), r.start);
 				}
 			}
 			wake();
@@ -318,6 +372,7 @@
 				if (fig && !own && e.intersectionRect.height > 0.55 * most && !calm) {
 					own = true;
 					playing = true;
+					fig.fresh = false;
 					way = 0;
 				}
 				wake();
@@ -327,15 +382,24 @@
 		// asked for nowhere else: Chromium does not tell of a change that a script has already seen
 		const settle = () => {
 			calm = less.matches;
-			if (calm) playing = false;
-			// what it was on its way to is there at once, unless the reader has set it
-			if (fig) at(calm && !moved ? r.rest : value);
+			if (!fig) return;
+			if (!calm) {
+				fig.still = false;
+				return at(value);
+			}
+			// It stands at its place of rest at once, unless the reader has set it. One that was moving is in the middle of
+			// something: another takes its place, as one who comes to the page now has it
+			playing = false;
+			void sceneOf[which]().then((f) => gone || !calm || begin(f, moved));
 		};
 		less.addEventListener('change', settle);
-		phone.addEventListener('change', lay);
+		const turned = () => {
+			if (phoned !== onPhone()) lay();
+		};
+		phone.addEventListener('change', turned);
 		// a picture that is set out for the window's height as well; on a phone that height comes and goes with its bars
 		const taller = () => {
-			if (!phone.matches && Math.abs(innerHeight - high) > 40) lay();
+			if (!onPhone() && Math.abs(innerHeight - high) > 40) lay();
 		};
 		addEventListener('resize', taller);
 		// asked for again when the net has let it fall; it stays away for good where a new edition of the site has other files
@@ -345,6 +409,24 @@
 				console.error(e);
 				return null;
 			});
+		/** puts a picture there, at its start or, where motion is not wanted, at its place of rest; `kept`: where the one before it stands */
+		const begin = (f: Scene, kept = false) => {
+			fig = f;
+			r = f.range;
+			plan();
+			untrack(() => {
+				range = r;
+				picks = f.picks;
+				calm = f.still = less.matches;
+				if (!kept) {
+					value = calm ? r.rest : r.start;
+					picked = state(calm ? whole : 0);
+				}
+				f.pick = picked;
+				f.fresh = !calm;
+			});
+			lay();
+		};
 		void fetched(2).then(async (f) => {
 			if (gone) return;
 			// the room for it and the picture in that room are one change of the page
@@ -360,22 +442,14 @@
 					stood.set(here(), 0);
 					return;
 				}
-				fig = f;
-				r = f.range;
-				plan();
-				untrack(() => {
-					range = r;
-					calm = less.matches;
-					value = calm ? r.rest : r.start;
-				});
-				lay();
+				begin(f);
 			} finally {
 				if (!--changing) spot = undefined;
 			}
 			set = take;
+			choose = (i) => take(value, i);
 			toggle = turn;
 			fit = lay;
-			ready = true;
 			io.observe(box);
 		});
 
@@ -395,7 +469,7 @@
 			const d = e.clientX - from;
 			if (!across && Math.abs(d) < 4) return;
 			across = true;
-			const s = even(clamp(was + (d / Math.max(200, fig.rail.w)) * (r.max - r.min), r.min, r.max));
+			const s = even(clamp(was + (d / Math.max(200, fig.rail.w)) * (r.max - r.min), r.min, Math.min(r.max, fig.limit)));
 			if (s !== value) take(s);
 		};
 		const up = (e: PointerEvent) => {
@@ -417,7 +491,7 @@
 			ro.disconnect();
 			unwatch();
 			less.removeEventListener('change', settle);
-			phone.removeEventListener('change', lay);
+			phone.removeEventListener('change', turned);
 			removeEventListener('resize', taller);
 			document.fonts?.removeEventListener('loadingdone', lettered);
 			canvas.removeEventListener('pointerdown', down);
@@ -426,11 +500,16 @@
 			canvas.removeEventListener('pointercancel', up);
 			canvas.removeEventListener('lostpointercapture', up);
 			brush.dispose();
-			set = toggle = fit = undefined;
+			set = choose = toggle = fit = undefined;
 			ready = false;
 		};
 	};
 	const share = (v: number) => (range ? (v - range.min) / (range.max - range.min) : 0);
+	const last = $derived(range ? Math.min(range.max, limit) : 1);
+	/** how far along its way the control goes: all of it until the picture is there and says something else */
+	const reach = $derived(range ? share(last) || 1 : 1);
+	/** where its way has an end of its own, the mark of the place it is set at stands out */
+	const ends = $derived(limit < Infinity);
 
 	const keys: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
 	function press(e: KeyboardEvent) {
@@ -438,7 +517,7 @@
 		e.preventDefault();
 		// the next of its steps, from wherever a hand has left it
 		const at = value / range.press, v = (keys[e.key] > 0 ? Math.floor(at + 1e-6) + 1 : Math.ceil(at - 1e-6) - 1) * range.press;
-		set?.(clamp(v, range.min, range.max));
+		set?.(clamp(v, range.min, last));
 	}
 </script>
 
@@ -472,10 +551,15 @@
 						class="word {l.kind ?? 'name'} {l.at ?? 'start'} {l.tone ?? ''}"
 						style:--x="{l.x.toFixed(1)}px"
 						style:top="{l.y.toFixed(1)}px"
-						style:max-width={l.w ? `${l.w.toFixed(0)}px` : undefined}>{l.says ?? text(l.text)}</span
+						style:max-width={l.w ? `${l.w.toFixed(0)}px` : undefined}>{l.says ?? text(l.text)}{#if l.term}<i>{text(l.term)}</i>{/if}</span
 					>
 				{/each}
 			</div>
+			{#if row && picks.length}
+				<div class={['picks', { stack: row.step }]} style:left="{row.x}px" style:top="{row.y}px" style:max-width="{row.w}px" style:--step={row.step ? `${row.step}px` : undefined}>
+					<Choices plain label={say.picks?.[lang] ?? ''} items={picks.map((key) => ({ id: key, name: text(key) }))} value={picks[picked]} choose={(key) => choose?.(picks.indexOf(key))} />
+				</div>
+			{/if}
 			<div
 				class={['control', { over: knob, open: knob?.h && !knob.side, beside: knob?.side }]}
 				style:left={knob ? `${knob.x}px` : undefined}
@@ -497,16 +581,16 @@
 						</button>
 					{/if}
 				</div>
-				<div class="way">
+				<div class={['way', { short: reach < 1 }]} style:--last={reach < 1 ? reach : undefined}>
 					<input
 						id="{id}-set"
 						type="range"
 						min={range?.min ?? 0}
-						max={range?.max ?? 1}
+						max={last}
 						step={range?.step ?? 1}
 						disabled={!ready}
 						{value}
-						style:--at={share(value)}
+						style:--at={share(value) / reach}
 						aria-valuetext={say.value(value)[lang]}
 						aria-describedby="{id}-says"
 						oninput={(e) => set?.(e.currentTarget.valueAsNumber)}
@@ -514,7 +598,7 @@
 					/>
 					<div class="marks" aria-hidden="true">
 						{#each range?.marks ?? [] as m (m)}
-							<span class={{ first: share(m) < 0.02, last: share(m) > 0.98, amid: range?.middle }} style:--at={share(m)}>{say.mark(m)[lang]}</span>
+							<span class={{ first: share(m) < 0.02, last: share(m) > 0.98, amid: range?.middle, set: ends && m === value, past: m > last }} style:--at={share(m)}>{say.mark(m)[lang]}</span>
 						{/each}
 					</div>
 				</div>
@@ -536,7 +620,7 @@
 		overflow-anchor: none;
 	}
 	/* until the picture is there its place is kept, about as high as it will be: a wide window is filled by it (what is
-	   not wide is what leaves the scenes less than 1080 px between the margins), a phone is PHONE in context.ts */
+	   not wide is what leaves the scenes less than 1080 px between the margins), a phone is PHONE above */
 	.scene:not(.there) {
 		min-height: max(734px, min(100svh - 64px, var(--wide, 100svh)));
 	}
@@ -545,7 +629,7 @@
 			min-height: var(--narrow);
 		}
 	}
-	@media (max-width: 559px), (max-width: 700px) and (orientation: portrait) {
+	@media (max-width: 700px) {
 		.scene:not(.there) {
 			min-height: var(--phone);
 		}
@@ -674,8 +758,51 @@
 	.word.red {
 		color: #ff8d72;
 	}
-	.word.quiet {
+	.word.quiet,
+	.word i {
 		color: var(--ink-3);
+	}
+	.word i {
+		margin-left: 1em;
+		font-style: normal;
+	}
+
+	/* the few states of the picture, a row of words in a place of its own */
+	.picks {
+		position: absolute;
+		z-index: 1;
+	}
+	@media (max-width: 780px) {
+		/* its few short words have the whole width: no far end to fade */
+		.picks :global(.row) {
+			gap: clamp(12px, 40vw - 120px, 20px);
+			padding-right: var(--pad);
+			mask-image: none;
+		}
+	}
+	/* or one under the other, each beside what the picture has of it */
+	.stack :global(.row) {
+		flex-flow: column;
+		align-items: start;
+		gap: 0;
+		margin: 0;
+		padding: 0;
+		overflow: visible;
+		mask-image: none;
+	}
+	.stack :global(button) {
+		margin-bottom: calc(var(--step) - 44px);
+	}
+	@media (max-width: 780px) {
+		.stack :global(.row button) {
+			font-size: 16px;
+		}
+	}
+	/* a line of the picture's that comes down through them goes behind their words */
+	.stack :global(.name),
+	.stack + .control :is(label, .now) {
+		background: var(--bg);
+		box-shadow: 0 0 0 3px var(--bg);
 	}
 
 	/* ---- the control: a dot on a line of the figure's own width ---- */
@@ -817,6 +944,21 @@
 		outline: 2px solid var(--amber);
 		outline-offset: 3px;
 	}
+	/* where the control ends before its range does, the rest of its way is only dotted: there is nothing left to set */
+	.way {
+		position: relative;
+	}
+	.short input {
+		width: calc(var(--last) * 100% + var(--dot));
+	}
+	.short::before {
+		content: '';
+		position: absolute;
+		inset: 15px 0 auto calc(var(--last) * 100% + 22px);
+		height: 2px;
+		background: radial-gradient(circle, var(--ink-3) 0.8px, transparent 1.2px) 0 50% / 7px 2px repeat-x;
+		opacity: 0.6;
+	}
 	.marks {
 		position: relative;
 		height: 20px;
@@ -824,6 +966,12 @@
 		line-height: 20px;
 		color: var(--ink-3);
 		font-variant-numeric: tabular-nums;
+	}
+	.marks .set {
+		color: var(--ink);
+	}
+	.marks .past {
+		visibility: hidden;
 	}
 	/* a mark stands around its place, and at either end it stays within the line */
 	.marks span {

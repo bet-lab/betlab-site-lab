@@ -23,7 +23,7 @@
 			name: MAP.kinds.base,
 			all: shut.includes('base') ? '' : `${plan.credits.base}학점`,
 			was: (shut.includes('base') ? need?.was.base : need?.back) ?? 0,
-			as: shut.includes('base') ? '들음' : '인정',
+			as: shut.includes('base') ? '이수' : '인정',
 			of: shut.includes('base') ? [] : [{ kind: 'base', name: '새로', n: need?.need.base ?? plan.credits.base }],
 			line: need ? MAP.why.base(need.back, need.left.base.length) : []
 		},
@@ -32,7 +32,7 @@
 			name: '심화',
 			all: shut.includes('core') ? '' : need ? MAP.once : `${plan.credits.deep}학점`,
 			was: need?.was.core ?? 0,
-			as: '들음',
+			as: '이수',
 			of: shut.includes('core')
 				? []
 				: [

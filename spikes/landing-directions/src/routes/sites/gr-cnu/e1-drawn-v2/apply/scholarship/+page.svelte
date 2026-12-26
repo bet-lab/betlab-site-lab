@@ -21,4 +21,4 @@
 
 <Stage still={view.reduced || failed} onfail={() => (failed = true)} />
 <Awards />
-<Notes of={NOTES} label="인정과 심사" />
+<Notes of={NOTES} label="심사와 금액 안내" />

@@ -216,7 +216,7 @@
 				<div class="open">
 					<h1 id="apply-title"><Lines lines={OPEN.title} /></h1>
 					<p>{#each OPEN.lead as l, i (i)}{i ? ' ' : ''}<span class="ln"><Phrases of={l} /></span>{/each}</p>
-					{#if call}<a class="under" href={to(noticePath('모집', call))}>{call.title}</a>{/if}
+					{#if call}<a class="under" href={to(noticePath('모집', call))}>모집 공지 보기</a>{/if}
 				</div>
 			</div>
 			{#if !still}

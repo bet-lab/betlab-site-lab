@@ -14,6 +14,10 @@
 
 	const src = $derived(srcOf(photo));
 	let failed = $state('');
+	$effect.pre(() => {
+		void src;
+		failed = '';
+	});
 </script>
 
 {#if failed !== src}

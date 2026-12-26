@@ -18,7 +18,7 @@
 		}
 		student.comments[id] = [...mine, text];
 		draft = '';
-		message = '이 탭에 댓글을 남겼습니다.';
+		message = '댓글을 남겼습니다.';
 		field.focus();
 	}
 </script>
@@ -42,7 +42,7 @@
 	</ol>
 	<form onsubmit={add}>
 		<label for="comment">댓글 쓰기</label>
-		<p class="muted" id="privacy">이 탭에서만 보입니다. 개인정보는 적지 마세요.</p>
+		<p class="muted" id="privacy">댓글은 이 브라우저 탭에서만 보입니다. 개인정보는 적지 마세요.</p>
 		<textarea id="comment" rows="3" maxlength="1000" aria-describedby="privacy" autocomplete="off" bind:this={field} bind:value={draft} oninput={() => message = ''}></textarea>
 		<div>
 			<p class="muted" role="status">{message}</p>

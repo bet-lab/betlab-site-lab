@@ -15,7 +15,7 @@
 <Ask id="curriculum-terms" title={MAP.name} plain says={[said() ?? MAP.all]}>
 	{#snippet ask()}
 		<span class="unit">저는 <Blank label="전공" of={MAP.of} bind:value={choice.major} /> 학생이고,</span>
-		<span class="unit"><Blank label="들어올 학기" of={STARTS} empty={MAP.when} bind:value={choice.start} />에 들어갑니다.</span>
+		<span class="unit"><Blank label="시작할 학기" of={STARTS} empty={MAP.when} bind:value={choice.start} />에 과정을 시작합니다.</span>
 		<Had {plan} />
 	{/snippet}
 	<Route {plan} />

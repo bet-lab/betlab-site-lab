@@ -38,33 +38,33 @@ export const MENU: Part[] = [
 		label: '소개',
 		pages: [
 			{ label: '사업단 소개', line: '사업단의 비전과 교육, 교수진', path: 'about/' },
-			{ label: '그린리모델링이란?', line: '낡은 건물 한 채가 고쳐지는 차례와, 고치는 일들', path: 'gr/' },
-			{ label: '함께하는 기관', line: '답사 · 실습 · 멘토링을 함께하는 지역 기관', path: 'about/partners/' },
+			{ label: '그린리모델링이란?', line: '낡은 건물을 고치는 순서와 하는 일', path: 'gr/' },
+			{ label: '함께하는 기관', line: '답사와 실습, 멘토링을 함께하는 지역 기관', path: 'about/partners/' },
 			{ label: '찾아오는 길', line: '사업단이 있는 곳', path: 'about/location/' }
 		]
 	},
 	{
 		label: '교육과정',
 		pages: [
-			{ label: '이수 체계', line: '수료 요건과 학기마다 듣는 과목', path: 'curriculum/' },
-			{ label: '교과목', line: '과목마다 배우는 것', path: 'curriculum/courses/' },
-			{ label: '비교과 프로그램', line: '특강 · 현장 답사 · 인턴십 · 학회 발표', path: 'curriculum/programs/' }
+			{ label: '이수 체계', line: '수료 요건과 학기별 이수 과목', path: 'curriculum/' },
+			{ label: '교과목', line: '단계별 과목과 배우는 내용', path: 'curriculum/courses/' },
+			{ label: '비교과 프로그램', line: '특강과 현장 답사, 인턴십, 학회 발표', path: 'curriculum/programs/' }
 		]
 	},
 	{
 		label: '모집',
 		pages: [
 			{ label: '모집 안내', line: '지원 자격과 선발 절차', path: 'apply/' },
-			{ label: '장학 제도', line: '이수 단계마다 받는 장학과 성과 장려금', path: 'apply/scholarship/' },
-			{ label: '자주 묻는 질문', line: '지원 전에 많이 묻는 것들', path: 'faq/' }
+			{ label: '장학 제도', line: '이수 단계별 장학금과 성과 장려금', path: 'apply/scholarship/' },
+			{ label: '자주 묻는 질문', line: '지원과 이수에 관한 질문과 답', path: 'faq/' }
 		]
 	},
 	{
 		label: '소식',
 		pages: [
 			{ label: '공지', line: '모집과 행사를 알리는 글', path: 'news/notices/' },
-			{ label: '뉴스', line: '과정생들이 함께한 일들', path: 'news/stories/' },
-			{ label: '활동 사진', line: '한 학기를 담은 사진', path: 'activity/' }
+			{ label: '뉴스', line: '과정생들의 활동과 수상 소식', path: 'news/stories/' },
+			{ label: '활동 사진', line: '답사와 특강, 공모전에서 찍은 사진', path: 'activity/' }
 		]
 	}
 ];

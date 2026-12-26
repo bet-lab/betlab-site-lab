@@ -3,8 +3,8 @@
 import type { Text } from '#lib/site/topics.js';
 import type { Numbers } from './scene.js';
 
-/** keeps a number and its unit on one line, and words that are joined by a low line; a per cent sign stands close to its number */
-export const tie = (t: string) => t.replace(/_/g, '\u00a0').replace(/(\d)[ \u00a0]%/g, '$1%').replace(/(\d) (?=kWh?\b|MWh|°C|won\b|mm\b|m\b|m²|h\b|of \d|가운데|중 |hours?\b|days?\b|times\b|million)/g, '$1\u00a0');
+/** keeps a number and its unit on one line, a T-shirt, and words that are joined by a low line; a per cent sign stands close to its number */
+export const tie = (t: string) => t.replace(/_/g, '\u00a0').replace(/\b([A-Z])-(?=[a-z])/g, '$1-\u2060').replace(/(\d)[ \u00a0]%/g, '$1%').replace(/(\d) (?=W\b|kWh?\b|MWh|°C|won\b|mm\b|m\b|m²|h\b|of \d|가운데|중 |hours?\b|days?\b|times\b|million)/g, '$1\u00a0');
 
 /** the same for a title and its sentences, where no line should end on an article, a short preposition or an “and” */
 export const hold = (t: string) => tie(t).replace(/\b(a|an|the|no|to|in|on|by|of|at|for|with|from|than|and|but|or) (?=[a-z\d₩−])/gi, '$1\u00a0');
@@ -15,6 +15,8 @@ export type SceneWords = {
 	column?: Record<'en' | 'ko', string[]>;
 	say: (n: Numbers) => Text;
 	set: Text;
+	/** what the row of its `picks` is about, where it has one */
+	picks?: Text;
 	value: (v: number) => Text;
 	mark: (v: number) => Text;
 	in: Record<string, Text | ((n: Numbers) => Text)>;

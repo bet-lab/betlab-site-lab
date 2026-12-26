@@ -94,6 +94,8 @@ export class Mornings {
 		return i < 0 || i >= this.all.length ? undefined : i;
 	}
 	labels(): Label[] {
-		return this.all.map(({ x }, i) => ({ key: `w${i}`, x: x + this.w / 2, y: this.y + (this.small ? 5 : 6), text: `w${i}`, kind: 'mark' as const, at: 'middle' as const, tone: i === this.v ? ('warm' as const) : ('quiet' as const) }));
+		// (on the narrowest phones in fewer letters, or the five of them read as one line)
+		const text = this.gap < 63 ? 'x' : 'w';
+		return this.all.map(({ x }, i) => ({ key: `w${i}`, x: x + this.w / 2, y: this.y + (this.small ? 5 : 6), text: `${text}${i}`, kind: 'mark' as const, at: 'middle' as const, tone: i === this.v ? ('warm' as const) : ('quiet' as const) }));
 	}
 }

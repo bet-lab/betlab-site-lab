@@ -40,7 +40,7 @@
 
 <aside class="side">
 	<nav aria-labelledby="side-parts">
-		<h2 class="rule-head" id="side-parts">갈래</h2>
+		<h2 class="rule-head" id="side-parts">분류</h2>
 		<ul class="parts">
 			{#each TABS as t (t)}
 				<li>
@@ -59,7 +59,7 @@
 		</ul>
 	</nav>
 	<nav class="views" aria-labelledby="side-views">
-		<h2 class="rule-head" id="side-views">보기</h2>
+		<h2 class="rule-head" id="side-views">보기 방식</h2>
 		<ul>
 			{#each VIEWS as v (v)}
 				<li>
@@ -75,7 +75,7 @@
 	</nav>
 	{#if months.length}
 		<nav class="months" aria-labelledby="side-months">
-			<h2 class="rule-head" id="side-months">보관함</h2>
+			<h2 class="rule-head" id="side-months">월별 보기</h2>
 			<ul>
 				{#each months as m (m.id)}
 					<li><a href="{to(page)}#{m.id}">{m.label}</a></li>

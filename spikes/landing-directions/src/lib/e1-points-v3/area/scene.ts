@@ -13,6 +13,8 @@ export type Label = {
 	text: string;
 	/** what it says as it stands, where that is a number that needs no words */
 	says?: string;
+	/** what follows it in a quieter tone: the name that its field has for it (another of the scene's words) */
+	term?: string;
 	/** its side at x: it starts there, stands around it, or ends there */
 	at?: 'start' | 'middle' | 'end';
 	/** the widest it may be, px */
@@ -33,8 +35,9 @@ export type Range = {
 	rest: number;
 	time: number;
 	even?: boolean;
-	/** the places it goes to in turn when it plays by itself, and how long it stays at each (s) */
-	stops?: [at: number, stay: number][];
+	/** the places it goes to in turn when it plays by itself, how long it stays at each (s), and which of its `picks` the
+	 *  scene takes on as it gets there */
+	stops?: [at: number, stay: number, pick?: number][];
 	marks: number[];
 	/** whether the marks at either end, too, stand around their places: where the picture has something of its own over each */
 	middle?: boolean;
@@ -55,6 +58,23 @@ export abstract class Scene {
 	above = 0;
 	/** what the control is at */
 	v = 0;
+	/** whether nobody has seen it yet: a scene that comes in with a movement of its own waits with it until it is no longer.
+	 *  It never is where motion is not wanted */
+	fresh = false;
+	/** whether motion is not wanted: the picture is the same then for the same place of the control, whatever was there before */
+	still = false;
+	/** A second thing the reader sets, one of a few: a row of words in a place of the picture, by their names in its
+	 *  words-….ts. Which of them it is at; when that changes the scene is aimed anew. */
+	readonly picks: readonly string[] = [];
+	pick = 0;
+	/** the farthest its control goes in the state it is in, where that is nearer than the end of its range: there is nothing
+	 *  left to set beyond it, and the control ends there */
+	get limit(): number {
+		return Infinity;
+	}
+	/** where their row stands: the upper left corner of a line 44 px high, and how wide it may be; `step`: they stand one
+	 *  under the other instead, each so many px high (at least 44, for a finger) */
+	row: (Spot & { step?: number }) | null = null;
 	/** where the control stands, px from the window's left */
 	rail = { x: 0, w: 0 };
 	/** how far the small print goes where that is farther than the control */

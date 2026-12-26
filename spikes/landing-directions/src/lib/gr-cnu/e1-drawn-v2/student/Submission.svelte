@@ -27,7 +27,7 @@
 		if (!selected) return;
 		student.submission = { size: selected.size };
 		selected = null;
-		message = '이 탭에 제출 내역을 기록했습니다.';
+		message = '제출 내역을 기록했습니다.';
 		await tick();
 		heading.focus({ preventScroll: true });
 	}
@@ -49,7 +49,7 @@
 <section id="submission" aria-labelledby="submission-head">
 	<h2 tabindex="-1" bind:this={heading} id="submission-head">기말 리뷰 자료 제출</h2>
 	<p class="due"><time class="num" datetime={iso(review.due)}>{review.due}</time> 마감</p>
-	<p class="muted">파일은 전송하거나 저장하지 않습니다. 제출 여부와 파일 크기만 이 탭에 남습니다.</p>
+	<p class="muted">고른 파일은 전송하거나 저장하지 않습니다. 제출 여부와 파일 크기만 이 브라우저 탭에 남습니다.</p>
 	{#if student.submission}
 		<p class="review"><span class="accent">제출함</span>　{student.submission.size.toLocaleString('ko-KR')}바이트</p>
 		<button type="button" class="action quiet" onclick={cancel}>제출 취소</button>
@@ -62,7 +62,7 @@
 		</label>
 		{#if selected}
 			<div class="review">
-				<p>제출할 파일을 확인하세요.</p>
+				<p>제출할 파일이 맞는지 확인해 주세요.</p>
 				<p class="filename"><bdi>{selected.name}</bdi></p>
 				<p class="muted">{selected.size.toLocaleString('ko-KR')}바이트</p>
 			</div>

@@ -14,7 +14,7 @@
 	const p = $derived(posts[data.at]);
 	/** the site, in two of E1's pictures: the news may be the programme's own, which has others */
 	const visit = [
-		{ photo: pictured('window-in-insulation', { alt: STORIES.find((s) => s.id === 'window-in-insulation')!.alt, ratio: 3 / 2 }), caption: '창틀과 단열층이 만나는 자리' },
+		{ photo: pictured('window-in-insulation', { alt: STORIES.find((s) => s.id === 'window-in-insulation')!.alt, ratio: 3 / 2 }), caption: '창틀과 단열층이 만나는 부분' },
 		{ photo: pictured('a10', POSTS.find((s) => s.id === 'a10')!), caption: '외벽에 단열판을 고정하는 과정' }
 	];
 </script>
