@@ -113,16 +113,20 @@ type Text = Record<Lang, string>;
 type Block = {
 	place: 'left' | 'right' | 'inner' | 'foot';
 	name: Text;
+	/** the hundred in its name is counted up to */
+	counts?: true;
 	/** in a box too narrow for the name on one line */
 	short?: Record<Lang, string[]>;
-	/** in a narrow one */
+	/** at the foot of a low one, beside what lies in the yard */
 	slim?: Record<Lang, string[]>;
 	says: (w: number, lang: Lang) => string;
 	/** from when to when it is there, in window heights of the story */
 	when: [number, number];
 };
 const COMES_ON = MANY.from + 0.06;
-const less = (n: string, lang: Lang) => (lang === 'ko' ? `${n}% 적게` : `${n}% less`);
+/** When the numbers at the things are there: from the twentieth future on. Of fewer, each new one would throw the shares about. */
+const COUNTING: [number, number] = [MANY.from + 0.13, SETTLES[0]];
+const less = (n: string, lang: Lang) => (lang === 'ko' ? `${n}% 감소` : `${n}% less`);
 /** how much less electricity it buys: from so much to so much, until it is built */
 const range = (w: number) => {
 	const y = yearsAt(w).filter((u) => u > 0.5).length;
@@ -134,53 +138,58 @@ const bills = (w: number) => Math.max(1, yearsAt(w).filter((u) => u > 0.3).lengt
 const BLOCKS: Block[] = [
 	{
 		place: 'left',
-		name: { en: 'For a new library', ko: '새로 지을 도서관에' },
-		says: (_, lang) => ({ en: 'What is worth buying?', ko: '무엇을 사야 제값을 할까' })[lang],
+		name: { en: 'For a new library', ko: '새로 지을 도서관' },
+		says: (_, lang) => ({ en: 'What is worth buying?', ko: '무엇을 사야 본전을 뽑을까' })[lang],
 		when: [-1, FIRST.futures]
 	},
 	...FUTURES.map(
 		({ why }, i): Block => ({
 			place: 'left',
-			name: { en: 'If this is the future, these pay back', ko: '앞날이 이렇다면 제값을 하는 것' },
+			name: { en: 'If this is the future, these pay back', ko: '이런 상황에서 본전을 뽑는 것' },
 			says: (_, lang) => why[lang],
 			when: [FIRST.futures + i * FIRST.each, FIRST.futures + (i + 1) * FIRST.each]
 		})
 	),
+	// (what the numbers at the things are is said where one reads first; what they come to, another %, stands away from it, at the
+	// foot, until the numbers have gone)
 	{
 		place: 'left',
-		name: { en: 'Electricity bought, against a standard library', ko: '표준 도서관과 견주어 사 오는 전기' },
-		short: { en: ['Electricity bought,', 'against a standard library'], ko: ['표준 도서관과 견주어', '사 오는 전기'] },
-		says: (w, lang) => less(range(w), lang),
-		when: [COMES_ON, Infinity]
-	},
-	{
-		place: 'foot',
-		name: { en: 'Times each pays for itself', ko: '저마다 제값을 하는 횟수' },
-		slim: { en: ['Times each', 'pays for itself'], ko: ['저마다', '제값을 하는 횟수'] },
-		says: (w, lang) => ({ en: `in ${Math.floor(counted(w))} futures`, ko: `앞날 ${Math.floor(counted(w))}번 가운데` })[lang],
+		name: { en: 'Across 100 futures', ko: '100가지 상황을 가정해 계산' },
+		counts: true,
+		says: (_, lang) => ({ en: 'Chance each pays for itself', ko: '하나하나 본전을 뽑을 확률' })[lang],
 		when: [COMES_ON, SETTLES[0]]
 	},
+	...(['foot', 'left'] as const).map(
+		(place): Block => ({
+			place,
+			name: { en: 'Electricity bought, against a standard library', ko: '표준 도서관 대비 전기 구매량' },
+			short: { en: ['Electricity bought,', 'against a standard library'], ko: ['표준 도서관 대비', '전기 구매량'] },
+			slim: { en: ['Electricity bought'], ko: ['전기 구매량'] },
+			says: (w, lang) => less(range(w), lang),
+			when: place === 'foot' ? [COUNTING[0], SETTLES[0]] : [SETTLES[0], Infinity]
+		})
+	),
 	{
 		place: 'right',
-		name: { en: 'Checked against an older library’s', ko: '오래된 도서관의' },
-		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `고지서 ${bills(w)}년 치로 고쳐 셈` })[lang],
+		name: { en: 'Checked against an older library’s', ko: '운영 중인 다른 도서관의 요금 고지서' },
+		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `${bills(w)}년 치를 반영해 다시 계산` })[lang],
 		when: [BILLS.from, SETTLES[0]]
 	},
 	{
 		place: 'right',
-		name: { en: 'Sized with the bills', ko: '고지서를 보고 정한 크기' },
-		says: (_, lang) => ({ en: 'One heat pump fewer', ko: '히트펌프 한 대 적게' })[lang],
+		name: { en: 'Sized with the bills', ko: '다시 계산해 바꾼 계획' },
+		says: (_, lang) => ({ en: 'One heat pump fewer', ko: '히트펌프 한 대 줄임' })[lang],
 		when: [SETTLES[0], FLIES[0] - 0.02]
 	},
 	{
 		place: 'inner',
-		name: { en: 'CO₂ over 30 years', ko: '30년 동안의 CO₂' },
+		name: { en: 'CO₂ over 30 years', ko: '30년간 CO₂ 배출량' },
 		says: (_, lang) => less(`${RESULT.co2}`, lang),
 		when: [TELLS_ALL, Infinity]
 	},
 	{
 		place: 'right',
-		name: { en: 'Cost over 30 years', ko: '30년 동안의 비용' },
+		name: { en: 'Cost over 30 years', ko: '30년간 총비용' },
 		says: (_, lang) => less(`${RESULT.cost}`, lang),
 		when: [TELLS_ALL + 0.03, Infinity]
 	}
@@ -194,8 +203,6 @@ const NAMES: { row: Row; says: Text; when: [number, number] }[] = [
 	{ row: 'I', says: { en: `${BOUGHT.I} insulation layers`, ko: `단열재 ${BOUGHT.I}겹` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] },
 	{ row: 'H', says: { en: `${BOUGHT.H} heat pumps`, ko: `히트펌프 ${BOUGHT.H}대` }, when: [SETTLES[0] + 0.06, FLIES[0] - 0.02] }
 ];
-/** when the numbers at the things are there */
-const COUNTING: [number, number] = [COMES_ON, SETTLES[0]];
 /** The words at the things: beside the nearest of a row, so far down it; a pump's under it. */
 const LOW: Record<FrameId, Record<'S' | 'I', number>> = { L: { S: 0.86, I: 0.86 }, V: { S: 1.1, I: 0.8 } };
 /** The numbers stand on the ground before each, m from it. Those that have no room there, behind others or at the picture's foot,
@@ -211,7 +218,7 @@ const ELSEWHERE: Record<FrameId, Record<string, Aside>> = {
 };
 /** the numbers a small box has room for; and the tall photograph, where the panels stand in two rows */
 const FEW: Record<FrameId, Record<Row, number[]>> = { L: { S: [0, 5, 9], I: [0], H: [0, 2, 3] }, V: { S: [0, 4, 5, 9], I: [0], H: [0, 2, 3] } };
-/** a number that the bills change by so much is told as a change: from what it was to what it is */
+/** a chance that the bills change by so many points is told as a change: from what it was to what it is */
 const TOLD = 8;
 
 /** A word comes and goes in its own time, s: none stands half-written where a reader stops. */
@@ -293,7 +300,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			side: Math.round(narrow ? clamp(v.W * 0.03, 10, 16) : clamp(v.W * 0.024, 16, 30)),
 			top: Math.round(clamp(v.H * 0.04, 12, 36)),
 			/** the numbers at the things */
-			count: low || v.W < 520 ? 11.5 : v.W < 1200 ? 13 : 15
+			count: low || v.W < 520 ? 11.5 : v.W < 900 ? 12.5 : v.W < 1200 ? 13 : 15
 		};
 	};
 	/** how often a word is written over itself: its light rim holds it off the tree behind it, where there is little sky */
@@ -332,17 +339,20 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const placed = (v: View, it: Block) => {
 		const { low, narrow, small, side, top, ...its } = sizes(v);
 		// (at the foot of the smallest it ends before the insulation)
-		const big = it.place === 'foot' && low && narrow ? 16 : its.big;
+		const foot = it.place === 'foot';
+		const big = foot && low && narrow ? 16 : its.big;
 		const over = Math.round(big * 0.98 + 2);
 		const row = Math.round(small * 1.24);
 		// (the first has two lines only where it does not fit beside those at the right)
-		const lines = (narrow || low ? (it.slim ?? (narrow ? undefined : it.short)) : v.W < 900 ? it.short : undefined)?.[lang] ?? [it.name[lang]];
+		const lines = (foot ? (low ? it.slim : narrow ? it.short : undefined) : !narrow && (low || v.W < 900) ? it.short : undefined)?.[lang] ?? [
+			it.counts ? it.name[lang].replace('100', `${Math.floor(counted(told()))}`) : it.name[lang]
+		];
 		const right = it.place === 'right' || it.place === 'inner';
 		// (what stands at the foot, at the left where the yard is small: the pumps are at the right)
-		let align: 'left' | 'right' = right || (it.place === 'foot' && !low) ? 'right' : 'left';
+		let align: 'left' | 'right' = right || (foot && !low) ? 'right' : 'left';
 		let x = align === 'right' ? v.W - side : side;
 		let y = top + Math.round(small * 0.8);
-		if (it.place === 'foot') y = v.H - (low && narrow ? 8 : Math.max(low ? 12 : 14, Math.round(side * 0.9))) - over - (lines.length - 1) * row;
+		if (foot) y = v.H - (low && narrow ? 8 : Math.max(low ? 12 : 14, Math.round(side * 0.9))) - over - (lines.length - 1) * row;
 		else if (right && narrow) {
 			y += over + Math.round(small * 1.9);
 			// (in a short one there is no sky left under the first: only at the right)
@@ -398,15 +408,16 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ink(a);
 		line(NAME, size, says[lang], x, y, 'left');
 	};
-	/** the number at a thing: in how many futures it pays; where the bills have changed it much, from what to what */
+	/** the number at a thing: how likely it is to pay, %, in the futures counted so far; where the bills have changed it much, from
+	 *  what to what */
 	const count = (v: View, { row, k }: Item, i: number, counts: number[], all: number, a: number) => {
 		const { narrow, low, least, count: size } = sizes(v);
 		const c = counts[i];
-		// (of those that always pay the first says it for all, and those that hardly ever do are not there)
+		// (of those that always pay the first says it for all, and those that hardly ever have are not there)
 		/** how far the bills have moved a count that they move much */
 		const move = (j: number) => (at >= BILLS.from && Math.abs(COUNT[COUNT.length - 1][j] - COUNT[0][j]) >= TOLD ? ease(Math.abs(counts[j] - COUNT[0][j]), 0.5, 4) : 0);
 		// (the panel behind the one whose count is told as a change gives up its place for it)
-		const room = frame === 'L' && row === 'S' && k === 6 ? 1 - move(i - 1) : 1;
+		const room = frame === 'L' && row === 'S' && k === 6 ? 1 - ease(move(i - 1), 0, 0.7) : 1;
 		const some = (k ? 1 - ease(c / all, 0.975, 0.99) : 1) * ease(c, 2.5, 3.5) * room;
 		if (some < 0.01 || ((narrow || low || (frame === 'V' && row === 'S')) && !FEW[frame][row].includes(k))) return;
 		// (on the smallest phones there is no room under the pumps for two, and the one that changes says more)
@@ -421,19 +432,27 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		let from = 0.5;
 		if (aside) {
 			const [left, top, right, foot] = boxOf(v, `${row}${k}`);
-			if (aside === 'over') [x, y] = [mix(left, right, 0.62), top - size * 0.75];
+			if (aside === 'over') [x, y] = [mix(left, right, k === 4 ? 0.7 : 0.55), top - size * (k === 4 ? 1.3 : 0.75)];
 			else if (aside === 'foot') [x, y] = [(left + right) / 2, boxOf(v, `${row}0`)[3] + size * 0.75];
 			// (at its foot on the near side, where the pumps leave room)
-			else if (aside === 'corner') [x, y, from] = [right - size * 2.2, foot + size * 0.4, 0];
+			else if (aside === 'corner') [x, y, from] = [right - size * 3.2, foot + size * 0.4, 0];
 			else [x, y, from] = [aside === 'left' ? left - size * 0.3 : right + size * 0.5, mix(top, foot, row === 'I' ? 0.8 : 0.5), Number(aside === 'left')];
 		}
 		const old = COUNT[0][i];
 		const moved = move(i);
-		const now = `${Math.round(c)}`;
+		/** a number's width, and how far from its middle a chance reaches at the most */
+		const wide = (s: string, larger = 0) => line(COUNTED, size + larger, s, 0, 0, 'left', false);
+		const half = wide(k ? '88%' : '100%') / 2 + size * 0.2;
+		// (under the pumps the first one's leaves the change of the third's its room)
+		if (row === 'H' && !k) {
+			const [l, , r] = boxOf(v, 'H2');
+			x = Math.min(x, (l + r) / 2 - wide('88%') / 2 - half, v.W - 6 - wide('88%', 2.5) - line(NAME, size, '88 → ', 0, 0, 'left', false) - half);
+		}
+		const now = `${Math.round((c / all) * 100)}%`;
 		const base = y + size * 0.36;
 		// (as wide as it gets)
 		const out = Math.abs(COUNT[COUNT.length - 1][i] - old) >= TOLD ? line(NAME, size, `${old} → `, 0, 0, 'left', false) : 0;
-		if (clash(v, [x - size * 1.1 - out, base - size, x + size * 1.1, base + 2], COUNTING)) return;
+		if (clash(v, [x - half - out, base - size, x + half, base + 2], COUNTING)) return;
 		if (moved < 0.01) {
 			ink(a * some);
 			line(COUNTED, size, now, x, base, from ? (from === 1 ? 'right' : 'center') : 'left');
@@ -444,18 +463,22 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const [l0, l1] = [line(NAME, size, was, 0, 0, 'left', false), line(COUNTED, larger, now, 0, 0, 'left', false)];
 		// (the new number stays where the number was, for the most part, and the old one comes out to its left)
 		// (under the pumps, clear of the number before it)
-		const clear = aside === 'foot' && !(least && low) ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.5 + l0 * moved : 0;
-		const x1 = clamp(x + l0 * moved * (1 - from) - l1 * from, clear, v.W - 6 - l1);
+		const clear = aside === 'foot' && !(least && low) ? (boxOf(v, `${row}0`)[0] + boxOf(v, `${row}0`)[2]) / 2 + size * 1.7 + l0 * moved : 0;
+		// (in the long line of panels it is the whole of it that goes left, to where there is room)
+		const x1 = clamp(x + (row === 'S' && frame === 'L' ? 0 : l0 * moved * (1 - from)) - l1 * from, clear, v.W - 6 - l1);
 		ink(a * some);
 		line(COUNTED, larger, now, x1, base, 'left');
 		// (and is seen once there is room for it)
-		ink(a * some * 0.72 * (clear ? ease(moved, 0.8, 1) : moved));
+		ink(a * some * 0.72 * ease(moved, 0.8, 1));
 		line(NAME, size, was, x1 - l0, base, 'left');
 	};
 
 	/** how much of each word there is now, and when that was last asked, s */
 	const WORDS = [...BLOCKS, ...NAMES];
 	const NUMBERS = WORDS.length;
+	const whens = [...WORDS.map((it) => it.when), COUNTING];
+	/** one comes when the one before it at its place has gone: the names and the numbers stand at the same things */
+	const places = [...BLOCKS.map((b) => (b.place === 'inner' ? 'right' : b.place)), ...NAMES.map(() => 'things'), 'things'];
 	let said: number[] | undefined;
 	let saidAt = 0;
 	const say = (now: number, dt: number) => {
@@ -463,12 +486,10 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		// (nor is it on its way back where only its beginning is to be seen)
 		const gone = back > 0 && !alone();
 		const there = (w: number, [a, b]: [number, number]) => !gone && w >= a && w < b;
-		/** one comes when the one before it at its place has gone */
-		const places = BLOCKS.map((b) => (b.place === 'inner' ? 'right' : b.place));
-		said = [...WORDS.map((it) => it.when), COUNTING].map((when, i) => {
+		said = whens.map((when, i) => {
 			const on = there(told(), when);
 			if (!last) return Number(on);
-			const waits = i < BLOCKS.length && !last[i] && last.some((a, j) => j !== i && j < BLOCKS.length && a > 0.05 && places[j] === places[i] && !there(told(), BLOCKS[j].when));
+			const waits = !last[i] && last.some((a, j) => j !== i && a > 0.05 && places[j] === places[i] && !there(told(), whens[j]));
 			return clamp(last[i] + (!on ? -dt / GOES : waits ? 0 : dt / COMES));
 		});
 		saidAt = now;
