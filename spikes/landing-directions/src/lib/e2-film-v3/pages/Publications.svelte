@@ -22,6 +22,10 @@
 	const site = getSite();
 	const lang = $derived(site.lang);
 
+	/** With every area, the strip above the list has the opening's picture, along the street: the tower's foot among the
+	 *  other buildings (its middle is a wall of glass and the sky). */
+	const STREET = [0.75, 0.92] as const;
+
 	const kinds = ['journal', 'conference', 'other'] as const;
 	/** an address's fragment as the router reads it: a name may come escaped */
 	const nameIn = (url: URL | null | undefined) => {
@@ -283,7 +287,7 @@
 	<!-- The film above the list: the chosen area's frame, its colour coming in as it is chosen; with
 	     every area, the opening frame. -->
 	<div class="wrap strip" aria-hidden="true">
-		{#key area}<Frame id={area === 'all' ? 'open' : area} when="now" eager />{/key}
+		{#key area}<Frame id={area === 'all' ? 'open' : area} at={area === 'all' ? STREET : undefined} when="now" eager />{/key}
 	</div>
 
 	<div class="filters" class:stuck bind:this={filters} {@attach stand}>

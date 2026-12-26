@@ -1,5 +1,4 @@
-// The double-skin tower through the year (open-g10.ts) with its summer's air drawn as the evening tower's was (open-g3b.ts), by
-// day (`?open=g12`): the same tower, days and model as g10's.
+// The summer's air in the opening's tower (open.ts), as its shader draws it.
 //
 // Fine threads stand side by side behind both faces, one to every metre and a half or so. They come in from over the street,
 // behind the leaves of its trees, into the louvres over the lobby, go up behind the glass, come out between the louvres under the
@@ -9,16 +8,15 @@
 // up with the air. Their colour is the air's temperature: the street's 31 °C a cool blue-white, then cream, then the amber of the
 // 37 °C at the top, as the model warms it, which pales over the roof as the sky takes it. While the air goes up, the glass behind
 // it is as dark as glass in the shade is, so that light threads read on pale blinds.
-import { U, noGL, type Run } from '../types.js';
-import { openG10, towerAlts, towerFrag } from './open-g10.js';
-import { WORDS, wordsOver } from './open-words.js';
+import { WORDS } from './open-words.js';
 
-const shared = `
+export const rises = `
+precision highp int; // (a phone's graphics chip counts whole numbers in sixteen bits unless told otherwise)
 const float OUT = 63.4; // where, between the louvres under the roof, the air turns out from the face (m)
 const float APART = 1.4; // from thread to thread, along a face (m)
 const float HALF = 0.12; // half a thread's width (m)
 const float EVERY = 10.5; // from one bright stretch of a thread to the next (m)
-const float FAST = 1.3; // how much faster than the tower's other ways (open-g10.ts) the air is shown going up
+const float FAST = 1.3; // how much faster still the threads are shown going up than the air (which is shown SHOWN times as fast as it is: open.ts)
 const float EYE = 40.6; // how far the eye is out from either face, and short of its near corner (m; the one a metre more or less than the other)
 const float LEAN = 1.9, TURN = 4.8; // how far out from the face the air goes at the top (m), over how many metres up as they are seen: always rising
 const float COMES = 0.075; // how far before the face it is where it is first seen to come in, of the eye's own distance
@@ -117,7 +115,8 @@ float clearOfWords() {
 }
 `;
 
-const laid = `
+/** On the tower and before its foot. */
+export const laid = `
 	vec2 e = ends(x, side, T);
 	float to = e.y; // (the winter's air fills in behind it)
 	float there = (uBoth > 0.5 ? 1.0 - side : 1.0) * on * within(e, z);
@@ -147,7 +146,7 @@ const laid = `
 /** Over the roof: the threads go out from each face and on up, as warm as they came, then paler, till the sky has them. (Amber
  *  that is thin before a blue sky is grey: they stay dense as long as they are to look warm.) With both seasons on the one tower
  *  only the face in summer has air. */
-const about = `
+export const about = `
 	if (!tower && w.y < 0.75) {
 		vec2 over = wide(photo()); // (where the page has the picture stand lower, they go on over its edge as they would)
 		for (int k = 0; k < 2; k++) {
@@ -156,58 +155,13 @@ const about = `
 			vec2 at = onFace(k == 1 ? RIGHT : LEFT, over);
 			float X = (k == 1 ? at.x : 1.0 - at.x) * FW, Z = at.y * FH, h = Z - OUT;
 			if (h < 0.0 || h > 20.0 || X < -6.0 || X > FW + 14.0) continue;
-			vec2 s = air(X, Z, sd, k == 1 ? spans(RIGHT, over, 1.0) : spans(LEFT, over, -1.0));
-			float a = s.x * 1.45 * within(ends(X, sd, T), Z) * on * d.g;
+			// (there is none all winter: whether there is any is known before it is worked out)
+			float there = within(ends(X, sd, T), Z) * on * d.g;
+			if (there < 0.002) continue;
+			float a = air(X, Z, sd, k == 1 ? spans(RIGHT, over, 1.0) : spans(LEFT, over, -1.0)).x * 1.45 * there;
 			if (a < 0.003) continue;
 			// (it cools as it mixes with the street's air; and as much brighter as behind the glass)
 			lin = mix(lin, heat(most * exp(-max(h - 0.6, 0.0) / COOL)) * (uWords[0].w > 0.0 ? 1.5 : 1.08), min(a, 0.94) * clearOfWords());
 		}
 	}
 `;
-
-export const openG12 = {
-	...openG10,
-	frag: towerFrag({ rises: shared, enters: '', laid, about }),
-	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run {
-		const run = openG10.create(gl, prog, shown);
-		if (gl === noGL) return run;
-		const words = U(gl, prog)('uWords');
-		const canvas = gl.canvas as HTMLCanvasElement;
-		/** Frames until the words are looked for again: they move with the window, the language and their typeface. */
-		let wait = 0;
-		let [w, h] = [0, 0];
-		let gone = false;
-		// (a frame held still is drawn once: once more, then, when the words have their typeface)
-		if (document.fonts.status !== 'loaded')
-			void document.fonts.ready.then(() => {
-				wait = 0;
-				if (!gone) again?.();
-			});
-		return {
-			...run,
-			frame(...now) {
-				if (now[1] === 0 || wait-- <= 0 || w !== canvas.width || h !== canvas.height) {
-					[wait, w, h] = [20, canvas.width, canvas.height];
-					gl.uniform4fv(words, wordsOver(canvas));
-				}
-				run.frame(...now);
-			},
-			dispose() {
-				gone = true;
-				run.dispose?.();
-			}
-		};
-	}
-};
-
-/** What the frame shows, for those who cannot see it. */
-export const openG12Alt = towerAlts(
-	{
-		en: 'The air is drawn as fine threads: they gather off the street into the louvres above the lobby, rise side by side between the two layers of glass, turning from a cool white to amber as the air warms, and go out through the louvres under the roof to come apart in the sky.',
-		ko: '공기는 가는 실로 보인다. 거리에서 로비 위 루버로 모여 들어와 두 유리 사이를 나란히 오르고, 데워질수록 서늘한 흰빛에서 호박빛으로 바뀌며, 지붕 아래 루버로 빠져나가 하늘에서 풀어진다.'
-	},
-	{
-		en: 'air, drawn as fine threads, gathers into the louvres above the lobby, rises between the two layers of glass, warming from a cool white to amber, and goes out through the louvres under the roof.',
-		ko: '가는 실로 그린 공기가 로비 위 루버로 모여 들어와 두 유리 사이를 오르며 서늘한 흰빛에서 호박빛으로 데워지고 지붕 아래 루버로 나간다.'
-	}
-);

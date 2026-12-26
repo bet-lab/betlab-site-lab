@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The panel's chart of a double skin (?open=g10): the street, the air between the two skins of glass and the
+	// The panel's chart of a double skin (scenes/open.ts): the street, the air between the two skins of glass and the
 	// rooms, side by side on one scale of temperature, each value written on its own level and each place named under
 	// it, so the chart is its own table. As the year turns the levels slide to where they stand in the other season.
 	import type { Chart } from './types.js';

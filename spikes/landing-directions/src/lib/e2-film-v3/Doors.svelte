@@ -2,14 +2,15 @@
 	// The research areas as doors: one frame for each area, side by side. On a wide window all of them
 	// stand in the row and the one under the pointer opens wider; on a small one the strip runs off
 	// the right edge and slides sideways. The frames take the height the last window leaves them
-	// (`.last` in e2.css). A door shows its area's frame composed upright, so the subject fills it.
+	// (`.last` in e2.css). A door shows its area's frame composed upright, so the subject fills it, or
+	// the part of the wide one the frame names (Scene.door).
 	// When the row comes into view the doors light one after another: the area's line rises over the
 	// bare photograph and the colour comes in behind it, as it does on the film. Lit, a door keeps
 	// drifting slowly, so the row is never a set of stills.
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media } from './context.js';
-	import { GLOW, inkOf, photo, still } from './film/index.js';
+	import { doorOf, GLOW, inkOf, photo, still } from './film/index.js';
 	import Held from './Held.svelte';
 	import { nameParts } from './lines.js';
 	import { carry, thinned } from './motion.js';
@@ -37,8 +38,10 @@
 	 *  written out without the query, so they are named again once the browser has read it. */
 	const shot = (id: Topic['id'], bare = false) => {
 		void site.search;
-		return media(bare ? photo(id, true) : still(id, 'p'));
+		const wide = !!doorOf(id);
+		return media(bare ? photo(id, !wide) : still(id, wide ? 'l' : 'p'));
 	};
+	const part = (id: Topic['id']) => doorOf(id)?.map((v) => `${v * 100}%`).join(' ');
 
 	/** The row lights once, the first time most of it is in view (or at once, without motion). */
 	const light: Attachment<HTMLElement> = (el) => {
@@ -69,7 +72,7 @@
 				onclick={(e) => carry(e, e.currentTarget.querySelector<HTMLElement>('.shot'))}
 			>
 				<span class="shot">
-					<span class="pan">
+					<span class="pan" style:--part={part(topic.id)}>
 						<img class="bare" src={shot(topic.id, true)} alt="" loading="lazy" decoding="async" />
 						<img class="read" src={shot(topic.id)} alt="" loading="lazy" decoding="async" />
 						{#if look.tone === 'b' && GLOW[topic.id] > 0}
@@ -126,6 +129,7 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
+		object-position: var(--part, 50% 50%);
 	}
 	/* The colour waits under the bare photograph until the area's line has passed over it. */
 	.read {

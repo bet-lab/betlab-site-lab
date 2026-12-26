@@ -8,7 +8,7 @@
 // on a picture of the same roof without them, each by its own amount; the layers are described in notes/e2-film-v3.md.
 // Where the story is goes with the page's scroll; only the fans and the cloud go with the time.
 import type { Text } from '#lib/site/topics.js';
-import { ROOT, media } from '../../context.js';
+import { ROOT, media, onLanding } from '../../context.js';
 import { HEAD } from '../glsl.js';
 import { noGL, U, clamp, type Reading, type Run, type Scene } from '../types.js';
 import { UPRIGHT } from '../upright.js';
@@ -24,7 +24,7 @@ export const roofAsked = () => {
 	if (now !== heard) {
 		heard = now;
 		const q = new URLSearchParams(location.search);
-		asked = q.get('prob') === 'b' && q.get('by') === 'scroll' && (location.pathname.endsWith(ROOT) || location.pathname.endsWith(`${ROOT}ko/`));
+		asked = q.get('prob') === 'b' && q.get('by') === 'scroll' && onLanding();
 	}
 	return asked && !(calm ??= matchMedia('(prefers-reduced-motion: reduce)')).matches;
 };
@@ -385,8 +385,7 @@ void main() {
 /** `stage`: before the canvas draws nothing is written yet (`wait`), then what the frame shows (`live`), and by the still
  *  what came of it (`still`). */
 export type Stage = 'wait' | 'live' | 'still';
-// (the chart's own type names the first two: film/types.ts)
-const reading = (lang: 'en' | 'ko', stage: Stage): Reading => ({ title: roofHeard[lang], rows: [], chart: { kind: 'roof', stage: stage as 'wait' | 'live' } });
+const reading = (lang: 'en' | 'ko', stage: Stage): Reading => ({ title: roofHeard[lang], rows: [], chart: { kind: 'roof', stage } });
 
 const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	const words = { blankWhenLost: true, stillReading: (lang: 'en' | 'ko') => reading(lang, 'still') };
@@ -394,14 +393,20 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	const u = U(gl, prog);
 	const state = roofAt(0);
 	const upright = matchMedia(UPRIGHT);
+	/** How far it was told when the picture was last placed in the frame. */
+	let at = 0;
+	const place = () => {
+		const ratio = Math.min(devicePixelRatio || 1, 2);
+		const [x, y, s] = viewOf(gl.canvas.width / ratio, gl.canvas.height / ratio, upright.matches, at);
+		gl.uniform4f(u('uView'), x, y, 1 / (s * ratio), 0);
+	};
 	return {
 		...words,
+		resized: place,
 		frame(t, _dt, _clip, _filmed, _read, told = 0) {
 			roofAt(told, state);
-			const ratio = Math.min(devicePixelRatio || 1, 2);
-			const [w, h] = [gl.canvas.width / ratio, gl.canvas.height / ratio];
-			const [x, y, s] = viewOf(w, h, upright.matches, told);
-			gl.uniform4f(u('uView'), x, y, 1 / (s * ratio), 0);
+			at = told;
+			place();
 			gl.uniform1fv(u('uHere'), state.here);
 			gl.uniform1f(u('uMany'), state.many);
 			gl.uniform1f(u('uFresh'), state.fresh);

@@ -20,12 +20,18 @@ export const lastTwo = (text: string): [string, string] => {
 	return cut > 1 && cut < before.length ? [head + before.slice(0, cut), `${before.slice(cut)} ${last}`] : [head, `${before} ${last}`];
 };
 
-/** The opening's title in Korean: "… 하는 일을 | 눈에 보이게", never "… 에너지로 하는 | 일을 …". */
-export const openTitleKo: readonly string[] = ['건물이', '에너지로 하는 일을', '눈에 보이게'];
+/** The opening's title in Korean: "건물이 에너지를 | 다루는 모습을 눈에 보이게", never "건물이 | …" nor "… 다루는 | 모습을 …". */
+export const openTitleKo: readonly string[] = ['건물이 에너지를', '다루는 모습을', '눈에 보이게'];
 
 /** Korean lines short enough that a phone would leave a word or two of them alone, in the pieces their
  *  meaning holds together. */
 const phrases: Record<string, readonly string[]> = {
+	'전남대학교 건물에너지기술 연구실 betlab은 건물과 도시의 에너지와 환경을 연구합니다.': [
+		'전남대학교',
+		'건물에너지기술 연구실 betlab은',
+		'건물과 도시의',
+		'에너지와 환경을 연구합니다.'
+	],
 	'설계와 운영은 누구도 정확히 알지 못하는 값에 기댑니다. 지반, 날씨, 그리고 안에 있는 사람. 그 불확실성을 수로 나타내고 의사결정까지 이어 갑니다.': [
 		'설계와 운영은',
 		'누구도 정확히 알지 못하는',
@@ -35,12 +41,13 @@ const phrases: Record<string, readonly string[]> = {
 		'그 불확실성을 수로 나타내고',
 		'의사결정까지 이어 갑니다.'
 	],
-	'건물, 에너지, 도시를 위한 방법과 시스템. 분야마다 건물과 도시가 지닌 양 하나를 읽습니다.': [
+	'건물, 에너지, 도시를 위한 방법과 시스템. 분야마다 건물이나 도시에서 값 하나를 읽어 냅니다.': [
 		'건물, 에너지, 도시를 위한',
 		'방법과 시스템.',
 		'분야마다',
-		'건물과 도시가 지닌',
-		'양 하나를 읽습니다.'
+		'건물이나 도시에서',
+		'값 하나를',
+		'읽어 냅니다.'
 	],
 	'건물의 에너지 사용을 예측하고, 그 예측으로 운전합니다': ['건물의 에너지 사용을 예측하고,', '그 예측으로 운전합니다'],
 	'지열, 히트펌프, 그리고 서로 보완하는 네트워크': ['지열, 히트펌프,', '그리고 서로 보완하는 네트워크'],

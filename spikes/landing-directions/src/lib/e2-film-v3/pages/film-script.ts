@@ -50,6 +50,6 @@ export const EARLY_LONG = (() => {
 		const of = STORIES[id];
 		return [of?.key ?? '', holdOf(k, 0), Object.fromEntries(Object.entries(of?.long ?? {}).map(([v, long]) => [v, holdOf(k, long)]))];
 	});
-	const run = `const q=new URLSearchParams(location.search);if(q.get('by')!=='scroll')return;let n=1;for(const[key,hold,by]of ${JSON.stringify(holds)}){const v=key&&q.get(key);n+=v&&Object.hasOwn(by,v)?by[v]:hold}const s=document.createElement('style');s.id='${LONG}';s.textContent='@media (prefers-reduced-motion:no-preference){.${FILM}{--len:'+n+'!important}}';document.head.append(s)`;
+	const run = `const q=new URLSearchParams(location.search);if(q.get('by')!=='scroll')return;let n=1;for(const[key,hold,by]of ${JSON.stringify(holds)}){const v=key?q.get(key):'';n+=v!==null&&Object.hasOwn(by,v)?by[v]:hold}const s=document.createElement('style');s.id='${LONG}';s.textContent='@media (prefers-reduced-motion:no-preference){.${FILM}{--len:'+n+'!important}}';document.head.append(s)`;
 	return `<script>(()=>{${run}})()</script>`;
 })();

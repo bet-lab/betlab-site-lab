@@ -15,7 +15,6 @@
 	import Footer from './Footer.svelte';
 	import { depart, forget } from './motion.js';
 	import { EARLY_TONE, dropTone, readTone } from './tone.svelte.js';
-	import { EARLY_OPEN, dropOpen, readOpen } from './panel.svelte.js';
 	import { EARLY_BOX, dropBox, readBox } from './box.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
@@ -26,7 +25,6 @@
 	afterNavigate(() => {
 		search = location.search;
 		readTone();
-		readOpen();
 		readBox();
 	});
 	// This follows the reader from one language to the other, and hands the document back as it was
@@ -38,7 +36,6 @@
 		};
 	});
 	$effect(() => dropTone);
-	$effect(() => dropOpen);
 	$effect(() => dropBox);
 	setSite({
 		get lang() {
@@ -142,8 +139,6 @@
 	<link rel="icon" href="data:," />
 	<!-- the look of ?tone=, on the document before the page is drawn (tone.svelte.ts) -->
 	{@html EARLY_TONE}
-	<!-- the opening's name of ?open=, on the document likewise (panel.svelte.ts) -->
-	{@html EARLY_OPEN}
 	<!-- the shell's way of ?box=, on the document likewise (box.svelte.ts) -->
 	{@html EARLY_BOX}
 </svelte:head>

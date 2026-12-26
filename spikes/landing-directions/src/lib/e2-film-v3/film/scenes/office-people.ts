@@ -1,4 +1,4 @@
-// The people of ?open=j6b, j6c (open-j6.ts), read off the film: written from its mattes, not by hand.
+// The office's people (office.ts), read off its film: written from its mattes, not by hand.
 // PEOPLE: one row each — their clothing (clo), whether they sit, how far the low sun (sun) and the ceiling
 // slot's fall of air (jet) reach them (0..1), their activity (met; for one who moves, at every STRIDE steps of
 // the loop) and where they are across the picture (span: left, right, the head; for one who moves, at every

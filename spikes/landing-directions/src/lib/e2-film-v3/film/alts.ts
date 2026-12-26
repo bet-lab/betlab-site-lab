@@ -1,51 +1,54 @@
 // What a frame shows, for someone who cannot see it: the scene's own description, or, when the
-// address asks for another version of the scene (TRIALS), that version's — but for the frame's still
-// picture, a version without a still of its own is described as the scene's still it shows.
+// address asks for another version of the scene (TRIALS), that version's.
 import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { aiTransferPhotoAlt } from './scenes/ai-transfer.js';
-import { envTrialAlt } from './scenes/env-trial.js';
-import { openG10OnceAlt } from './scenes/open-g10.js';
-import { openG12Alt } from './scenes/open-g12.js';
-import { renewDuskAlt, renewDuskOnceAlt, renewDuskPhotoAlt, renewDuskStill } from './scenes/renew-dusk.js';
-import { openOwnStill, openTrialAlt, openTrialPhotoAlt, openTrialStillAlt } from './scenes/open.js';
+import { officeAlt, officePhotoAlt, officeStillAlt, officeToldAlt } from './scenes/office-alt.js';
+import { openAlt, openOnceAlt, openPhotoAlt, openStillAlt } from './scenes/open-alt.js';
 import { roofAlt, roofAsked, roofPhotoAlt, roofStillAlt } from './scenes/prob-roof.js';
 import { yearAlt, yearPhotoAlt, yearStillAlt } from './scenes/prob-year.js';
+import { renewDuskAlt, renewDuskOnceAlt, renewDuskPhotoAlt, renewDuskStill } from './scenes/renew-dusk.js';
 import { storyOf } from './story.js';
 import type { SceneId } from './types.js';
 
-/** Each scene's versions by the letter its parameter takes, and which of them have a still of their
- *  own (the rest show the scene's). `once`: the same frame where its story goes with the scroll and is told once
- *  (story.ts), for a version whose own description has it come round again. */
-const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Text>; ownStill: (v: string) => boolean; stills?: Record<string, Text>; once?: Record<string, Text> }>> = {
-	open: { key: 'open', alts: openTrialAlt, ownStill: openOwnStill, stills: openTrialStillAlt, once: { g10: openG10OnceAlt, g12: openG12Alt.once } },
-	probabilistic: { key: 'prob', alts: yearAlt, ownStill: () => true, stills: yearStillAlt },
-	ai: { key: 'ai', alts: aiTrialAlt, ownStill: () => false },
-	renewable: { key: 'renew', alts: { a: renewDuskAlt }, ownStill: () => true, stills: { a: renewDuskStill }, once: { a: renewDuskOnceAlt } },
-	environment: { key: 'env', alts: envTrialAlt, ownStill: () => false }
+/** What there is to say of one frame: of the frame itself; of it where its story goes with the page's scroll and is told once
+ *  (`once`; story.ts), when it otherwise comes round again; of its still (a page's tile, or where the canvas cannot draw); and
+ *  of its bare photograph, which stands until the canvas draws. The last three only where the first would not be true of them. */
+type Shows = { alt: Text; once?: Text; still?: Text; photo?: Text };
+
+const OWN: Record<SceneId, Shows> = {
+	open: { alt: openAlt, once: openOnceAlt, still: openStillAlt, photo: openPhotoAlt },
+	probabilistic: { alt: pictures.probabilistic },
+	ai: { alt: pictures.ai, photo: aiTransferPhotoAlt },
+	exergy: { alt: pictures.exergy },
+	renewable: { alt: pictures.renewable },
+	// (who comes second goes with the window; once the frame draws it says itself: Reading.alt)
+	environment: { alt: officeAlt, once: officeToldAlt('rise', false), still: officeStillAlt, photo: officePhotoAlt }
+};
+
+/** A scene's trial versions, by the letter its parameter takes. One without a still of its own shows the scene's. */
+const TRIAL: Partial<Record<SceneId, { key: string; shows: Record<string, Shows> }>> = {
+	probabilistic: { key: 'prob', shows: { a: { alt: yearAlt.a, still: yearStillAlt.a, photo: yearPhotoAlt } } },
+	ai: { key: 'ai', shows: Object.fromEntries(Object.entries(aiTrialAlt).map(([v, alt]) => [v, { alt, photo: aiTransferPhotoAlt }])) },
+	renewable: { key: 'renew', shows: { a: { alt: renewDuskAlt, once: renewDuskOnceAlt, still: renewDuskStill, photo: renewDuskPhotoAlt } } }
+};
+const ROOF: Shows = { alt: roofAlt, still: roofStillAlt, photo: roofPhotoAlt };
+
+const showsOf = (id: SceneId, search: string): Shows => {
+	if (id === 'probabilistic' && search && roofAsked()) return ROOF;
+	const trial = TRIAL[id];
+	const v = trial ? new URLSearchParams(search).get(trial.key) : null;
+	return trial && v !== null && Object.hasOwn(trial.shows, v) ? trial.shows[v] : OWN[id];
 };
 
 /** The description of the frame `id` under the address's query `search`; `still`: of its still
  *  picture (a page's tile, or where the canvas cannot draw). */
 export const altOf = (id: SceneId, search: string, still = false): Text => {
-	if (id === 'probabilistic' && search && roofAsked()) return still ? roofStillAlt : roofAlt;
-	const trial = TRIAL_ALTS[id];
-	const v = trial ? new URLSearchParams(search).get(trial.key) : null;
-	if (!trial || !v || !Object.hasOwn(trial.alts, v) || (still && !trial.ownStill(v))) return pictures[id];
-	if (!still && trial.once && Object.hasOwn(trial.once, v) && storyOf(id, search)) return trial.once[v];
-	return (still && trial.stills && Object.hasOwn(trial.stills, v) ? trial.stills[v] : undefined) ?? trial.alts[v];
+	const s = showsOf(id, search);
+	if (still) return s.still ?? OWN[id].still ?? OWN[id].alt;
+	return s.once && storyOf(id, search) ? s.once : s.alt;
 };
 
-/** The photographs a story told by the scroll begins with (story.ts), where nothing else says what they show. */
-const ONCE_PHOTO: Partial<Record<SceneId, Text>> = { ai: aiTransferPhotoAlt, renewable: renewDuskPhotoAlt };
-
-/** The description of a frame's bare photograph, where a version's shows less than its still (it stands until the
- *  canvas draws). */
-export const photoAltOf = (id: SceneId, search: string): Text | undefined => {
-	if (id === 'probabilistic' && search && roofAsked()) return roofPhotoAlt;
-	if (id === 'probabilistic' && new URLSearchParams(search).get('prob') === 'a') return yearPhotoAlt;
-	if (ONCE_PHOTO[id] && storyOf(id, search)) return ONCE_PHOTO[id];
-	const v = id === 'open' ? new URLSearchParams(search).get('open') : null;
-	return v !== null && Object.hasOwn(openTrialPhotoAlt, v) ? openTrialPhotoAlt[v] : undefined;
-};
+/** The description of a frame's bare photograph, where that shows less than its still. */
+export const photoAltOf = (id: SceneId, search: string): Text | undefined => showsOf(id, search).photo;

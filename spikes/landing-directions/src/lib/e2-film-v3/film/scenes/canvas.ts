@@ -1,22 +1,5 @@
-// What the opening's other ways of drawing (open-thermal.ts, open-plume.ts) share: a data texture of
-// this version's own, taken in through the frame's `more` textures, and a picture drawn on a 2D
-// canvas for the frame to lay over itself.
-import { OWN_ROOT, MEDIA_ROOT } from '../../context.js';
-
-/**
- * The end of a `more` file's name that reaches one of this version's own files. A frame's `more`
- * files are named `<stem>-<end>` in the folder it borrows from (MEDIA_ROOT); the end steps out of
- * that folder (the `x/..` takes back the stem's part of the name) and into OWN_ROOT. The page's
- * address resolves the steps, so the file is fetched from OWN_ROOT, for the wide frame and the
- * upright one (`<stem>-p-<end>`) alike.
- */
-export const own = (file: string) => {
-	const up = MEDIA_ROOT.split('/').filter(Boolean);
-	const to = OWN_ROOT.split('/').filter(Boolean);
-	let k = 0;
-	while (k < up.length && up[k] === to[k]) k++;
-	return `x/${'../'.repeat(up.length - k + 1)}${to.slice(k).join('/')}/${file}`;
-};
+// What a frame draws besides its photograph and film (office.ts): the size of the canvas it stands on, a picture painted on a
+// 2D canvas for it to lay over itself, and what the canvas itself shows, taken back into a texture.
 
 /** Whether a frame's model runs on a real context (not the one that only computes its reading). */
 export const real = (gl: WebGL2RenderingContext) => typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;

@@ -1,13 +1,12 @@
 <script lang="ts">
-	// ?open=j6b, j6c, j6d's panel, small and in the hand of what they say beside a person: a question, how many of the
-	// office are comfortable now, and everyone a dot on the scale from cold to hot. j6b on the same faint glass as
-	// its card, j6c on a soft shade with no plate, j6d with nothing behind it: its letters have their own shade, and the
-	// frame holds down what is bright there (open-j6.ts).
-	import type { Reading } from './types.js';
+	// The office's panel, small and in the hand of what the frame says beside a person (scenes/office.ts): a question, how
+	// many of the office are comfortable now, and everyone a dot on the scale from cold to hot. Nothing stands behind it: its
+	// letters have a shade of their own, and the frame holds down what is bright under them.
+	import type { Chart, Reading } from './types.js';
 
 	let { reading }: { reading: Reading } = $props();
 	const uid = $props.id();
-	const o = $derived(reading.office!);
+	const o = $derived(reading.chart as Extract<Chart, { kind: 'office' }>);
 
 	const W = 212;
 	const R = 2;
@@ -47,7 +46,7 @@
 	const line = $derived(o.line);
 </script>
 
-<aside class="j6 {o.look}" aria-label={reading.title} data-marked={o.marked?.pmv}>
+<aside class="office" aria-label={reading.title} data-marked={o.marked?.pmv}>
 	<p class="ask"><span>{o.ask}</span> <b><span class="of">{o.count[0]}</span>{o.count[1]}<span class="of">{o.count[2]}</span></b></p>
 	<svg viewBox="0 0 {W} {AXIS + BAR + 16}" aria-hidden="true">
 		<defs>
@@ -69,42 +68,15 @@
 </aside>
 
 <style>
-	.j6 {
+	.office {
 		position: relative;
 		box-sizing: border-box;
 		width: 236px;
 		padding: 10px 12px 9px;
 		color: #fff;
-		isolation: isolate;
-	}
-	/* (the glass is a layer of its own: a glass within a glass would have only that one behind it to blur) */
-	.j6b::before,
-	.j6b .line span::before {
-		content: '';
-		position: absolute;
-		z-index: -1;
-		inset: 0;
-		border-radius: 5px;
-		background: rgb(13 18 22 / 0.42);
-		-webkit-backdrop-filter: blur(14px);
-		backdrop-filter: blur(14px);
-	}
-	/* (soft at its edges, even under the words, those in its corners too) */
-	.j6c::before {
-		content: '';
-		position: absolute;
-		z-index: -1;
-		inset: -2px;
-		background: rgb(11 15 19 / 0.52);
-		filter: blur(9px);
-	}
-	.j6d {
 		text-shadow:
 			0 0 3px rgb(6 9 12 / 0.6),
 			0 0 9px rgb(6 9 12 / 0.5);
-	}
-	.j6d svg {
-		filter: drop-shadow(0 0 2px rgb(6 9 12 / 0.55)) drop-shadow(0 0 6px rgb(6 9 12 / 0.35));
 	}
 	.ask {
 		display: flex;
@@ -129,6 +101,7 @@
 		width: 100%;
 		height: auto;
 		overflow: visible;
+		filter: drop-shadow(0 0 2px rgb(6 9 12 / 0.55)) drop-shadow(0 0 6px rgb(6 9 12 / 0.35));
 	}
 	.edge {
 		stroke: rgb(255 255 255 / 0.8);
@@ -168,9 +141,9 @@
 			display: flex;
 		}
 	}
-	/* why the one shown feels as they do, where the frame has no room to say it beside them: under the panel, on a piece of
-	   its glass (of its shade). Small windows, where that is so in most turns, keep a row of the panel for it whether or not
-	   there is something to say. Either way nothing moves as the turns come and go */
+	/* why the one shown feels as they do, where the frame has no room to say it beside them: under the panel. Small windows,
+	   where that is so in most turns, keep a row of the panel for it whether or not there is something to say. Either way
+	   nothing moves as the turns come and go */
 	.line {
 		position: absolute;
 		top: calc(100% + 4px);
@@ -180,7 +153,7 @@
 		line-height: 16px;
 		white-space: nowrap;
 	}
-	/* (its words, its dot and its glass come and go each by itself: the glass of a thing half there has nothing behind it) */
+	/* (its words and its dot come and go each by itself) */
 	.line span {
 		position: relative;
 		display: inline-flex;
@@ -189,17 +162,8 @@
 		padding: 5px 12px 6px;
 		color: rgb(255 255 255 / var(--a));
 	}
-	.line i,
-	.line span::before {
+	.line i {
 		opacity: var(--a);
-	}
-	.j6c .line span::before {
-		content: '';
-		position: absolute;
-		z-index: -1;
-		inset: 0 -2px -2px;
-		background: rgb(11 15 19 / 0.52);
-		filter: blur(9px);
 	}
 	@media (orientation: portrait), (max-height: 660px), (max-width: 1000px) and (max-height: 760px) {
 		.line {
@@ -209,9 +173,6 @@
 		}
 		.line span {
 			padding: 0;
-		}
-		.j6 .line span::before {
-			display: none;
 		}
 	}
 	/* what the frame says beside the one shown is drawn: here it is to be read out */
@@ -226,7 +187,7 @@
 	}
 	/* on a wide frame a quarter larger, its type but a little */
 	@media (min-width: 1200px) and (min-height: 521px) {
-		.j6 {
+		.office {
 			width: 289px;
 		}
 		.ask {
@@ -239,12 +200,9 @@
 
 	/* on an upright phone the panel stands on the slate under the picture */
 	@media (max-width: 900px) and (orientation: portrait) {
-		.j6 {
+		.office {
 			max-width: 100%;
 			padding: 0;
-		}
-		.j6::before {
-			display: none;
 		}
 	}
 </style>

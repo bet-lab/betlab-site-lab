@@ -46,6 +46,12 @@ export const ownScenes: Record<string, { scenes: [title: string, at: number][] }
 		]
 	},
 	'o1-objects-v2': { scenes: [['어두운 방의 문 하나와 도시 블록 표본', 5]] },
+	'e2-film-v3': {
+		scenes: [
+			['한 해 동안 환기구를 여닫는 이중외피 타워', 0],
+			['사람마다 다르게 느끼는 사무실', 6]
+		]
+	},
 	'e3-strata-v2': {
 		scenes: [
 			['물에 비친 건물의 열과 그대로 켜지는 창', 3.45],

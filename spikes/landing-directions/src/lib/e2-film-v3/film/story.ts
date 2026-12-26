@@ -3,41 +3,62 @@
 // moment: scrolled back it goes back, and at one place of the page it is one picture. What only lives in the frame (the
 // cloud, the air, a glow's swell) keeps to the time. A frame without a length here, and every frame without `by=scroll`,
 // tells its story in time.
+import { onLanding } from '../context.js';
 import type { SceneId } from './types.js';
 
-/** Each frame's parameter of the address and, by the version it asks for, the scroll its story takes. */
-export const STORIES: Partial<Record<SceneId, { key: string; long: Record<string, number> }>> = {
-	open: { key: 'open', long: { g10: 1.4, g12: 1.4, j6d: 1.6 } },
-	probabilistic: { key: 'prob', long: { a: 1.6, b: 3.2 } },
+type Story = {
+	/** The parameter of the address that asks for one of the frame's versions; none, where it has but one. */
+	key?: string;
+	/** By version ('': the frame as it is where none is asked for), the scroll its story takes. */
+	long: Record<string, number>;
+	/** The versions that are told on the landing only (on every other page the address gives the frame as it is). */
+	landing?: readonly string[];
+	/** How long the whole of it takes where it goes by itself (s), where that is not PACE. */
+	alone?: number;
+};
+export const STORIES: Partial<Record<SceneId, Story>> = {
+	open: { long: { '': 1.4 } },
+	probabilistic: { key: 'prob', long: { a: 1.6, b: 3.2 }, landing: ['b'] },
 	ai: { key: 'ai', long: { b: 1.2 } },
-	renewable: { key: 'renew', long: { a: 1.6 } }
+	renewable: { key: 'renew', long: { a: 1.6 } },
+	// (four people, each with a line or two to read)
+	environment: { long: { '': 1.6 }, alone: 19 }
 };
 
 /** Whether the address has the stories go with the scroll. */
 export const byScroll = (search: string) => new URLSearchParams(search).get('by') === 'scroll';
 
-/** The scroll the frame's story takes under the query `search` (0: it has none that goes with it). */
+/** The version of a frame the query `search` asks for. */
+const versionOf = (id: SceneId, search: string) => {
+	const key = STORIES[id]?.key;
+	return key ? (new URLSearchParams(search).get(key) ?? '') : '';
+};
+
+/** The scroll the frame's story takes on the open page under the query `search` (0: it has none that goes with it). */
 export const storyOf = (id: SceneId, search: string): number => {
 	const of = STORIES[id];
 	if (!of || !byScroll(search)) return 0;
-	const v = new URLSearchParams(search).get(of.key);
-	return v !== null && Object.hasOwn(of.long, v) ? of.long[v] : 0;
+	const v = versionOf(id, search);
+	return Object.hasOwn(of.long, v) && !(of.landing?.includes(v) && !onLanding()) ? of.long[v] : 0;
 };
 
 /** The picture follows the page: it is this far behind it (s), goes no faster than so many stories a second and, near
  *  its place, no slower than so many. */
 export const [BEHIND, FASTEST, SLOWEST] = [0.13, 1.6, 0.2];
 /** Where there is nothing to scroll through (a research area's head) the story goes by itself, once: so many seconds for
- *  each window height of it. */
-export const PACE = 2.8;
+ *  each window height of it, */
+const PACE = 2.8;
+/** or, for one that is `long`, all of it in so many. */
+export const aloneFor = (id: SceneId, long: number) => STORIES[id]?.alone ?? PACE * long;
 
 /** Where each story was last seen, for the page that takes it up next: an area's head goes on from where the landing
  *  left it, no longer than SINCE seconds ago. */
 const left = new Map<string, { told: number; when: number }>();
 const SINCE = 5;
-export const leave = (id: SceneId, told: number) => void left.set(id, { told, when: performance.now() });
-export const leftAt = (id: SceneId): number | undefined => {
-	const it = left.get(id);
+const storyAt = (id: SceneId, search: string) => `${id} ${versionOf(id, search)}`;
+export const leave = (id: SceneId, search: string, told: number) => void left.set(storyAt(id, search), { told, when: performance.now() });
+export const leftAt = (id: SceneId, search: string): number | undefined => {
+	const it = left.get(storyAt(id, search));
 	return it && performance.now() - it.when < SINCE * 1000 ? it.told : undefined;
 };
 
@@ -46,5 +67,6 @@ export const leftAt = (id: SceneId): number | undefined => {
 export const onceEarly = (id: SceneId) => {
 	const of = STORIES[id];
 	if (!of) return '';
-	return `<script>(function(){var q=new URLSearchParams(location.search);if(q.get('by')!=='scroll'||${JSON.stringify(Object.keys(of.long))}.indexOf(q.get('${of.key}'))<0||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.currentScript.parentNode.querySelectorAll('img').forEach(function(i){i.setAttribute('src',i.getAttribute('src').replace(/-read\\.webp$/,'.webp'))})})()</script>`;
+	const here = JSON.stringify(Object.keys(of.long).filter((v) => !of.landing?.includes(v)));
+	return `<script>(function(){var q=new URLSearchParams(location.search);if(q.get('by')!=='scroll'${of.key ? `||${here}.indexOf(q.get('${of.key}'))<0` : ''}||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.currentScript.parentNode.querySelectorAll('img').forEach(function(i){i.setAttribute('src',i.getAttribute('src').replace(/-read\\.webp$/,'.webp'))})})()</script>`;
 };

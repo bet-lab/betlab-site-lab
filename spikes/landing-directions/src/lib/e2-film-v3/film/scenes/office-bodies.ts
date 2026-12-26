@@ -1,5 +1,5 @@
-// Where everyone's body is in the film of ?open=j6b, j6c (open-j6.ts), for the line from the words to keep off: written from its
-// mattes, not by hand. Pixels of the wide photograph (1920 × 1080), each body 3 px larger all round; `who`, their row in PEOPLE.
+// Where everyone's body is in the office's film (office.ts), for the line from the words to keep off: written from its mattes,
+// not by hand. Pixels of the wide photograph (1920 × 1080), each body 3 px larger all round; `who`, their row in PEOPLE.
 /** Those who keep their seats: the outline of all they pass through in the loop (x, y, …). */
 export const SITTING: readonly (readonly [who: number, outline: readonly number[]])[] = [
 	[0, [270, 664, 259, 670, 252, 679, 251, 692, 255, 704, 237, 714, 231, 720, 221, 738, 221, 744, 234, 753, 247, 757, 253, 765, 261, 770, 259, 781, 273, 809, 275, 810, 306, 797, 317, 797, 300, 805, 292, 816, 290, 830, 293, 832, 319, 825, 327, 826, 315, 835, 304, 867, 297, 874, 294, 883, 298, 888, 313, 895, 337, 893, 346, 887, 347, 878, 342, 874, 331, 871, 339, 863, 344, 844, 356, 819, 356, 807, 354, 801, 343, 794, 327, 794, 325, 782, 358, 768, 381, 762, 382, 753, 373, 748, 363, 748, 347, 756, 334, 759, 325, 758, 324, 755, 343, 752, 349, 747, 348, 743, 343, 738, 335, 735, 315, 734, 306, 736, 299, 726, 288, 718, 298, 710, 302, 700, 302, 687, 305, 678, 292, 665, 286, 663]],

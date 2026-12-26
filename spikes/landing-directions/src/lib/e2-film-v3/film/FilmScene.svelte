@@ -13,13 +13,13 @@
 	// the picture follows it, a little behind.
 	import { onMount, tick, untrack } from 'svelte';
 	import { media, getSite, trialsOf } from '../context.js';
+	import { uprightEarly } from './early.js';
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
-	import { openEarly } from './scenes/open.js';
 	import { roofEarly } from './scenes/prob-roof.js';
 	import { yearEarly } from './scenes/prob-year.js';
 	import { renewEarly } from './scenes/renew-dusk.js';
-	import { BEHIND, FASTEST, PACE, SLOWEST, byScroll, leave, leftAt, onceEarly, storyOf } from './story.js';
+	import { BEHIND, FASTEST, SLOWEST, aloneFor, byScroll, leave, leftAt, onceEarly, storyOf } from './story.js';
 	import { noGL, type Mark, type Reading, type Run, type SceneId } from './types.js';
 	import { look, toneIndex } from '../tone.svelte.js';
 
@@ -70,7 +70,7 @@
 	 *  depth in the looks (OKLab L): a dark roof or dark glass is lifted to a light gold or violet, the
 	 *  light units and steam stay where they are. Set by eye against the plates (their coloured parts
 	 *  measure L 0.30–0.68). */
-	const LIFT: Record<SceneId, number> = { open: 0, probabilistic: 0.22, ai: 0.2, exergy: -0.02, renewable: 0.28, environment: 0.15 };
+	const LIFT: Record<SceneId, number> = { open: 0, probabilistic: 0.22, ai: 0.2, exergy: -0.02, renewable: 0.28, environment: 0 };
 
 	let host: HTMLElement;
 	let canvas: HTMLCanvasElement | undefined = $state();
@@ -95,13 +95,14 @@
 	let marks = $state.raw<Mark[]>([]);
 	let marked = $state(0);
 	let part = $state.raw<readonly number[]>([0, 0, 1, 1]);
+	/** Motion is reduced: no story is told, and a scene may be another version of itself (prob-roof.ts). */
+	let quiet = $state(false);
 	const focus = $derived.by<[number, number]>(() => {
 		// a trial version's own photograph has its own point of interest (the query is read in the browser)
 		void site.search;
+		void quiet;
 		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : (def.focusIn?.(share) ?? def.focus);
 	});
-	/** Motion is reduced: no story is told. */
-	let quiet = $state(false);
 	/** Its story is told once, from its beginning, with the page's scroll or by itself: its photograph is where that begins. */
 	const once = $derived(storyOf(scene, site.search) > 0 && !quiet);
 	/** The bare photograph stands until the canvas has drawn the reading over it. */
@@ -110,11 +111,13 @@
 	 *  is written out without the query: the pictures are named again once the browser has read it. */
 	const pics = $derived.by(() => {
 		void site.search;
+		void quiet;
 		return { wide: media(shows ? photo(scene) : still(scene)), tall: media(shows ? photo(scene, true) : still(scene, 'p')) };
 	});
 	/** A few pixels of the frame's own photograph, behind the pictures until they have come. */
 	const veil = $derived.by(() => {
 		void site.search;
+		void quiet;
 		const v = def.veil;
 		return v ? `url(${upright ? v.tall : v.wide})` : undefined;
 	});
@@ -173,6 +176,8 @@
 		/** The stories go with the page's scroll: a frame of its stage that is not in view keeps its model and its reading up
 		 *  with the page, but is drawn only when it comes into view. */
 		let sparing = false;
+		/** The query the frame was made for (its story is remembered by it: story.ts). */
+		let asked = '';
 		/** The canvas holds an earlier picture than its model does. */
 		let stale = false;
 		/** The frame is in view and nothing in it moves: no more of it is drawn until something about it changes. */
@@ -192,7 +197,7 @@
 		 *  there. */
 		const begin = () => {
 			const [id, want] = untrack(() => [scene, tell] as const);
-			const was = leftAt(id);
+			const was = leftAt(id, asked);
 			return want === undefined ? (was ?? 0) : entered > 0 || was !== undefined || !untrack(() => live) ? want : 0;
 		};
 		const follow = (dt: number, first: boolean) => {
@@ -202,7 +207,7 @@
 			if (want === undefined) {
 				// a frame that is a page's head: on from where the landing left it, once its reading is there
 				if (at === undefined) at = begin();
-				else if (shown >= 0.5) at = Math.min(1, at + dt / (PACE * long));
+				else if (shown >= 0.5) at = Math.min(1, at + dt / aloneFor(id, long));
 			} else if (at === undefined) at = begin();
 			// (not in view, or just come back into it: nothing is played late)
 			else if (first || !untrack(() => live)) at = want;
@@ -211,7 +216,7 @@
 				const way = Math.min(FASTEST * dt, Math.max(SLOWEST * dt, off * (1 - Math.exp(-dt / BEHIND))));
 				at = off <= way ? want : at + Math.sign(want - at) * way;
 			}
-			if (untrack(() => live)) leave(id, at);
+			if (untrack(() => live)) leave(id, asked, at);
 			return at;
 		};
 		/** The texture the film's frames go to, the unit it is on, and whether one has arrived. */
@@ -359,10 +364,7 @@
 			if (point !== undefined && (first || !watched)) run.afresh?.();
 			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving, shown, point);
 			stale = sparing && drawn && !watched;
-			if (!stale) {
-				gl.drawArrays(gl.TRIANGLES, 0, 3);
-				run.drew?.();
-			}
+			if (!stale) gl.drawArrays(gl.TRIANGLES, 0, 3);
 			if (!drawn) drawn = true;
 			// (while a story is told the values keep up with it, and where it stops they are of that very moment)
 			const behind = point !== undefined && point !== saidAt && (now - said > 50 || point === (untrack(() => tell) ?? 1));
@@ -449,7 +451,7 @@
 			drawn = false;
 			stale = false;
 			// (a frame at rest has been in view until now, whenever it was last drawn)
-			if (resting && at !== undefined) leave(untrack(() => scene), at);
+			if (resting && at !== undefined) leave(untrack(() => scene), asked, at);
 			resting = false;
 			rests();
 			marks = [];
@@ -642,9 +644,11 @@
 		seen.observe(host);
 		const resized = () => {
 			// a canvas given a new size is empty until it is drawn again: the frame it last held is laid on it here, before
-			// the page is shown, from what its program still holds (the model is not asked: no time has passed for it)
+			// the page is shown, from what its program still holds (no time has passed for the model: it is asked only for
+			// what goes with the size)
 			if (size() && drawn && gl && run) {
 				fit(gl);
+				run.resized?.(gl.canvas.width, gl.canvas.height);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
 			}
 			kick();
@@ -666,24 +670,39 @@
 		size();
 		addEventListener('resize', resized);
 		document.addEventListener('visibilitychange', settle);
-		// Motion turned off or on, or the phone turned: the frame is built again for what it now is.
-		const rebuild = () => {
+		/** Build the frame again for what it now is. `other`: that is another picture than it was, so the model behind its
+		 *  panel is made again too, and where the files of the last one would not come this one gets its own try. */
+		const rebuild = (other = false) => {
 			upright = phone.matches;
 			quiet = still_.matches;
 			const was = drawn;
-			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
+			const blank = other || !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
 			resumed = standing = was;
+			if (other) {
+				failed = false;
+				paper?.dispose?.();
+				paper = null;
+				at = undefined;
+			}
 			// a run that asks it: the panel reads as before a canvas drew, until the new one draws
 			if (blank || long) say();
 			// The new model's reading is asked for at its first frame, however soon after the last one.
 			said = 0;
 			settle();
 		};
-		still_.addEventListener('change', rebuild);
-		phone.addEventListener('change', rebuild);
-		long = storyOf(untrack(() => scene), location.search);
-		sparing = byScroll(location.search);
+		// The phone turned; motion turned off or on (a scene may then be another version of itself).
+		const turned = () => rebuild();
+		const calmed = () => rebuild(true);
+		still_.addEventListener('change', calmed);
+		phone.addEventListener('change', turned);
+		/** Take in what the address asks for. */
+		const ask = (search: string) => {
+			asked = search;
+			long = storyOf(untrack(() => scene), search);
+			sparing = byScroll(search);
+		};
+		ask(location.search);
 		say();
 
 		// A scene's trial version is chosen by the address (TRIALS): another one asked for on the same
@@ -698,15 +717,10 @@
 				if (now === trial) return;
 				trial = now;
 				untrack(() => {
-					// a version whose files would not come leaves the photograph up; another one gets its own try
-					failed = false;
-					paper?.dispose?.();
-					paper = null;
-					long = storyOf(scene, now_);
-					sparing = byScroll(now_);
+					// (where the last version had got to is not where this one is)
 					at = undefined;
-					say();
-					rebuild();
+					ask(now_);
+					rebuild(true);
 				});
 			});
 		});
@@ -746,8 +760,8 @@
 			density?.removeEventListener('change', denser);
 			removeEventListener('resize', resized);
 			document.removeEventListener('visibilitychange', settle);
-			still_.removeEventListener('change', rebuild);
-			phone.removeEventListener('change', rebuild);
+			still_.removeEventListener('change', calmed);
+			phone.removeEventListener('change', turned);
 			release(false, true);
 		};
 	});
@@ -766,7 +780,7 @@
 		decoding="async"
 	/>
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
-	{#if scene === 'open'}{@html openEarly()}{/if}
+	{@html uprightEarly(def)}
 	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
 	{#if scene === 'renewable'}{@html renewEarly()}{/if}
 	{#if !bare}{@html onceEarly(scene)}{/if}

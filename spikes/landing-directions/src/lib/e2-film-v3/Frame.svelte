@@ -14,11 +14,19 @@
 		id,
 		when = 'view',
 		eager = false,
-		delay = 0
-	}: { id: SceneId; when?: 'now' | 'view'; eager?: boolean; delay?: number } = $props();
+		delay = 0,
+		at
+	}: {
+		id: SceneId;
+		when?: 'now' | 'view';
+		eager?: boolean;
+		delay?: number;
+		/** Which part of the picture a box of another shape shows (0..1), where that is not what the frame itself is about. */
+		at?: readonly [number, number];
+	} = $props();
 
 	let lit = $state(false);
-	const focus = $derived(scenes[id].focus);
+	const focus = $derived(at ?? scenes[id].focus);
 	const site = getSite();
 	/** The picture, bare and with its reading. A trial version (TRIALS) may have pictures of its own, and the page is written
 	 *  out without the query: a new pair once the browser has read it, so both are named again. */

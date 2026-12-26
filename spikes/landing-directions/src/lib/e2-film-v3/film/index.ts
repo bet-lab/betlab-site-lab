@@ -3,21 +3,22 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { meta } from './meta.js';
 import { ai } from './scenes/ai.js';
-import { environment } from './scenes/environment.js';
 import { exergy } from './scenes/exergy.js';
+import { office } from './scenes/office.js';
 import { open } from './scenes/open.js';
 import { probabilistic } from './scenes/probabilistic.js';
 import { renewable } from './scenes/renewable.js';
 import type { Scene, SceneId } from './types.js';
 
-export const scenes: Record<SceneId, Scene> = { open, probabilistic, ai, exergy, renewable, environment };
+export const scenes: Record<SceneId, Scene> = { open, probabilistic, ai, exergy, renewable, environment: office };
 
 export const sceneOf = (id: TopicId): SceneId => id;
 
 /** How much light a frame's coloured thing gives off in look b (`?tone=b`), and so how far it spills
  *  round it — on the film (its shader) and on the stills (the doors, the frames of the inner pages)
- *  alike. 0: the thing is not a light. The room's air is not: it is coloured, and gives no light. */
-export const GLOW: Record<SceneId, number> = { open: 0.6, probabilistic: 0.2, ai: 0.4, exergy: 0.45, renewable: 0.8, environment: 0 };
+ *  alike. 0: nothing is added to what the frame draws: the tower's air is drawn as light already, and the office's people are
+ *  coloured but give none. */
+export const GLOW: Record<SceneId, number> = { open: 0, probabilistic: 0.2, ai: 0.4, exergy: 0.45, renewable: 0.8, environment: 0 };
 
 /** The colour a frame lays on its things, as CSS. */
 export const inkOf = (id: SceneId, alpha = 1) => {
@@ -35,6 +36,9 @@ export const still = (id: SceneId, size: 'l' | 's' | 'p' = 'l') =>
 /** The frame as the bare photograph. */
 export const photo = (id: SceneId, upright = false) => `${stemOf(id, upright)}.webp`;
 
+/** The part of the wide photograph a frame's door shows, if not its upright composition (Scene.door). */
+export const doorOf = (id: SceneId) => scenes[id].door;
+
 /** Where the frame's loop of film sits in the wide photograph, and whether it carries a matte. */
 export const filmOf = (id: SceneId) => {
 	const own = scenes[id].film;
@@ -45,6 +49,8 @@ export const filmOf = (id: SceneId) => {
 
 /** Whether an area's words stand in this frame's sky (Scene.high). */
 export const highOf = (id: SceneId) => !!scenes[id].high;
+/** …and its panel beside them, in the corner across from them (Scene.beside). */
+export const besideOf = (id: SceneId) => !!scenes[id].beside;
 
 /** How much of the landing's own shade a frame keeps; nothing said, all of it. */
 export const shadeOf = (id: SceneId) => scenes[id].shade;

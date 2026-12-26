@@ -14,7 +14,7 @@
 	import FilmScene from '../film/FilmScene.svelte';
 	import Readout from '../film/Readout.svelte';
 	import Year from '../film/Year.svelte';
-	import { highOf, inkOf, shadeOf } from '../film/index.js';
+	import { besideOf, highOf, inkOf, shadeOf } from '../film/index.js';
 	import type { Reading } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
@@ -41,7 +41,9 @@
 
 	/** Where the panel stands (panel.svelte.ts): a window held upright has it under the frame. */
 	let upright = $state(false);
-	const foot = $derived(alongFoot(upright));
+	/** …and a frame made with a small one beside its words has it there (Scene.beside). */
+	const beside = $derived(besideOf(topic.id));
+	const foot = $derived(alongFoot(upright, beside));
 	onMount(() => {
 		const phone = matchMedia('(max-width: 900px) and (orientation: portrait)');
 		upright = phone.matches;
@@ -56,7 +58,7 @@
 </svelte:head>
 
 <div class="area" style:--tone={inkOf(topic.id)}>
-	<section class="head" class:high data-film>
+	<section class="head" class:high class:beside data-film>
 		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} photoAlt={photoAltOf(topic.id, site.search)?.[lang]} bind:reading /></div>
 		<div class="shade" style:opacity={shade}></div>
 		{#if reading?.chart.kind === 'year'}<Year stage={reading.chart.stage} moves {upright} />{/if}
@@ -393,16 +395,35 @@
 		.high .panel:not(.line) {
 			align-self: flex-end;
 		}
-		.head.high .shade,
-		:global(:root[data-e2-tone] .e2v3) .head.high .shade {
+		.head.high:not(.beside) .shade,
+		:global(:root[data-e2-tone] .e2v3) .head.high:not(.beside) .shade {
 			background:
 				radial-gradient(ellipse 74% 58% at 6% 16%, rgb(11 15 19 / 0.52), rgb(11 15 19 / 0.44) 38%, rgb(11 15 19 / 0.16) 74%, rgb(11 15 19 / 0)),
 				radial-gradient(ellipse 44% 46% at 100% 100%, rgb(11 15 19 / 0.8), rgb(11 15 19 / 0.52) 46%, rgb(11 15 19 / 0)),
 				linear-gradient(to bottom, rgb(11 15 19 / 0.52), rgb(11 15 19 / 0.355) 12%, rgb(11 15 19 / 0) 44%);
 		}
+		/* …and its panel beside them (Scene.beside). */
+		.head.beside .low {
+			bottom: auto;
+			align-items: flex-start;
+		}
+		.beside .panel:not(.line) {
+			align-self: flex-start;
+		}
+		.head.beside .shade {
+			background:
+				linear-gradient(to bottom, rgb(11 15 19 / 0.68), rgb(11 15 19 / 0.5) 28%, rgb(11 15 19 / 0) 60%),
+				linear-gradient(to top, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0) 22%);
+		}
+	}
+	/* (what such a frame says of its people is written on it, so on a phone held upright it is as high as on the film) */
+	@media (max-width: 900px) and (orientation: portrait) {
+		.beside :is(.pic, .shade) {
+			height: 64svh;
+		}
 	}
 	/* (how much of the shade it keeps, the scene's own number, film/scenes/renew-dusk.ts, from the first paint) */
-	.head.high .shade {
+	.head.high:not(.beside) .shade {
 		opacity: 0.62 !important;
 	}
 	/* (a phone on its side has little sky: the words are set as small as on the film, and stay clear of the roof and of
@@ -469,8 +490,13 @@
 		background:
 			radial-gradient(ellipse 60% 64% at 0% 100%, rgb(11 15 19 / 0.82), rgb(11 15 19 / 0.52) 44%, rgb(11 15 19 / 0) 100%);
 	}
+	:global(:root[data-e2-tone] .e2v3) .head.beside .shade {
+		background:
+			radial-gradient(ellipse 70% 66% at 0% 0%, rgb(11 15 19 / 0.82), rgb(11 15 19 / 0.58) 50%, rgb(11 15 19 / 0) 100%);
+	}
 	@media (max-width: 900px) and (orientation: portrait) {
-		:global(:root[data-e2-tone] .e2v3) .head .shade {
+		:global(:root[data-e2-tone] .e2v3) .head .shade,
+		:global(:root[data-e2-tone] .e2v3) .head.beside .shade {
 			background: none;
 		}
 	}

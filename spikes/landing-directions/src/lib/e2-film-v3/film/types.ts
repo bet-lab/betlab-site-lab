@@ -4,43 +4,13 @@ export type SceneId = 'open' | 'probabilistic' | 'ai' | 'exergy' | 'renewable' |
 
 /** What the small panel beside a frame draws. Every value is 0..1 in the chart's own box. */
 export type Chart =
-	| { kind: 'bars'; bars: number[]; mark: number }
 	| { kind: 'forecast'; past: number[]; ahead: number[]; spread: number[]; now: number }
 	| { kind: 'fall'; flat: number[]; fall: number[] }
 	| { kind: 'pair'; a: number[]; b: number[] }
-	| { kind: 'band'; lo: number; hi: number; trail: number[] }
 	| { kind: 'odds'; cells: number[]; cols: number; cut: number }
-	/** A scale end to end (thermal sensation: ?open=j3, j4): its tick labels, the words under its ends and
-	 *  middle, a range on it (lo..hi, named `band`), its colours along it (`ramp`, evenly spaced, '' for
-	 *  none), and a dot for each of many (`dots`) and one mark (`mark`), at x 0..1 in its colour; `quiet`
-	 *  dots are small and faint, beneath the mark. `diverging` (?open=j3b, j4b): the colours run through the
-	 *  range too, white at its middle, and the range is marked by its two edges instead of a shade. */
-	| {
-			kind: 'scale';
-			ticks: string[];
-			words: string[];
-			lo: number;
-			hi: number;
-			band: string;
-			ramp: string[];
-			dots?: { x: number; c: string }[];
-			mark?: { x: number; c: string };
-			quiet?: boolean;
-			diverging?: boolean;
-			/** The row the range's key (a white dot, for those within it) stands by, on a diverging scale (default 0). */
-			keyRow?: number;
-	  }
-	/** A section up a height: `air` the quantity at each height, bottom to top, against `base` (one value
-	 *  for every height, drawn dashed); `scale` colours the line, its stops spread evenly from where it is
-	 *  `from` to where it is `to` (the scale the frame paints with); `ends` name the bottom and the top of
-	 *  the height, `marks` the values at `from` and `to`, written under the axis. */
-	| { kind: 'profile'; air: number[]; base: number; from: number; to: number; scale: string[]; ends: [string, string]; marks: [string, string]; keys?: readonly string[] }
-	/** A cut through a double skin, the street on the left, the rooms on the right: the temperature (0..1, upward)
-	 *  of the street, of the air between the skins (`gaps`, the cooler and the warmer face's, in their colours
-	 *  `tones`) and of the rooms; the warmth the gap holds above the street filled in the `scale`'s colours;
-	 *  `words` name the street, the gap and the rooms under the cut. */
-	| { kind: 'wall'; street: number; room: number; gaps: [number, number]; tones: [string, string]; scale: string[]; words: [string, string, string]; keys?: readonly string[] }
-	/** A double skin's three places side by side on one scale of temperature (?open=g10, film/ReadoutGap.svelte): the street,
+	/** An office's people on the scale of thermal sensation (film/ReadoutOffice.svelte). */
+	| ({ kind: 'office' } & Office)
+	/** A double skin's three places side by side on one scale of temperature (film/ReadoutGap.svelte): the street,
 	 *  the air between the skins, the rooms (`words` name them). `at` holds one state of them, or two at once, the summer's
 	 *  before the winter's; in each `gap` runs from the coolest of its air to the warmest and `says` are the values as
 	 *  written. What the gap has over the street is filled, in the colours `warmth` (from cool to warm); it streams upward
@@ -56,8 +26,8 @@ export type Chart =
 	 *  under the words where the frame stands over them, once the frame draws (`live`), or whole by the still (`still`). */
 	| { kind: 'year'; stage: 'wait' | 'live' | 'still' }
 	/** The roof whose machines the futures disagree on (?prob=b, film/Roof.svelte): no panel (its `rows` are empty). What is
-	 *  written stands on the frame once it draws (`live`). */
-	| { kind: 'roof'; stage: 'wait' | 'live' }
+	 *  written stands on the frame once it draws (`live`); where it cannot, its last sentence by the still (`still`). */
+	| { kind: 'roof'; stage: 'wait' | 'live' | 'still' }
 	/** One day against the ground (?renew=a): the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between
@@ -65,34 +35,17 @@ export type Chart =
 	 *  its still stands in the canvas's place (`shown`). */
 	| { kind: 'day'; air: number[]; ground: number; now: number; names: [string, string]; words: { at: number; word: string }[]; shown: boolean };
 
-/** A row's value is one string, or cells that stand in columns with the same cells of the other rows
- *  (numbers right-aligned, units after them, the dot between two values one under another). */
 export type Reading = {
 	title: string;
-	rows: [string, string | string[]][];
+	/** Each row's name and its value. */
+	rows: [string, string][];
 	chart: Chart;
-	compact?: Compact;
 	/** The rows' values as they are read out, where what is written leaves something to the eye (whose each is, of two). */
 	heard?: string[];
-	/** Each row's name and value stand on one line of type and in one typeface, whatever mark stands by the name (?open=g10). */
+	/** Each row's name and value stand on one line of type and in one typeface, whatever mark stands by the name. */
 	even?: boolean;
-	/** (?open=j6b, j6c, j6d) What the office's panel draws besides its scale. */
-	office?: Office;
 	/** What the frame shows now, for those who cannot see it, where that is not what the scene is described as. */
 	alt?: string;
-};
-
-/** (?open=j5a–d) The panel drawn small and see-through, each its own way (film/ReadoutJ5.svelte), from the
- *  reading's scale (`chart`) and these: the person marked, while someone is — their PMV as written, where it
- *  falls (0..1) and its colour, the scale's word for it — those within the range of the room and the room,
- *  the words it is written in, and (j5a) the inputs' short names with what each stands for. */
-export type Compact = {
-	look: 'j5a' | 'j5b' | 'j5c' | 'j5d';
-	marked: { pmv: string; x: number; c: string; word: string } | null;
-	ok: number;
-	of: number;
-	say: { name: string; short: string; pointed: string; room: string; people: string; cold: string; hot: string };
-	key?: [string, string][];
 };
 
 /** A word and a value written on the picture (?renew=a), at a point of the wide photograph: the words begin there, their
@@ -114,23 +67,23 @@ export type Run = {
 	/** What the frame shows of the wide photograph (left, top, width, height, 0..1), of a run that moves across it itself
 	 *  (Scene's `roams`): asked for when the canvas has a new size, before the next frame is drawn. */
 	view?(w: number, h: number): readonly [number, number, number, number];
-	/** The frame has been drawn, and what is on the canvas may still be copied (?open=j6d keeps a picture of it). */
-	drew?(): void;
+	/** The canvas has a new size, and one picture is drawn on it before the next `frame`: what is drawn at places of the old
+	 *  size is to be left out of it, and what follows the page's own boxes set again. The program is in use. */
+	resized?(w: number, h: number): void;
 	/** Drawn again, the frame would be the picture it is until `told`, `read` or its size changes: nothing in it goes with the time. */
 	rests?(): boolean;
 	/** What the frame writes on the picture while its canvas draws (?renew=a). */
 	marks?(lang: Lang): Mark[];
 	/** The reading is to be asked for with this frame, not when it next would be: what it tells of comes or goes with
-	 *  something drawn on the frame (?open=j6b). */
+	 *  something drawn on the frame. */
 	due?(): boolean;
-	/** What the panel says while the still stands in the canvas's place, where that is not `reading` (?open=g10). */
+	/** What the panel says while the still stands in the canvas's place, where that is not `reading`. */
 	stillReading?(lang: Lang): Reading;
 	dispose?(): void;
-	/** While the canvas's context is lost the panel reads as before a canvas drew (?open=j4b: it names no one
-	 *  the still does not circle). */
+	/** While the canvas's context is lost the panel reads as before a canvas drew (it names no one, where the still shows
+	 *  no one in particular). */
 	blankWhenLost?: boolean;
-	/** With motion reduced the frame holds the moment its still shows (?open=g9 stays in summer), so the
-	 *  still's description stands for it. */
+	/** With motion reduced the frame holds the moment its still shows, so the still's description stands for it. */
 	heldAsStill?: boolean;
 };
 
@@ -152,11 +105,17 @@ export type Scene = {
 	focusIn?(share: number): [number, number];
 	/** The area's words stand in this frame's sky, as the opening's do, wherever the words lie on the picture. */
 	high?: boolean;
+	/** …and its panel stands beside them, in the corner across from them, at every size: what the frame draws lies under both,
+	 *  so nothing else of the page's does. The page's shade over such a frame is the opening's. */
+	beside?: boolean;
 	/** Where the upright composition sits in the wide photograph: x, y, width, height (0..1). */
 	upright: [number, number, number, number];
 	/** The point of the upright composition kept in view where a window narrower than it crops it: its
 	 *  middle, unless the frame says another. */
 	uprightFocus?: [number, number];
+	/** The part of the wide photograph this frame's door shows (Doors.svelte), where the upright composition the
+	 *  other doors show leaves out what the frame is about. */
+	door?: [number, number];
 	/** OKLCH of the colour laid on: for the panel and the page around it. */
 	ink: { l: number; c: number; h: number };
 	/** A frame with a photograph of its own: where its loop of film sits in that photograph (x, y,
@@ -234,14 +193,13 @@ export const loopAt = (v: readonly number[], phase: number) => {
 	return v[i] + (v[(i + 1) % v.length] - v[i]) * (x - Math.floor(x));
 };
 
-/** (?open=j6b, j6c, j6d) The panel of the office (film/ReadoutJ6.svelte): a question and its count (how many are
+/** The panel of the office (film/ReadoutOffice.svelte): a question and its count (how many are
  *  comfortable, of how many), the scale's colours, the words under its ends and middle, the comfort range's two
  *  edges on it, everyone's place and colour, and the one shown now, if someone is (`who`: which of the dots, `a`: how
  *  far the words about them are in, 0..1). All places 0..1. `key`: what the colours mean, where the scale has no
  *  room. `line`: why the one shown feels as they do, where the frame has no room to say it beside them. `said`: what is
  *  said of the one shown, for those who cannot see it. */
 export type Office = {
-	look: 'j6b' | 'j6c' | 'j6d';
 	ask: string;
 	/** How many of how many: the words before the number, it, and those after it. */
 	count: [string, string, string];
