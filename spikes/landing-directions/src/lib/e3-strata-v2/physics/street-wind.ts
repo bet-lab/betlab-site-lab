@@ -1,9 +1,9 @@
-// The indoor and urban environment as the wind over a street (`?env=a`, scenes.ts `Trial`). Smoke is let go over the
-// photograph's own roofs, in fine threads, as in a wind tunnel. The wind blows across the street: the threads pass over it
-// side by side, and the air down there, and in the rooms behind the open windows, stays where it is and is warm. Then the wind
-// turns to blow along the street. The threads that lie over the roofs are carried off into the distance, new ones come in over
-// the viewer's head in long bends, and soon the whole sky runs to the street's vanishing point and down into the street, and
-// the warm air is pushed out of it. A few threads go in by the open windows, and the rooms cool as well.
+// The indoor and urban environment as the wind over a street. Smoke is let go over the photograph's own roofs, in fine
+// threads, as in a wind tunnel. The wind blows across the street: the threads pass over it side by side, and the air down
+// there, and in the rooms behind the open windows, stays where it is and is warm. Then the wind turns to blow along the
+// street. The threads that lie over the roofs are carried off into the distance, new ones come in over the viewer's head in
+// long bends, and soon the whole sky runs to the street's vanishing point and down into the street, and the warm air is
+// pushed out of it. A few threads go in by the open windows, and the rooms cool as well.
 // The words say which way the wind blows, and how it feels to be in the street and in the rooms; and the wind turns back.
 //
 // Where the story goes with the reader's scroll, they turn the wind, and it stays as they leave it: the smoke goes on by time.

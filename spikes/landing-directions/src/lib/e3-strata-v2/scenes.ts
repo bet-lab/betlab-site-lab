@@ -71,7 +71,6 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
  * photograph crops it top and bottom, and the focus alone can push a part of it out (900 × 700:
  * the renewables' roof stood 92px above a 420px box); a box narrower than the photograph crops its
  * sides, and the focus alone can push the far one out (the kitchen's heat pump, outside its window at the right).
- * Only the `field` layer keeps it.
  *
  * `mid` in place of `y`: the place down the photograph that a box too low for it has in its middle, as near as the
  * photograph lets it.
@@ -168,16 +167,8 @@ export type Painter = {
 };
 
 /**
- * How the computed layer is drawn:
- * - `field`: fields and bands, 3–20px, the quantity filling the area it lives in: every stage of the
- *   site, so an area's own page opens on the picture its landing scene left
- * - `line`: thin lines and small marks over the photograph, the first version's; no page draws it
- */
-export type Layer = 'line' | 'field';
-
-/**
- * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, `?env=` for the indoor and
- * urban environment, on the landing and on the areas' pages), shown side by side before one is kept. '' is the default.
+ * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, on the landing and on the areas'
+ * pages), shown side by side before one is kept. '' is the default.
  */
 /** the names a trial version may have in the address, a letter, or a letter and a later version of it (a scene uses the ones it has drawn) */
 export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', 't3'] as const;
@@ -230,11 +221,10 @@ export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
 	ai: { t2: 1.8, t3: 1.8, s2: 2 },
 	exergy: { '': 3.7 },
 	renew: { '': 2.6 },
-	env: { a: 1.4 }
+	env: { '': 1.4 }
 };
 
 export type PainterSetup = {
-	layer: Layer;
 	trial: Trial;
 	back: CanvasRenderingContext2D;
 	front: CanvasRenderingContext2D;

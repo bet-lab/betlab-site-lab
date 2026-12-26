@@ -1,4 +1,4 @@
-// How a thread of smoke is drawn (`?env=a`). A thread is a ribbon a few px wide whose darkness across it is that of smoke: a
+// How a thread of smoke is drawn. A thread is a ribbon a few px wide whose darkness across it is that of smoke: a
 // fine core, a pale body round it and a very faint spread; wider, paler and without its core as it grows old.
 //
 // All threads are one strip of triangles, drawn by the GPU on a canvas of its own and copied from there onto the stage's.

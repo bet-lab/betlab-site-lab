@@ -1,4 +1,4 @@
-// The wind over the street (`?env=a`), and the smoke in it. Metres: x to the right, y up from the ground, z into the picture
+// The wind over the street, and the smoke in it. Metres: x to the right, y up from the ground, z into the picture
 // along the street; the camera stands at z = 0, the fronts of the two blocks at z = 18.
 //
 // Smoke is only carried. The wind over the roofs is one wind, the same everywhere, and it is its direction that turns: across

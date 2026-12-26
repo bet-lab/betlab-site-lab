@@ -3,7 +3,7 @@
 import { Flow, gridOf } from './fluid.js';
 import type { MakePainter, Painter, View } from '../scenes.js';
 
-const SETTINGS = { wind: 0.62, buoyancy: 0, swirl: 0.22, cooling: 0, iterations: 16 };
+const SETTINGS = { wind: 0.62, swirl: 0.22, iterations: 16 };
 
 /** the flow and the streaks advance in steps of this many seconds, whatever the display's rate */
 const STEP = 1 / 60;
