@@ -1,12 +1,14 @@
 <script lang="ts">
-	// 모집 안내: a place among people looking up at an old house, and someone drawn into it; who may apply; the four steps of the
-	// choosing, told by that one place; and the calls, those to come and the open ones. The days of a call are in the call, not
-	// here.
+	// 모집 안내: a place among people looking up at an old house, and someone drawn into it; who may apply, and whether one may
+	// oneself; the four steps of the choosing, told by that one place; and the calls, those to come and the open ones. The days
+	// of a call are in the call, not here.
 	import NoticeList from '#lib/gr-cnu/e1-drawn-v2/NoticeList.svelte';
 	import Phrases from '#lib/gr-cnu/e1-drawn-v2/Phrases.svelte';
 	import { CALL, NOTICES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
+	import { PLAN } from '#lib/gr-cnu/e1-drawn-v2/programme.js';
 	import { SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import { view, watch } from '#lib/gr-cnu/e1-drawn-v2/walk/view.svelte.js';
+	import Check from '#lib/gr-cnu/e1-drawn-v2/apply/Check.svelte';
 	import Stage from '#lib/gr-cnu/e1-drawn-v2/apply/Stage.svelte';
 	import Steps from '#lib/gr-cnu/e1-drawn-v2/apply/Steps.svelte';
 	import { CALLS, OPEN, WHO } from '#lib/gr-cnu/e1-drawn-v2/apply/copy.js';
@@ -24,6 +26,7 @@
 </svelte:head>
 
 <Stage still={view.reduced || failed} call={CALL} onfail={() => (failed = true)} />
+{#if PLAN}<Check plan={PLAN} />{/if}
 <Steps />
 <section class="body calls" aria-labelledby="calls-head">
 	<div class="head">
