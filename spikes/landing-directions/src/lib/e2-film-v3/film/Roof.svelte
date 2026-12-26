@@ -1,0 +1,247 @@
+<script lang="ts">
+	// ?prob=b (scenes/prob-roof.ts): what is written on the roof. In the sky, one sentence at a time, each there or not
+	// there and coming or going in a moment of its own. Over the machines, held to them: how many a future needs, over the
+	// last one it does, or the share of the futures that needs each. The scene draws the moment; this follows it frame by
+	// frame.
+	import { onMount, untrack } from 'svelte';
+	import { getSite } from '../context.js';
+	import { MACHINES } from './scenes/prob-roof-futures.js';
+	import { AT, TOPS, monthSays, neededSays, panelSays, roofHeard, roofSays, shareSays, viewOf, watchRoof, type Roof } from './scenes/prob-roof.js';
+
+	let {
+		stage,
+		fade = 1,
+		upright = false
+	}: {
+		stage: 'wait' | 'live';
+		/** How far the frame's words have come. */
+		fade?: number;
+		/** The frame stands over its words. */
+		upright?: boolean;
+	} = $props();
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	let root: HTMLElement;
+	let box = $state.raw({ x: 0, y: 0, w: 0, h: 0 });
+	const tops: HTMLElement[] = $state([]);
+	let sum: HTMLElement | undefined = $state();
+	let far: HTMLElement | undefined = $state();
+	let gives: HTMLElement | undefined = $state();
+	let says = $state(0);
+	let month = $state(0);
+	let needed = $state(MACHINES);
+	let over = $state<Roof['over']>('none');
+	let given = $state(false);
+	const lines = $derived(roofSays.map(({ line, under }) => ({ line: line[lang], under: under?.[lang] })));
+
+	/** The machines whose share is written each by itself; the rest share one. */
+	const EACH = 4;
+	/** px of what is written over a machine so many px wide */
+	const type = (wide: number) => Math.min(27, Math.max(upright ? 14 : 16, 9.5 + wide * 0.082));
+	/** Where the panels' own words begin on the picture. */
+	const BY = [2035, 1478] as const;
+
+	const put = (el: HTMLElement | undefined, x: number, y: number, px?: number) => {
+		if (!el) return;
+		el.style.translate = `${x.toFixed(2)}px ${y.toFixed(2)}px`;
+		if (px) el.style.fontSize = `${px.toFixed(2)}px`;
+	};
+	const show = (r: Roof) => {
+		says = r.says;
+		month = r.month;
+		over = r.over;
+		needed = r.needed;
+		given = r.told >= AT.same;
+		const { x, y, w, h } = box;
+		if (!w) return;
+		const [ox, oy, s] = viewOf(w, h, upright, r.told);
+		const at = (k: number): [number, number, number] => [x + (TOPS[k][0] - ox) * s, y + (TOPS[k][1] - oy) * s, TOPS[k][2] * s];
+		for (let k = 0; k < EACH; k++) {
+			const [X, Y, wide] = at(k);
+			put(tops[k], X, Y - 7, type(wide));
+			if (r.over === 'shares' && tops[k]) {
+				const now = shareSays(r.share[k]);
+				if (tops[k].firstElementChild!.textContent !== now) tops[k].firstElementChild!.textContent = now;
+			}
+		}
+		{
+			// (the last machine needed: the row is counted from its far end)
+			const [X, Y, wide] = at(Math.min(MACHINES - 1, Math.max(0, MACHINES - r.needed)));
+			put(sum, X, Y - 7, Math.max(upright ? 14 : 18, type(wide)));
+		}
+		{
+			const [X, Y, wide] = at(6);
+			// (where the row runs out of the frame, at its edge)
+			const half = far ? (far.firstElementChild as HTMLElement).offsetWidth / 2 : 0;
+			put(far, Math.min(X, x + w - half - 8), (X + half + 8 > x + w ? at(4)[1] : Y) - 7, type(wide));
+		}
+		put(gives, Math.min(x + (BY[0] - ox) * s, x + w - (gives?.offsetWidth ?? 0) - 20), y + (BY[1] - oy) * s + (upright ? 26 : 0));
+	};
+
+	const measure = () => {
+		const pic = root?.parentElement?.querySelector<HTMLElement>('.pic');
+		if (pic) box = { x: pic.offsetLeft, y: pic.offsetTop, w: pic.clientWidth, h: pic.clientHeight };
+	};
+	onMount(() => {
+		const ro = new ResizeObserver(measure);
+		ro.observe(root.parentElement!.querySelector('.pic')!);
+		measure();
+		return () => ro.disconnect();
+	});
+	$effect(() => {
+		if (stage !== 'live') return;
+		void box;
+		void upright;
+		void lang;
+		void sum;
+		return watchRoof((r) => untrack(() => show(r)));
+	});
+</script>
+
+<div bind:this={root} class="roof" class:upright class:ko={lang === 'ko'} style:opacity={fade < 1 ? fade.toFixed(3) : undefined}>
+	<p class="heard">{roofHeard[lang]}</p>
+	{#if stage === 'live'}
+		<div class="seen" aria-hidden="true">
+			{#each lines as { line, under }, i (i)}
+				<div class="says" class:on={says === i}>
+					<p class="line">{line}</p>
+					{#if i === 5}
+						<p class="under month">{monthSays(month)[lang]}</p>
+					{:else if under}
+						<p class="under">{under}</p>
+					{/if}
+				</div>
+			{/each}
+			{#each { length: EACH }, k (k)}
+				<p class="top" class:on={over === 'shares'} bind:this={tops[k]}><b></b></p>
+			{/each}
+			<p class="top" class:on={over === 'shares'} bind:this={far}><b>{lang === 'ko' && !upright ? '각각 ' : ''}&gt;99%{lang === 'ko' || upright ? '' : ' each'}</b></p>
+			<p class="top" class:on={over === 'needed'} bind:this={sum}><b>{neededSays(needed)[lang]}</b></p>
+			<p class="gives" class:on={given} bind:this={gives}>{panelSays[lang]}</p>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.roof {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		color: #fff;
+		font-variant-numeric: tabular-nums;
+	}
+	.seen > * {
+		position: absolute;
+		opacity: 0;
+		transition: opacity 0.22s ease;
+	}
+	.seen > .on {
+		opacity: 1;
+		transition: opacity 0.26s ease 0.08s;
+	}
+	.says {
+		left: var(--gut);
+		right: var(--gut);
+		top: clamp(84px, 11.6vh, 124px);
+		text-shadow:
+			0 0 1px rgb(8 11 14 / 0.4),
+			0 1px 4px rgb(8 11 14 / 0.4),
+			0 0 26px rgb(8 11 14 / 0.5);
+	}
+	.line {
+		font-size: clamp(26px, 2.5vw, 40px);
+		line-height: 1.16;
+		font-weight: 470;
+		font-stretch: 90%;
+		letter-spacing: -0.014em;
+		text-wrap: balance;
+	}
+	.under {
+		margin-top: 8px;
+		font-size: clamp(17px, 1.4vw, 20.5px);
+		line-height: 1.4;
+		color: rgb(255 255 255 / 0.92);
+		text-wrap: balance;
+	}
+	.ko .line {
+		font-stretch: 100%;
+		letter-spacing: -0.02em;
+		line-height: 1.26;
+		word-break: keep-all;
+	}
+	.ko .under {
+		word-break: keep-all;
+	}
+	.top {
+		left: 0;
+		top: 0;
+		width: 0;
+		line-height: 1;
+	}
+	.top b {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		translate: -50% 0;
+		font-weight: 580;
+		font-stretch: 96%;
+		letter-spacing: -0.01em;
+		white-space: nowrap;
+		text-shadow:
+			0 0 2px rgb(8 11 14 / 0.8),
+			0 1px 5px rgb(8 11 14 / 0.75),
+			0 0 12px rgb(8 11 14 / 0.75),
+			0 0 22px rgb(8 11 14 / 0.6);
+	}
+	.ko .top b {
+		font-stretch: 100%;
+	}
+	.gives {
+		left: 0;
+		top: 0;
+		font-size: clamp(15px, 1.4vw, 20px);
+		line-height: 1;
+		font-weight: 560;
+		white-space: nowrap;
+		text-shadow:
+			0 0 2px rgb(8 11 14 / 0.7),
+			0 1px 4px rgb(8 11 14 / 0.6),
+			0 0 14px rgb(8 11 14 / 0.5);
+	}
+	.upright .says {
+		top: calc(var(--head) + 8px);
+		isolation: isolate;
+		text-shadow:
+			0 0 2px rgb(8 11 14 / 0.6),
+			0 1px 5px rgb(8 11 14 / 0.6),
+			0 0 14px rgb(8 11 14 / 0.6),
+			0 0 30px rgb(8 11 14 / 0.5);
+	}
+	/* (the cloud opens right behind the last sentence there: the sky about it stays a step darker) */
+	.upright .says:last-of-type::before {
+		content: '';
+		position: absolute;
+		inset: calc(-1 * var(--head) - 8px) calc(-1 * var(--gut)) -64px;
+		z-index: -1;
+		background: linear-gradient(rgb(8 11 14 / 0.03), rgb(8 11 14 / 0.17) 40%, rgb(8 11 14 / 0.17) 66%, transparent);
+	}
+	.upright .line {
+		font-size: clamp(18px, 5.1vw, 24px);
+		line-height: 1.2;
+	}
+	.upright .under {
+		margin-top: 4px;
+		font-size: clamp(14px, 3.8vw, 17px);
+		line-height: 1.32;
+	}
+	.heard {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>

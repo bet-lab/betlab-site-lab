@@ -6,6 +6,7 @@
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, rng, type Scene } from '../types.js';
+import { probRoof, roofAsked } from './prob-roof.js';
 import { probYear, yearAsked } from './prob-year.js';
 
 const M = meta.prob;
@@ -124,6 +125,6 @@ const now: Scene = {
 	}
 };
 
-// The frame as it is, unless the address asks for its other version (?prob=a, prob-year.ts). The address
+// The frame as it is, unless the address asks for another version (?prob=a, prob-year.ts; ?prob=b, prob-roof.ts). The address
 // is read at every look, so a version asked for on the same page is the one the frame is built again with.
-export const probabilistic: Scene = new Proxy(now, { get: (target, key) => Reflect.get(yearAsked() ? probYear(target) : target, key) });
+export const probabilistic: Scene = new Proxy(now, { get: (target, key) => Reflect.get(roofAsked() ? probRoof(target) : yearAsked() ? probYear(target) : target, key) });
