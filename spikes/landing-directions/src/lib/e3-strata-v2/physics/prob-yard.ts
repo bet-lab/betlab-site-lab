@@ -110,7 +110,8 @@ const nearer = (v: View, w: number, back: number): View => {
 type Text = Record<Lang, string>;
 /** A name and under it, larger, what is said of it. It stands at the top left, under that (`second`), at the top right, or at the
  *  foot, right. In a narrow box what stood at the right stands under the first. Either may have a place (`\n`) where it goes on in
- *  a second line, at the top left where the tree leaves too little sky for one. */
+ *  a second line, where the tree leaves too little sky for one. In the lowest of the narrow boxes (`strip`) the first stands right
+ *  of the tree, what stood at the right on the roof, and what it all comes to at the foot. */
 type Block = {
 	place: 'left' | 'right' | 'inner' | 'foot';
 	name: Text;
@@ -118,6 +119,8 @@ type Block = {
 	counts?: true;
 	/** in a box too narrow for the name on one line */
 	short?: Record<Lang, string[]>;
+	/** where the tree would stand behind that */
+	thin?: Record<Lang, string[]>;
 	/** at the foot of a low one, beside what lies in the yard */
 	slim?: Record<Lang, string[]>;
 	says: (w: number, lang: Lang) => string;
@@ -137,9 +140,10 @@ const range = (w: number) => {
 };
 const bills = (w: number) => Math.max(1, yearsAt(w).filter((u) => u > 0.3).length);
 /** said at the foot at first, and at the top left when the numbers at the things have gone */
-const ELECTRICITY: Pick<Block, 'name' | 'short' | 'slim'> = {
+const ELECTRICITY: Pick<Block, 'name' | 'short' | 'thin' | 'slim'> = {
 	name: { en: 'Electricity bought, against a standard library', ko: '표준 도서관 대비 전기 구매량' },
 	short: { en: ['Electricity bought,', 'against a standard library'], ko: ['표준 도서관 대비', '전기 구매량'] },
+	thin: { en: ['Electricity bought,', 'against a', 'standard library'], ko: ['표준 도서관 대비', '전기 구매량'] },
 	slim: { en: ['Electricity bought'], ko: ['전기 구매량'] }
 };
 const BLOCKS: Block[] = [
@@ -177,7 +181,7 @@ const BLOCKS: Block[] = [
 	{
 		place: 'right',
 		name: { en: 'Checked against an older library’s', ko: '운영 중인 다른 도서관의 요금 고지서' },
-		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `${bills(w)}년 치를 반영해 다시 계산` })[lang],
+		says: (w, lang) => ({ en: `${bills(w)} year${bills(w) > 1 ? 's' : ''} of bills`, ko: `${bills(w)}년 치를 반영해\n다시 계산` })[lang],
 		when: [BILLS.from, SETTLES[0]]
 	},
 	{
@@ -188,13 +192,13 @@ const BLOCKS: Block[] = [
 	},
 	{
 		place: 'inner',
-		name: { en: 'CO₂ over 30 years', ko: '30년간 CO₂ 배출량' },
+		name: { en: 'CO₂\nover 30 years', ko: '30년간\nCO₂ 배출량' },
 		says: (_, lang) => less(`${RESULT.co2}`, lang),
 		when: [TELLS_ALL, Infinity]
 	},
 	{
 		place: 'right',
-		name: { en: 'Cost over 30 years', ko: '30년간 총비용' },
+		name: { en: 'Cost\nover 30 years', ko: '30년간\n총비용' },
 		says: (_, lang) => less(`${RESULT.cost}`, lang),
 		when: [TELLS_ALL + 0.03, Infinity]
 	}
@@ -210,9 +214,12 @@ const NAMES: { row: Row; says: Text; when: [number, number] }[] = [
 ];
 /** Where the tree stands behind the library: from so far down the photograph on its leaves begin so far across it, at the left. */
 const CROWN: Record<FrameId, readonly (readonly [down: number, from: number])[]> = {
-	L: [[0.205, 0.45], [0.215, 0.4], [0.243, 0.298], [0.277, 0.234]],
+	L: [[0.205, 0.45], [0.215, 0.4], [0.243, 0.298], [0.268, 0.234]],
 	V: [[0.27, 0.455], [0.277, 0.405], [0.296, 0.28], [0.317, 0.22]]
 };
+/** In the wide photograph: where the tree ends at the right and its topmost twigs do; how far down there is sky right of it; and
+ *  the plain roof, the right end of a line on it and how far down two of them stand, a name and what is said under it. */
+const PLAIN = { tree: 0.603, twigs: 0.56, sky: 0.36, roof: { right: 0.8, down: 0.49 } };
 /** The words at the things: beside the nearest of a row, so far down it; a pump's under it. */
 const LOW: Record<FrameId, Record<'S' | 'I', number>> = { L: { S: 0.86, I: 0.86 }, V: { S: 1.1, I: 0.8 } };
 /** The numbers stand on the ground before each, m from it. Those that have no room there, behind others or at the picture's foot,
@@ -228,6 +235,11 @@ const ELSEWHERE: Record<FrameId, Record<string, Aside>> = {
 };
 /** the numbers a small box has room for; and the tall photograph, where the panels stand in two rows */
 const FEW: Record<FrameId, Record<Row, number[]>> = { L: { S: [0, 5, 9], I: [0], H: [0, 2, 3] }, V: { S: [0, 4, 5, 9], I: [0], H: [0, 2, 3] } };
+/** The panels stand closer together the further back they are. In a box narrower than `ROOMY`, px, only those have their number that
+ *  leave the one beside it `APART`, px: the nearest, the one the bills change and the last first, and then these in turn. A wider
+ *  one has them all, those at the back a little closer. */
+const [ROOMY, APART] = [900, 6];
+const IN_TURN = [0, 5, 9, 1, 2, 3, 4, 7, 6, 8];
 /** a chance that the bills change by so many points is told as a change: from what it was to what it is */
 const TOLD = 8;
 
@@ -252,6 +264,8 @@ const NARROW = 640;
  *  another again where the box is as wide as `BESIDE` */
 const SHALLOW = 440;
 const BESIDE = 450;
+/** lower than this there is hardly any sky over the library */
+const FLAT = 290;
 
 /** The photograph a canvas was last seen with. On a turned screen it stands in the new box until that one's own has come. */
 const LAST = new WeakMap<HTMLCanvasElement, { frame: FrameId; im: HTMLImageElement }>();
@@ -297,6 +311,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const sizes = (v: View) => {
 		const low = v.H < SHALLOW && v.W > v.H * 0.95;
 		const narrow = v.W < NARROW && !(low && v.W > BESIDE);
+		const flat = low && frame === 'L' && v.H < FLAT;
 		/** the smallest phones */
 		const least = v.W < 340;
 		const small = low || v.W < 370 ? 12 : v.W < 520 ? 13 : v.W < 700 ? 14 : v.W < 1200 ? 15 : 17;
@@ -304,9 +319,11 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			low,
 			narrow,
 			least,
+			flat,
+			strip: flat && narrow,
 			small,
-			big: low ? 19 : Math.round(clamp(Math.min(v.W * 0.029, v.H * 0.0415), 21, 36)),
-			side: Math.round(narrow ? clamp(v.W * 0.03, 10, 16) : clamp(v.W * 0.024, 16, 30)),
+			big: flat ? 16 : low ? 19 : Math.round(clamp(Math.min(v.W * 0.029, v.H * 0.0415), 21, 36)),
+			side: flat ? 10 : Math.round(narrow ? clamp(v.W * 0.03, 10, 16) : clamp(v.W * 0.024, 16, 30)),
 			top: Math.round(clamp(v.H * 0.04, 12, 36)),
 			/** the numbers at the things */
 			count: low || v.W < 520 ? 11.5 : v.W < 900 ? 12.5 : v.W < 1200 ? 13 : 15
@@ -345,14 +362,14 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		return px(v, [a / q, b / q]);
 	};
 	/** how long a line may be that begins at `x`, its foot at `y`, short of the tree, as the picture is before it comes nearer */
-	const sky = (x: number, y: number) => {
-		const { ox, oy, dw, dh } = view!;
+	const sky = (x: number, y: number, { ox, oy, dw, dh } = view!) => {
 		const from = CROWN[frame].findLast(([down]) => oy + down * dh < y)?.[1];
 		return from === undefined ? Infinity : ox + from * dw - 8 - x;
 	};
 	/** where a block stands: its lines, those under them, larger, and the first one's place */
 	const placed = (v: View, it: Block, w: number) => {
-		const { low, narrow, small, side, top, ...its } = sizes(v);
+		const { low, narrow, flat, strip, small, side, top, ...its } = sizes(v);
+		const long = (font: (px: number) => string, size: number, s: string) => line(font, size, s, 0, 0, 'left', false);
 		// (at the foot of the smallest it ends before the insulation)
 		const foot = it.place === 'foot';
 		const big = foot && low && narrow ? 16 : its.big;
@@ -373,13 +390,38 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (it.place === 'inner' || (!low && it.when[0] < TELLS_ALL)) [align, x] = ['left', side];
 		} else if (it.place === 'inner') {
 			const cost = BLOCKS[BLOCKS.length - 1];
-			x -= Math.max(line(NAME, small, cost.name[lang], 0, 0, 'left', false), line(FIGURE, big, cost.says(w, lang), 0, 0, 'left', false)) + Math.round(small * (low ? 1.6 : 2.6));
+			const names = flat && !strip ? cost.name[lang].split('\n') : [cost.name[lang].replace('\n', ' ')];
+			x -= Math.max(...names.map((s) => long(NAME, small, s)), long(FIGURE, big, cost.says(w, lang))) + Math.round(small * (low ? 1.6 : 2.6));
 		}
 		/** from one of the larger lines to the next */
 		const next = Math.round(big * 1.16);
 		if (it.place === 'left' && !narrow && view) {
-			if (lines.length < 2 && line(NAME, small, lines[0], 0, 0, 'left', false) > sky(x, y)) lines = it.name[lang].split('\n');
-			if (line(FIGURE, big, says[0], 0, 0, 'left', false) > sky(x, y + (lines.length - 1) * row + over)) says = it.says(w, lang).split('\n');
+			if (lines.length < 2 && long(NAME, small, lines[0]) > sky(x, y)) lines = it.name[lang].split('\n');
+			// (what stands there to the end does so before a tree that has come nearer)
+			if (it.thin && lines.length > 1 && lines.some((s, i) => long(NAME, small, s) > sky(x, y + i * row, nearer(view!, LONG, 0)))) lines = it.thin[lang];
+			if (long(FIGURE, big, says[0]) > sky(x, y + (lines.length - 1) * row + over)) says = it.says(w, lang).split('\n');
+		}
+		// (what it comes to has room between the tree and the box's edge in two lines)
+		if (right && flat && !narrow && it.when[0] >= TELLS_ALL) lines = it.name[lang].split('\n');
+		if (low && narrow && view && frame === 'L') {
+			const { ox, oy, dw, dh } = view;
+			if (strip && it.place === 'left') {
+				const [name, said] = [it.short?.[lang] ?? it.name[lang].split('\n'), it.says(w, lang).split('\n')];
+				const room = v.W - 8 - (ox + PLAIN.tree * dw);
+				if (long(NAME, small, lines[0]) > room) lines = name;
+				if (long(FIGURE, big, says[0]) > room) says = said;
+				y = 7 + Math.round(small * 0.8);
+				x = Math.min(ox + PLAIN.tree * dw, v.W - 8 - Math.max(...lines.map((s) => long(NAME, small, s)), ...says.map((s) => long(FIGURE, big, s))));
+			} else if (strip && right) {
+				align = 'right';
+				if (it.when[0] >= TELLS_ALL) {
+					const cost = BLOCKS[BLOCKS.length - 1];
+					y = v.H - 7 - over;
+					x = v.W - side - (it.place === 'inner' ? Math.max(long(NAME, small, cost.name[lang].replace('\n', ' ')), long(FIGURE, big, cost.says(w, lang))) + Math.round(small * 1.2) : 0);
+				} else [x, y] = [ox + PLAIN.roof.right * dw, oy + PLAIN.roof.down * dh];
+			}
+			// (short of the tree's twigs, where there is sky for a second line)
+			else if (align === 'right' && x - Math.max(...it.when.map((w) => long(FIGURE, big, it.says(w, lang).replace('\n', ' ')))) < ox + PLAIN.twigs * dw && y + over + big * 1.16 < oy + PLAIN.sky * dh) says = it.says(w, lang).split('\n');
 		}
 		// (measured as it is at its longest, all the while it counts)
 		if (it.counts) lines = lines.map((s) => s.replace('100', `${Math.floor(counted(w))}`));
@@ -399,7 +441,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		return BLOCKS.some((it) => {
 			if (it.place !== 'right' || it.when[0] >= when[1] || it.when[1] <= when[0]) return false;
 			const { x, y, lines, over, small, big } = placed(v, it, it.when[0]);
-			const long = Math.max(line(NAME, small, lines[0], 0, 0, 'left', false), ...it.when.map((w) => line(FIGURE, big, it.says(w, lang), 0, 0, 'left', false)));
+			const long = Math.max(line(NAME, small, lines[0], 0, 0, 'left', false), ...it.when.map((w) => line(FIGURE, big, it.says(w, lang).replace('\n', ' '), 0, 0, 'left', false)));
 			return left < x && right > x - long && top < y + over + big * 0.25 && foot > y - small;
 		});
 	};
@@ -421,18 +463,47 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		let [x, y] = [Math.min(right + size * 0.6, v.W - 8 - long), Math.min(mix(top, foot, row === 'H' ? 1 : LOW[frame][row]), v.H - 10)];
 		if (row === 'H' && low) [x, y] = [Math.min((left + right) / 2 + size, v.W - 8 - long), foot + size * (narrow ? 1.25 : 1.5)];
 		else if (row === 'H') [x, y] = [Math.min(frame === 'V' ? right : (left + right) / 2, v.W - 8 - long / 2) - long / 2, foot + size * 1.2];
-		// (in a low box, short of the pumps)
+		// (short of the pumps: in a low box, and where it would reach them from beside the panels, under those' foot)
 		else if (row === 'S' && low) [x, y] = [Math.min(right + size * 0.6, boxOf(v, 'H0')[0] - size * 0.5 - long), foot + size * (narrow ? 0.2 : 0.4)];
+		else if (row === 'S' && frame === 'L' && x + long > boxOf(v, 'H0')[0] + size * 0.15) {
+			// (and of what is written under those)
+			const [l, , r] = boxOf(v, 'H0');
+			const theirs = line(NAME, size, NAMES.find((n) => n.row === 'H' && n.when[0] === when[0])!.says[lang], 0, 0, 'left', false);
+			[x, y] = [Math.min(x, l - size * 0.5 - long, (l + r) / 2 - theirs / 2 - size * 0.9 - long), foot + size * 0.9];
+		}
 		// (in the smallest, under the pumps' own)
 		else if (row === 'I' && low && narrow) [x, y] = [right + size * 0.6, v.H - 6];
 		if (clash(v, [x, y - size, x + long, y + size * 0.25], when)) return;
 		ink(a);
 		line(NAME, size, says[lang], x, y, 'left');
 	};
+	/** the panels that have their number, in the box as it is */
+	let numbered: { v: View; k: Set<number> } | undefined;
+	const hasRoom = (v: View, k: number) => {
+		if (!view || v.W >= ROOMY) return true;
+		if (numbered?.v !== view) {
+			const { count: size } = sizes(view);
+			// (the one that changes is a little larger then)
+			const half = (k: number) => line(COUNTED, size + (k === 5 ? 2.5 : 0), k ? '88%' : '100%', 0, 0, 'left', false) / 2;
+			const at = (k: number) => world(view!, yardAt(frame, 'S', k)[0] + FOOT[frame].S[0], yardAt(frame, 'S', k)[1] + FOOT[frame].S[1])[0];
+			// (what the changed one was comes out to its left; the one behind it makes way by itself)
+			const was = line(NAME, size, '88 → ', 0, 0, 'left', false);
+			const kept: number[] = [];
+			for (const k of IN_TURN) {
+				const clear = (j: number) => {
+					const [front, back] = j < k ? [j, k] : [k, j];
+					return at(front) - half(front) - (front === 5 && back > 6 ? was : 0) - at(back) - half(back) >= APART;
+				};
+				if (kept.every(clear)) kept.push(k);
+			}
+			numbered = { v: view, k: new Set(kept) };
+		}
+		return numbered.k.has(k);
+	};
 	/** the number at a thing: how likely it is to pay, %, in the futures counted so far; where the bills have changed it much, from
 	 *  what to what */
 	const count = (v: View, { row, k }: Item, i: number, counts: number[], all: number, billed: boolean, a: number) => {
-		const { narrow, low, least, count: size } = sizes(v);
+		const { narrow, low, least, flat, count: size } = sizes(v);
 		const c = counts[i];
 		// (of those that always pay the first says it for all, and those that hardly ever have are not there)
 		/** how far the bills have moved a count that they move much */
@@ -441,6 +512,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const room = frame === 'L' && row === 'S' && k === 6 ? 1 - ease(move(i - 1), 0, 0.7) : 1;
 		const some = (k ? 1 - ease(c / all, 0.975, 0.99) : 1) * ease(c, 2.5, 3.5) * room;
 		if (some < 0.01 || ((narrow || low || (frame === 'V' && row === 'S')) && !FEW[frame][row].includes(k))) return;
+		if (row === 'S' && frame === 'L' && !narrow && !low && !hasRoom(v, k)) return;
 		// (on the smallest phones there is no room under the pumps for two, and the one that changes says more)
 		if (least && low && row === 'H' && !k) return;
 		const [x0, y0] = yardAt(frame, row, k);
@@ -467,7 +539,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		// (under the pumps the first one's leaves the change of the third's its room)
 		if (row === 'H' && !k) {
 			const [l, , r] = boxOf(v, 'H2');
-			x = Math.min(x, (l + r) / 2 - wide('88%') / 2 - half, v.W - 6 - wide('88%', 2.5) - line(NAME, size, '88 → ', 0, 0, 'left', false) - half);
+			x = Math.min(x, (l + r) / 2 - wide('88%') / 2 - half - (flat ? 4 : 0), v.W - 6 - wide('88%', 2.5) - line(NAME, size, '88 → ', 0, 0, 'left', false) - half);
 		}
 		// (where the box shows less of the yard, the last panels stand at its left edge: a number that would be cut there comes in,
 		// if the one before it leaves it the room)
@@ -537,8 +609,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.setTransform(k, 0, 0, k, 0, 0);
 		ctx.textBaseline = 'alphabetic';
 		ctx.shadowBlur = 8 * k;
-		const { low, narrow } = sizes(v);
-		coats = low && !narrow ? 3 : v.W < 900 ? 2 : 1;
+		const { low, narrow, strip } = sizes(v);
+		coats = low && (!narrow || strip) ? 3 : v.W < 900 ? 2 : 1;
 		const numbers = ease(much[NUMBERS], 0, 1);
 		if (numbers > 0.004) {
 			const w = tellsAt(NUMBERS);
@@ -702,6 +774,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				() => {
 					if (!active()) return;
 					drawn = '';
+					numbered = undefined;
 					if (calm) draw();
 				},
 				() => {}
