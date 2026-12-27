@@ -390,7 +390,8 @@ const [SMALL, SMALLEST] = [22, 17];
 /** and a figure on a wall, which is a narrow place on a phone */
 const LEAST_IN = 12;
 const LINE = [12, 14] as const;
-/** and one line, in a picture as narrow as a phone's, goes a little under that before there is none */
+/** and one line goes a little under that before there is none: in a picture as narrow as a phone's, and in any for as long as other
+ *  letters, which may be wider, stand in for the faces */
 const LAST_LINE = [11.5, 11] as const;
 /** a name's ink over its foot, in sizes of its letter, at the most (Hangul's) */
 const NAME_TOP = 0.8;
@@ -592,6 +593,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const ground = sheetOf(GX, GY);
 	const field = ground?.x.createImageData(GX, GY);
 	let words: Word[] | undefined;
+	/** the faces they are set in have come */
+	let faced = false;
 	/** and what of the canvas each of them takes, with its shade */
 	let spots: Box[] = [];
 	/** how far the building may go up before a reading or the roof meets the frame's edge */
@@ -1117,6 +1120,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		// about as large as it is meant to be before the others, and where it is so in none, the one where it is largest.
 		const inside: Word[] = [];
 		const meant = Math.max(LEAST[1], Math.round(like * 0.85));
+		const cropped = Y(WALLS[1].y[0]) < 6;
 		const indoors = (n: 0 | 1, last = false) => {
 			const { x, y, low, over, tight, line } = WALLS[n];
 			// (of a wall that goes out of the picture at the top, what is in it)
@@ -1138,7 +1142,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				if (tight && !inside.some((g) => g.name)) {
 					const [foot, high] = [Y(tight.y[1]), Y(tight.y[1]) - Y(tight.lamp)];
 					if (!last) put(two(1, end - x0, foot - inY(tight.y[0]), LEAST_IN, end - X(tight.low), LEAST_IN, CLOSEST, high), foot, high);
-					else put(two(1, end - x0, foot, LEAST_IN, end - X(tight.low), LEAST_IN, TOUCHING, Math.min(high, foot - 1)), foot, Math.min(high, foot - 1), 0.3);
+					else if (cropped) put(two(1, end - x0, foot, LEAST_IN, end - X(tight.low), LEAST_IN, TOUCHING, Math.min(high, foot - 1)), foot, Math.min(high, foot - 1), 0.3);
 				}
 			}
 			for (const from of [line[0], ON_BACK[n]]) {
@@ -1149,8 +1153,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			}
 		};
 		for (const n of [0, 1] as const) indoors(n);
-		// (in none of them: in a low picture that ends right over them the two lines stand as close as they can, or one is a little smaller)
-		if (Y(WALLS[1].y[0]) < 6) for (const n of [0, 1] as const) if (!inside.length) indoors(n, true);
+		// (in none of them: in a low picture that ends right over them the two lines stand as close as they can; or one is a little smaller)
+		if (cropped || !faced) for (const n of [0, 1] as const) if (!inside.length) indoors(n, true);
 		const lines = inside.filter((g) => g.name);
 		const best = lines.find((g) => g.px >= meant - GIVES_WAY) ?? (lines.length ? lines : inside).sort((a, b) => b.px - a.px)[0];
 		if (best) out.push(best);
@@ -1187,7 +1191,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const [mid, under] = [at(BETWEEN, 0), at(UNDER_FOOT, 0.35)];
 		const deep = [by && withDeep(by, 6), mid && mid.px === like ? withDeep(mid, 3) : undefined].find((g) => g && g.length > 1);
 		const alone = under ?? at(BESIDE, 0.35);
-		const last = alone ?? mid ?? (v.W < 450 ? at(BETWEEN, 0, LAST_LINE.slice(0, 1)) : undefined);
+		const last = alone ?? mid ?? (v.W < 450 || !faced ? at(BETWEEN, 0, LAST_LINE.slice(0, faced ? 1 : 2)) : undefined);
 		out.push(...(deep ?? (last ? (last === mid ? withDeep(last, 3) : [last]) : [])));
 		// what each of them takes of the canvas
 		const dpr = scaleOf(canvas, v);
@@ -1542,9 +1546,12 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	/** a reading drawn before its face has come in is drawn again in it */
 	const faces = () => {
 		if (typeof document === 'undefined') return;
+		faced = false;
+		const its = lang;
 		for (const f of [NAME(15), FIGURE(22), FIGURE(30)])
 			document.fonts?.load(f, `−0123456789\u00a0°C ${NAMES[lang].join('')}${DEEP[lang]}`).then(
-				() => {
+				(got) => {
+					if (f === NAME(15) && its === lang) faced = got.length > 0;
 					if (!active()) return;
 					words = undefined;
 					again();
