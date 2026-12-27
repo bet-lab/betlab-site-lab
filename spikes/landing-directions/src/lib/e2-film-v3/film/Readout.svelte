@@ -304,8 +304,10 @@
 	.strip .yet dd {
 		transition: opacity 0.3s ease;
 	}
+	/* (told back again it is gone at once: only its coming is drawn out) */
 	.bars .yet i {
 		transform: scaleX(0);
+		transition: none;
 	}
 	.bars .yet dt {
 		opacity: 0.55;
@@ -313,6 +315,7 @@
 	.bars .yet span,
 	.strip .yet dd {
 		opacity: 0;
+		transition: none;
 	}
 	/* (Reading.even) every row's value in the name's own typeface */
 	.even dd {

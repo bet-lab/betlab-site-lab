@@ -155,7 +155,7 @@
 		}
 	}
 	/* (where the panel lies in one line along the foot, the new building's own paper hangs down behind it) */
-	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
+	@media (width < 1200px) and (width > 900px), (width < 1200px) and (orientation: landscape) {
 		:global(.scene:has(> .pic[data-tape], > .tape)) {
 			--by-panel: linear-gradient(to top, rgb(11 15 19 / 0.8), rgb(11 15 19 / 0.76) 46px, rgb(11 15 19 / 0.42) 70px, rgb(11 15 19 / 0) 120px);
 		}
@@ -176,14 +176,15 @@
 		}
 	}
 	/* (the area's name on one line would run on over all the papers to the terrace, and on a large window held upright to
-	   the blue one, which comes down the street) */
+	   the new building's own, which comes down the street) */
 	@media (max-height: 720px) and (orientation: landscape), (min-width: 900.02px) and (orientation: portrait) {
 		:global(.scene:has(> .pic[data-tape], > .tape) .words h2) {
 			max-width: 10em;
 		}
 	}
-	/* (the smallest phone on its side has no room for a second line of it) */
-	@media (max-height: 340px) and (max-width: 640px) and (orientation: landscape) {
+	/* (the smallest phone on its side has no room for a second line of it, nor has a window lower still: it would rise under
+	   the sentence and into the head line, where words thin out) */
+	@media (max-height: 340px) and (max-width: 640px) and (orientation: landscape), (max-height: 308px) and (orientation: landscape) {
 		:global(.scene:has(> .pic[data-tape], > .tape) .words h2) {
 			max-width: none;
 		}

@@ -2,8 +2,9 @@
 // photograph, and the way of every strip through it.
 //
 // A strip is paid out as a party streamer is: one end is held at a window, a roll flies ahead and leaves the paper lying in the
-// air behind it, so the print keeps its place while the roll gets thinner. A record nobody takes loses its roll and hangs from
-// its window. What bends does so by its directions, not by its places: a strip keeps its length whatever it does.
+// air behind it, so the print keeps its place while the roll gets thinner. The new building's own hangs from its terrace at
+// first, with all the paper there is nothing on yet still on the roll. What bends does so by its directions, not by its places: a
+// strip keeps its length whatever it does.
 import { clamp } from '../types.js';
 
 /** The photograph is so many times as wide as it is high. */
@@ -11,12 +12,22 @@ export const SHAPE = 4 / 3;
 /** The camera: where it stands (over y = 0), its focal length in widths of the photograph, and how far down the photograph its
  *  horizon lies (0 … 1 of its height). */
 export const CAM = { x: -1.5, z: 8.6, f: 0.9813, horizon: 0.5623 } as const;
+/** The point of the photograph kept in view on a wide window: lower where that is wider than `from` for its height, by `more`
+ *  where it is by `over` (and by little of it at first: `bend`). */
+export const FOCUS = { x: 0.55, y: 0.296, more: 0.21, from: 1.78, over: 2.2, bend: 1.5 } as const;
+/** …and on a phone on its side, where the panel is a line along the picture's foot: what hangs from the terrace stands over it. */
+export const LOW = '(max-height: 520px) and (orientation: landscape)';
+export const FOCUS_LOW = { x: 0.55, y: 0.36, more: 0.19, from: 1.78, over: 1, bend: 1 } as const;
 /** What a frame of `w` × `h` px shows of the photograph (left, top, width, height, 0 … 1), and the point of it kept in view:
  *  on a wide window the band the paper runs through; where it is narrower than the photograph the windows the records leave as
  *  well as the building they go to; on one held upright that building, all but its last window, and as much of the old fronts. */
-export const focusOf = (w: number, h: number, upright: boolean): [number, number] => (upright ? [0.5, 0.42] : [0.55, 0.296 + 0.1 * clamp((w / h - 1.78) / 2.2)]);
-export const viewOf = (w: number, h: number, upright: boolean): [number, number, number, number] => {
-	const [fx, fy] = focusOf(w, h, upright);
+export const focusOf = (w: number, h: number, upright: boolean, low = false): [number, number] => {
+	if (upright) return [0.5, 0.42];
+	const { x, y, more, from, over, bend } = low ? FOCUS_LOW : FOCUS;
+	return [x, y + more * clamp((w / h - from) / over) ** bend];
+};
+export const viewOf = (w: number, h: number, upright: boolean, low = false): [number, number, number, number] => {
+	const [fx, fy] = focusOf(w, h, upright, low);
 	const shape = w / h;
 	const [zw, zh] = shape > SHAPE ? [1, SHAPE / shape] : [shape / SHAPE, 1];
 	return [(1 - zw) * fx, (1 - zh) * fy, zw, zh];
@@ -35,12 +46,14 @@ type V3 = readonly [number, number, number];
 /** The point at depth `y` that stands at (`sx`, `sy`) of the photograph (0 … 1). */
 const at = (sx: number, sy: number, y: number): V3 => [CAM.x + ((sx - 0.5) * y) / CAM.f, y, CAM.z + ((CAM.horizon - sy) * y) / (CAM.f * SHAPE)];
 
-/** Points along a strip that are worked out, and those of them its roll takes while it has one. */
-export const POINTS = 240;
-const ROUND = 72;
+/** Points along a strip that are worked out, and those of them its roll takes: for its one end that is seen, and once round. */
+export const POINTS = 256;
+const DISC = 41;
+const TURN = 31;
 /** Numbers to a point: its place and its day; the direction across the paper and half its width; the direction it faces and how
- *  far inside its roll it is. */
+ *  far it is wound about its roll (turns; `ENDS`: it is of the roll's end). */
 export const STRIDE = 12;
+export const ENDS = 10;
 
 const STEPS = 420;
 /** A way: places evenly spaced along it, the direction it goes at each, and how long it is (m). */
@@ -89,6 +102,24 @@ const wayOf = (pts: readonly V3[]): Way => {
 	return { p, t, len };
 };
 
+/** The directions of a way with its bends drawn out over `by` m to either side: how paper lies that is no longer bent over an
+ *  edge. */
+const rounded = ({ t, len }: Way, by: number) => {
+	const out = new Float32Array(t.length);
+	const wide = (by * (STEPS - 1)) / len;
+	const reach = Math.ceil(2.5 * wide);
+	for (let i = 0; i < STEPS; i++) {
+		const d = [0, 0, 0];
+		for (let k = -reach; k <= reach; k++) {
+			const [j, w] = [clamp(i + k, 0, STEPS - 1) * 3, Math.exp((-k * k) / (2 * wide * wide))];
+			for (let c = 0; c < 3; c++) d[c] += w * t[j + c];
+		}
+		const l = Math.hypot(...d) || 1;
+		out.set([d[0] / l, d[1] / l, d[2] / l], i * 3);
+	}
+	return out;
+};
+
 /** What a strip wanders by, along it (`s`, in lengths of its waves) and in time: about -1 … 1, its waves running from the held
  *  end. Each strip has its own (`of`: three numbers to a wave, and its weight). */
 const wavesOf = (seed: number) => {
@@ -104,67 +135,109 @@ const wander = (of: Waves, s: number, t: number) => {
 	return v;
 };
 
+/** An opening in a wall, in the wall's plane: along it (from, to) and up it. */
+export type Gap = readonly [number, number, number, number];
 export type Strip = {
 	/** Its rows of the data: what is on it, and what is on it from the day `joint` on. */
 	rows: [number, number];
 	joint: number;
-	/** How wide it is and how long a day of it (m); the day at its held end. */
+	/** The day at its held end (below 0: paper from before the record began, with nothing on it), the day its record ends with,
+	 *  and which day of the year its first one is. */
+	first: number;
+	days: number;
+	year: number;
+	/** How wide it is, how long a day of it, and how thick its roll with all of it on (m). */
 	wide: number;
 	day: number;
-	first: number;
+	roll: number;
+	/** The window it comes out of. */
+	gap: Gap;
+	/** How much of it is held out of its window at first (m), and whether it is one of those that go on from there. */
+	held: number;
+	goes: boolean;
 	way: Way;
-	/** How it hangs instead, and the direction across it then. */
+	/** How it hangs instead, and how much of what hangs is still blank (m); the same with its bend over the edge drawn out (as it
+	 *  is taken up), and the direction across it. */
 	hang?: Way;
+	blank: number;
+	eased?: Float32Array;
 	side?: V3;
 	/** How far it leans over, along it (0 … 1). */
 	lean(x: number): number;
 	sway: number;
-	roll: number;
 	waves: [Waves, Waves, Waves];
 };
+
+/** How long a day is on every strip (m): so what two weeks are of a year is seen. On a window held upright, which shows the
+ *  middle of the photograph and less of its width, the paper is larger. */
+const DAY = 0.14;
+const TALL = 0.2;
+/** The new building's own record: so many days, on paper of which this much lies on the terrace, blank (m; the second on a
+ *  window held upright, where a day takes more of the paper). */
+const OWN_DAYS = 14;
+const LEAD = 1.2;
+const LEAD_TALL = 0.7;
+/** Its hanging part goes over the terrace's edge from this height, and reaches down to that one, over the door to the street: under
+ *  the two weeks the paper is blank. */
+const FLOOR = MOUTH[2] + 0.05;
+const DOWN = 3.95;
+const blankOf = (day: number) => MOUTH[2] - DOWN - OWN_DAYS * day;
+/** How far inside its window a strip's way begins (m). */
+export const INSIDE = 1.4;
+
 const strip = (o: Pick<Strip, 'rows' | 'way' | 'lean'> & Partial<Strip> & { seed: number }): Strip => ({
+	eased: o.hang && rounded(o.hang, 0.55),
+	blank: 0,
 	joint: 1e3,
-	wide: 0.5,
-	day: 0.56,
 	first: 0,
-	sway: 0.1,
-	roll: 0.34,
+	days: 312,
+	year: 53,
+	wide: 0.56,
+	day: DAY,
+	roll: 0.15,
+	gap: [-1e3, 1e3, -1e3, 1e3],
+	held: 1.6,
+	goes: true,
+	sway: 0.09,
 	waves: [wavesOf(o.seed), wavesOf(o.seed + 50), wavesOf(o.seed + 90)],
 	...o
 });
 
-/** An old front's window: its middle along the street and up it, a little toward its open sash. Every strip has a building of
- *  its own. */
-const from = (y: number, z: number): V3[] => [[OLD - 1.4, y, z], [OLD, y, z]];
-/** How a strip hangs from such a window: over its sill (`z`) and `drop` m down the wall, its loose end curling out as paper
- *  off a roll does; and turned from the wall to the viewer, who would see no more than its edge if it lay flat. */
-const down = (y: number, z: number, drop: number) => ({
-	hang: wayOf([
-		[OLD - 1.2, y, z + 0.1],
-		[OLD, y, z + 0.08],
-		[OLD + 0.28, y, z - 0.04],
-		[OLD + 0.46, y + 0.02, z - 0.34 * drop],
-		[OLD + 0.42, y - 0.02, z - 0.68 * drop],
-		[OLD + 0.46, y - 0.06, z - 0.88 * drop],
-		[OLD + 0.6, y - 0.24, z - drop]
-	]),
-	side: [0.8, 0.6, 0] as V3,
-	lean: () => 0
-});
+/** Where the four meet they lie flat on one another. */
+const flush = (x: number) => 1 - ease((x - 0.82) / 0.16);
 
-const DAY = 0.62;
-/** The new building's own record: so many days, and so much paper. */
-const OWN_DAYS = 14;
-export const OWN = OWN_DAYS * DAY;
-/** How much of it lies on the terrace while it hangs over the edge (behind which it is out of sight), and how high it goes over
- *  that (m). */
-const LIES = 1.9;
-const FLOOR = MOUTH[2] + 0.05;
+/** An old front's window: from where along the street to where, from how high to how high. Every strip has a building of its
+ *  own, and comes out of the middle of its window. */
+const from = ([a, b, c, d]: Gap): V3[] => [[OLD - INSIDE, (a + b) / 2, (c + d) / 2], [OLD, (a + b) / 2, (c + d) / 2]];
+const WINDOW = {
+	near: [13.9, 15.6, 11.3, 12.9],
+	first: [21.09, 22.5, 8, 9.33],
+	second: [24.73, 25.99, 11.33, 12.84],
+	third: [31.02, 32.38, 14.82, 16.1],
+	thirdLow: [34.28, 35.64, 11.46, 12.97],
+	fourth: [38, 39.35, 11.07, 12.49],
+	fourthFar: [40.94, 42.23, 11.05, 12.47],
+	fifth: [44.93, 46.38, 11.38, 12.8]
+} as const satisfies Record<string, Gap>;
+
+/** How the new building's own record hangs: over the terrace's edge, the roll of all its blank paper leaning on the wall below. */
+const hangs = (lead: number, roll: number) => {
+	const drop = MOUTH[2] - DOWN;
+	return wayOf([
+		[6.1, NEW + lead, FLOOR + 0.02],
+		[6.1, NEW + 0.55 * lead, FLOOR + 0.03],
+		[6.1, NEW + 0.2, FLOOR + 0.02],
+		[6.1, NEW + 0.02, FLOOR],
+		[6.1, NEW - 0.1, MOUTH[2] - 0.12],
+		[6.1, NEW - 0.12 - 0.35 * roll, MOUTH[2] - 0.45 * drop],
+		[6.1, NEW - 0.12 - 1.7 * roll, MOUTH[2] - drop + 0.1],
+		[6.1, NEW - 0.12 - 2.3 * roll, MOUTH[2] - 1.4 * drop]
+	]);
+};
 
 /** The strips: the four whose records are alike, the two that are not, and the new building's own with the days it has not
  *  lived yet on the end of it. They stand in the order they are drawn in: wherever two of them cross, the one that comes later
- *  here is the nearer. On a window held upright, which shows the middle of the photograph and less of its width, the
- *  paper is wider, and the new building's own comes down toward the viewer, its face turned up. */
+ *  here is the nearer. */
 let made: readonly [boolean, readonly Strip[]] | null = null;
 export const stripsOf = (upright: boolean): readonly Strip[] => {
 	if (made?.[0] !== upright) made = [upright, upright ? tall() : wide()];
@@ -172,123 +245,129 @@ export const stripsOf = (upright: boolean): readonly Strip[] => {
 };
 const wide = (): Strip[] => [
 	strip({
-		rows: [3, 3],
+		rows: [12, 12],
 		seed: 36,
-		way: wayOf([...from(45.7, 11.9), at(0.345, 0.4705, 43.6), at(0.39, 0.4815, 41), at(0.445, 0.5, 39.2), at(0.505, 0.5265, 39), at(0.552, 0.5432, 40.6), at(0.596, 0.5465, 43.1)]),
-		lean: (x) => -0.2 * Math.sin(4 * x)
+		gap: WINDOW.fifth,
+		held: 5,
+		way: wayOf([...from(WINDOW.fifth), at(0.345, 0.476, 43.6), at(0.39, 0.4935, 41.4), at(0.445, 0.513, 39.8), at(0.505, 0.529, 39.4), at(0.555, 0.5325, 40.4), at(0.606, 0.5262, 42)]),
+		lean: (x) => -0.2 * Math.sin(4 * x) * flush(x)
 	}),
-	strip({ rows: [4, 4], seed: 58, way: wayOf([...from(38.43, 11.66), at(0.298, 0.4505, 37.7), at(0.311, 0.4488, 36.9), at(0.3145, 0.4488, 36.7)]), ...down(38.43, 11.05, 1.5) }),
-	strip({ rows: [5, 5], seed: 47, way: wayOf([...from(25.18, 11.96), at(0.199, 0.3875, 24.7), at(0.228, 0.392, 24.1), at(0.238, 0.3945, 24)]), ...down(25.18, 11.3, 1.68) }),
+	strip({ rows: [16, 16], days: 84, goes: false, seed: 58, gap: WINDOW.fourth, held: 5.4, way: wayOf([...from(WINDOW.fourth), at(0.306, 0.449, 37.6), at(0.345, 0.4435, 36.6), at(0.395, 0.4435, 36), at(0.44, 0.45, 35.8)]), lean: (x) => 0.2 * x }),
+	strip({ rows: [17, 17], days: 84, goes: false, seed: 47, gap: WINDOW.second, held: 4.4, way: wayOf([...from(WINDOW.second), at(0.197, 0.3875, 24.6), at(0.24, 0.3945, 23.8), at(0.29, 0.4055, 23.4), at(0.33, 0.4175, 23.4)]), lean: (x) => -0.2 * x }),
 	strip({
-		rows: [2, 2],
+		rows: [8, 8],
 		seed: 25,
-		way: wayOf([...from(31.58, 15.42), at(0.265, 0.272, 31), at(0.312, 0.284, 29.6), at(0.372, 0.3215, 29.6), at(0.44, 0.389, 32.4), at(0.508, 0.464, 37), at(0.552, 0.5068, 40.4), at(0.598, 0.5165, 43.1)]),
-		lean: (x) => 0.22 * Math.sin(4 * x + 1)
-	}),
-	strip({
-		rows: [1, 1],
-		seed: 3,
-		way: wayOf([...from(14.73, 12.12), at(-0.01, 0.248, 14.4), at(0.07, 0.2503, 14), at(0.17, 0.2765, 15.2), at(0.28, 0.3328, 18.6), at(0.385, 0.4115, 24), at(0.475, 0.494, 31.5), at(0.545, 0.5293, 38.4), at(0.568, 0.5338, 41), at(0.6, 0.5345, 43.1)]),
-		lean: (x) => 0.3 * Math.sin(5.2 * x)
+		gap: WINDOW.third,
+		held: 5.2,
+		way: wayOf([...from(WINDOW.third), at(0.265, 0.272, 31), at(0.312, 0.284, 29.6), at(0.372, 0.3215, 29.6), at(0.44, 0.389, 32.4), at(0.508, 0.464, 37), at(0.556, 0.5075, 40), at(0.606, 0.5252, 41.9)]),
+		lean: (x) => 0.22 * Math.sin(4 * x + 1) * flush(x)
 	}),
 	strip({
 		rows: [0, 0],
-		seed: 14,
-		way: wayOf([...from(21.58, 8.56), at(0.165, 0.5535, 21.2), at(0.235, 0.5607, 21.2), at(0.33, 0.5678, 24.6), at(0.43, 0.5668, 30.6), at(0.52, 0.5597, 36.8), at(0.56, 0.5555, 40.4), at(0.6, 0.5525, 43.1)]),
-		lean: (x) => -0.24 * Math.sin(4.4 * x)
+		seed: 3,
+		gap: WINDOW.near,
+		held: 5,
+		way: wayOf([...from(WINDOW.near), at(-0.01, 0.248, 14.4), at(0.07, 0.2503, 14), at(0.17, 0.2765, 15.2), at(0.28, 0.3328, 18.6), at(0.385, 0.4115, 24), at(0.475, 0.494, 31.5), at(0.54, 0.5235, 38.2), at(0.572, 0.527, 40.4), at(0.606, 0.5257, 41.9)]),
+		lean: (x) => 0.3 * Math.sin(5.2 * x) * flush(x)
 	}),
 	strip({
-		rows: [6, 7],
+		rows: [4, 4],
+		seed: 14,
+		gap: WINDOW.first,
+		held: 4.2,
+		way: wayOf([...from(WINDOW.first), at(0.165, 0.5535, 21.2), at(0.235, 0.5607, 21.2), at(0.33, 0.5678, 24.6), at(0.43, 0.5668, 30.6), at(0.52, 0.557, 37), at(0.565, 0.5425, 39.9), at(0.606, 0.5265, 41.9)]),
+		lean: (x) => -0.24 * Math.sin(4.4 * x) * flush(x)
+	}),
+	strip({
+		rows: [18, 19],
 		joint: OWN_DAYS,
+		first: -LEAD / DAY,
+		days: OWN_DAYS + 299,
+		year: 52,
 		seed: 51,
-		wide: 0.9,
-		day: DAY,
+		wide: 0.95,
 		sway: 0.06,
-		roll: 0.42,
-		way: wayOf([at(0.574, 0.5205, 43.7), at(0.599, 0.5212, 42.7), at(0.622, 0.5232, 41.7), at(0.643, 0.5277, 40.6), at(0.668, 0.5395, 38.8), at(0.696, 0.559, 35.6), at(0.724, 0.577, 31), at(0.752, 0.588, 25), at(0.79, 0.585, 19.2), at(0.842, 0.555, 14.8), at(0.908, 0.518, 12), at(0.99, 0.4693, 10.6), at(1.11, 0.4325, 9.8)]),
-		hang: wayOf([[6.2, NEW + LIES, FLOOR - 0.2], [6.2, NEW + 0.36, FLOOR - 0.18], [6.2, NEW + 0.08, FLOOR - 0.02], [6.2, NEW - 0.04, FLOOR - 0.01], [6.2, NEW - 0.14, MOUTH[2] - 0.12], [6.2, NEW - 0.16, MOUTH[2] - 1.2], [6.2, NEW - 0.14, MOUTH[2] - 4], [6.2, NEW - 0.2, MOUTH[2] - (OWN - LIES) + 0.7], [6.2, NEW - 0.42, MOUTH[2] - (OWN - LIES) + 0.2], [6.2, NEW - 0.8, MOUTH[2] - (OWN - LIES) + 0.05]]),
+		roll: 0.17,
+		way: wayOf([at(0.588, 0.5232, 41.7), at(0.612, 0.5235, 41), at(0.64, 0.5278, 40.2), at(0.668, 0.5395, 38.6), at(0.696, 0.559, 35.6), at(0.724, 0.577, 31), at(0.752, 0.588, 25), at(0.79, 0.585, 19.2), at(0.842, 0.555, 14.8), at(0.908, 0.518, 12), at(0.99, 0.4693, 10.6), at(1.11, 0.4325, 9.8)]),
+		hang: hangs(LEAD, 0.17),
+		blank: blankOf(DAY),
 		side: [1, 0, 0],
 		lean: (x) => -0.34 * Math.sin(clamp((x - 0.2) / 0.7) * Math.PI)
 	})
 ];
 const tall = (): Strip[] =>
 	wide().map((o, k) => {
-		const big = { ...o, wide: 0.78, day: 0.86, roll: 0.42 };
-		// (the second front is out of the picture here, and what falls hangs a little apart)
-		if (k === 2) return { ...big, way: wayOf([...from(34.9, 11.9), at(0.27, 0.426, 34), at(0.286, 0.4245, 33.2), at(0.294, 0.4252, 33)]), ...down(34.9, 11.4, 2.1) };
-		if (k === 1) return { ...big, way: wayOf([...from(41.9, 11.8), at(0.31, 0.447, 41.3), at(0.323, 0.4375, 40.5), at(0.3285, 0.435, 40.2)]), ...down(41.9, 11, 2.1) };
+		const big = { ...o, wide: 0.86, day: TALL, roll: 0.19 };
+		// (the second front is out of the picture here)
+		if (k === 2) return { ...big, gap: WINDOW.thirdLow, held: 2.2, way: wayOf([...from(WINDOW.thirdLow), at(0.285, 0.436, 34), at(0.33, 0.443, 33.2), at(0.375, 0.452, 33)]) };
+		if (k === 1) return { ...big, gap: WINDOW.fourthFar, held: 2.2, way: wayOf([...from(WINDOW.fourthFar), at(0.34, 0.462, 41.3), at(0.37, 0.466, 40.5), at(0.41, 0.473, 40.2)]) };
 		// (no name of the area stands under it here: it keeps below what hangs)
-		if (k === 5) return { ...big, way: wayOf([...from(21.58, 8.56), at(0.165, 0.5578, 21.2), at(0.235, 0.569, 21.2), at(0.33, 0.5795, 24.6), at(0.43, 0.575, 30.6), at(0.52, 0.563, 36.8), at(0.56, 0.557, 40.4), at(0.6, 0.5525, 43.1)]) };
+		if (k === 5) return { ...big, way: wayOf([...from(WINDOW.first), at(0.165, 0.5578, 21.2), at(0.235, 0.569, 21.2), at(0.33, 0.5795, 24.6), at(0.43, 0.575, 30.6), at(0.52, 0.56, 37), at(0.565, 0.5435, 39.9), at(0.606, 0.5265, 41.9)]) };
 		if (o.joint > 1e2) return big;
+		const down = hangs(LEAD_TALL, 0.22);
 		return {
 			...big,
-			wide: 1.15,
-			day: DAY,
-			way: wayOf([at(0.566, 0.5195, 43.6), at(0.586, 0.52, 42.6), at(0.603, 0.5225, 41.6), at(0.6135, 0.531, 40.4), at(0.612, 0.551, 38.6), at(0.6, 0.585, 35.8), at(0.583, 0.632, 32), at(0.568, 0.69, 27.2), at(0.559, 0.752, 22.2), at(0.566, 0.825, 17.4), at(0.59, 0.907, 13.4), at(0.625, 1.0, 10.4), at(0.66, 1.1, 8.4)]),
+			wide: 1.25,
+			roll: 0.22,
+			first: -LEAD_TALL / TALL,
+			way: wayOf([at(0.588, 0.5232, 41.7), at(0.612, 0.5235, 41), at(0.637, 0.5265, 40.2), at(0.657, 0.5355, 39.3), at(0.663, 0.5535, 38), at(0.65, 0.587, 35.4), at(0.622, 0.635, 31.8), at(0.594, 0.69, 27.2), at(0.573, 0.752, 22.2), at(0.57, 0.825, 17.4), at(0.59, 0.907, 13.4), at(0.625, 1.0, 10.4), at(0.66, 1.1, 8.4)]),
+			hang: down,
+			blank: blankOf(TALL),
+			eased: rounded(down, 0.55),
 			lean: (x: number) => -0.1 - 1.15 * ease(x / 0.3)
 		};
 	});
+/** How much of a strip is out while it hangs: its blank beginning, all there is of a record on it, and blank paper again (m). */
+export const hung = (o: Strip) => (o.joint - o.first) * o.day + o.blank;
 
 const P = new Float32Array(POINTS * 3);
 const S = new Float32Array(POINTS);
 const H = new Float32Array(POINTS);
-
-/** Lay a strip: `head` m of it are out, `limp` (0 … 1) how far it has gone from flying to hanging, at the time `t` (s). Writes
- *  its points into `out`, from the `k`th strip's place on, and says how many metres of it there are. `end`: where it ends (m),
- *  where that is before its way does (paper that has no more on it). */
-export const lay = (o: Strip, out: Float32Array, k: number, head: number, limp: number, t: number, end = o.way.len) => {
+/** Lay a strip: `head` m of it are out, `limp` (0 … 1) how far it has gone from flying to hanging, at the time `t` (s); the
+ *  rest is on the roll at its end. Writes its points into `out`, from the `k`th strip's place on, and says how thick the roll
+ *  is (its radius, m). */
+export const lay = (o: Strip, out: Float32Array, k: number, head: number, limp: number, t: number) => {
 	const L = o.way.len;
-	const laid = clamp(head, 0.02, end);
-	const left = L - laid;
-	const grown = o.joint < 1e3 ? clamp((laid - o.joint * o.day) / 1.5) : 1;
-	const R = left > 0.4 && limp < 1 && laid < end - 0.01 ? (0.05 + (o.roll - 0.05) * Math.sqrt(Math.min(left / 30, 1))) * (1 - limp) * grown : 0;
-	const turns = R ? 3.1 * Math.min(1, R / 0.1) : 0;
-	const round = turns > 0.05 ? ROUND : 0;
-	const flat = POINTS - round;
+	const laid = clamp(head, 0.02, L);
+	const flat = POINTS - DISC - TURN;
 	const step = laid / (flat - 1);
 	const { p, t: way } = o.way;
 	const other = o.hang;
-	const own = o.joint < 1e3;
+	const eased = o.eased;
 	const of = (a: Float32Array, len: number, s: number, c: number) => {
 		const x = clamp(s / len) * (STEPS - 1);
 		const i = Math.min(Math.floor(x), STEPS - 2);
 		return a[i * 3 + c] + (a[(i + 1) * 3 + c] - a[i * 3 + c]) * (x - i);
 	};
-	// The places: along its way; or, while it goes from flying to hanging, by its directions from the held end on. Its loose end
-	// goes first, and is the last to come back.
-	if (limp > 0 && other) {
-		let [x, y, z] = [0, 0, 0];
-		for (let i = 0; i < flat; i++) {
-			const s = step * i;
-			const h = ease(limp * 1.45 - 0.45 * (1 - clamp(s / other.len)));
-			H[i] = h;
-			S[i] = s;
-			if (!i) for (let c = 0; c < 3; c++) P[c] = o.way.p[c] + (other.p[c] - o.way.p[c]) * h;
-			else {
-				// (from inside the terrace it goes over the edge, not through the wall under it: no steeper than straight to the edge)
-				const [dy, dz] = [P[i * 3 - 2] - NEW + 0.03, Math.max(P[i * 3 - 1] - FLOOR - ((1 - h) * o.wide) / 2, 0)];
-				if (own && dy > 0 && z * dy < Math.min(y, 0) * dz) {
-					const m = x * Math.hypot(dy, dz);
-					const l = Math.hypot(m, dy, dz);
-					[x, y, z] = [m / l, -dy / l, -dz / l];
-				}
-				P[i * 3] = P[i * 3 - 3] + x * step;
-				P[i * 3 + 1] = P[i * 3 - 2] + y * step;
-				P[i * 3 + 2] = P[i * 3 - 1] + z * step;
-			}
-			x = of(way, L, s, 0) * (1 - h) + of(other.t, other.len, s, 0) * h;
-			y = of(way, L, s, 1) * (1 - h) + of(other.t, other.len, s, 1) * h;
-			z = of(way, L, s, 2) * (1 - h) + of(other.t, other.len, s, 2) * h;
-			const l = Math.hypot(x, y, z) || 1;
+	const falls = (s: number) => (other ? ease(limp * 1.45 - 0.45 * (1 - clamp(s / other.len))) : 0);
+	// The places: along its way; or, where it may hang as well, by its directions from the held end on, whether it does or not (so
+	// that it is nowhere else the moment it flies). Its loose end goes first, and is the last to come back.
+	for (let i = 0; i < flat; i++) {
+		const s = step * i;
+		const h = falls(s);
+		H[i] = h;
+		S[i] = s;
+		if (!other) for (let c = 0; c < 3; c++) P[i * 3 + c] = of(p, L, s, c);
+		else if (!i) for (let c = 0; c < 3; c++) P[c] = p[c] + (other.p[c] - p[c]) * h;
+		else {
+			const [m, g] = [s - step / 2, falls(s - step / 2)];
+			const [sharp, round] = [g * g * g, g - g * g * g];
+			const to = (c: number) => of(way, L, m, c) * (1 - g) + of(other.t, other.len, m, c) * sharp + of(eased!, other.len, m, c) * round;
+			let [x, y, z] = [to(0), to(1), to(2)];
+			let l = Math.hypot(x, y, z) || 1;
 			[x, y, z] = [x / l, y / l, z / l];
+			// (from inside the terrace it goes over the edge, not through the wall under it: no steeper than straight to the edge)
+			const [dy, dz] = [P[i * 3 - 2] - NEW + 0.03, Math.max(P[i * 3 - 1] - FLOOR - ((1 - g) * o.wide) / 2, 0)];
+			if (dy > 0 && z * dy < Math.min(y, 0) * dz) {
+				const across = x * Math.hypot(dy, dz);
+				l = Math.hypot(across, dy, dz);
+				[x, y, z] = [across / l, -dy / l, -dz / l];
+			}
+			P[i * 3] = P[i * 3 - 3] + x * step;
+			P[i * 3 + 1] = P[i * 3 - 2] + y * step;
+			P[i * 3 + 2] = P[i * 3 - 1] + z * step;
 		}
-	} else
-		for (let i = 0; i < flat; i++) {
-			const s = step * i;
-			S[i] = s;
-			H[i] = 0;
-			for (let c = 0; c < 3; c++) P[i * 3 + c] = of(p, L, s, c);
-		}
+	}
 	const [wa, wb, wc] = o.waves;
 	const side = o.side ?? [0, 0, 1];
 	const at0 = k * POINTS * STRIDE;
@@ -307,12 +386,13 @@ export const lay = (o: Strip, out: Float32Array, k: number, head: number, limp: 
 		[ux, uy, uz] = [ux / l, uy / l, uz / l];
 		[nx, ny, nz] = [ty * uz - tz * uy, tz * ux - tx * uz, tx * uy - ty * ux];
 		const s = S[i];
-		const phi = o.lean(s / L) * (1 - h) + 0.12 * wander(wb, s / 8, t) * clamp(s / 2);
+		// (it is held at one end, and a flying one comes to rest where it goes in; what hangs has the weight of its roll on it)
+		const loose = clamp(s / 2.2) * (1 - (1 - h) * (1 - clamp((L - s) / 3)));
+		const phi = o.lean(s / L) * (1 - h) + 0.1 * wander(wb, s / 8, t) * clamp(s / 2) * (1 - 0.7 * h);
 		const [co, si] = [Math.cos(phi), Math.sin(phi)];
 		[ux, uy, uz, nx, ny, nz] = [ux * co + nx * si, uy * co + ny * si, uz * co + nz * si, nx * co - ux * si, ny * co - uy * si, nz * co - uz * si];
-		const held = clamp(s / 2.2) * (h > 0 ? 1 : clamp((L - s) / 3));
-		const off = held * (o.sway * (1 - 0.35 * h) * wander(wa, s / 6, t) + (0.01 / o.wide) * wander(wb, s / 1.7, 0.8 * t));
-		const lift = o.sway * 0.55 * held * (1 - h) * wander(wc, s / 9, t);
+		const off = loose * (o.sway * (1 - 0.8 * h) * wander(wa, s / 6, t) + (0.011 / o.wide) * (1 - 0.6 * h) * wander(wb, s / 1.7, 0.8 * t));
+		const lift = o.sway * 0.55 * loose * (1 - h) * wander(wc, s / 9, t);
 		px = P[i * 3] + nx * off;
 		py = P[i * 3 + 1] + ny * off;
 		pz = P[i * 3 + 2] + nz * off + lift;
@@ -325,9 +405,6 @@ export const lay = (o: Strip, out: Float32Array, k: number, head: number, limp: 
 		out[j + 5] = uy;
 		out[j + 6] = uz;
 		out[j + 7] = o.wide / 2;
-		out[j + 8] = nx;
-		out[j + 9] = ny;
-		out[j + 10] = nz;
 		out[j + 11] = 0;
 	}
 	// (what it faces, by the places it has now: its ripples catch the light)
@@ -337,37 +414,41 @@ export const lay = (o: Strip, out: Float32Array, k: number, head: number, limp: 
 		const [x, y, z] = [out[b] - out[a], out[b + 1] - out[a + 1], out[b + 2] - out[a + 2]];
 		const [vx, vy, vz] = [y * out[j + 6] - z * out[j + 5], z * out[j + 4] - x * out[j + 6], x * out[j + 5] - y * out[j + 4]];
 		const l = Math.hypot(vx, vy, vz) || 1;
-		out[j + 8] = vx / l;
-		out[j + 9] = vy / l;
-		out[j + 10] = vz / l;
+		[tx, ty, tz, nx, ny, nz] = [x, y, z, vx / l, vy / l, vz / l];
+		out[j + 8] = nx;
+		out[j + 9] = ny;
+		out[j + 10] = nz;
 	}
-	// the roll it is paid out from, in front of the paper it leaves: what is seen of it is the paper's back
-	if (round) {
-		const d = tx * nx + ty * ny + tz * nz;
-		let [ax, ay, az] = [tx - d * nx, ty - d * ny, tz - d * nz];
-		const l = Math.hypot(ax, ay, az) || 1;
-		[ax, ay, az] = [ax / l, ay / l, az / l];
-		const turn = (turns * 2 * Math.PI) / round;
-		let s = laid;
-		for (let i = 1; i <= round; i++) {
-			const th = turn * i;
-			const r = Math.max(R - 0.01 * th, 0.03);
-			const [co, si] = [Math.cos(th), Math.sin(th)];
-			s += r * turn;
-			const j = at0 + (flat + i - 1) * STRIDE;
-			out[j] = px + nx * R + (si * ax - co * nx) * r;
-			out[j + 1] = py + ny * R + (si * ay - co * ny) * r;
-			out[j + 2] = pz + nz * R + (si * az - co * nz) * r;
-			out[j + 3] = o.first + s / o.day;
-			out[j + 4] = ux;
-			out[j + 5] = uy;
-			out[j + 6] = uz;
-			out[j + 7] = o.wide / 2;
-			out[j + 8] = co * nx - si * ax;
-			out[j + 9] = co * ny - si * ay;
-			out[j + 10] = co * nz - si * az;
-			out[j + 11] = clamp(th / (2 * Math.PI));
-		}
+	// the roll it is paid out from, on the print's side of it: so the print is wound inside, and what is seen of the roll is the
+	// paper's bare back. It is closed at the end that is turned to the viewer (which is drawn first, a little way in: the paper's edge lies over it)
+	const left = clamp(((o.days - o.first) * o.day - laid) / ((o.days - o.first) * o.day));
+	const R = Math.sqrt(0.004 + (o.roll * o.roll - 0.004) * left);
+	const d = tx * nx + ty * ny + tz * nz;
+	let [ax, ay, az] = [tx - d * nx, ty - d * ny, tz - d * nz];
+	const l = Math.hypot(ax, ay, az) || 1;
+	[ax, ay, az] = [ax / l, ay / l, az / l];
+	const [cx, cy, cz] = [px + nx * R, py + ny * R, pz + nz * R];
+	const end = ((CAM.x - cx) * ux - cy * uy + (CAM.z - cz) * uz < 0 ? -1 : 1) * (o.wide / 2 - 0.01);
+	for (let i = 0; i < DISC + TURN; i++) {
+		const disc = i < DISC;
+		const th = (2 * Math.PI * (disc ? i / (DISC - 1) : i - DISC)) / (disc ? 1 : TURN - 1);
+		const [co, si] = [Math.cos(th), Math.sin(th)];
+		const [fx, fy, fz] = [ax * si - nx * co, ay * si - ny * co, az * si - nz * co];
+		const j = at0 + (flat + i) * STRIDE;
+		const [r, e] = disc ? [0.49 * R, end] : [R, 0];
+		out[j] = cx + fx * r + ux * e;
+		out[j + 1] = cy + fy * r + uy * e;
+		out[j + 2] = cz + fz * r + uz * e;
+		out[j + 3] = o.first + (laid + th * r) / o.day;
+		const [across, face] = disc ? [[fx, fy, fz], [ux * Math.sign(e), uy * Math.sign(e), uz * Math.sign(e)]] : [[ux, uy, uz], [-fx, -fy, -fz]];
+		out[j + 4] = across[0];
+		out[j + 5] = across[1];
+		out[j + 6] = across[2];
+		out[j + 7] = disc ? r : o.wide / 2;
+		out[j + 8] = face[0];
+		out[j + 9] = face[1];
+		out[j + 10] = face[2];
+		out[j + 11] = disc ? ENDS : th / (2 * Math.PI);
 	}
-	return laid;
+	return R;
 };
