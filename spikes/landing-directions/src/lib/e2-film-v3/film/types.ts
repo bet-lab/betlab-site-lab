@@ -98,8 +98,9 @@ export type Run = {
 	/** The reading is to be asked for with this frame, not when it next would be: what it tells of comes or goes with
 	 *  something drawn on the frame. */
 	due?(): boolean;
-	/** What the panel says while the still stands in the canvas's place, where that is not `reading`. */
-	stillReading?(lang: Lang): Reading;
+	/** What the panel says while the still stands in the canvas's place, where that is not `reading`. `soon`: only until the
+	 *  canvas draws again, in a moment. */
+	stillReading?(lang: Lang, soon?: boolean): Reading;
 	dispose?(): void;
 	/** While the canvas's context is lost the panel reads as before a canvas drew (it names no one, where the still shows
 	 *  no one in particular). */

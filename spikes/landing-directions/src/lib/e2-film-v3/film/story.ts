@@ -15,11 +15,14 @@ type Story = {
 	landing?: readonly string[];
 	/** How long the whole of it takes where it goes by itself (s), where that is not PACE. */
 	alone?: number;
+	/** From where on in a version's story its still may stand in for it, where the still is not how it ends. */
+	still?: Record<string, number>;
 };
 export const STORIES: Partial<Record<SceneId, Story>> = {
 	open: { long: { '': 1.4 } },
 	probabilistic: { key: 'prob', long: { a: 1.6, b: 3.2 }, landing: ['b'] },
-	ai: { key: 'ai', long: { b: 1.2, c: 2.8 }, landing: ['c'] },
+	// (the still of c is the moment the shadow meets the line: before the sun is out the photograph is nearer to it)
+	ai: { key: 'ai', long: { b: 1.2, c: 2.8 }, landing: ['c'], still: { c: 0.5 } },
 	exergy: { key: 'exergy', long: { b: 1.4 }, alone: 7 },
 	renewable: { key: 'renew', long: { a: 1.6 } },
 	// (four people, each with a line or two to read)
@@ -42,6 +45,11 @@ export const storyOf = (id: SceneId, search: string): number => {
 	const v = versionOf(id, search);
 	return Object.hasOwn(of.long, v) && !(of.landing?.includes(v) && !onLanding()) ? of.long[v] : 0;
 };
+
+/** While a canvas is away for a moment (its page was hidden, a phone was turned) the still may stand in for the story from
+ *  here on: from close to its end, as the still is how it ends, or from where the story says. Before that the photograph
+ *  it begins with does. */
+export const stillFrom = (id: SceneId, search: string) => STORIES[id]?.still?.[versionOf(id, search)] ?? 0.9;
 
 /** The picture follows the page: it is this far behind it (s), goes no faster than so many stories a second and, near
  *  its place, no slower than so many. */

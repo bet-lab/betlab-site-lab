@@ -21,7 +21,7 @@
 	import { roofEarly } from './scenes/prob-roof.js';
 	import { yearEarly } from './scenes/prob-year.js';
 	import { renewEarly } from './scenes/renew-dusk.js';
-	import { BEHIND, FASTEST, SLOWEST, aloneFor, byScroll, leave, leftAt, onceEarly, storyOf } from './story.js';
+	import { BEHIND, FASTEST, SLOWEST, aloneFor, byScroll, leave, leftAt, onceEarly, stillFrom, storyOf } from './story.js';
 	import { noGL, type Mark, type Probe, type Reading, type Run, type SceneId } from './types.js';
 	import ProbeMark from './Probe.svelte';
 	import { look, toneIndex } from '../tone.svelte.js';
@@ -258,7 +258,7 @@
 			told = lang;
 			held = still_.matches && !!paper.stillReading;
 			// where the still stands in the canvas's place, a run may have words of its own for it
-			reading = (toldStill && paper.stillReading?.(lang)) || paper.reading(lang);
+			reading = (toldStill && paper.stillReading?.(lang, !failed && !lost)) || paper.reading(lang);
 		};
 
 		/** How far the page has the picture stand lower than it would (px): `--fall`, set where a frame's subject would
@@ -469,7 +469,11 @@
 			if (long) said = 0;
 		};
 
-		// The browser takes a context: wait for it to come back, with the still in the canvas's place.
+		/** Whether the still may stand in for the moment the canvas held, until another is drawn. */
+		const near_ = () => !long || still_.matches || (at ?? untrack(() => tell) ?? 1) >= stillFrom(untrack(() => scene), asked);
+
+		// The browser takes a context: wait for it to come back, with the still in the canvas's place, wherever the story is
+		// (no one knows for how long, and the still says what the frame has to say).
 		const onLost = (e: Event) => {
 			e.preventDefault();
 			lost = true;
@@ -491,9 +495,7 @@
 			if (!ctx) return;
 			const cv = ctx.canvas as HTMLCanvasElement;
 			resumed = inView && (resumed || drawn);
-			// (a story's still is how it ends. It stands in for the moment a page come back to takes to be drawn again only where
-			// the reader had come about so far; elsewhere the photograph it begins with does)
-			standing = resumed && (!long || still_.matches || (at ?? 1) >= 0.9);
+			standing = resumed && near_();
 			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
 			// a frame far away is taken up where the page then is; one that goes by itself, where it had got to
@@ -691,13 +693,14 @@
 			const was = drawn;
 			const blank = other || !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
-			resumed = standing = was;
 			if (other) {
 				failed = false;
 				paper?.dispose?.();
 				paper = null;
 				at = undefined;
 			}
+			resumed = was;
+			standing = was && near_();
 			// a run that asks it: the panel reads as before a canvas drew, until the new one draws
 			if (blank || long) say();
 			// The new model's reading is asked for at its first frame, however soon after the last one.
@@ -795,7 +798,7 @@
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{@html uprightEarly(def)}
 	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
-	{#if scene === 'ai'}{@html blindsEarly()}{/if}
+	{#if scene === 'ai'}{@html blindsEarly(site.lang)}{/if}
 	{#if scene === 'renewable'}{@html renewEarly()}{/if}
 	{#if !bare}{@html onceEarly(scene, photoAltsOf(scene, site.lang))}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>

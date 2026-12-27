@@ -368,7 +368,8 @@ const reading = (lang: Lang, stage: Stage, hour: number): Reading => ({
 });
 
 const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
-	const words = { blankWhenLost: true, stillReading: (lang: Lang) => reading(lang, 'still', 15) };
+	// (the still's own sentence is none of the story's: where the story goes on in a moment, none is written)
+	const words = { blankWhenLost: true, stillReading: (lang: Lang, soon?: boolean) => reading(lang, soon ? 'wait' : 'still', 15) };
 	if (gl === noGL) return { ...words, frame() {}, reading: (lang) => reading(lang, 'wait', HALF_PAST_TWO) };
 	const u = U(gl, prog);
 	const state = faceAt(0);
@@ -415,6 +416,6 @@ export const aiBlinds = (now: Scene): Scene =>
 		create
 	});
 
-/** The frame's pictures, named before the first paint where the address asks for this version. */
-export const blindsEarly = () =>
-	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('ai')!=='c'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('ai'))},t=${JSON.stringify(media('own/ai-blinds'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),a=matchMedia('${UPRIGHT}').matches?${JSON.stringify(PARTS.tall.at)}:${JSON.stringify(PARTS.wide.at)};n.parentNode.setAttribute('data-blinds','');n.style.setProperty('--fx',a[0]*100+'%');n.style.setProperty('--fy',a[1]*100+'%');for(var i=0;i<s.length;i++){var b=s[i].getAttribute('src');if(b&&b.indexOf(f)===0)s[i].setAttribute('src',t+b.slice(f.length))}})()</script>`;
+/** The frame's pictures, named and described before the first paint where the address asks for this version. */
+export const blindsEarly = (lang: Lang) =>
+	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('ai')!=='c'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('ai'))},t=${JSON.stringify(media('own/ai-blinds'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),a=matchMedia('${UPRIGHT}').matches?${JSON.stringify(PARTS.tall.at)}:${JSON.stringify(PARTS.wide.at)};n.parentNode.setAttribute('data-blinds','');n.style.setProperty('--fx',a[0]*100+'%');n.style.setProperty('--fy',a[1]*100+'%');for(var i=0;i<s.length;i++){var b=s[i].getAttribute('src');if(b&&b.indexOf(f)===0){s[i].setAttribute('src',t+b.slice(f.length));s[i].alt=${JSON.stringify(blindsPhotoAlt[lang]).replaceAll('<', '\\u003c')}}}})()</script>`;

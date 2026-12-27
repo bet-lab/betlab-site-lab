@@ -59,15 +59,17 @@
 	/** How much of it stands now. */
 	let drawn = $state(0);
 	const dash = $derived(`${Math.max(0, line.from + (line.to - line.from) * drawn).toFixed(1)} ${(line.whole + 10).toFixed(1)}`);
-	/** Where its name stands, on a beam clear of the windows (px of the photograph; its left edge, on a frame held upright its right one, and the beam's middle): in the
-	 *  shade under the line; in a low window, where the area's name is there, over it, until the sun is on that beam; on a phone
-	 *  on its side nowhere (the sentence says what the line is). */
-	const BY = { wide: [722, 767], low: [734, 547], tall: [1722, 993] } as const;
+	/** Where its name may stand, each on a beam clear of the windows (px of the photograph; its left edge, on a frame held
+	 *  upright its right one, and the beam's middle): two in the shade under the line, then two over it, which it leaves when
+	 *  the sun is on that beam. It takes the first where neither the area's words nor the panel are; on a phone on its side
+	 *  none (the sentence says what the line is). */
+	const BY = { wide: [[722, 767], [1200, 988], [734, 547], [1200, 766]], tall: [[1722, 993]] } as const;
+	const SHADED = 2;
 	const low = $derived(box.w && !upright ? lowness() : '');
-	const by = $derived.by(() => {
-		const [x, y] = BY[upright ? 'tall' : low === 'low' ? 'low' : 'wide'];
-		return [(x - view[0]) * view[2], (y - view[1]) * view[2]];
-	});
+	const places = $derived(BY[upright ? 'tall' : 'wide'].map(([x, y]) => [(x - view[0]) * view[2], (y - view[1]) * view[2]] as const));
+	/** Which of them it has (-1: none is free). */
+	let place = $state(0);
+	const by = $derived(places[Math.max(place, 0)] ?? places[0]);
 
 	/** What is written over the wall (px of the frame): behind the words the line is only faintly there, behind the panel not at
 	 *  all. */
@@ -78,6 +80,7 @@
 		rooms.length > panels ? `path("${rooms.slice(0, rooms.length - panels).map(([l, t, r, b]) => `M${l} ${t}H${r}V${b}H${l}Z`).join('')}")` : undefined
 	);
 	const makeRoom = () => {
+		place = 0;
 		if (upright || !box.w) return (rooms = []);
 		const o = root.getBoundingClientRect();
 		const scene = root.closest('.scene')!;
@@ -96,12 +99,13 @@
 			return [[l - o.left - box.x - by, t - o.top - box.y, e - o.left - box.x + by, foot ?? b - o.top - box.y + 2].map(Math.round) as [number, number, number, number]];
 		};
 		const panel = round([...scene.querySelectorAll('.panel')], 20, box.h);
+		const words = round([...scene.querySelectorAll('.words > *')]);
 		panels = panel.length;
-		rooms = [
-			...(low === 'lying' ? round([...root.querySelectorAll('.says.on .part')]) : []),
-			...round([...scene.querySelectorAll('.words > *')]),
-			...panel
-		];
+		rooms = [...(low === 'lying' ? round([...root.querySelectorAll('.says.on .part')]) : []), ...words, ...panel];
+		const name = root.querySelector<HTMLElement>('.name');
+		if (!name) return;
+		const [w, h] = [name.offsetWidth, name.offsetHeight / 2 + 4];
+		place = low === 'lying' ? -1 : places.findIndex(([x, y]) => x + w < box.w - 10 && y + h < box.h && ![...words, ...panel].some(([l, t, r, b]) => x < r && x + w > l && y - h < b && y + h > t));
 	};
 	$effect(() => {
 		void [says, box, lang, stage, low];
@@ -111,7 +115,7 @@
 	const show = (f: Face) => {
 		says = f.says;
 		hours[f.says] = f.hour;
-		named = f.named && low !== 'lying' && (low !== 'low' || f.told < LIT);
+		named = f.named && place >= 0 && (place < SHADED || f.told < LIT);
 		drawn = f.line;
 	};
 
@@ -128,7 +132,11 @@
 		// (a change of the screen's density alone is not told to it)
 		addEventListener('resize', measure);
 		measure();
+		// (the words' own type may come after them)
+		let gone = false;
+		void document.fonts?.ready.then(() => gone || measure());
 		return () => {
+			gone = true;
 			ro.disconnect();
 			removeEventListener('resize', measure);
 		};
@@ -289,9 +297,14 @@
 	}
 	/* The film's shade darkens a frame toward its whole foot, and here that is where the sun lies longest: only the corners
 	   the words and the panel stand in are darkened, and the sky a little behind the sentences. */
+	/* (a look, ?tone=, has a shade of its own for every frame, which would leave these words without any) */
+	:global(.scene:has(> .pic[data-blinds], > .blinds) > .shade),
+	:global(:root[data-e2-tone] .e2v3 .scene:has(> .pic[data-blinds], > .blinds) > .shade) {
+		background: var(--dim);
+	}
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(.scene:has(> .pic[data-blinds], > .blinds) > .shade) {
-			background:
+		:global(.scene:has(> .pic[data-blinds], > .blinds)) {
+			--dim:
 				radial-gradient(ellipse 58% 66% at 0% 100%, rgb(11 15 19 / 0.8), rgb(11 15 19 / 0.66) 36%, rgb(11 15 19 / 0.3) 70%, rgb(11 15 19 / 0)),
 				radial-gradient(ellipse 42% 52% at 100% 100%, rgb(11 15 19 / 0.84), rgb(11 15 19 / 0.79) 56%, rgb(11 15 19 / 0.36) 80%, rgb(11 15 19 / 0)),
 				radial-gradient(ellipse 72% 27% at 18% 9%, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0.36) 52%, rgb(11 15 19 / 0)),
@@ -304,8 +317,8 @@
 			flex-grow: 1;
 		}
 		/* (and its sky, which the sun lights, stands darker as far down as the sentences go) */
-		:global(.scene:has(> .pic[data-blinds], > .blinds) > .shade) {
-			background: linear-gradient(to bottom, rgb(11 15 19 / 0.68), rgb(11 15 19 / 0.6) calc(var(--head) + 4.1vw + 66px), rgb(11 15 19 / 0.45) calc(var(--head) + 4.1vw + 106px), rgb(11 15 19 / 0) calc(var(--head) + 4.1vw + 210px));
+		:global(.scene:has(> .pic[data-blinds], > .blinds)) {
+			--dim: linear-gradient(to bottom, rgb(11 15 19 / 0.68), rgb(11 15 19 / 0.6) calc(var(--head) + 4.1vw + 66px), rgb(11 15 19 / 0.45) calc(var(--head) + 4.1vw + 106px), rgb(11 15 19 / 0) calc(var(--head) + 4.1vw + 210px));
 		}
 	}
 	@media (max-height: 720px) and (orientation: landscape) {
@@ -319,8 +332,8 @@
 			column-gap: 22px;
 			top: 68px;
 		}
-		:global(.scene:has(> .pic[data-blinds], > .blinds) > .shade) {
-			background:
+		:global(.scene:has(> .pic[data-blinds], > .blinds)) {
+			--dim:
 				radial-gradient(ellipse 66% 84% at 0% 100%, rgb(11 15 19 / 0.82), rgb(11 15 19 / 0.68) 40%, rgb(11 15 19 / 0.32) 74%, rgb(11 15 19 / 0)),
 				radial-gradient(ellipse 46% 66% at 100% 100%, rgb(11 15 19 / 0.84), rgb(11 15 19 / 0.79) 56%, rgb(11 15 19 / 0.36) 80%, rgb(11 15 19 / 0)),
 				radial-gradient(ellipse 96% 30% at 24% 9%, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0.36) 56%, rgb(11 15 19 / 0)),
@@ -334,8 +347,8 @@
 		}
 	}
 	@media (max-height: 520px) and (orientation: landscape) {
-		:global(.scene:has(> .pic[data-blinds], > .blinds) > .shade) {
-			background:
+		:global(.scene:has(> .pic[data-blinds], > .blinds)) {
+			--dim:
 				linear-gradient(to right, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.56) 44%, rgb(11 15 19 / 0) 66%),
 				linear-gradient(to top, rgb(11 15 19 / 0.8), rgb(11 15 19 / 0.6) 15%, rgb(11 15 19 / 0) 30%),
 				linear-gradient(to bottom, rgb(11 15 19 / 0.5), rgb(11 15 19 / 0) 24%);
