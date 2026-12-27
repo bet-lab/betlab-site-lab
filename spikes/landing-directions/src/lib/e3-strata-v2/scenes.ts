@@ -25,9 +25,12 @@ export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${
  * what the cards show. The kitchen of exergy has its own colours in its layers, as its scene begins; the cards and the
  * strips show it with its wires, pipes, flames and water in the red of their use. The renewables' building is closed in
  * them; the cards and the strips show it open. The AI's building stands dark over its plain reflection in them; the cards
- * and the strips show how its scene ends, one end of it warm in the water and lit above.
+ * and the strips show how its scene ends, one end of it warm in the water and lit above. In the yard of probability
+ * everything stands as solid as the next in them; the cards and the strips show each thing as clearly as it is likely to
+ * pay for itself, a hundred futures over one another.
  */
 export const chosenPhoto: Partial<Record<SceneId, { stem: string; strip?: string }>> = {
+	prob: { stem: 'prob-yard', strip: 'still' },
 	ai: { stem: 'ai-twin', strip: 'still' },
 	exergy: { stem: 'exergy-kitchen-2', strip: 'still' },
 	renew: { stem: 'renew-one', strip: 'open' }
@@ -60,7 +63,7 @@ export const sceneOf: Record<TopicId, SceneId> = {
 /** Where the stage keeps the photograph when it has to crop it (object-position, 0–1). */
 export const focus: Record<SceneId, Record<FrameId, Pt>> = {
 	open: { L: [0.5, 0.04], V: [0.5, 0.6] },
-	prob: { L: [0.5, 0.72], V: [0.5, 0.7] },
+	prob: { L: [0.55, 0.8], V: [0.6, 0.9] },
 	ai: { L: [0.5, 1], V: [0.5, 1] },
 	exergy: { L: [0.1, 0.4], V: [0.1, 0.4] },
 	renew: { L: [0.42, 0.85], V: [0.4, 0.6] },
@@ -79,6 +82,9 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
  */
 export type Keep = { y: [number, number]; mid?: undefined; x?: [number, number] } | { mid: number; y?: undefined; x?: [number, number] };
 export const keep: Partial<Record<SceneId, Record<FrameId, Keep>>> = {
+	// a library and all that could be bought for it, in its yard (physics/prob-yard.ts): from over the tree behind it to the
+	// foot of the nearest pallet, and from the farthest of those to the heat pumps
+	prob: { L: { y: [0.17, 0.97], x: [0.145, 0.93] }, V: { y: [0.2, 1], x: [0.01, 0.955] } },
 	// a building and its twin in the water (physics/ai-twin.ts): the middle between the roof's highest edge and that edge's
 	// reflection in the middle of a box lower than the photograph, so that there is as much room over the one as under the
 	// other for the two readings
@@ -170,41 +176,18 @@ export type Painter = {
 };
 
 /**
- * A trial version of a scene's computed layer (`?prob=` for probability, on the landing and on the area's page), shown side
- * by side before one is kept. '' is the default.
- */
-/** the names a trial version may have in the address: those that have been drawn */
-export const TRIAL_LETTERS = ['a', 'b'] as const;
-export type Trial = '' | (typeof TRIAL_LETTERS)[number];
-
-/**
- * A trial version that stands on its own photograph instead of the scene's. `stem` names its files as
- * `chosenPhoto`'s does, the stages' six of them: the stages use it, the cards and the strips keep the scene's
- * photograph. Its own `focus` and `keep` take the place of the scene's when given.
- */
-export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
-export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
-	prob: {
-		// b — a library and all that could be bought for it, in its yard (physics/prob-yard.ts): from over the tree behind it to
-		// the foot of the nearest pallet, and from the farthest of those to the heat pumps
-		b: { stem: 'prob-yard', focus: { L: [0.55, 0.8], V: [0.6, 0.9] }, keep: { L: { y: [0.17, 0.97], x: [0.145, 0.93] }, V: { y: [0.2, 1], x: [0.01, 0.955] } } }
-	}
-};
-
-/**
  * How long a scene's story is where it is told by scrolling (`?by=scroll`, context.ts), in window heights of the landing. A
  * scene that is not here has no story, only its motion: it holds as long as it does without.
  */
-export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
-	prob: { a: 2, b: 4 },
-	ai: { '': 1.8 },
-	exergy: { '': 3.7 },
-	renew: { '': 2.6 },
-	env: { '': 1.4 }
+export const tells: Partial<Record<SceneId, number>> = {
+	prob: 4,
+	ai: 1.8,
+	exergy: 3.7,
+	renew: 2.6,
+	env: 1.4
 };
 
 export type PainterSetup = {
-	trial: Trial;
 	back: CanvasRenderingContext2D;
 	front: CanvasRenderingContext2D;
 	frame: FrameId;

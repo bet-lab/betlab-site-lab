@@ -20,7 +20,7 @@
 	/** where nothing is scrolled (the head of an area's own page) it goes on by itself, once, to its end: s to a window height
 	 *  of it. It starts where the landing left it, no longer than so many s ago */
 	const [PACE, SINCE] = [2.8, 5];
-	const left = new Map<string, { told: number; when: number }>();
+	const left = new Map<SceneId, { told: number; when: number }>();
 </script>
 
 <script lang="ts">
@@ -31,7 +31,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
 	import { rest } from './physics/sight.js';
-	import { FRAMES, fit, focus, keep, media, ownMedia, tells, trialPhoto, viewOf, type FrameId, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
+	import { FRAMES, fit, focus, keep, media, tells, viewOf, type FrameId, type Painter, type Pt, type SceneId } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -44,7 +44,6 @@
 		lift = 0,
 		vt,
 		at,
-		trial = '',
 		tell,
 		class: cls = ''
 	}: {
@@ -64,8 +63,6 @@
 		vt?: string;
 		/** where to keep the wide photograph in a frame wider than the scene's own (object-position) */
 		at?: Pt;
-		/** a trial version of the computed layer (scenes.ts `Trial`) */
-		trial?: Trial;
 		/** how far the reader's scroll has come through its story, 0–1 (scenes.ts `tells`) */
 		tell?: number;
 		class?: string;
@@ -78,17 +75,15 @@
 	/** the photograph in its tall frame, shown where the box wants it (the style below decides) */
 	let upright: HTMLImageElement | undefined = $state();
 
-	/** the photograph a trial version brings (scenes.ts `trialPhoto`), with its focus and band; without one the stage
-	 *  shows the scene's (scenes.ts `media`: the one chosen for it, or the original's) */
-	const own = $derived(trial ? trialPhoto[id]?.[trial] : undefined);
-	const pic = (rest: string) => (own ? ownMedia(`${own.stem}-${rest}`) : media(id, rest));
+	/** the scene's photograph (scenes.ts `media`: the one chosen for it, or the original's) */
+	const pic = (rest: string) => media(id, rest);
 	const L = $derived({
 		sky: `${pic('sky-1200.webp')} 1200w, ${pic('sky-2336.webp')} 2336w`,
 		fg: `${pic('fg-1200.webp')} 1200w, ${pic('fg-2336.webp')} 2336w`
 	});
 	/** the box's size, for the focus that keeps a computed layer's band in view (scenes.ts `keep`) */
 	let box = $state({ w: 0, h: 0 });
-	const band = $derived(own?.keep ?? keep[id]);
+	const band = $derived(keep[id]);
 	/** the sky moves no further than it reaches past the stage (.sky below) */
 	const slide = $derived(box.h ? Math.min(drift, box.h * 0.09) : drift);
 	/** the buildings going up carry their drawing's words along, but never past the frame's edge */
@@ -96,8 +91,8 @@
 	const up = $derived(Math.max(lift, -room));
 	/** and they are drawn that much larger from their top, so their foot stays at the stage's */
 	const rise = $derived(up ? `translate3d(0, ${up}px, 0) scale(${1 + (box.h ? Math.abs(up) / box.h : 0)})` : undefined);
-	const fL = $derived(fit(box.w, box.h, 'L', own?.focus?.L ?? at ?? focus[id].L, band?.L));
-	const fV = $derived(fit(box.w, box.h, 'V', (own?.focus ?? focus[id]).V, band?.V));
+	const fL = $derived(fit(box.w, box.h, 'L', at ?? focus[id].L, band?.L));
+	const fV = $derived(fit(box.w, box.h, 'V', focus[id].V, band?.V));
 
 	const run: Attachment<HTMLElement> = (node) => {
 		if (!back || !front || !upright) return;
@@ -112,7 +107,6 @@
 		let made: FrameId | undefined;
 		// the language the painter writes its words in (the names and figures at its things)
 		let madeIn: string | undefined;
-		let madeAs: string | undefined;
 		// set when the stage is taken down: an observer's entry queued before that must not start it again
 		let gone = false;
 		let visible = false;
@@ -150,18 +144,15 @@
 			const dpr = size();
 			const frame: FrameId = getComputedStyle(v).display === 'none' ? 'L' : 'V';
 			// in the other language a painter that can say its words in it goes on as it is
-			if (painter?.speak && made === frame && madeAs === trial && madeIn !== site.lang) {
+			if (painter?.speak && made === frame && madeIn !== site.lang) {
 				painter.speak(site.lang);
 				madeIn = site.lang;
 			}
-			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== trial) {
+			if (!painter || made !== frame || madeIn !== site.lang) {
 				painter?.dispose?.();
-				// (another version's story is another: it does not go on from where this one was)
-				if (madeAs !== trial) told = undefined;
-				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, trial, dpr: { back: dpr.bd, front: dpr.fd } });
+				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
-				madeAs = trial;
 			}
 			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : fV));
 			if (calm.matches) {
@@ -172,12 +163,11 @@
 
 		/** how far the story is told now */
 		const follow = (dt: number, fresh: boolean) => {
-			const long = site.by && tells[id]?.[trial];
+			const long = site.by && tells[id];
 			if (!long) return (told = undefined);
-			const name = `${id}${trial}`;
 			const held = painter?.waits;
 			if (tell === undefined) {
-				const it = left.get(name);
+				const it = left.get(id);
 				if (told === undefined) told = it && performance.now() - it.when < SINCE * 1000 ? it.told : 0;
 				else if (!held && !painter?.stays) told = Math.min(1, told + dt / ((painter?.pace ?? PACE) * long));
 			} else if (told === undefined || fresh) {
@@ -188,7 +178,7 @@
 				const way = Math.min(FASTEST * dt, Math.max(SLOWEST * dt, off * (1 - Math.exp(-dt / BEHIND))));
 				told = off <= way ? tell : told + Math.sign(tell - told) * way;
 			}
-			left.set(name, { told, when: performance.now() });
+			left.set(id, { told, when: performance.now() });
 			return told;
 		};
 
@@ -276,7 +266,7 @@
 		// `live` changes come through the effect below
 		poke = () => {
 			// a page in the other language reuses the stage: the painter goes on in it, or is made again
-			if (painter && (madeIn !== site.lang || madeAs !== trial)) make();
+			if (painter && madeIn !== site.lang) make();
 			ready();
 			loop();
 		};
@@ -297,7 +287,6 @@
 		void live;
 		void vt;
 		void site.lang;
-		void trial;
 		poke?.();
 	});
 </script>

@@ -21,7 +21,6 @@
 	const lang = $derived(site.lang);
 
 	const scene = $derived(sceneOf[topic.id]);
-	const trial = $derived(site.trials[scene]);
 	const feature = $derived(topic.id === 'ai' || topic.id === 'exergy' ? features[topic.id] : undefined);
 	const statements = $derived(approach[topic.id]);
 	const tools = $derived(repos.filter((r) => areasOfTool(r.name).includes(topic.id)));
@@ -37,7 +36,7 @@
 <section class="opening">
 	<div class="frame">
 		{#key scene}
-			<Stage id={scene} label={labelOf(scene, trial, site.by)[lang]} eager sizes={FRAME_SIZES} {trial} vt="e3-scene" class="fill" />
+			<Stage id={scene} label={labelOf(scene, site.by)[lang]} eager sizes={FRAME_SIZES} vt="e3-scene" class="fill" />
 		{/key}
 	</div>
 	<div class="side">

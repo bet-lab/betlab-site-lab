@@ -11,7 +11,7 @@
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { EARLY_BOX, dropBox, readBox } from './box.svelte.js';
-	import { byOf, read, setSite, startFrom, trialsOf, withTrials } from './context.js';
+	import { byOf, read, setSite, startFrom, withKeys } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -23,15 +23,14 @@
 	 *  Profile); the site's is left out there, so a page has one. */
 	const ownAbout = $derived(page.status < 400 && /^(research|news|people)\/[^/]+\/$/.test(at.path));
 	// The query is read in the browser: the pages are written out ahead of time, without one. It is
-	// there from the first render in the browser, so a page given a trial (`?prob=`) draws
-	// that version from its first frame.
+	// there from the first render in the browser, so a page whose address says what the
+	// stories go by (`?by=`) tells them so from its first frame.
 	let search = $state(typeof location === 'undefined' ? '' : location.search);
 	afterNavigate(() => {
 		search = location.search;
 		readBox();
 	});
 	$effect(() => dropBox);
-	const trials = $derived(trialsOf(search));
 	const by = $derived(byOf(search));
 	$effect(() => {
 		document.documentElement.lang = at.lang;
@@ -92,14 +91,11 @@
 		get search() {
 			return search;
 		},
-		get trials() {
-			return trials;
-		},
 		get by() {
 			return by;
 		},
-		to: (path = '') => withTrials(at.lang, path, search),
-		toArea: (slug) => withTrials(at.lang, `research/${slug}/`, search)
+		to: (path = '') => withKeys(at.lang, path, search),
+		toArea: (slug) => withKeys(at.lang, `research/${slug}/`, search)
 	});
 </script>
 

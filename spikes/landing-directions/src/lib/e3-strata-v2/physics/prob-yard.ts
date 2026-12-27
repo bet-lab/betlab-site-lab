@@ -1,4 +1,4 @@
-// Probabilistic decision making, `?prob=b`: a small library is planned, and everything that could be bought for it stands in its
+// Probabilistic decision making: a small library is planned, and everything that could be bought for it stands in its
 // yard: ten rows of solar panels, six layers of insulation, five heat pumps. What is worth its price depends on the future. In
 // one with many readers it is this much, in one with few it is that; over a hundred of them each thing stands there as clearly as
 // it is often worth it. An older library's energy bills say more about which futures are likely, and the fourth heat pump, which
@@ -8,7 +8,7 @@
 // The numbers are in prob-yard-story.ts, the picture is made in prob-yard-board.ts, its flight in prob-yard-flight.ts. The stage's
 // own photograph is the first moment, everything in the yard: it stands until the pictures are in. Where they cannot be drawn,
 // one of the finished library comes over it.
-import { FRAMES, fit, px, trialPhoto, viewOf, type FrameId, type MakePainter, type View } from '../scenes.js';
+import { FRAMES, fit, focus, keep as inView, px, viewOf, type FrameId, type MakePainter, type View } from '../scenes.js';
 import type { Lang } from '#lib/site/topics.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, picture, scaleOf, stagePhoto } from './ai-plate.js';
@@ -283,7 +283,6 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	/** its clock, kept: it goes on where it was on a turned screen, and on the page its link leads to */
 	const story = storyOf<number>(canvas, 'the yard');
 	const camera = cameraOf(frame);
-	const own = trialPhoto.prob?.b;
 	let lang = first;
 	let view: View | undefined;
 	/** where the story is, in window heights; its own clock, s, where it is told by itself, and how far it is on its way back */
@@ -710,7 +709,7 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	/** what this canvas had last: where the stage's own photograph is not in, and over it where the story is past its beginning */
 	const stand = (v: View) => {
 		const it = turned() ? was : LAST.get(canvas);
-		if (it) lay(it.im, nearer(viewOf(v.W, v.H, it.frame, fit(v.W, v.H, it.frame, own?.focus?.[it.frame] ?? [0.5, 0.5], own?.keep?.[it.frame])), it.at ?? 0, 0), 1);
+		if (it) lay(it.im, nearer(viewOf(v.W, v.H, it.frame, fit(v.W, v.H, it.frame, focus.prob[it.frame], inView.prob?.[it.frame])), it.at ?? 0, 0), 1);
 	};
 	const keep = () => {
 		if (kept || !stage?.currentSrc) return;
@@ -726,8 +725,8 @@ export const makeProbYard: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const c = document.createElement('canvas');
 		const [w, h] = [FRAMES[frame].w, FRAMES[frame].h].map((n) => Math.round(n / 2));
 		[c.width, c.height] = [w, h];
-		const on = c.getContext('2d');
-		if (on && yard.draw(on, { ...view!, W: w, H: h, dw: w, dh: h, ox: 0, oy: 0 }, momentAt(at))) LAST.set(canvas, { frame, im: c, at });
+		const own = c.getContext('2d');
+		if (own && yard.draw(own, { ...view!, W: w, H: h, dw: w, dh: h, ox: 0, oy: 0 }, momentAt(at))) LAST.set(canvas, { frame, im: c, at });
 	};
 	/** it cannot be drawn here: the picture of its end has to do */
 	const plain = () => asked && (!yard || yard.lost());

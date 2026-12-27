@@ -12,7 +12,9 @@ import { FRAMES, type SceneId } from './scenes.js';
 type Subject = { box: [number, number, number, number]; cx: number; cy: number; whole?: { y: [number, number]; with: number }; across?: number };
 export const SUBJECT: Record<SceneId, Subject> = {
 	open: { box: [0, 0.3, 1, 0.88], cx: 0.3, cy: 0.56 },
-	prob: { box: [0.07, 0.555, 0.95, 0.9], cx: 0.27, cy: 0.74 },
+	// the yard in front of the library, a hundred futures over one another: the rows of panels, clear to faint, and the heat
+	// pumps are both in a strip too low for the building over them, and a narrow one steps back until they are both in it
+	prob: { box: [0.05, 0.3, 0.98, 0.97], cx: 0.55, cy: 0.78, across: 0.78 },
 	// the building and its reflection; a strip too low for both keeps the water line in its middle, the lit windows over it
 	// and the warm ones under it, and a narrow one some of the end in use and some of the other
 	ai: { box: [0, 0.24, 1, 0.94], cx: 0.5, cy: 0.59 },

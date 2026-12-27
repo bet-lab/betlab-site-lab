@@ -29,7 +29,7 @@
 	const BANDS = 6;
 	/** how much scrolling each area's story takes, where it goes with it */
 	const pace = $derived(PACES[site.by]);
-	const long = $derived(topics.map((x) => pace * (tells[sceneOf[x.id]]?.[site.trials[sceneOf[x.id]] ?? ''] ?? 0)));
+	const long = $derived(topics.map((x) => pace * (tells[sceneOf[x.id]] ?? 0)));
 	const told = $derived(scriptOf(long.map((x) => holdOf(x, pace))));
 	// (nothing is told where less motion is asked for)
 	const still = scriptOf(topics.map(() => HOLDS));
@@ -297,10 +297,9 @@
 			<div class="frame" style:clip-path={covering(next) ? 'inset(2px)' : bands(q)} style:z-index={k + 2}>
 				<Stage
 					id={sceneOf[topic.id]}
-					label={shown(k) ? labelOf(sceneOf[topic.id], site.trials[sceneOf[topic.id]], site.by)[lang] : undefined}
+					label={shown(k) ? labelOf(sceneOf[topic.id], site.by)[lang] : undefined}
 					live={liveArea(k)}
 					sizes={FRAME_SIZES}
-					trial={site.trials[sceneOf[topic.id]]}
 					tell={tell(k)}
 					drift={calm ? 0 : slid(k) + next * 30}
 					lift={calm ? 0 : -next * 18}
