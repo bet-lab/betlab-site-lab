@@ -897,10 +897,11 @@
 		transition: opacity 0.3s ease;
 	}
 	/* (what stands past the window's right edge, where it shows less of the photograph, is drawn back into it: as far as
-	   the page's slow zoom leaves it there; and what would stand under the head line comes down below it, one under another) */
+	   the page's slow zoom leaves it there; nothing stands nearer the left edge than the page's own words do; and what would
+	   stand under the head line comes down below it, one under another) */
 	.marks p {
 		position: absolute;
-		left: calc(var(--x) * 1%);
+		left: max(calc(var(--x) * 1%), 20px);
 		top: max(calc(var(--y) * 1%), calc(var(--head) + 22px + var(--i) * 1.45em));
 		margin: 0;
 		translate: min(0px, calc((98.2 - var(--x)) * 1cqi - 100% - 14px)) -50%;

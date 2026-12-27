@@ -220,11 +220,11 @@ const HIGH = 21;
 const upTo = (c: number) => (c - LOW) / (HIGH - LOW);
 const CURVE = Array.from({ length: 49 }, (_, i) => upTo(airAt(10 + i / 2)));
 
-const degrees = (x: number) => `${Math.round(x)}°`;
+const degrees = (x: number) => `${Math.round(x)}\u00a0°C`;
 
 const WORDS = {
-	en: { title: 'The sun sets, the ground stays at 15°', roof: 'Roof', air: 'Air', ground: 'Ground', day: 'Day', night: 'Night' },
-	ko: { title: '해는 져도 땅은 15 °C에 머문다', roof: '지붕', air: '바깥 공기', ground: '땅', day: '낮', night: '밤' }
+	en: { title: 'The sun sets, the ground stays at 15\u00a0°C', roof: 'Roof', air: 'Air', ground: 'Ground', day: 'Day', night: 'Night' },
+	ko: { title: '해는 져도 땅은 15\u00a0°C에 머문다', roof: '지붕', air: '바깥 공기', ground: '땅', day: '낮', night: '밤' }
 } as const;
 
 /** The panel's reading at a moment of the round; `shown`: its values stand in it, not on the picture. */
@@ -342,7 +342,7 @@ export const renewable: Scene = {
 				return [
 					{ id: 'air', name: w.air, value: degrees(airAt(hourAt(at))), at: [0.6, 0.345], tall: [0.315, 0.395] },
 					{ id: 'roof', name: w.roof, value: `${Math.round(roofAt(at))} kW`, at: [0.6, 0.412], tall: [0.6, 0.412] },
-					{ id: 'ground', name: w.ground, value: degrees(GROUND), at: [0.2, 0.8], tall: [0.32, 0.8] }
+					{ id: 'ground', name: w.ground, value: degrees(GROUND), at: [0.2, 0.8], tall: [0.296, 0.8] }
 				];
 			},
 			reading: (lang: Lang) => says(lang, at, false),

@@ -384,9 +384,9 @@ const up = (x: number) => (x - FROM) / (TO - FROM);
 const RISES: Record<Lang, (a: string, b: string) => string> = { en: (a, b) => `${a} to ${b}`, ko: (a, b) => `${a}에서 ${b}까지` };
 const state = (lang: Lang, p: Places, name = '') => {
 	const all = [p.street, p.gap[1], p.room];
-	const says = all.map((x, i) => `${i || !name ? '' : `${name} `}${n0(x)}°`) as [string, string, string];
+	const says = all.map((x, i) => `${i || !name ? '' : `${name} `}${deg(x)}`) as [string, string, string];
 	const rises = n0(p.gap[0]) !== n0(p.gap[1]);
-	const heard = all.map((x, i) => `${name ? `${name} ` : ''}${i === 1 && rises ? RISES[lang](`${n0(p.gap[0])}°`, `${n0(x)}°`) : `${n0(x)}°`}`) as [string, string, string];
+	const heard = all.map((x, i) => `${name ? `${name} ` : ''}${i === 1 && rises ? RISES[lang](deg(p.gap[0]), deg(x)) : deg(x)}`) as [string, string, string];
 	return { street: up(p.street), gap: [up(p.gap[0]), up(p.gap[1])] as [number, number], room: up(p.room), says, ...(name || rises ? { heard } : {}) };
 };
 /** Between the two: clear noons through the year (the date, the street's temperature, that month's clear-sky coefficients),

@@ -196,7 +196,7 @@ export const exergy: Scene = {
 			const m = pl.at(share(s));
 			const w = WORDS[lang];
 			const rows: [string, string][] = [
-				[w.steam, `${Math.round(m.t)}°`],
+				[w.steam, `${Math.round(m.t)}\u00a0°C`],
 				[w.energy, '100%'],
 				[w.exergy, `${Math.round((m.exergy / mouth) * 100)}%`]
 			];
@@ -228,8 +228,8 @@ export const exergy: Scene = {
 
 /** What the frame shows as the page's scroll tells it, and its photograph, where that begins (film/alts.ts). */
 const exergyOnceAlt = {
-	en: 'Steam rolling out of a rooftop stack under an overcast sky. It is shown in deep red at the mouth, where it is at 50 degrees, and the red gives way to its own grey as it mixes with the air and cools. A point goes along with it from the mouth. All of the energy stays on the way; the exergy, the work it could do, falls fast, to a half and on toward a third.',
-	ko: '흐린 하늘 아래 옥상 굴뚝에서 뿜어져 나오는 김. 입구의 김은 50도이고 짙은 붉은색으로 표시된다. 김은 공기와 섞여 식으며 붉은빛을 잃고 본래의 회색으로 돌아간다. 점 하나가 굴뚝 입구부터 김을 따라 올라간다. 올라가는 동안 에너지는 그대로지만, 할 수 있는 일을 뜻하는 엑서지는 절반으로, 다시 3분의 1 수준으로 빠르게 줄어든다.'
+	en: 'Steam rolling out of a rooftop stack under an overcast sky. It is shown in deep red at the mouth, where it is at 50\u00a0°C, and the red gives way to its own grey as it mixes with the air and cools. A point goes along with it from the mouth. All of the energy stays on the way; the exergy, the work it could do, falls fast, to a half and on toward a third.',
+	ko: '흐린 하늘 아래 옥상 굴뚝에서 뿜어져 나오는 김. 입구의 김은 50\u00a0°C이고 짙은 붉은색으로 표시된다. 김은 공기와 섞여 식으며 붉은빛을 잃고 본래의 회색으로 돌아간다. 점 하나가 굴뚝 입구부터 김을 따라 올라간다. 올라가는 동안 에너지는 그대로지만, 할 수 있는 일을 뜻하는 엑서지는 절반으로, 다시 3분의 1 수준으로 빠르게 줄어든다.'
 };
 export const exergyPhotoAlt = {
 	en: 'Grey steam rolling out of a tall rooftop stack under an overcast sky. The city lies low beyond it.',

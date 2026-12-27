@@ -149,7 +149,7 @@ const BREATH = 0.16;
 /** A vote as it is written: to one place, as fine as the prediction is. */
 const vote1 = (v: number) => (Math.abs(v) < 0.05 ? '0.0' : `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}`);
 type Say = { ask: string; why: readonly string[]; brief: string };
-const deg = (v: number) => `${Math.round(v)} °C`;
+const deg = (v: number) => `${Math.round(v)}\u00a0°C`;
 /** How many times as fast as elsewhere in the room the air is where someone sits (their own moving apart). */
 const fast = (x: Inputs) => ((x.v - 0.3 * Math.max(x.met - 1, 0)) / ROOM.v).toFixed(0);
 /** What is asked and answered of each: `sun`, by the windows; `walk`, one walking; `slot`, under the ceiling's
@@ -172,12 +172,12 @@ const SAY: Record<string, (x: Inputs) => { en: Say; ko: Say }> = {
 	slot: (x) => ({
 		en: {
 			ask: 'Why so cool?',
-			why: [`Air from the ceiling vent falls right here,`, `${(ROOM.ta - x.ta).toFixed(0)} °C cooler and ${fast(x)} times as fast as elsewhere.`],
+			why: [`Air from the ceiling vent falls right here,`, `${(ROOM.ta - x.ta).toFixed(0)}\u00a0°C cooler and ${fast(x)} times as fast as elsewhere.`],
 			brief: 'Cool under the vent'
 		},
 		ko: {
 			ask: '왜 서늘할까?',
-			why: [`천장 송풍구에서 바람이 바로 내려온다.`, `주변보다 온도는 ${(ROOM.ta - x.ta).toFixed(0)} °C 낮고 속도는 ${fast(x)}배다.`],
+			why: [`천장 송풍구에서 바람이 바로 내려온다.`, `주변보다 온도는 ${(ROOM.ta - x.ta).toFixed(0)}\u00a0°C 낮고 속도는 ${fast(x)}배다.`],
 			brief: '송풍구 바람에 서늘하다'
 		}
 	}),
