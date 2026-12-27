@@ -7,8 +7,6 @@ const SHORT: Record<string, string> = {
 	'일곱 동의 부하: 지금까지의 값과 예측': '일곱 동의 부하와 예측',
 	'From the mouth of the stack to the air, per kg of dry air in the exhaust': 'Stack to air, per kg dry air',
 	'굴뚝 입구에서 대기까지, 배기 중 건공기 1 kg당': '굴뚝에서 대기까지, 건공기 1 kg당',
-	'Sun on the roof, demand below, and the ground between them': 'Ground bridges sun and demand',
-	'지붕 태양광과 건물 수요, 그 차이를 메우는 땅': '태양광과 수요의 차이를 메우는 땅',
 	'The sun sets, the ground stays at 15°': 'Sun sets, ground stays at 15°',
 	'Summer: vents open, the heat rises out': 'Summer, the heat rises out',
 	'여름: 환기구를 열어 열을 위로 내보냄': '여름, 열을 위로 내보냄',

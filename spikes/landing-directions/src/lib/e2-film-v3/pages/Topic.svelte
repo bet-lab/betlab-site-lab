@@ -36,8 +36,8 @@
 	let reading: Reading | null = $state(null);
 	/** How much of the shade its frame keeps (a version of the address may say less). */
 	const shade = $derived((void site.search, shadeOf(topic.id)));
-	/** Whether the area's words stand in its frame's sky (Scene.high): a version the address asks for (`?renew=`) may say so. */
-	const high = $derived((void site.search, highOf(topic.id)));
+	/** Whether the area's words stand in its frame's sky (Scene.high). */
+	const high = $derived(highOf(topic.id));
 
 	/** Where the panel stands (panel.svelte.ts): a window held upright has it under the frame. */
 	let upright = $state(false);
@@ -421,10 +421,6 @@
 		.beside :is(.pic, .shade) {
 			height: 64svh;
 		}
-	}
-	/* (how much of the shade it keeps, the scene's own number, film/scenes/renew-dusk.ts, from the first paint) */
-	.head.high:not(.beside) .shade {
-		opacity: 0.62 !important;
 	}
 	/* (a phone on its side has little sky: the words are set as small as on the film, and stay clear of the roof and of
 	   what is written over it, which begins at six tenths of the photograph) */

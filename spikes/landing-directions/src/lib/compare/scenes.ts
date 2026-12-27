@@ -49,6 +49,7 @@ export const ownScenes: Record<string, { scenes: [title: string, at: number][] }
 	'e2-film-v3': {
 		scenes: [
 			['한 해 동안 환기구를 여닫는 이중외피 타워', 0],
+			['해가 져도 땅이 이어서 내는 학교의 하루', 4.85],
 			['사람마다 다르게 느끼는 사무실', 6]
 		]
 	},

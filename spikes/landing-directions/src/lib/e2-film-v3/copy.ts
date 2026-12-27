@@ -28,8 +28,8 @@ export const say = {
 	toolsPanel: { en: 'Tools the lab builds and shares as open source', ko: '연구실이 만들어 오픈소스로 공개한 도구' }
 } as const satisfies Record<string, Text>;
 
-/** What a frame shows, for someone who cannot see it (film/alts.ts, where the opening's and the office's own stand by their
- *  scenes). */
+/** What a frame shows, for someone who cannot see it (film/alts.ts, where the opening's, the renewable systems' and the office's
+ *  own stand by their scenes). */
 export const pictures = {
 	probabilistic: {
 		en: 'The front of an office building on an overcast day. Some windows are lit; every window is tinted violet by the chance that it is lit in the next interval.',
@@ -42,9 +42,5 @@ export const pictures = {
 	exergy: {
 		en: 'Steam rolling out of a rooftop stack under an overcast sky. Only the steam near the mouth is red; each billow loses its red quickly as it drifts off and mixes with the air, and goes on in its own grey.',
 		ko: '흐린 하늘 아래 옥상 굴뚝에서 뿜어져 나오는 김. 굴뚝 입구 가까운 김만 붉고, 덩어리마다 멀어지며 공기와 섞이면서 붉은 기를 빠르게 잃고 본래의 회색으로 흘러간다.'
-	},
-	renewable: {
-		en: 'A campus building with a solar roof under an overcast sky. The roof is tinted amber by the sun it takes, and under the lawn short boreholes joined into one network glow with the heat the ground keeps.',
-		ko: '흐린 하늘 아래, 지붕에 태양광 패널을 얹은 캠퍼스 건물. 지붕은 받는 햇빛만큼 호박빛을 띠고, 잔디 아래에서는 하나의 배관망으로 이어진 짧은 지열공들이 땅에 저장된 열만큼 빛난다.'
 	}
 } as const satisfies Record<string, Text>;

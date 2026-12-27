@@ -44,7 +44,6 @@
 	};
 	const inkFor = now((id) => inkOf(id));
 	const shadeFor = now(shadeOf);
-	const highFor = now(highOf);
 	const altFor = now((id) => altOf(id, site.search)[lang]);
 	const stillAltFor = now((id) => altOf(id, site.search, true)[lang]);
 	const photoAltFor = now((id) => photoAltOf(id, site.search)?.[lang]);
@@ -257,7 +256,7 @@
 				class="scene"
 				class:first={k === 0}
 				class:told={!!r}
-				class:high={k > 0 && highFor(f.id)}
+				class:high={k > 0 && highOf(f.id)}
 				class:beside
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
@@ -809,10 +808,6 @@
 		}
 	}
 
-	/* (how much of the shade it keeps, the scene's own number, film/scenes/renew-dusk.ts, from the first paint) */
-	.scene.high:not(.beside) .shade {
-		opacity: 0.62 !important;
-	}
 	/* (a phone on its side: the words stay clear of what is written over the roof, which begins at six tenths of the
 	   photograph; on the smallest the area's name is set smaller for it) */
 	@media (max-height: 520px) and (orientation: landscape) {

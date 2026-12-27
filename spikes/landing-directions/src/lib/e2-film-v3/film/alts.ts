@@ -10,7 +10,7 @@ import { officeAlt, officePhotoAlt, officeStillAlt, officeToldAlt } from './scen
 import { openAlt, openOnceAlt, openPhotoAlt, openStillAlt } from './scenes/open-alt.js';
 import { roofAlt, roofAsked, roofPhotoAlt, roofStillAlt } from './scenes/prob-roof.js';
 import { yearAlt, yearPhotoAlt, yearStillAlt } from './scenes/prob-year.js';
-import { renewDuskAlt, renewDuskOnceAlt, renewDuskPhotoAlt, renewDuskStill } from './scenes/renew-dusk.js';
+import { renewableAlt, renewableOnceAlt, renewablePhotoAlt, renewableStillAlt } from './scenes/renewable-alt.js';
 import { byScroll, storyOf } from './story.js';
 import type { SceneId } from './types.js';
 
@@ -24,7 +24,7 @@ const OWN: Record<SceneId, Shows> = {
 	probabilistic: { alt: pictures.probabilistic },
 	ai: { alt: pictures.ai, photo: aiTransferPhotoAlt },
 	exergy: { alt: pictures.exergy },
-	renewable: { alt: pictures.renewable },
+	renewable: { alt: renewableAlt, once: renewableOnceAlt, still: renewableStillAlt, photo: renewablePhotoAlt },
 	// (who comes second goes with the window; once the frame draws it says itself: Reading.alt)
 	environment: { alt: officeAlt, once: officeToldAlt('rise', false), still: officeStillAlt, photo: officePhotoAlt }
 };
@@ -34,8 +34,7 @@ const TRIAL: Partial<Record<SceneId, { key: string; shows: Record<string, Shows>
 	probabilistic: { key: 'prob', shows: { a: { alt: yearAlt.a, still: yearStillAlt.a, photo: yearPhotoAlt } } },
 	ai: { key: 'ai', shows: Object.fromEntries(Object.entries(aiTrialAlt).map(([v, alt]) => [v, { alt, photo: aiTransferPhotoAlt }])) },
 	// (told by the scroll, it says itself what it then shows: Reading.alt)
-	exergy: { key: 'exergy', shows: { b: { alt: pictures.exergy, photo: exergyPhotoAlt } } },
-	renewable: { key: 'renew', shows: { a: { alt: renewDuskAlt, once: renewDuskOnceAlt, still: renewDuskStill, photo: renewDuskPhotoAlt } } }
+	exergy: { key: 'exergy', shows: { b: { alt: pictures.exergy, photo: exergyPhotoAlt } } }
 };
 const ROOF: Shows = { alt: roofAlt, still: roofStillAlt, photo: roofPhotoAlt };
 const BLINDS: Shows = { alt: blindsAlt, still: blindsStillAlt, photo: blindsPhotoAlt };

@@ -11,7 +11,6 @@ export type Chart =
 	 *  stays; where on the way the frame's point is (`now`, 0..1); and what the two lines are (`names`, that of what stays
 	 *  first). The frame writes the rows' values on the picture itself: they are read out here and not shown. */
 	| { kind: 'plume'; fall: number[]; now: number; names: [string, string] }
-	| { kind: 'pair'; a: number[]; b: number[] }
 	| { kind: 'odds'; cells: number[]; cols: number; cut: number }
 	/** An office's people on the scale of thermal sensation (film/ReadoutOffice.svelte). */
 	| ({ kind: 'office' } & Office)
@@ -38,7 +37,7 @@ export type Chart =
 	 *  and what the two lines are (`names`). The rows are read out here and not shown. What is written on the frame itself
 	 *  stands there once it draws (`live`), or by its still (`still`): film/Blinds.svelte. */
 	| { kind: 'cooling'; stage: 'wait' | 'live' | 'still'; open: number[]; model: number[]; now: number; names: [string, string] }
-	/** One day against the ground (?renew=a): the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
+	/** One day against the ground: the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between
 	 *  is filled. The frame writes the rows' values on the picture itself, so they are read out here and not shown, unless
@@ -58,7 +57,7 @@ export type Reading = {
 	alt?: string;
 };
 
-/** A word and a value written on the picture (?renew=a), at a point of the wide photograph: the words begin there, their
+/** A word and a value written on the picture, at a point of the wide photograph: the words begin there, their
  *  middle at its height. `tall`: where they stand on the upright composition (still in the wide photograph's own measure). */
 export type Mark = { id: string; name: string; value: string; at: [number, number]; tall: [number, number] };
 
@@ -88,7 +87,7 @@ export type Run = {
 	resized?(w: number, h: number): void;
 	/** Drawn again, the frame would be the picture it is until `told`, `read` or its size changes: nothing in it goes with the time. */
 	rests?(): boolean;
-	/** What the frame writes on the picture while its canvas draws (?renew=a). */
+	/** What the frame writes on the picture while its canvas draws. */
 	marks?(lang: Lang): Mark[];
 	/** The point the frame follows on the picture while its canvas draws, where it has one now (?exergy=b); `shows` is told
 	 *  before each frame what part of the photograph is in view (left, top, width, height, 0..1), how high the frame is (px)
@@ -125,6 +124,9 @@ export type Scene = {
 	/** The same, where it goes with how much of the photograph's width the window shows (0..1; a window as wide for its
 	 *  height as the photograph, or wider, shows all of it). */
 	focusIn?(share: number): [number, number];
+	/** …and as CSS says it of the picture that stands before the page runs (the page is written out ahead of time, for no
+	 *  one window): two lengths of `object-position`, in which `cqh` is a hundredth of the frame's height. */
+	focusFirst?: [string, string];
 	/** The area's words stand in this frame's sky, as the opening's do, wherever the words lie on the picture. */
 	high?: boolean;
 	/** …and its panel stands beside them, in the corner across from them, at every size: what the frame draws lies under both,
@@ -211,13 +213,6 @@ export const warm = (run: Run, seconds = 24, dt = 0.05): Run => {
 };
 export const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-/** A value read off a looped list at a phase 0..1, between its entries. */
-export const loopAt = (v: readonly number[], phase: number) => {
-	const x = (((phase % 1) + 1) % 1) * v.length;
-	const i = Math.floor(x) % v.length;
-	return v[i] + (v[(i + 1) % v.length] - v[i]) * (x - Math.floor(x));
-};
-
 /** The panel of the office (film/ReadoutOffice.svelte): a question and its count (how many are
  *  comfortable, of how many), the scale's colours, the words under its ends and middle, the comfort range's two
  *  edges on it, everyone's place and colour, and the one shown now, if someone is (`who`: which of the dots, `a`: how

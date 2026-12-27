@@ -16,7 +16,7 @@ export const sceneOf = (id: TopicId): SceneId => id;
 
 /** How much light a frame's coloured thing gives off in look b (`?tone=b`), and so how far it spills
  *  round it — on the film (its shader) and on the stills (the doors, the frames of the inner pages)
- *  alike. 0: nothing is added to what the frame draws: the tower's air is drawn as light already, and the office's people are
+ *  alike. (The school's lamps and its warm ground are drawn as light on the film: its number is its stills'.) 0: nothing is added to what the frame draws: the tower's air is drawn as light already, and the office's people are
  *  coloured but give none. */
 export const GLOW: Record<SceneId, number> = { open: 0, probabilistic: 0.2, ai: 0.4, exergy: 0.45, renewable: 0.8, environment: 0 };
 

@@ -24,7 +24,7 @@ export const STORIES: Partial<Record<SceneId, Story>> = {
 	// (the still of c is the moment the shadow meets the line: before the sun is out the photograph is nearer to it)
 	ai: { key: 'ai', long: { b: 1.2, c: 2.8 }, landing: ['c'], still: { c: 0.5 } },
 	exergy: { key: 'exergy', long: { b: 1.4 }, alone: 7 },
-	renewable: { key: 'renew', long: { a: 1.6 } },
+	renewable: { long: { '': 1.6 } },
 	// (four people, each with a line or two to read)
 	environment: { long: { '': 1.6 }, alone: 19 }
 };
