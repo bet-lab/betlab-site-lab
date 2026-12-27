@@ -167,6 +167,8 @@ void main() {
 	float wide_px = 2.0 * vHalf * sq;
 	const float FOOT = 0.32, TOP = 0.90;
 	float print = step(0.0, day);
+	// (the later paper is ruled, and what is written on it comes with the writing: the months too)
+	float there = (later ? 1.0 - smoothstep(uWrit - 0.6, uWrit + 0.6, d) : 1.0) * print;
 	// the ruling: along it four lines, across it one to a week (every record begins with a Monday)
 	float level = (v - FOOT) / (TOP - FOOT) * 3.0;
 	float lay = abs(level - floor(level + 0.5)) * (TOP - FOOT) / 3.0 * 2.0 * vHalf * sq;
@@ -180,7 +182,7 @@ void main() {
 	for (int i = 1; i < 12; i++) if (year >= float(MONTH[i])) month = i;
 	float since = year - float(MONTH[month]), till = float(MONTH[month + 1]) - year;
 	float turn = min(since, till) * uDay * sl;
-	c = mix(c, ink, 0.75 * (1.0 - smoothstep(0.35, 1.2, turn)) * print * step(0.07, v) * step(v, FOOT - 0.01) * smoothstep(8.0, 22.0, wide_px));
+	c = mix(c, ink, 0.75 * (1.0 - smoothstep(0.35, 1.2, turn)) * there * step(0.07, v) * step(v, FOOT - 0.01) * smoothstep(8.0, 22.0, wide_px));
 
 	// the load: its line, hour by hour, and a tone under it
 	float hp = max(day_px / 24.0, 1e-4);              // pixels to an hour
@@ -210,7 +212,6 @@ void main() {
 	// (where an hour is far less than a pixel its line is a band between the lowest and the highest of them)
 	float band = smoothstep(low - 0.02, low + 0.02, (v - FOOT) / (TOP - FOOT)) * (1.0 - smoothstep(high - 0.02, high + 0.02, (v - FOOT) / (TOP - FOOT)));
 	line = mix(0.5 * band, line, smoothstep(0.12, 0.35, hp));
-	float there = (later ? 1.0 - smoothstep(uWrit - 0.6, uWrit + 0.6, d) : 1.0) * print;
 	c = mix(c, later ? TONE : ink, under * (later ? 0.85 : 0.20) * there);
 
 	// the month's name, where there is room to read it. (Its letters are kept as distances from their edge.)
@@ -221,7 +222,7 @@ void main() {
 		float s = textureLod(uMonths, vec2((float(month) + clamp(l.x, 0.01, 0.99)) / 12.0, (uTongue + clamp(l.y, 0.02, 0.98)) * 0.5), 0.0).r - 0.5;
 		// (twelve pixels of the 48 a cell is high are from none to all of it)
 		float soft = 48.0 / 12.0 / max(tall_ * fine, 1.0);
-		c = mix(c, ink, clamp(s / soft + 0.5, 0.0, 1.0) * 0.86 * print * smoothstep(6.0, 10.0, tall_ * fine));
+		c = mix(c, ink, clamp(s / soft + 0.5, 0.0, 1.0) * 0.86 * there * smoothstep(6.0, 10.0, tall_ * fine));
 	}
 	c = mix(c, ink, line * there);
 

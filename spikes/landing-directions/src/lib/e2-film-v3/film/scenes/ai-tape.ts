@@ -16,7 +16,7 @@ import { noGL, type Lang, type Reading, type Run, type Scene } from '../types.js
 import { UPRIGHT } from '../upright.js';
 import { paperOn } from './ai-tape-paper.js';
 import { AT, sheetsAt } from './ai-tape-story.js';
-import { FOCUS, FOCUS_LOW, LOW, SHAPE, focusOf, stripsOf, viewOf } from './ai-tape-way.js';
+import { FOCUS, FOCUS_LOW, LOW, SHAPE, focusOf, lowOf, stripsOf, viewOf } from './ai-tape-way.js';
 
 let heard: string | null = null;
 let asked = false;
@@ -81,10 +81,11 @@ const ROWS: Record<Lang, readonly [string, string, string]> = {
 };
 /** From where on each of them is told: the last when the model has written its first weeks. */
 const TOLD = [0, (AT.others + AT.alike) / 2, AT.later + 0.12];
+const toldAt = (told: number) => TOLD.findLastIndex((a) => told >= a);
 const reading = (lang: Lang, stage: Stage, told: number): Reading => ({
 	title: TITLE[lang],
 	rows: OFF.map((v, i) => [ROWS[lang][i], `${v}%`] as [string, string]),
-	chart: { kind: 'errors', stage, off: OFF.map((v) => v / Math.max(...OFF)), now: stage === 'still' ? TOLD.length - 1 : TOLD.findLastIndex((a) => told >= a) }
+	chart: { kind: 'errors', stage, off: OFF.map((v) => v / Math.max(...OFF)), now: stage === 'still' ? TOLD.length - 1 : toldAt(told) }
 });
 
 // ---------------------------------------------------------------- the frame
@@ -93,9 +94,8 @@ const frag = `${HEAD}
 float haloGate(vec2 q) { return 0.0; }
 void main() { o = vec4(grade(texture(uBase, photo()).rgb) + (hash(gl_FragCoord.xy) - 0.5) / 255.0, 1.0); }`;
 
-let low: MediaQueryList | null = null;
 /** Whether the window is a phone on its side. */
-const lowNow = () => typeof matchMedia !== 'undefined' && (low ??= matchMedia(LOW)).matches;
+const lowNow = () => typeof innerHeight !== 'undefined' && lowOf(innerWidth, innerHeight);
 
 /** Which sentence stands there now, and who follows it. */
 let says = 0;
@@ -116,6 +116,8 @@ const create = (gl: WebGL2RenderingContext): Run => {
 	let crop: readonly number[] = [0, 0, 1, 1];
 	let res: [number, number] = [1, 1];
 	let [at, time] = [0, 0];
+	/** Which of the panel's values was told last. */
+	let given = -1;
 	let sheets: ReturnType<typeof sheetsAt> = [];
 	const lay = () => void (sheets = sheetsAt(strips, at, time, paper.points));
 	return {
@@ -142,7 +144,12 @@ const create = (gl: WebGL2RenderingContext): Run => {
 		},
 		// (the names of the months are the page's own)
 		over: () => paper.draw({ crop, res, hours: 2, letters: 3, ko: document.documentElement.lang === 'ko' }, sheets),
-		reading: (lang) => reading(lang, 'live', at),
+		// (a value comes and goes with the frame that tells it)
+		due: () => toldAt(at) !== given,
+		reading(lang) {
+			given = toldAt(at);
+			return reading(lang, 'live', at);
+		},
 		dispose() {
 			paper.dispose();
 			says = 0;
@@ -170,4 +177,4 @@ export const aiTape = (now: Scene): Scene =>
 
 /** The frame's pictures, named and described before the first paint where the address asks for this version. */
 export const tapeEarly = (lang: Lang) =>
-	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('ai')!=='d'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('ai'))},t=${JSON.stringify(media('own/ai-tape'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),p=matchMedia('${LOW}').matches?${JSON.stringify(FOCUS_LOW)}:${JSON.stringify(FOCUS)},a=matchMedia('${UPRIGHT}').matches?${JSON.stringify(focusOf(SHAPE, 1, true))}:[p.x,p.y+p.more*Math.pow(Math.min(1,Math.max(0,(innerWidth/innerHeight-p.from)/p.over)),p.bend)];n.parentNode.setAttribute('data-tape','');n.style.setProperty('--fx',a[0]*100+'%');n.style.setProperty('--fy',a[1]*100+'%');for(var i=0;i<s.length;i++){var b=s[i].getAttribute('src');if(b&&b.indexOf(f)===0){s[i].setAttribute('src',t+b.slice(f.length));s[i].alt=${JSON.stringify(tapePhotoAlt[lang]).replaceAll('<', '\\u003c')}}}})()</script>`;
+	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('ai')!=='d'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('ai'))},t=${JSON.stringify(media('own/ai-tape'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),p=matchMedia('${LOW}').matches?${JSON.stringify(FOCUS_LOW)}:${JSON.stringify(FOCUS)},a=matchMedia('${UPRIGHT}').matches?${JSON.stringify(focusOf(SHAPE, 1, true))}:[p.x,p.y+p.more*Math.pow(Math.min(1,Math.max(0,((n.clientWidth||innerWidth)/(n.clientHeight||innerHeight)-p.from)/p.over)),p.bend)];n.parentNode.setAttribute('data-tape','');n.style.setProperty('--fx',a[0]*100+'%');n.style.setProperty('--fy',a[1]*100+'%');for(var i=0;i<s.length;i++){var b=s[i].getAttribute('src');if(b&&b.indexOf(f)===0){s[i].setAttribute('src',t+b.slice(f.length));s[i].alt=${JSON.stringify(tapePhotoAlt[lang]).replaceAll('<', '\\u003c')}}}})()</script>`;

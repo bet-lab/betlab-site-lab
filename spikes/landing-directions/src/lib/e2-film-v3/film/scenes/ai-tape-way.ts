@@ -4,7 +4,7 @@
 // A strip is paid out as a party streamer is: one end is held at a window, a roll flies ahead and leaves the paper lying in the
 // air behind it, so the print keeps its place while the roll gets thinner. The new building's own hangs from its terrace at
 // first, with all the paper there is nothing on yet still on the roll. What bends does so by its directions, not by its places: a
-// strip keeps its length whatever it does.
+// strip keeps its length whatever it does (to two hundredths of it: its sway and the easing of its bends are not measured out).
 import { clamp } from '../types.js';
 
 /** The photograph is so many times as wide as it is high. */
@@ -17,6 +17,8 @@ export const CAM = { x: -1.5, z: 8.6, f: 0.9813, horizon: 0.5623 } as const;
 export const FOCUS = { x: 0.55, y: 0.296, more: 0.21, from: 1.78, over: 2.2, bend: 1.5 } as const;
 /** …and on a phone on its side, where the panel is a line along the picture's foot: what hangs from the terrace stands over it. */
 export const LOW = '(max-height: 520px) and (orientation: landscape)';
+/** The same of a window of `w` × `h` px: worked out, for a list of LOW that is kept tells of a new size a step late in Safari. */
+export const lowOf = (w: number, h: number) => h <= 520 && w > h;
 export const FOCUS_LOW = { x: 0.55, y: 0.36, more: 0.19, from: 1.78, over: 1, bend: 1 } as const;
 /** What a frame of `w` × `h` px shows of the photograph (left, top, width, height, 0 … 1), and the point of it kept in view:
  *  on a wide window the band the paper runs through; where it is narrower than the photograph the windows the records leave as
@@ -237,7 +239,8 @@ const hangs = (lead: number, roll: number) => {
 
 /** The strips: the four whose records are alike, the two that are not, and the new building's own with the days it has not
  *  lived yet on the end of it. They stand in the order they are drawn in: wherever two of them cross, the one that comes later
- *  here is the nearer. */
+ *  here lies over the other. (It is the nearer of the two as well, but in the terrace: the four go in under the new one's own,
+ *  though one of them comes 0.4 m before it, 41 m away.) */
 let made: readonly [boolean, readonly Strip[]] | null = null;
 export const stripsOf = (upright: boolean): readonly Strip[] => {
 	if (made?.[0] !== upright) made = [upright, upright ? tall() : wide()];
@@ -356,12 +359,15 @@ export const lay = (o: Strip, out: Float32Array, k: number, head: number, limp: 
 			let [x, y, z] = [to(0), to(1), to(2)];
 			let l = Math.hypot(x, y, z) || 1;
 			[x, y, z] = [x / l, y / l, z / l];
-			// (from inside the terrace it goes over the edge, not through the wall under it: no steeper than straight to the edge)
+			// (from inside the terrace it goes over the edge, not through the wall under it: no steeper than straight to the edge, for
+			// as much of this piece as is inside. So nothing leaps where the paper, sliding over it, brings the next piece there)
 			const [dy, dz] = [P[i * 3 - 2] - NEW + 0.03, Math.max(P[i * 3 - 1] - FLOOR - ((1 - g) * o.wide) / 2, 0)];
 			if (dy > 0 && z * dy < Math.min(y, 0) * dz) {
-				const across = x * Math.hypot(dy, dz);
-				l = Math.hypot(across, dy, dz);
-				[x, y, z] = [across / l, -dy / l, -dz / l];
+				const [far, down] = [Math.hypot(dy, dz), Math.hypot(y, z)];
+				const k = Math.min(far / (step * down), 1);
+				[y, z] = [y + ((-dy / far) * down - y) * k, z + ((-dz / far) * down - z) * k];
+				l = Math.hypot(x, y, z) || 1;
+				[x, y, z] = [x / l, y / l, z / l];
 			}
 			P[i * 3] = P[i * 3 - 3] + x * step;
 			P[i * 3 + 1] = P[i * 3 - 2] + y * step;

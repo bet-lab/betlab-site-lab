@@ -44,7 +44,8 @@ const TAPE: Shows = { alt: tapeAlt, still: tapeStillAlt, photo: tapePhotoAlt };
 const showsOf = (id: SceneId, search: string): Shows => {
 	if (id === 'probabilistic' && search && roofAsked()) return ROOF;
 	if (id === 'ai' && search && blindsAsked()) return BLINDS;
-	if (id === 'ai' && search && tapeAsked()) return TAPE;
+	// (the address is asked itself: `search` is learned after the first move, and the pictures are named from the start)
+	if (id === 'ai' && tapeAsked()) return TAPE;
 	// (c told by the scroll where that frame does not stand: the frame as it is, ai-transfer.ts)
 	if (id === 'ai' && new URLSearchParams(search).get('ai') === 'c' && byScroll(search)) return OWN[id];
 	const trial = TRIAL[id];

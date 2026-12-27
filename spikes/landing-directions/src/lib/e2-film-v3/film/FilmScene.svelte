@@ -91,8 +91,10 @@
 	/** A canvas whose context was given up cannot take another: a new canvas takes its place. */
 	let gen = $state(0);
 
-	/** How wide the frame is for its height, in photographs, for a scene whose point of interest goes with it (Scene.focusIn). */
+	/** How wide the frame is for its height, in photographs, for a scene whose point of interest goes with it (Scene.focusIn);
+	 *  and how high the window is, by which that may be another one. */
 	let share = $state(1);
+	let high = $state(0);
 	/** What the run writes on the picture, how much of it is there, and the part of the photograph the frame shows (Run.marks). */
 	let marks = $state.raw<Mark[]>([]);
 	let probe = $state.raw<Probe | undefined>();
@@ -104,6 +106,7 @@
 		// a trial version's own photograph has its own point of interest (the query is read in the browser)
 		void site.search;
 		void quiet;
+		void high;
 		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : (def.focusIn?.(share) ?? def.focus);
 	});
 	/** Its story is told once, from its beginning, with the page's scroll or by itself: its photograph is where that begins. */
@@ -274,7 +277,10 @@
 			// The laid-out size, not the one a parent's slow zoom has scaled it to.
 			const cw = host.clientWidth;
 			const ch = host.clientHeight;
-			if (cw && ch && untrack(() => def).focusIn) share = cw / ch / (16 / 9);
+			if (cw && ch && untrack(() => def).focusIn) {
+				share = cw / ch / (16 / 9);
+				high = innerHeight;
+			}
 			// A canvas that holds nothing keeps no drawing buffer.
 			if (!gl) return false;
 			ratio = dense();
@@ -483,7 +489,9 @@
 		const onLost = (e: Event) => {
 			e.preventDefault();
 			lost = true;
-			resumed = standing = resumed || drawn;
+			resumed ||= drawn;
+			// (where a story is told, one that had not begun as well: its photograph alone says nothing of it)
+			standing = resumed || long > 0;
 			// (asked of the scene's model run without a canvas too: between two runs, while one is built again, there is none)
 			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
