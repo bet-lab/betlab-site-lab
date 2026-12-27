@@ -121,11 +121,11 @@ export type Scene = {
 	frag: string;
 	/** The point of the photograph kept in view when the frame is cropped. */
 	focus: [number, number];
-	/** The same, where it goes with how much of the photograph's width the window shows (0..1; a window as wide for its
-	 *  height as the photograph, or wider, shows all of it). */
+	/** The same, where it goes with the window's shape: how wide that is for its height, against the photograph. Under 1 the window
+	 *  shows so much of the photograph's width, and all of its height; over 1 all of its width, and one part in so many of its height. */
 	focusIn?(share: number): [number, number];
 	/** …and as CSS says it of the picture that stands before the page runs (the page is written out ahead of time, for no
-	 *  one window): two lengths of `object-position`, in which `cqh` is a hundredth of the frame's height. */
+	 *  one window): two lengths of `object-position`, in which `cqw` and `cqh` are hundredths of the frame's width and height. */
 	focusFirst?: [string, string];
 	/** The area's words stand in this frame's sky, as the opening's do, wherever the words lie on the picture. */
 	high?: boolean;

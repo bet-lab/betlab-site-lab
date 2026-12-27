@@ -259,16 +259,24 @@ const TALL: [number, number] = [0.5, 0.8];
 /** The boreholes stand from an eighth of the photograph's width, the lit classrooms to seven tenths: a window that shows less
  *  than all of the photograph begins here, and leaves out what lies at its right. */
 const LEFT = 0.118;
+/** Down the photograph a window that cuts its height keeps this point; and one very low for its width ends no higher than
+ *  that, under the glowing grass and what is written on it, and leaves out the sky before them. */
+const MIDDLE = 0.62;
+const FOOT = 0.87;
 
 export const renewable: Scene = {
 	stem: 'own/renew-a',
 	more: { uSky: 's.webp', uGround: 'g.webp', uLamp: 'l.webp' },
 	silent: true,
 	frag,
-	focus: [0.5, 0.62],
-	focusIn: (share) => [share > 0.985 ? 0.5 : Math.min(LEFT, (1 - share) * 0.5) / (1 - share), 0.62],
-	// (its left edge that far off the window's, or, where less than twice that is cut, as much cut at either side)
-	focusFirst: [`max(50%, ${((-LEFT * 1600) / 9).toFixed(4)}cqh)`, '62%'],
+	focus: [0.5, MIDDLE],
+	focusIn: (share) => [
+		share > 0.985 ? 0.5 : Math.min(LEFT, (1 - share) * 0.5) / (1 - share),
+		share > 1 ? Math.max(MIDDLE, (FOOT - 1 / share) / (1 - 1 / share)) : MIDDLE
+	],
+	// (its left edge that far off the window's, or, where less than twice that is cut, as much cut at either side; its FOOT at
+	// the window's, or higher)
+	focusFirst: [`max(50%, ${((-LEFT * 1600) / 9).toFixed(4)}cqh)`, `min(${MIDDLE * 100}%, 100cqh - ${((FOOT * 900) / 16).toFixed(4)}cqw)`],
 	upright: [0.24, 0, 0.5, 1],
 	uprightFocus: TALL,
 	ink: { l: 0.78, c: 0.13, h: 72 },

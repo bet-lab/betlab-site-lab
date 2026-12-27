@@ -90,7 +90,7 @@
 	/** A canvas whose context was given up cannot take another: a new canvas takes its place. */
 	let gen = $state(0);
 
-	/** How much of the photograph's width the frame shows, for a scene whose point of interest goes with it (Scene.focusIn). */
+	/** How wide the frame is for its height, in photographs, for a scene whose point of interest goes with it (Scene.focusIn). */
 	let share = $state(1);
 	/** What the run writes on the picture, how much of it is there, and the part of the photograph the frame shows (Run.marks). */
 	let marks = $state.raw<Mark[]>([]);
@@ -273,7 +273,7 @@
 			// The laid-out size, not the one a parent's slow zoom has scaled it to.
 			const cw = host.clientWidth;
 			const ch = host.clientHeight;
-			if (cw && ch && untrack(() => def).focusIn) share = Math.min(1, cw / ch / (16 / 9));
+			if (cw && ch && untrack(() => def).focusIn) share = cw / ch / (16 / 9);
 			// A canvas that holds nothing keeps no drawing buffer.
 			if (!gl) return false;
 			ratio = dense();

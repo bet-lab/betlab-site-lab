@@ -17,6 +17,6 @@ export const renewablePhotoAlt = {
 };
 /** …and its still: the night of that day. */
 export const renewableStillAlt = {
-	en: 'The same school deep in an October night, seen from the roof across the yard. The roof of solar panels is dark and gives nothing; six classrooms are lit. On the lawn the grass round the lids of twenty-eight boreholes glows a soft amber, and the warmth lies along the pipes under it to the small plant room, whose steel tank is warm. The air is about 7\u00a0°C, the ground 15\u00a0°C.',
-	ko: '같은 학교의 10월 한밤, 마당 건너 옥상에서 내려다본 모습. 태양광 지붕은 어둡고 발전 출력은 0이며, 교실 여섯 곳에 불이 켜져 있다. 잔디에서는 지열공 스물여덟 개의 뚜껑 둘레가 은은한 호박빛으로 밝고, 온기가 잔디 밑의 배관을 따라 작은 기계실까지 이어져 철제 탱크가 데워져 있다. 바깥 공기는 7\u00a0°C쯤, 땅은 15\u00a0°C다.'
+	en: 'A three-storey school deep in an October night, seen from the roof across the yard. Its roof of solar panels is dark and gives nothing; six classrooms are lit. On the lawn the grass round the lids of twenty-eight boreholes glows a soft amber, and the warmth lies along the pipes under it to the small plant room, whose steel tank is warm. The air is about 7\u00a0°C, the ground 15\u00a0°C.',
+	ko: '10월 한밤의 3층 학교. 마당 건너 옥상에서 내려다본 모습이다. 태양광 지붕은 어둡고 발전 출력은 0이며, 교실 여섯 곳에 불이 켜져 있다. 잔디에서는 지열공 스물여덟 개의 뚜껑 둘레가 은은한 호박빛으로 밝고, 온기가 잔디 밑의 배관을 따라 작은 기계실까지 이어져 철제 탱크가 데워져 있다. 바깥 공기는 7\u00a0°C쯤, 땅은 15\u00a0°C다.'
 };
