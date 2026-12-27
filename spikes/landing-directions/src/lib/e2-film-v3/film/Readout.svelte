@@ -33,7 +33,7 @@
 	const walks = $derived(chart.kind === 'day' || chart.kind === 'plume' || chart.kind === 'cooling');
 
 	/** Which mark each of the two lines answers to in the chart. */
-	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], pair: ['ink', 'fill'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]);
+	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]);
 </script>
 
 {#snippet content()}
@@ -92,10 +92,6 @@
 			<circle class="at" cx={chart.now * W} cy={y(v)} r={strip ? 6.5 : 3.4} />
 			<text class="end" x={W} y={y(chart.open[n]) - 7} text-anchor="end">{chart.names[0]}</text>
 			<text class="end" x={W} y={y(chart.model[n]) + 15} text-anchor="end">{chart.names[1]}</text>
-		{:else if chart.kind === 'pair'}
-			<path class="fill" d={area(chart.a, chart.b)} />
-			<path class="plain" d={path(chart.b)} />
-			<path class="inkline" d={path(chart.a)} />
 		{:else if chart.kind === 'odds'}
 			{@const rows = Math.ceil(chart.cells.length / chart.cols)}
 			{@const cw = W / chart.cols}
@@ -268,10 +264,6 @@
 	}
 	i.plain {
 		background: #fff;
-	}
-	i.fill {
-		height: 8px;
-		background: color-mix(in oklch, var(--tone) 40%, transparent);
 	}
 	/* (Reading.even) every row's value in the name's own typeface */
 	.even dd {

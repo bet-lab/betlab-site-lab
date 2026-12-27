@@ -205,6 +205,9 @@
 	/* two seasons at once: the winter's levels and values in one cool white, the summer's as they are */
 	.two {
 		--winter: oklch(0.84 0.07 235);
+		/* (the street's values carry the season's name: they need the wider part) */
+		--a: 36.5%;
+		--b: 67.5%;
 	}
 	.two dd {
 		font-size: 13px;

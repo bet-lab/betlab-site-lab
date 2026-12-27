@@ -14,13 +14,11 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { media, getSite, trialsOf } from '../context.js';
 	import { photoAltsOf } from './alts.js';
-	import { uprightEarly } from './early.js';
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { blindsEarly } from './scenes/ai-blinds.js';
 	import { roofEarly } from './scenes/prob-roof.js';
 	import { yearEarly } from './scenes/prob-year.js';
-	import { renewEarly } from './scenes/renew-dusk.js';
 	import { BEHIND, FASTEST, SLOWEST, aloneFor, byScroll, leave, leftAt, onceEarly, stillFrom, storyOf } from './story.js';
 	import { noGL, type Mark, type Probe, type Reading, type Run, type SceneId } from './types.js';
 	import ProbeMark from './Probe.svelte';
@@ -70,10 +68,10 @@
 	const site = getSite();
 	const def = $derived(scenes[scene]);
 	/** How far a frame's coloured thing, as a whole, moves toward the lightness of its colour at full
-	 *  depth in the looks (OKLab L): a dark roof or dark glass is lifted to a light gold or violet, the
-	 *  light units and steam stay where they are. Set by eye against the plates (their coloured parts
+	 *  depth in the looks (OKLab L): dark glass is lifted to a light violet, steam stays where it is
+	 *  (0: the frame lays its colours in its own way). Set by eye against the plates (their coloured parts
 	 *  measure L 0.30–0.68). */
-	const LIFT: Record<SceneId, number> = { open: 0, probabilistic: 0.22, ai: 0.2, exergy: -0.02, renewable: 0.28, environment: 0 };
+	const LIFT: Record<SceneId, number> = { open: 0, probabilistic: 0.22, ai: 0.2, exergy: -0.02, renewable: 0, environment: 0 };
 
 	let host: HTMLElement;
 	let canvas: HTMLCanvasElement | undefined = $state();
@@ -118,13 +116,17 @@
 		void quiet;
 		return { wide: media(shows ? photo(scene) : still(scene)), tall: media(shows ? photo(scene, true) : still(scene, 'p')) };
 	});
-	/** A few pixels of the frame's own photograph, behind the pictures until they have come. */
-	const veil = $derived.by(() => {
+	/** What stands before the page runs, for a window of either kind (the page is written out ahead of time, for no one window;
+	 *  the style below has each take its own): the points the pictures are kept on, and the few pixels of the frame's own
+	 *  photograph that are behind them until they have come. */
+	const first = $derived.by(() => {
 		void site.search;
 		void quiet;
-		const v = def.veil;
-		return v ? `url(${upright ? v.tall : v.wide})` : undefined;
+		const css = (at: readonly [number, number] = [0.5, 0.5]) => at.map((v) => `${v * 100}%`);
+		return { wide: def.focusFirst ?? css(def.focus), tall: css(def.uprightFocus), own: !!def.focusFirst, veil: def.veil };
 	});
+	/** The page runs: from here on `focus` says where the picture is kept, as it does on the canvas. */
+	let runs = $state(false);
 	/** What the picture on the page shows until the canvas draws over it (or where it cannot): the still,
 	 *  which may not be the trial version's own (stillAlt), so it is described as it is; and a frame held at
 	 *  that same moment. While a canvas draws, a reading may say what is on it now (Reading.alt). */
@@ -683,6 +685,7 @@
 		};
 		watchDensity();
 		size();
+		runs = true;
 		addEventListener('resize', resized);
 		document.addEventListener('visibilitychange', settle);
 		/** Build the frame again for what it now is. `other`: that is another picture than it was, so the model behind its
@@ -783,7 +786,19 @@
 	});
 </script>
 
-<div class="frame" bind:this={host} style:--fx="{focus[0] * 100}%" style:--fy="{focus[1] * 100}%" style:background-image={veil}>
+<div
+	class="frame"
+	bind:this={host}
+	style:--wide-x={first.wide[0]}
+	style:--wide-y={first.wide[1]}
+	style:--tall-x={first.tall[0]}
+	style:--tall-y={first.tall[1]}
+	style:--wide-veil={first.veil && `url(${first.veil.wide})`}
+	style:--tall-veil={first.veil && `url(${first.veil.tall})`}
+	style:--fx={runs ? `${focus[0] * 100}%` : undefined}
+	style:--fy={runs ? `${focus[1] * 100}%` : undefined}
+	style:container-type={first.own ? 'size' : undefined}
+>
 	<!-- Two pictures rather than <picture><source media>: Chromium keeps a source-matching <img> on the
 	     document's media-query list after it leaves the page, and with it the whole page it left. The
 	     one that does not fit the window is not shown, and (lazy) not fetched. -->
@@ -796,10 +811,8 @@
 		decoding="async"
 	/>
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
-	{@html uprightEarly(def)}
 	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
 	{#if scene === 'ai'}{@html blindsEarly(site.lang)}{/if}
-	{#if scene === 'renewable'}{@html renewEarly()}{/if}
 	{#if !bare}{@html onceEarly(scene, photoAltsOf(scene, site.lang))}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
@@ -821,11 +834,16 @@
 </div>
 
 <style>
+	/* (a version the address asks for names its own point and pixels over these before the first paint: prob-year.ts,
+	   prob-roof.ts, ai-blinds.ts) */
 	.frame {
+		--fx: var(--wide-x);
+		--fy: var(--wide-y);
 		position: absolute;
 		inset: 0;
 		overflow: hidden;
 		background: var(--film);
+		background-image: var(--wide-veil, none);
 		background-position: var(--fx) var(--fy);
 		background-size: cover;
 	}
@@ -846,6 +864,11 @@
 		display: none;
 	}
 	@media (max-width: 900px) and (orientation: portrait) {
+		.frame {
+			--fx: var(--tall-x);
+			--fy: var(--tall-y);
+			background-image: var(--tall-veil, none);
+		}
 		.wide {
 			display: none;
 		}
@@ -874,10 +897,11 @@
 		transition: opacity 0.3s ease;
 	}
 	/* (what stands past the window's right edge, where it shows less of the photograph, is drawn back into it: as far as
-	   the page's slow zoom leaves it there; and what would stand under the head line comes down below it, one under another) */
+	   the page's slow zoom leaves it there; nothing stands nearer the left edge than the page's own words do; and what would
+	   stand under the head line comes down below it, one under another) */
 	.marks p {
 		position: absolute;
-		left: calc(var(--x) * 1%);
+		left: max(calc(var(--x) * 1%), 20px);
 		top: max(calc(var(--y) * 1%), calc(var(--head) + 22px + var(--i) * 1.45em));
 		margin: 0;
 		translate: min(0px, calc((98.2 - var(--x)) * 1cqi - 100% - 14px)) -50%;
