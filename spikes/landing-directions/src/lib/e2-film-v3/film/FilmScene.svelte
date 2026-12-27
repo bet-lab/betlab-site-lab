@@ -17,6 +17,7 @@
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { blindsEarly } from './scenes/ai-blinds.js';
+	import { tapeEarly } from './scenes/ai-tape.js';
 	import { roofEarly } from './scenes/prob-roof.js';
 	import { yearEarly } from './scenes/prob-year.js';
 	import { BEHIND, FASTEST, SLOWEST, aloneFor, byScroll, leave, leftAt, onceEarly, stillFrom, storyOf } from './story.js';
@@ -374,7 +375,10 @@
 			if (point !== undefined && (first || !watched)) run.afresh?.();
 			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving, shown, point);
 			stale = sparing && drawn && !watched;
-			if (!stale) gl.drawArrays(gl.TRIANGLES, 0, 3);
+			if (!stale) {
+				gl.drawArrays(gl.TRIANGLES, 0, 3);
+				run.over?.();
+			}
 			if (!drawn) drawn = true;
 			// (while a story is told the values keep up with it, and where it stops they are of that very moment)
 			const behind = point !== undefined && point !== saidAt && (now - said > 50 || point === (untrack(() => tell) ?? 1));
@@ -667,6 +671,7 @@
 				fit(gl);
 				run.resized?.(gl.canvas.width, gl.canvas.height);
 				gl.drawArrays(gl.TRIANGLES, 0, 3);
+				run.over?.();
 			}
 			kick();
 		};
@@ -812,7 +817,7 @@
 	/>
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
-	{#if scene === 'ai'}{@html blindsEarly(site.lang)}{/if}
+	{#if scene === 'ai'}{@html blindsEarly(site.lang)}{@html tapeEarly(site.lang)}{/if}
 	{#if !bare}{@html onceEarly(scene, photoAltsOf(scene, site.lang))}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
@@ -835,7 +840,7 @@
 
 <style>
 	/* (a version the address asks for names its own point and pixels over these before the first paint: prob-year.ts,
-	   prob-roof.ts, ai-blinds.ts) */
+	   prob-roof.ts, ai-blinds.ts, ai-tape.ts) */
 	.frame {
 		--fx: var(--wide-x);
 		--fy: var(--wide-y);

@@ -37,6 +37,11 @@ export type Chart =
 	 *  and what the two lines are (`names`). The rows are read out here and not shown. What is written on the frame itself
 	 *  stands there once it draws (`live`), or by its still (`still`): film/Blinds.svelte. */
 	| { kind: 'cooling'; stage: 'wait' | 'live' | 'still'; open: number[]; model: number[]; now: number; names: [string, string] }
+	/** How far a building's forecast is off by what it is made from (?ai=d told by the scroll, film/scenes/ai-tape.ts): a row to
+	 *  each, its bar as long as it is off (`off`, 0..1), as many of them as the story has told (`now`: the last one that has
+	 *  come). What is written over the frame itself stands there once it draws (`live`), or by its still (`still`):
+	 *  film/Tape.svelte. */
+	| { kind: 'errors'; stage: 'wait' | 'live' | 'still'; off: number[]; now: number }
 	/** One day against the ground: the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between
@@ -79,12 +84,14 @@ export type Run = {
 	reading(lang: Lang): Reading;
 	/** The frame was not in view until now: what comes or goes in a moment of its own is there, or gone, with its next frame. */
 	afresh?(): void;
-	/** What the frame shows of the wide photograph (left, top, width, height, 0..1), of a run that moves across it itself
-	 *  (Scene's `roams`): asked for when the canvas has a new size, before the next frame is drawn. */
+	/** What the frame shows of its photograph (left, top, width, height, 0..1), of a run that moves across the wide one itself
+	 *  (Scene's `roams`) or whose photograph is not 16:9: asked for before each frame is drawn (in px of the canvas). */
 	view?(w: number, h: number): readonly [number, number, number, number];
 	/** The canvas has a new size, and one picture is drawn on it before the next `frame`: what is drawn at places of the old
 	 *  size is to be left out of it, and what follows the page's own boxes set again. The program is in use. */
 	resized?(w: number, h: number): void;
+	/** Draw over the frame what is no picture of its own shader's: called after every one the canvas gets. */
+	over?(): void;
 	/** Drawn again, the frame would be the picture it is until `told`, `read` or its size changes: nothing in it goes with the time. */
 	rests?(): boolean;
 	/** What the frame writes on the picture while its canvas draws. */

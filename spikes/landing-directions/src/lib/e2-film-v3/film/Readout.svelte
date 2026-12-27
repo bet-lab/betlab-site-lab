@@ -33,17 +33,27 @@
 	const walks = $derived(chart.kind === 'day' || chart.kind === 'plume' || chart.kind === 'cooling');
 
 	/** Which mark each of the two lines answers to in the chart. */
-	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]);
+	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], errors: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]);
 </script>
 
 {#snippet content()}
 	{#if chart.kind === 'skins'}
 		<!-- (it carries its own names and values; in one line of words there is no room for it: the rows stand alone) -->
 		{#if strip}{@render values()}{:else}<ReadoutGap {chart} />{/if}
-	{:else if chart.kind !== 'office'}{@render drawn(chart)}{@render values()}{/if}
+	{:else if chart.kind === 'errors' && !strip}
+		<!-- (a bar to a row, and its value once the story has come to it: the last is what it comes to) -->
+		<dl class="bars">
+			{#each reading.rows as [name, value], i (name)}
+				<div class:yet={i > chart.now} class:last={i === reading.rows.length - 1}>
+					<dt>{name}</dt>
+					<dd><i style:--off={chart.off[i]}></i><span>{value}</span></dd>
+				</div>
+			{/each}
+		</dl>
+	{:else if chart.kind !== 'office'}{#if chart.kind !== 'errors'}{@render drawn(chart)}{/if}{@render values()}{/if}
 {/snippet}
 
-{#snippet drawn(chart: Exclude<Reading['chart'], { kind: 'skins' | 'office' }>)}
+{#snippet drawn(chart: Exclude<Reading['chart'], { kind: 'skins' | 'office' | 'errors' }>)}
 	<svg viewBox="0 0 {W} {chart.kind === 'day' && !strip ? H + 15 : H}" aria-hidden="true">
 		{#if chart.kind === 'day'}
 			{@const g = y(chart.ground)}
@@ -106,7 +116,7 @@
 {#snippet values()}
 	<dl class:heard={chart.kind === 'plume' || chart.kind === 'cooling' || (chart.kind === 'day' && !chart.shown)}>
 		{#each reading.rows as [name, value], i (name)}
-			<div>
+			<div class:yet={chart.kind === 'errors' && i > chart.now}>
 				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>
 				<dd>{#if reading.heard}<span aria-hidden="true">{value}</span><span class="heard">{reading.heard[i]}</span>{:else}{value}{/if}</dd>
 			</div>
@@ -122,7 +132,7 @@
 <aside
 	class:readout={!strip}
 	class:strip
-	class:unlined={strip && (chart.kind === 'skins' || chart.kind === 'odds')}
+	class:unlined={strip && (chart.kind === 'skins' || chart.kind === 'odds' || chart.kind === 'errors')}
 	class:even={reading.even}
 	class:day={walks}
 	style:--tone={ink} aria-label={reading.title}>
@@ -264,6 +274,45 @@
 	}
 	i.plain {
 		background: #fff;
+	}
+	/* A bar to a row: how far each is off, one scale from none. What the story has not come to yet is only named. */
+	.bars {
+		grid-template-columns: max-content minmax(0, 1fr);
+		gap: 5px 12px;
+	}
+	.bars div {
+		display: contents;
+	}
+	.bars dd {
+		margin: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) max-content;
+		align-items: center;
+		gap: 9px;
+	}
+	.bars i {
+		width: calc(var(--off) * 100%);
+		height: 5px;
+		background: rgb(255 255 255 / 0.86);
+		transform-origin: 0 50%;
+		transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.bars .last i {
+		background: var(--tone);
+	}
+	.bars :is(dt, span),
+	.strip .yet dd {
+		transition: opacity 0.3s ease;
+	}
+	.bars .yet i {
+		transform: scaleX(0);
+	}
+	.bars .yet dt {
+		opacity: 0.55;
+	}
+	.bars .yet span,
+	.strip .yet dd {
+		opacity: 0;
 	}
 	/* (Reading.even) every row's value in the name's own typeface */
 	.even dd {

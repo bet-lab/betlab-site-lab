@@ -22,7 +22,7 @@ export const STORIES: Partial<Record<SceneId, Story>> = {
 	open: { long: { '': 1.4 } },
 	probabilistic: { key: 'prob', long: { a: 1.6, b: 3.2 }, landing: ['b'] },
 	// (the still of c is the moment the shadow meets the line: before the sun is out the photograph is nearer to it)
-	ai: { key: 'ai', long: { b: 1.2, c: 2.8 }, landing: ['c'], still: { c: 0.5 } },
+	ai: { key: 'ai', long: { b: 1.2, c: 2.8, d: 2.8 }, landing: ['c', 'd'], still: { c: 0.5, d: 0.8 } },
 	exergy: { key: 'exergy', long: { b: 1.4 }, alone: 7 },
 	renewable: { long: { '': 1.6 } },
 	// (four people, each with a line or two to read)
