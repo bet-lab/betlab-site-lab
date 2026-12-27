@@ -217,7 +217,7 @@ const ADRIFT = [
 ] as const;
 /** and the ground's before it is asked for anything */
 const UNDER = 13.8;
-/** °C by a borehole to a unit of the field below: some 11° there as a winter ends and 19° as a summer does, in every year */
+/** °C by a borehole to a unit of the field below: some 11 °C there as a winter ends and 19 °C as a summer does, in every year */
 const PER_Q = 0.83;
 
 /** a summer's sky is a clearer one than the grey of the photograph: a little more blue in it from the top of the picture
@@ -358,7 +358,7 @@ const DEPTH = Array.from({ length: GY }, (_, j) =>
 		return ease((-0.5 - y) / 2.6) * ease((9.5 - x) / 8);
 	})
 );
-/** The field → how much of the season's plate shows. It begins where the soil is a little under 1° off what it was, some 2 m
+/** The field → how much of the season's plate shows. It begins where the soil is a little under 1 °C off what it was, some 2 m
  *  from a borehole as a season ends, and is whole by the pipe; half way between two boreholes some 4 % of it show at the most in winter, and 10 % in summer from the third
  *  year on. */
 const SHOWS = { cool: [0.8, 3.9, 0.92], warm: [0.95, 6.5, 0.88] } as const;
@@ -384,32 +384,62 @@ const LIT = 'rgba(244, 243, 239, 0.9)';
 const GLOWS = 9;
 /** the smallest a name and a figure under it go, px, and the smallest and the largest they go side by side in one line */
 const LEAST = [12, 15] as const;
+/** the day's figure stands beside the building at this and more, px; down to the other, only where it has no room under its name
+ *  over the roof */
+const [SMALL, SMALLEST] = [22, 17];
 /** and a figure on a wall, which is a narrow place on a phone */
 const LEAST_IN = 12;
 const LINE = [12, 14] as const;
-/** px a reading keeps from the frame's edge */
+/** and one line, in a picture as narrow as a phone's, goes a little under that before there is none */
+const LAST_LINE = [11.5, 11] as const;
+/** a name's ink over its foot, in sizes of its letter, at the most (Hangul's) */
+const NAME_TOP = 0.8;
+/** a room's figure so many px under what it is meant to be stays in the room it is meant for; any less, and the other is tried */
+const GIVES_WAY = 3;
+/** px a reading keeps from the frame's edge; and the day's, where it would have to leave its place for the rest of them */
 const EDGE = 8;
+const LESS = 3;
+/** px from the foot of the name to the foot of the figure under it; and the least it can be */
+const stepOf = (px: number) => Math.round(px * 0.98 + 2);
+const [CLOSE, CLOSEST, TOUCHING] = [0.95, 0.9, 0.82];
 const NAMES = { en: ['Outside', 'Inside', 'By the pipe'], ko: ['바깥', '실내', '관 옆 땅'] } as const;
 /** and how far down the boreholes go, where there is room for it: smaller and fainter than any of the three */
 const DEEP = { en: '150 m deep', ko: '깊이 150 m' } as const;
 const FAINT = 'rgba(255, 255, 255, 0.8)';
-const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}°`;
+const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}\u00a0°C`;
+/** all that each of the three says in a year, °C: the widest of it is what its place has to hold */
+const through = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const SAYS = [through(COLD, HOT), through(ALONE[0], ALONE[1]), through(11, 19)] as const;
 /** Where they are, px of the wide picture: beside the top floor, over the neighbours' roofs; on the side wall of one of the top
  *  floor's rooms, right of what stands before it (in the right one that is less for the figure, `low`, than for the name over
- *  it) or, for one line, over it; by the first borehole, in the soil that turns first, under the basement's foot or beside it;
+ *  it) or over it (`over`: between the lamp and the chair, or, further left, the screen: a low place, where the two lines may
+ *  stand close; `tight`: for the smallest, in a picture that has no more room, up to the lamp's end if it must; `line`: for the
+ *  two in one line); by the first borehole, in the soil that turns first, under the basement's foot or beside it;
  *  or on the borehole's other side, before the second, in the even soil under the pipes that lead to them. In the right room the
  *  figure stands clear of the chair before the wall */
 const SKY = { right: 552, y: 432, low: 492 };
-const OVER_ROOF = { left: 566, right: 1100 };
+const OVER_ROOF = { left: 566, right: 1250 };
 const WALLS = [
-	{ x: [1122, 1246], y: [458, 564], low: 1122, line: [1082, 1246, 462, 540] },
-	{ x: [1660, 1877], y: [463, 601], low: 1780, line: [1660, 1880, 466, 538] }
+	{ x: [1122, 1246], y: [458, 564], low: 1122, over: [], tight: undefined, line: [1082, 1246, 462, 540] },
+	{ x: [1660, 1877], y: [463, 601], low: 1780, over: [
+		{ low: 1732, y: [462, 550] },
+		{ low: 1660, y: [462, 534] }
+	], tight: { low: 1725, y: [450, 554], lamp: 462 }, line: [1660, 1880, 466, 538] }
 ] as const;
+/** where one line may begin if it has no room on the side wall: on the wall at the back, from the bookcase on */
+const ON_BACK = [1082, 1612] as const;
 const [UNDER_FOOT, BESIDE] = [
-	{ x: [608, 1200], y: [1532, 1690] },
+	{ x: [608, 1320], y: [1532, 1690] },
 	{ x: [608, 772], y: [1346, 1492] }
 ] as const;
-const BETWEEN = { x: [222, 540], y: [1385, 1500] } as const;
+/** beside it the figure may come closer to the basement's wall than the name; and where it would still be much smaller than it is
+ *  meant to be, it has all of the soil from the pipe to the wall */
+const TO_WALL = 782;
+const ALL_SOIL = [602, 788] as const;
+const BETWEEN = { x: [209, 540], y: [1385, 1500] } as const;
+/** and one line there may go on to the pipe; it keeps so many px from the other borehole's, where it can */
+const TO_PIPE = 560;
+const APART = 4;
 /** the first borehole's nearer pipe: with it out of the picture nothing there is by a pipe */
 const NEAR_PIPE = 586;
 
@@ -502,10 +532,10 @@ type Shows = {
 	/** frames each part has waited for its turn */
 	wait: number[];
 };
-/** px of the figure, and of the name over it; or of both in one line, and no name over it; and which room's wall it is on.
+/** px of the figure, and of the name so far (`step`) over it; or of both in one line, and no name over it; and which room's wall it is on.
  *  `wide`: of what stands in the soil, how much of that is dimmed for it. The fourth is no
  *  reading: how deep it goes, in one line */
-type Word = { i: 0 | 1 | 2 | 3; room?: 0 | 1; wide?: number; x: number; base: number; align: 'left' | 'right' | 'center'; px: number; name: number; ink: string };
+type Word = { i: 0 | 1 | 2 | 3; room?: 0 | 1; wide?: number; x: number; base: number; align: 'left' | 'right'; px: number; name: number; step?: number; ink: string };
 
 export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) => {
 	let lang = first;
@@ -1032,73 +1062,119 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			ctx.font = font;
 			return Math.max(...all.map((s) => ctx.measureText(s).width));
 		};
-		const tall = (px: number, name: number) => (name ? Math.round(px * 0.98 + 2) + name * 0.76 : px * 0.74);
-		/** the largest that goes into so much room: the figure (in `wf` of the width) under its name; or after it in one small line */
-		const two = (i: 0 | 1 | 2, figures: readonly number[], w: number, h: number, from = most, wf = w, least: number = LEAST[1]) => {
-			const f = figures.map(degrees);
+		const tall = (px: number, name: number, step = stepOf(px)) => (name ? step + name * 0.76 : px * 0.74);
+		/** how wide the widest thing is that each of them says, in the letters it is set in: the figure, and the two in one line */
+		const known = new Map<string, number>();
+		const widest = (i: 0 | 1 | 2, px: number, line = false) => {
+			const key = `${i} ${px} ${line}`;
+			let w = known.get(key);
+			if (w === undefined) known.set(key, (w = long(line ? NAME(px) : FIGURE(px), SAYS[i].map((q) => (line ? `${NAMES[lang][i]} ` : '') + degrees(q)))));
+			return w;
+		};
+		/** the largest that goes into so much room: the figure (in `wf` of the width) under its name, the two lines as close as
+		 *  `close` if they have to be to stay in `air` of the height; or after it in one small line */
+		const two = (i: 0 | 1 | 2, w: number, h: number, from = most, wf = w, least: number = LEAST[1], close?: number, air = h) => {
 			for (let px = from; px >= least; px--)
-				for (let name = Math.min(small, Math.max(LEAST[0], Math.round(px * 0.6))); name >= LEAST[0]; name--)
-					if (tall(px, name) <= h && long(FIGURE(px), f) <= wf && long(NAME(name), [NAMES[lang][i]]) <= w) return { px, name };
+				for (let name = Math.min(small, Math.max(LEAST[0], Math.round(px * 0.6))); name >= LEAST[0]; name--) {
+					const step = close ? Math.min(stepOf(px), Math.max(px * close, air - name * 0.76)) : stepOf(px);
+					if (tall(px, name, step) <= h && widest(i, px) <= wf && long(NAME(name), [NAMES[lang][i]]) <= w) return { px, name, step };
+				}
 		};
-		const one = (i: 0 | 1 | 2, figures: readonly number[], w: number, h: number) => {
-			const f = figures.map((v) => `${NAMES[lang][i]} ${degrees(v)}`);
-			for (let px = LINE[1]; px >= LINE[0]; px--) if (tall(px, 0) <= h && long(NAME(px), f) <= w) return { px, name: 0 };
+		const one = (i: 0 | 1 | 2, w: number, h: number, sizes: readonly number[] = [LINE[1], 13, LINE[0]]) => {
+			const px = sizes.find((px) => tall(px, 0) <= h && widest(i, px, true) <= w);
+			return px ? { px, name: 0 } : undefined;
 		};
-		const fit = (i: 0 | 1 | 2, figures: readonly number[], w: number, h: number, from = most) => two(i, figures, w, h, from) ?? one(i, figures, w, h);
+		const fit = (i: 0 | 1 | 2, w: number, h: number, from = most) => two(i, w, h, from) ?? one(i, w, h);
 		const out: Word[] = [];
-		const air = [COLD, HOT, 28];
 		let high = Y(ROOF) - 4;
 		let side = Infinity;
 		// outside: beside the building; where the sky there is too narrow, over the end of its roof
 		const beside = X(SKY.right) - gap;
 		const top = Math.max(2, Y(TOP - 60));
-		let o = fit(0, air, beside - EDGE, Y(SKY.low) - top);
-		if (o?.name && o.px >= 22) {
+		let o: ReturnType<typeof fit> = fit(0, beside - EDGE, Y(SKY.low) - top);
+		const [x, roof] = [Math.max(EDGE, X(OVER_ROOF.left)), Y(ROOF) - gap];
+		let over = o?.name && o.px >= Math.max(SMALL, most - GIVES_WAY) ? undefined : fit(0, X(OVER_ROOF.right) - x, roof - 3);
+		if (o?.name && o.px >= SMALL && over?.name && over.px >= most - GIVES_WAY) o = undefined;
+		const closer = (o?.name && o.px >= SMALL) || (over?.name && over.px >= SMALL) ? undefined : two(0, beside - LESS, Y(SKY.low) - top, SMALL, undefined, SMALL - GIVES_WAY);
+		if (closer && !(over?.name && over.px >= closer.px)) [o, over] = [closer, undefined];
+		if (o?.name && (o === closer || o.px >= SMALL || (o.px >= SMALLEST && !over?.name))) {
 			const base = clamp(Y(SKY.y), top + tall(o.px, o.name), Y(SKY.low));
 			out.push({ i: 0, x: beside, base, align: 'right', ...o, ink: INK });
 			high = Math.min(high, base - tall(o.px, o.name) - 4);
-			side = beside - Math.max(long(NAME(o.name), [NAMES[lang][0]]), long(FIGURE(o.px), air.map(degrees)));
+			side = beside - Math.max(long(NAME(o.name), [NAMES[lang][0]]), widest(0, o.px));
 		} else {
-			const [x, base] = [Math.max(EDGE, X(OVER_ROOF.left)), Y(ROOF) - gap];
-			o = fit(0, air, X(OVER_ROOF.right) - x, base - 3);
+			o = over;
 			if (o) {
-				out.push({ i: 0, x, base, align: 'left', ...o, ink: INK });
-				high = base - tall(o.px, o.name) - 4;
+				out.push({ i: 0, x, base: roof, align: 'left', ...o, ink: INK });
+				high = roof - tall(o.px, o.name) - 4;
 				side = x;
 			}
 		}
-		const like = o?.px ?? most;
-		// Inside: on the wall of a room that is in the picture with all of it. Both are measured: the figure under its name goes
-		// before the two in one line, and the larger before the smaller. It is a little less than the day's, as the room is, and
-		// ends on the right as that does.
+		/** px the others go by */
+		const like = o && (o === over || o.px >= SMALL) ? o.px : most;
+		// Inside: on the wall of a room that is in the picture with all of it, a little less than the day's, as the room is, and
+		// ending on the right as that does. The figure under its name goes before the two in one line; the first place where it is
+		// about as large as it is meant to be before the others, and where it is so in none, the one where it is largest.
 		const inside: Word[] = [];
-		const kept = [...WITHIN, ...ALONE];
-		for (const n of [0, 1] as const) {
-			const { x, y, low, line } = WALLS[n];
-			const [x0, x1, y0, y1] = [...x.map(X), ...y.map(Y)];
-			if (x0 > EDGE && x1 < v.W - EDGE / 2 && y0 > 2) {
-				const r = two(1, kept, x1 - x0, (y1 - y0) * 0.98, Math.max(LEAST[1], Math.round(like * 0.85)), x1 - X(low), LEAST_IN);
-				const base = r && y0 + (y1 - y0 - tall(r.px, r.name)) * 0.42 + tall(r.px, r.name);
-				if (r) inside.push({ i: 1, room: n, x: x1, base: base!, align: 'right', ...r, ink: ON_WALL });
+		const meant = Math.max(LEAST[1], Math.round(like * 0.85));
+		const indoors = (n: 0 | 1, last = false) => {
+			const { x, y, low, over, tight, line } = WALLS[n];
+			// (of a wall that goes out of the picture at the top, what is in it)
+			const inY = (py: number) => Math.max(2, Y(py));
+			const [x0, x1, y0, y1] = [...x.map(X), inY(y[0]), Y(y[1])];
+			if (x0 > EDGE && x1 < v.W - EDGE / 2) {
+				const r = two(1, x1 - x0, (y1 - y0) * 0.98, meant, x1 - X(low), LEAST_IN);
+				if (r) inside.push({ i: 1, room: n, x: x1, base: y0 + (y1 - y0 - tall(r.px, r.name)) * 0.42 + tall(r.px, r.name), align: 'right', ...r, ink: ON_WALL });
+				// (over the chair there is a little more of the wall on the right)
+				const end = X(1880);
+				const put = (g: ReturnType<typeof two>, foot: number, high: number, free = 1) => {
+					const base = g && foot - Math.max(0, high - tall(g.px, g.name, g.step)) * 0.42;
+					if (g && base! - g.step - g.name * NAME_TOP >= free) inside.push({ i: 1, room: n, x: end, base: base!, align: 'right', ...g, ink: ON_WALL });
+				};
+				for (const { low, y } of last ? [] : over) {
+					const high = Y(y[1]) - inY(y[0]);
+					put(two(1, end - x0, high, meant, end - X(low), LEAST_IN, CLOSE), Y(y[1]), high);
+				}
+				if (tight && !inside.some((g) => g.name)) {
+					const [foot, high] = [Y(tight.y[1]), Y(tight.y[1]) - Y(tight.lamp)];
+					if (!last) put(two(1, end - x0, foot - inY(tight.y[0]), LEAST_IN, end - X(tight.low), LEAST_IN, CLOSEST, high), foot, high);
+					else put(two(1, end - x0, foot, LEAST_IN, end - X(tight.low), LEAST_IN, TOUCHING, Math.min(high, foot - 1)), foot, Math.min(high, foot - 1), 0.3);
+				}
 			}
-			const [l0, l1, m0, m1] = [X(line[0]), X(line[1]), Y(line[2]), Y(line[3])];
-			const r = l0 > EDGE && l1 < v.W - EDGE / 2 && m0 > 2 ? one(1, kept, l1 - l0, m1 - m0) : undefined;
-			if (r) inside.push({ i: 1, room: n, x: (l0 + l1) / 2, base: (m0 + m1) / 2 + tall(r.px, 0) / 2, align: 'center', ...r, ink: ON_WALL });
-		}
-		const [best] = inside.sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || b.px - a.px);
+			for (const from of [line[0], ON_BACK[n]]) {
+				const [l0, l1, m0, m1] = [X(from), X(line[1]), Y(line[2]), Y(line[3])];
+				const r = l0 > EDGE && l1 < v.W - EDGE / 2 && m0 > 2 ? one(1, l1 - l0, m1 - m0, last ? LAST_LINE : undefined) : undefined;
+				if (r) inside.push({ i: 1, room: n, x: (l0 + l1 - widest(1, r.px, true)) / 2, base: (m0 + m1) / 2 + tall(r.px, 0) / 2, align: 'left', ...r, ink: ON_WALL });
+				if (inside.length) break;
+			}
+		};
+		for (const n of [0, 1] as const) indoors(n);
+		// (in none of them: in a low picture that ends right over them the two lines stand as close as they can, or one is a little smaller)
+		if (Y(WALLS[1].y[0]) < 6) for (const n of [0, 1] as const) if (!inside.length) indoors(n, true);
+		const lines = inside.filter((g) => g.name);
+		const best = lines.find((g) => g.px >= meant - GIVES_WAY) ?? (lines.length ? lines : inside).sort((a, b) => b.px - a.px)[0];
 		if (best) out.push(best);
 		// By the pipe: under the basement's foot; or beside it, where there is room for how deep it goes at the foot of the picture
 		const foot = Math.min(v.H, v.oy + v.dh) - Math.max(EDGE, gap);
-		const soil = [Math.round(UNDER), 28];
-		const at = ({ x, y }: typeof UNDER_FOOT | typeof BESIDE | typeof BETWEEN, share: number): Word | undefined => {
-			const [left, right, a, b] = [Math.max(EDGE, X(x[0])), Math.min(v.W - EDGE, X(x[1])), Math.max(EDGE, Y(y[0])), Math.min(v.H - EDGE, Y(y[1]))];
-			const g = X(NEAR_PIPE) > 2 ? fit(2, soil, right - left, b - a, like) : undefined;
+		const at = ({ x, y }: typeof UNDER_FOOT | typeof BESIDE | typeof BETWEEN, share: number, sizes?: readonly number[]): Word | undefined => {
+			let [left, right, a, b] = [Math.max(EDGE, X(x[0])), Math.min(v.W - EDGE, X(x[1])), Math.max(EDGE, Y(y[0])), Math.min(v.H - EDGE, Y(y[1]))];
+			// before the pipe it ends on the right, under the one in the sky; past it, it begins on the left. (One line always begins
+			// at one place, so that its name stands still.)
+			const before = x[1] < SKY.right;
+			const end = before ? Math.min(right, beside) : right;
+			const last = before ? X(TO_PIPE) : right;
+			const lined = (to: number) => two(2, to - left, b - a, like, (x === BESIDE.x ? X(TO_WALL) : to) - left);
+			let g = X(NEAR_PIPE) > 2 ? (sizes ? one(2, last - left, b - a, sizes) : (lined(end) ?? lined(right) ?? one(2, last - left - APART, b - a) ?? one(2, last - left, b - a))) : undefined;
+			if (x === BESIDE.x && g?.name && g.px < like - GIVES_WAY && X(ALL_SOIL[0]) > EDGE) {
+				const [from, to] = ALL_SOIL.map(X);
+				const wider = two(2, right - from, b - a, like, to - from);
+				if (wider && wider.px > g.px) [g, left] = [wider, from];
+			}
 			if (!g) return;
 			const base = Math.min(b, a + tall(g.px, g.name) + (b - a - tall(g.px, g.name)) * share);
-			// before the pipe it ends on the right, under the one in the sky; past it, it begins on the left
-			const before = x[1] < SKY.right;
-			const wide = g.name ? Math.max(long(NAME(g.name), [NAMES[lang][2]]), long(FIGURE(g.px), ['28°'])) : long(NAME(g.px), [`${NAMES[lang][2]} 28°`]);
-			return { i: 2, x: before ? Math.min(right, beside) : left, base, align: before ? 'right' : 'left', ...g, wide, ink: PAPER };
+			const wide = g.name ? Math.max(long(NAME(g.name), [NAMES[lang][2]]), widest(2, g.px)) : widest(2, g.px, true);
+			const align = before && g.name ? 'right' : 'left';
+			return { i: 2, x: before ? (g.name ? Math.max(end, left + wide) : Math.max(left + Math.min(APART, last - left - wide), end - wide)) : left, base, align, ...g, wide, ink: PAPER };
 		};
 		/** it, and how deep it goes, if there is so much between the two and the line is not cut at either side */
 		const withDeep = (g: Word, much: number): Word[] => {
@@ -1111,13 +1187,13 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const [mid, under] = [at(BETWEEN, 0), at(UNDER_FOOT, 0.35)];
 		const deep = [by && withDeep(by, 6), mid && mid.px === like ? withDeep(mid, 3) : undefined].find((g) => g && g.length > 1);
 		const alone = under ?? at(BESIDE, 0.35);
-		out.push(...(deep ?? (alone ? [alone] : mid ? withDeep(mid, 3) : [])));
+		const last = alone ?? mid ?? (v.W < 450 ? at(BETWEEN, 0, LAST_LINE.slice(0, 1)) : undefined);
+		out.push(...(deep ?? (last ? (last === mid ? withDeep(last, 3) : [last]) : [])));
 		// what each of them takes of the canvas
 		const dpr = scaleOf(canvas, v);
 		spots = out.map((g) => {
-			const says = g.i === 3 ? [DEEP[lang]] : [...(g.i ? (g.i === 1 ? kept : soil) : air)].map((q) => (g.name ? degrees(q) : `${NAMES[lang][g.i as 0]} ${degrees(q)}`));
-			const w = Math.max(long(g.name ? FIGURE(g.px) : NAME(g.px), says), g.name ? long(NAME(g.name), [NAMES[lang][g.i as 0]]) : 0);
-			const left = g.x - (g.align === 'right' ? w : g.align === 'center' ? w / 2 : 0);
+			const w = g.i === 3 ? long(NAME(g.px), [DEEP[lang]]) : g.name ? Math.max(widest(g.i, g.px), long(NAME(g.name), [NAMES[lang][g.i]])) : widest(g.i, g.px, true);
+			const left = g.x - (g.align === 'right' ? w : 0);
 			const [mx, my, more] = [left + w / 2, g.base - (g.name ? g.px * 0.72 : g.px * 0.36), g.i > 1 ? 14 + g.px : (g.i ? 4 + GLOWS : 4) + 0.1 * g.px];
 			const [rx, ry] = [Math.max(w / 2 + more, g.wide ? g.wide / 2 + 2.2 * g.px : 0), Math.max(more + tall(g.px, g.name), g.wide ? 1.9 * g.px : 0)];
 			const [x0, y0] = [clamp(Math.floor((mx - rx) * dpr) - 1, 0, canvas.width), clamp(Math.floor((my - ry) * dpr) - 1, 0, canvas.height)];
@@ -1145,7 +1221,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const dpr = scaleOf(canvas, view);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.textBaseline = 'alphabetic';
-		for (const { i, room: at = 0, x, base, align, px, name, ink, wide } of words) {
+		for (const { i, room: at = 0, x, base, align, px, name, step = stepOf(px), ink, wide } of words) {
 			const a = i ? indoors : sure;
 			if (a < 0.01) continue;
 			ctx.globalAlpha = a;
@@ -1166,10 +1242,9 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				continue;
 			}
 			ctx.font = FIGURE(px);
-			// in the middle of a wall the sign hangs a little over: the two figures are what is seen there
-			ctx.fillText(figure, x + (align === 'center' ? px * 0.09 : 0), base);
+			ctx.fillText(figure, x, base);
 			ctx.font = NAME(name);
-			ctx.fillText(NAMES[lang][i], x, base - Math.round(px * 0.98 + 2));
+			ctx.fillText(NAMES[lang][i], x, base - step);
 		}
 		ctx.shadowColor = 'transparent';
 		ctx.shadowBlur = 0;
@@ -1468,7 +1543,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const faces = () => {
 		if (typeof document === 'undefined') return;
 		for (const f of [NAME(15), FIGURE(22), FIGURE(30)])
-			document.fonts?.load(f, `−0123456789° ${NAMES[lang].join('')}`).then(
+			document.fonts?.load(f, `−0123456789\u00a0°C ${NAMES[lang].join('')}${DEEP[lang]}`).then(
 				() => {
 					if (!active()) return;
 					words = undefined;

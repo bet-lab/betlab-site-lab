@@ -124,15 +124,20 @@ const INK = 'rgba(23, 24, 27, 0.98)';
 const CAP = 0.72;
 /** px at the frame's edge */
 const EDGE = 8;
-/** two lines about one middle: the name, and the figure under it */
-type Word = { x: number; says: string; name: number; base: number; px: number; small: number; hang: number; wide: number };
+/** two lines about one middle: the name, and the figure under it, which ends at `end` whatever it says */
+type Word = { x: number; says: string; name: number; base: number; px: number; small: number; end: number; wide: number; sky?: true };
 /** the wind's one line: its middle, its foot, and how wide its four parts are */
 type Line = { x: number; base: number; small: number; wide: Record<keyof typeof WIND, number> };
-/** the name goes no smaller than this, px, and the figure no smaller than that */
+/** the name goes no smaller than this, px; the figure is meant to be no smaller than that; a street that has no room for the last
+ *  is out of the picture, all but its far end, and nothing is said of how it feels there */
 const FINEST = 12;
-const SMALLEST = 22;
-/** the sign of the degrees half hangs: with it the figure stands so much to the right of the middle, in sizes of its letter */
-const HANGS = 0.09;
+const SMALL = 22;
+const SMALLEST = 15;
+/** a figure gives way to a narrow place by so many px, and no more: then it stands elsewhere */
+const GIVES_WAY = 3;
+/** px between a word on the sky and what is beside it: a wall, or another word */
+const [OFF_WALL, OFF_WORD] = [6, 12];
+const degrees = (v: number) => `${v}\u00a0°C`;
 
 /** the cover of a drain in the upright photograph's road: on a phone it lies against the end of the name like a mark of it, so
  *  the road is painted over it, in its own colour (shares of the photograph) */
@@ -186,17 +191,56 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 
 	// ---- the word -----------------------------------------------------------------------------------------------------------
 	/** It stands in the middle of the street, at the foot of the picture, between the walls: neither the name nor the figure is
-	 *  wider than the street is at its own height. In a low picture, which ends far down the street, the figure is set smaller
-	 *  until both go in (they come lower with it); where they do not at its smallest either, there is no word. */
+	 *  wider than the street is at its own height. In a low picture, which ends far down the street, the figure is set a little
+	 *  smaller until both go in (they come lower with it); where it would be much smaller, they stand over the street instead,
+	 *  on the sky between the blocks. */
 	const place = (v: View): Word | undefined => {
-		for (let px = Math.round(clamp(v.W * 0.031, SMALLEST, 34)); px >= SMALLEST; px--) {
+		for (let px = meantAt(v); px >= SMALLEST; px--) {
 			const w = placeAt(v, px);
 			if (w) return w;
 		}
 	};
+	const meantAt = (v: View) => Math.round(clamp(v.W * 0.031, SMALL, 34));
+	/** the names' size, px, before they give way */
+	const mostAt = (v: View) => (v.W < 370 ? FINEST : v.W < 520 ? 13 : 15);
+	/** the sky between the blocks from side to side, so high over the eye, px */
+	const skyAt = ({ cx, m, W }: Wall, over: number) => [
+		over - 6 > LEFT_ROOF * m ? 0 : cx - (LEFT_CORNER / LEFT_ROOF) * over,
+		over - 6 > ROOF_AT * m ? W : cx + (CORNER / ROOF_AT) * over
+	];
+	/** On the sky the street's word stands on one line with the rooms', by its whole name, over the middle of the street or as
+	 *  near to it as the blocks and the rooms' word let it; if it has no room there, higher, up to under the wind's line. */
+	const placeOver = (v: View, px: number, rooms: Word | undefined, wind: Line | undefined): Word | undefined => {
+		const wall = wallOf(v);
+		const figure = spread(px, FEELS);
+		const step = Math.round(px * 0.98 + 2);
+		const under = wind ? wind.base + OFF_WORD : EDGE;
+		const most = mostAt(v);
+		for (let base = Math.round(rooms?.base ?? wall.cy - ROOF_AT * wall.m - px * 0.5); base - step - most * CAP >= under; base -= 2)
+			for (let small = most; small >= leastOf(NAMES, 0, most); small--) {
+				const name = base - step;
+				const half = Math.max(long(NAME(small), NAMES[0][lang]) / 2, figure.half);
+				const [left, right] = skyAt(wall, wall.cy - base);
+				const level = rooms && name - small * CAP < rooms.base + OFF_WORD && base > rooms.name - rooms.small * CAP - OFF_WORD;
+				const beside = rooms && level ? rooms.x - rooms.wide / 2 - OFF_WORD : Infinity;
+				const [from, to] = [Math.max(EDGE, left + OFF_WALL) + half, Math.min(v.W - EDGE, right - OFF_WALL, beside) - half];
+				if (from > to) continue;
+				const x = clamp(wall.cx, from, to);
+				return { x, says: NAMES[0][lang], name, base, px, small, end: x + figure.right, wide: 2 * half, sky: true };
+			}
+	};
 	const long = (font: string, s: string) => {
 		ctx.font = font;
 		return ctx.measureText(s).width;
+	};
+	/** How far a figure of this size goes to either side of the middle, at the most, as it passes from the one value to the other; and
+	 *  how far to the right it ends: there it stays, so that its unit does not move with every new number, and the first and
+	 *  the last of them are off the middle by the same little, one to each side. */
+	const spread = (px: number, [shut, aired]: readonly [number, number]) => {
+		const [from, to] = [Math.round(shut), Math.round(aired)];
+		const all = Array.from({ length: from - to + 1 }, (_, i) => long(FIGURE(px), degrees(from - i)));
+		const right = (all[0] + all[all.length - 1]) / 4;
+		return { right, half: Math.max(right, Math.max(...all) - right) };
 	};
 	/** How small the i-th of the names may be set, px, before the next is tried: Hangul, the harder to read small, gives way to
 	 *  the shorter name almost at once. */
@@ -207,32 +251,38 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	};
 	/** The rooms' word stands on the sky over their roof, close before the first threads that go down to a window, in the letters
 	 *  of the street's; it may reach so far over the street, m. Without room for the street's there is none for this one. */
-	const placeRooms = (v: View, { px, small: most }: Word): Word | undefined => {
+	const placeRooms = (v: View, { px, small: most }: Pick<Word, 'px' | 'small'>): Word | undefined => {
 		const { cx, cy, m } = wallOf(v);
-		const [left, right] = [Math.max(EDGE, cx + (CORNER - 1.1) * m), Math.min(cx + firstOpen(m) * m - 0.3 * px, v.W - EDGE)];
-		const figure = long(FIGURE(px), '28°');
-		const base = cy - ROOF_AT * m - Math.round(px * 0.5);
-		const name = base - Math.round(px * 0.98 + 2);
-		if (cx + firstOpen(m) * m > v.W || name - most * CAP < EDGE) return;
-		for (const [i, it] of ROOM_NAMES.entries())
-			for (let small = most; small >= leastOf(ROOM_NAMES, i, most); small--) {
-				const wide = Math.max(long(NAME(small), it[lang]), figure);
-				if (wide <= right - left) return { x: right - wide / 2, says: it[lang], name, base, px, small, hang: px * HANGS, wide };
-			}
+		if (cx + firstOpen(m) * m > v.W) return;
+		for (let size = px; size >= SMALLEST; size--) {
+			const [left, right] = [Math.max(EDGE, cx + (CORNER - 1.1) * m), Math.min(cx + firstOpen(m) * m - 0.3 * size, v.W - EDGE)];
+			const figure = spread(size, ROOMS_FEEL);
+			const base = cy - ROOF_AT * m - Math.round(size * 0.5);
+			const name = base - Math.round(size * 0.98 + 2);
+			if (2 * figure.half > right - left || name - most * CAP < EDGE) continue;
+			for (const [i, it] of ROOM_NAMES.entries())
+				for (let small = most; small >= leastOf(ROOM_NAMES, i, most); small--) {
+					const wide = Math.max(long(NAME(small), it[lang]), 2 * figure.half);
+					if (wide > right - left) continue;
+					const x = right - wide / 2;
+					return { x, says: it[lang], name, base, px: size, small, end: x + figure.right, wide };
+				}
+		}
 	};
 	/** The wind's line stands high in the sky over the street, clear of both blocks. Where a block's roof is over it, the sky ends
 	 *  at the top of that block's wall along the street, which runs down to where the eye looks: there the line stands closer to
 	 *  the other block, or nowhere. */
 	const placeWind = (v: View): Line | undefined => {
-		const { cx, cy, m } = wallOf(v);
-		const small = v.W < 370 ? FINEST : v.W < 520 ? 13 : 15;
+		const wall = wallOf(v);
+		const { cx, cy } = wall;
+		const small = mostAt(v);
 		const part = (key: keyof typeof WIND) => long(NAME(small), WIND[key][lang]);
 		const wide = { from: part('from'), across: part('across'), along: part('along'), to: part('to') };
 		const half = (wide.from + Math.max(wide.across, wide.along) + wide.to) / 2;
 		const base = Math.round(Math.max(24 + small, v.H * 0.125));
 		/** how high its feet are over the eye, px; and the sky there, from side to side */
 		const over = cy - (base + small * 0.3);
-		const [from, to] = [over - 6 > LEFT_ROOF * m ? 0 : cx - (LEFT_CORNER / LEFT_ROOF) * over, over - 6 > ROOF_AT * m ? v.W : cx + (CORNER / ROOF_AT) * over];
+		const [from, to] = skyAt(wall, over);
 		if (to - from < 2 * (half + EDGE)) return;
 		const x = clamp(cx, from + EDGE + half, to - EDGE - half);
 		if (rooms && rooms.x - rooms.wide / 2 < x + half + 12 && base + 10 > rooms.name - rooms.small * CAP) return;
@@ -247,6 +297,15 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		word = place(v);
 		rooms = word && placeRooms(v, word);
 		wind = placeWind(v);
+		const meant = meantAt(v);
+		if (word && word.px < meant - GIVES_WAY)
+			for (let px = meant; px >= meant - GIVES_WAY; px--) {
+				const beside = placeRooms(v, { px, small: mostAt(v) });
+				const over = placeOver(v, px, beside, wind);
+				if (!over) continue;
+				[word, rooms] = [over, beside];
+				break;
+			}
 		room = Infinity;
 		for (const w of [word, rooms]) if (w) room = Math.min(room, spareOf(v, w.x, w.wide, w.name - w.small * CAP));
 		if (wind) room = Math.min(room, spareOf(v, wind.x, wind.wide.from + Math.max(wind.wide.across, wind.wide.along) + wind.wide.to, wind.base - wind.small * CAP));
@@ -255,28 +314,28 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	const placeAt = (v: View, px: number): Word | undefined => {
 		const { x: ex, y: ey, k } = EYES[v.frame];
 		const [cx, cy, m] = [v.ox + ex * v.dw, v.oy + ey * v.dh, k * v.dw];
-		const most = v.W < 370 ? FINEST : v.W < 520 ? 13 : 15;
+		const most = mostAt(v);
 		const over = Math.round(px * 0.98 + 2);
 		const base = Math.min(v.H - Math.round(px * 0.55), cy + (EYE * m) / 26);
 		/** the street's width at a height of the picture, px */
 		const street = (y: number) => (2 * HALF * (y - cy)) / EYE;
-		const figure = long(FIGURE(px), '30°');
+		const figure = spread(px, FEELS);
 		let [says, small] = ['', most];
 		for (const [i, name] of NAMES.entries())
 			for (let q = most; !says && q >= leastOf(NAMES, i, most); q--) if (long(NAME(q), name[lang]) + 4 <= street(base - over - 5)) [says, small] = [name[lang], q];
-		const wide = Math.max(long(NAME(small), says), figure);
+		const wide = Math.max(long(NAME(small), says), 2 * figure.half);
 		const top = base - over - small * CAP;
-		const spare = street(base - px * CAP) - figure;
-		if (!says || spare < 0 || top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
+		if (!says || street(base - px * CAP) < 2 * figure.half || top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
 		const x = clamp(cx, EDGE + wide / 2, v.W - EDGE - wide / 2);
-		return { x, says, name: base - over, base, px, small, hang: Math.min(px * HANGS, spare / 2), wide };
+		return { x, says, name: base - over, base, px, small, end: x + figure.right, wide };
 	};
 	const feels = (w: Word, [shut, aired]: readonly [number, number], much: number) => {
 		ctx.textAlign = 'center';
 		ctx.font = NAME(w.small);
 		ctx.fillText(w.says, w.x, w.name);
 		ctx.font = FIGURE(w.px);
-		ctx.fillText(`${Math.round(shut + (aired - shut) * much)}°`, w.x + w.hang, w.base);
+		ctx.textAlign = 'right';
+		ctx.fillText(degrees(Math.round(shut + (aired - shut) * much)), w.end, w.base);
 	};
 	const speak = (v: View, t: number) => {
 		const k = canvas.width / v.W;
@@ -334,7 +393,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		}
 		if (!placed) placeAll(v);
 		if (wind) thin(v, wind.x, wind.base - 0.35 * wind.small, wind.wide.from + wind.wide.across + wind.wide.to, wind.small);
-		if (rooms) thin(v, rooms.x, (rooms.name - rooms.small + rooms.base) / 2, rooms.wide, rooms.base - rooms.name + rooms.small);
+		for (const w of [rooms, word?.sky && word]) if (w) thin(v, w.x, (w.name - w.small + w.base) / 2, w.wide, w.base - w.name + w.small);
 		wipe(ctx);
 		if (v.frame === 'V') {
 			const k = canvas.width / v.W;
@@ -363,7 +422,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	// a word set before its faces have come in is set again in them (where they do not come, it stands as it is)
 	if (typeof document !== 'undefined')
 		for (const f of [NAME(15), FIGURE(24), FIGURE(30)])
-			document.fonts?.load(f, `0123456789°${[...NAMES, ...ROOM_NAMES, ...Object.values(WIND)].map((n) => n.en + n.ko).join('')}`).then(
+			document.fonts?.load(f, `0123456789\u00a0°C${[...NAMES, ...ROOM_NAMES, ...Object.values(WIND)].map((n) => n.en + n.ko).join('')}`).then(
 				() => {
 					if (!active()) return;
 					placed = false;
