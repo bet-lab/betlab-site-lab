@@ -15,8 +15,9 @@
 	import { media, getSite, trialsOf } from '../context.js';
 	import { photoAltsOf } from './alts.js';
 	import { VS } from './glsl.js';
-	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
+	import { GLOW, UPRIGHT, filmOf, inkOf, photo, scenes, still } from './index.js';
 	import { blindsEarly } from './scenes/ai-blinds.js';
+	import { lightEarly } from './scenes/ai-light.js';
 	import { tapeEarly } from './scenes/ai-tape.js';
 	import { roofEarly } from './scenes/prob-roof.js';
 	import { yearEarly } from './scenes/prob-year.js';
@@ -323,12 +324,12 @@
 			if (own) {
 				c.uniform4f(loc.uCrop, ...own);
 				c.uniform4f(loc.uMap, 0, 0, 1, 1);
-				return;
+			} else {
+				c.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy - (fall ? (fall / host.clientHeight) * zw[1] : 0), zw[0], zw[1]);
+				c.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
 			}
-			c.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy - (fall ? (fall / host.clientHeight) * zw[1] : 0), zw[0], zw[1]);
-			c.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
 			if (run?.marks || run?.probe) {
-				const now = [map[0] + (1 - zw[0]) * fx * map[2], map[1] + (1 - zw[1]) * fy * map[3], zw[0] * map[2], zw[1] * map[3]];
+				const now = own ?? [map[0] + (1 - zw[0]) * fx * map[2], map[1] + (1 - zw[1]) * fy * map[3], zw[0] * map[2], zw[1] * map[3]];
 				if (now.some((v, i) => Math.abs(v - part[i]) > 1e-5)) part = now;
 				run.shows?.(now, h / ratio, untrack(() => upright));
 			}
@@ -825,7 +826,7 @@
 	/>
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
-	{#if scene === 'ai'}{@html blindsEarly(site.lang)}{@html tapeEarly(site.lang)}{/if}
+	{#if scene === 'ai'}{@html blindsEarly(site.lang)}{@html tapeEarly(site.lang)}{@html lightEarly(site.lang)}{/if}
 	{#if !bare}{@html onceEarly(scene, photoAltsOf(scene, site.lang))}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
@@ -834,10 +835,10 @@
 	{#if drawn && marks.length}
 		<!-- what the frame writes on the picture, as type rather than in the canvas, so it is as sharp as the page's own words;
 		     the panel reads the same values out -->
-		<div class="marks" style:opacity={marked} aria-hidden="true">
+		<div class="marks" style:opacity={marked} style:--tone={inkOf(scene)} aria-hidden="true">
 			{#each marks as m, i (m.id)}
 				{@const [x, y] = upright ? m.tall : m.at}
-				<p style:--i={i} style:--x={((x - part[0]) / part[2]) * 100} style:--y={((y - part[1]) / part[3]) * 100}><span>{m.name}</span> <b>{m.value}</b></p>
+				<p class:end={m.end} class:off={m.on === false} style:--i={m.row ?? i} style:--x={((x - part[0]) / part[2]) * 100} style:--y={((y - part[1]) / part[3]) * 100}>{#if m.key}<i></i>{/if}<span>{m.name}</span> <b>{m.value}</b></p>
 			{/each}
 		</div>
 	{/if}
@@ -848,7 +849,7 @@
 
 <style>
 	/* (a version the address asks for names its own point and pixels over these before the first paint: prob-year.ts,
-	   prob-roof.ts, ai-blinds.ts, ai-tape.ts) */
+	   prob-roof.ts, ai-blinds.ts, ai-tape.ts, ai-light.ts) */
 	.frame {
 		--fx: var(--wide-x);
 		--fy: var(--wide-y);
@@ -911,13 +912,14 @@
 	}
 	/* (what stands past the window's right edge, where it shows less of the photograph, is drawn back into it: as far as
 	   the page's slow zoom leaves it there; nothing stands nearer the left edge than the page's own words do; and what would
-	   stand under the head line comes down below it, one under another) */
+	   stand under the head line comes down below it, one under another. `--zoom`: that zoom, where the page says it, for
+	   words that stand in one line with its own, at the left; `--edge`: how far to the right they go then) */
 	.marks p {
 		position: absolute;
-		left: max(calc(var(--x) * 1%), 20px);
+		left: max(calc(var(--x) * 1%), calc(50% - (50% - 20px) / var(--zoom, 1)));
 		top: max(calc(var(--y) * 1%), calc(var(--head) + 22px + var(--i) * 1.45em));
 		margin: 0;
-		translate: min(0px, calc((98.2 - var(--x)) * 1cqi - 100% - 14px)) -50%;
+		translate: min(0px, calc(var(--edge, 98.2cqi - 14px) - var(--x) * 1cqi - 100%)) -50%;
 		color: #fff;
 		font-size: clamp(13px, 1.12vw, 17px);
 		line-height: 1.2;
@@ -927,6 +929,27 @@
 			0 0 1px rgb(8 11 14 / 0.5),
 			0 1px 3px rgb(8 11 14 / 0.6),
 			0 0 14px rgb(8 11 14 / 0.55);
+	}
+	/* (words that end at their point, and words that come and go with the story: Mark. What comes in another's place lets it
+	   go first) */
+	.marks p.end {
+		translate: max(-100%, calc(20px - var(--x) * 1cqi)) -50%;
+	}
+	.marks p {
+		transition: opacity 0.3s ease 0.2s;
+	}
+	.marks p.off {
+		opacity: 0;
+		transition-delay: 0s;
+	}
+	.marks i {
+		display: inline-block;
+		width: 0.8em;
+		height: 2px;
+		margin-right: 0.5em;
+		vertical-align: 0.28em;
+		background: var(--tone);
+		box-shadow: 0 0 6px rgb(8 11 14 / 0.4);
 	}
 	.marks b {
 		margin-left: 0.3em;

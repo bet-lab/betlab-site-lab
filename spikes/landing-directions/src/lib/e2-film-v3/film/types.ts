@@ -40,8 +40,9 @@ export type Chart =
 	/** How far a building's forecast is off by what it is made from (?ai=d told by the scroll, film/scenes/ai-tape.ts): a row to
 	 *  each, its bar as long as it is off (`off`, 0..1), as many of them as the story has told (`now`: the last one that has
 	 *  come). What is written over the frame itself stands there once it draws (`live`), or by its still (`still`):
-	 *  film/Tape.svelte. */
-	| { kind: 'errors'; stage: 'wait' | 'live' | 'still'; off: number[]; now: number }
+	 *  film/Tape.svelte. `alone`: nothing is (?ai=e, film/scenes/ai-light.ts); `next`: the row after `now` is being worked out,
+	 *  and its name stands out already. */
+	| { kind: 'errors'; stage: 'wait' | 'live' | 'still'; off: number[]; now: number; alone?: boolean; next?: boolean }
 	/** One day against the ground: the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between
@@ -62,9 +63,12 @@ export type Reading = {
 	alt?: string;
 };
 
-/** A word and a value written on the picture, at a point of the wide photograph: the words begin there, their
- *  middle at its height. `tall`: where they stand on the upright composition (still in the wide photograph's own measure). */
-export type Mark = { id: string; name: string; value: string; at: [number, number]; tall: [number, number] };
+/** A word and a value written on the picture, at a point of the wide photograph: the words begin there (`end`: they end
+ *  there), their middle at its height. `tall`: where they stand on the upright composition (still in the wide photograph's own
+ *  measure). `row`: which line under the head line they take where they would stand under it (their place among the marks, if
+ *  it is not said). `on`: whether they are there now, for words that come and go with a story, each in a moment of its own. `key`: a line
+ *  in the scene's colour before them, as what they name is drawn in it. */
+export type Mark = { id: string; name: string; value: string; at: [number, number]; tall: [number, number]; end?: boolean; row?: number; on?: boolean; key?: boolean };
 
 /** A point that goes along the picture with the page's scroll (?exergy=b, film/Probe.svelte) and what is told of it: a name
  *  and a value to a row. The words keep their place (`words`, their top left corner: `at` in the wide photograph, `low` there
@@ -139,6 +143,9 @@ export type Scene = {
 	/** …and its panel stands beside them, in the corner across from them, at every size: what the frame draws lies under both,
 	 *  so nothing else of the page's does. The page's shade over such a frame is the opening's. */
 	beside?: boolean;
+	/** Words stand on this frame close under the head line, over what it shows (Run's `marks`): the dark the page lays over its
+	 *  head is less, and ends above them. */
+	over?: boolean;
 	/** Where the upright composition sits in the wide photograph: x, y, width, height (0..1). */
 	upright: [number, number, number, number];
 	/** The point of the upright composition kept in view where a window narrower than it crops it: its

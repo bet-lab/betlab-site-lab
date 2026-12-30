@@ -32,8 +32,9 @@
 	/** The frame writes the rows' values on the picture itself, and the chart has a dot for where it is. */
 	const walks = $derived(chart.kind === 'day' || chart.kind === 'plume' || chart.kind === 'cooling');
 
-	/** Which mark each of the two lines answers to in the chart. */
-	const keys = $derived(({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], errors: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]);
+	/** Which mark each of the two lines answers to in the chart; and in one line, with no bars, which of the rows is what a
+	 *  chart that stands alone comes to. */
+	const keys = $derived(chart.kind === 'errors' && chart.alone ? ['', '', 'ink'] : (({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], errors: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]));
 </script>
 
 {#snippet content()}
@@ -42,9 +43,9 @@
 		{#if strip}{@render values()}{:else}<ReadoutGap {chart} />{/if}
 	{:else if chart.kind === 'errors' && !strip}
 		<!-- (a bar to a row, and its value once the story has come to it: the last is what it comes to) -->
-		<dl class="bars">
+		<dl class="bars" class:alone={chart.alone}>
 			{#each reading.rows as [name, value], i (name)}
-				<div class:yet={i > chart.now} class:last={i === reading.rows.length - 1}>
+				<div class:yet={i > chart.now} class:next={chart.next && i === chart.now + 1} class:last={i === reading.rows.length - 1}>
 					<dt>{name}</dt>
 					<dd><i style:--off={chart.off[i]}></i><span>{value}</span></dd>
 				</div>
@@ -116,7 +117,7 @@
 {#snippet values()}
 	<dl class:heard={chart.kind === 'plume' || chart.kind === 'cooling' || (chart.kind === 'day' && !chart.shown)}>
 		{#each reading.rows as [name, value], i (name)}
-			<div class:yet={chart.kind === 'errors' && i > chart.now}>
+			<div class:yet={chart.kind === 'errors' && i > chart.now} class:next={chart.kind === 'errors' && chart.next && i === chart.now + 1}>
 				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>
 				<dd>{#if reading.heard}<span aria-hidden="true">{value}</span><span class="heard">{reading.heard[i]}</span>{:else}{value}{/if}</dd>
 			</div>
@@ -297,7 +298,22 @@
 		transform-origin: 0 50%;
 		transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
-	.bars .last i {
+	/* (?ai=e: white is what was measured on the picture there, and these were not. The row it comes to stands out from those
+	   it is held against) */
+	.bars.alone i {
+		background: rgb(255 255 255 / 0.5);
+	}
+	.bars.alone :is(dt, dd) {
+		color: rgb(255 255 255 / 0.8);
+	}
+	.bars.alone .last:is(.next, :not(.yet)) :is(dt, dd) {
+		color: #fff;
+	}
+	.bars.alone .last:is(.next, :not(.yet)) dt {
+		font-weight: 500;
+	}
+	.bars .last i,
+	.bars.alone .last i {
 		background: var(--tone);
 	}
 	.bars :is(dt, span),
@@ -309,11 +325,12 @@
 		transform: scaleX(0);
 		transition: none;
 	}
-	.bars .yet dt {
+	.bars .yet:not(.next) dt {
 		opacity: 0.55;
 	}
 	.bars .yet span,
-	.strip .yet dd {
+	.strip .yet dd,
+	.strip .yet:not(.next) i {
 		opacity: 0;
 		transition: none;
 	}

@@ -4,6 +4,7 @@ import type { Lang, Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { blindsAlt, blindsAsked, blindsPhotoAlt, blindsStillAlt } from './scenes/ai-blinds.js';
+import { lightAlt, lightAsked, lightPhotoAlt, lightStillAlt } from './scenes/ai-light.js';
 import { tapeAlt, tapeAsked, tapePhotoAlt, tapeStillAlt } from './scenes/ai-tape.js';
 import { aiTransferPhotoAlt } from './scenes/ai-transfer.js';
 import { exergyPhotoAlt } from './scenes/exergy-film.js';
@@ -40,12 +41,14 @@ const TRIAL: Partial<Record<SceneId, { key: string; shows: Record<string, Shows>
 const ROOF: Shows = { alt: roofAlt, still: roofStillAlt, photo: roofPhotoAlt };
 const BLINDS: Shows = { alt: blindsAlt, still: blindsStillAlt, photo: blindsPhotoAlt };
 const TAPE: Shows = { alt: tapeAlt, still: tapeStillAlt, photo: tapePhotoAlt };
+const LIGHT: Shows = { alt: lightAlt, still: lightStillAlt, photo: lightPhotoAlt };
 
 const showsOf = (id: SceneId, search: string): Shows => {
 	if (id === 'probabilistic' && search && roofAsked()) return ROOF;
 	if (id === 'ai' && search && blindsAsked()) return BLINDS;
 	// (the address is asked itself: `search` is learned after the first move, and the pictures are named from the start)
 	if (id === 'ai' && tapeAsked()) return TAPE;
+	if (id === 'ai' && lightAsked()) return LIGHT;
 	// (c told by the scroll where that frame does not stand: the frame as it is, ai-transfer.ts)
 	if (id === 'ai' && new URLSearchParams(search).get('ai') === 'c' && byScroll(search)) return OWN[id];
 	const trial = TRIAL[id];

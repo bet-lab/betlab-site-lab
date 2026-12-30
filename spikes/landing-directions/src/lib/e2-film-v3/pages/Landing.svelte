@@ -22,7 +22,7 @@
 	import Tape from '../film/Tape.svelte';
 	import Year from '../film/Year.svelte';
 	import { byScroll } from '../film/story.js';
-	import { besideOf, highOf, inkOf, shadeOf } from '../film/index.js';
+	import { besideOf, highOf, inkOf, overOf, shadeOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts, openTitleKo } from '../lines.js';
@@ -45,6 +45,7 @@
 	};
 	const inkFor = now((id) => inkOf(id));
 	const shadeFor = now(shadeOf);
+	const overFor = now(overOf);
 	const altFor = now((id) => altOf(id, site.search)[lang]);
 	const stillAltFor = now((id) => altOf(id, site.search, true)[lang]);
 	const photoAltFor = now((id) => photoAltOf(id, site.search)?.[lang]);
@@ -259,10 +260,11 @@
 				class:told={!!r}
 				class:high={k > 0 && highOf(f.id)}
 				class:beside
+				class:over={overFor(f.id)}
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
 			>
-				<div class="pic" style:scale={r?.chart.kind === 'roof' || r?.chart.kind === 'cooling' || r?.chart.kind === 'errors' ? 1 : a.zoom.toFixed(4)}>
+				<div class="pic" style:scale={r?.chart.kind === 'roof' || r?.chart.kind === 'cooling' || (r?.chart.kind === 'errors' && !r.chart.alone) ? 1 : a.zoom.toFixed(4)} style:--zoom={overFor(f.id) ? a.zoom.toFixed(4) : undefined} style:--edge={overFor(f.id) ? `50cqi + (50cqi - 20px) / ${a.zoom.toFixed(4)}` : undefined}>
 					<FilmScene
 						scene={f.id}
 						read={a.read}
@@ -288,7 +290,7 @@
 				{:else if r?.chart.kind === 'cooling'}
 					<!-- ?ai=c: a sentence at a time in the frame's sky, and the shadow's edge as the model expects it -->
 					<Blinds stage={r.chart.stage} fade={a.words} {upright} />
-				{:else if r?.chart.kind === 'errors'}
+				{:else if r?.chart.kind === 'errors' && !r.chart.alone}
 					<!-- ?ai=d: a sentence at a time over the street -->
 					<Tape stage={r.chart.stage} fade={a.words} {upright} />
 				{/if}
@@ -765,6 +767,18 @@
 		:global(:root[data-e2-tone] .e2v3) .scene .shade,
 		:global(:root[data-e2-tone] .e2v3) .scene:is(.first, .beside) .shade {
 			background: none;
+		}
+	}
+
+	/* A frame with words on it close under the head line (Scene.over): the dark at its head is less, and ends above them. */
+	.scene.over .shade {
+		background:
+			linear-gradient(to top, rgb(11 15 19 / 0.86), rgb(11 15 19 / 0.56) 24%, rgb(11 15 19 / 0) 56%),
+			linear-gradient(to bottom, rgb(11 15 19 / 0.54), rgb(11 15 19 / 0.4) 8%, rgb(11 15 19 / 0) 18%);
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		.scene.over .shade {
+			background: linear-gradient(to bottom, rgb(11 15 19 / 0.58), rgb(11 15 19 / 0.4) 11%, rgb(11 15 19 / 0) 19%);
 		}
 	}
 

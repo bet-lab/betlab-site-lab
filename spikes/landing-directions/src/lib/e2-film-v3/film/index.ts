@@ -54,6 +54,9 @@ export const highOf = (id: SceneId) => !!scenes[id].high;
 /** …and its panel beside them, in the corner across from them (Scene.beside). */
 export const besideOf = (id: SceneId) => !!scenes[id].beside;
 
+/** Whether words stand on this frame close under the head line (Scene.over). */
+export const overOf = (id: SceneId) => !!scenes[id].over;
+
 /** How much of the landing's own shade a frame keeps; nothing said, all of it. */
 export const shadeOf = (id: SceneId) => scenes[id].shade;
 
