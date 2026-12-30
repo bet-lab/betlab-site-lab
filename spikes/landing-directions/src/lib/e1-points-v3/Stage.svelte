@@ -413,7 +413,8 @@
 		document.fonts?.addEventListener('loadingdone', size);
 
 		let seen = true;
-		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
+		// (where the browser is busy its news come several at a time: the last of them is how it is now)
+		const io = new IntersectionObserver((all) => (seen = all[all.length - 1].isIntersecting), { rootMargin: '12% 0px' });
 		io.observe(track);
 
 		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran)

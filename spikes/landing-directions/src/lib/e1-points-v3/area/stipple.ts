@@ -5,6 +5,7 @@
 // between the two the dots of a photograph, which have a way of their own (plate.ts).
 import type { Ink } from './ink.js';
 import { clamp, mix } from './math.js';
+import { ModelPrint, type Model } from './model.js';
 import { Print, type Plate } from './plate.js';
 
 /** the size from which a dot is a glow, px */
@@ -89,6 +90,7 @@ export class Stipple {
 		this.a[i] = this.ta[i] = a;
 	}
 	arrive() {
+		if (!this.n) return;
 		for (const [f, t] of [['x', 'tx'], ['y', 'ty'], ['r', 'tr'], ['cr', 'tcr'], ['cg', 'tcg'], ['cb', 'tcb'], ['a', 'ta']] as const) this[f].set(this[t]);
 	}
 	/** every dot on its way for `dt` s; whether any still has some way to go */
@@ -178,17 +180,22 @@ void main() {
 export interface Painter {
 	/** the canvas it draws on: another than the one it was given where that could not be had for the plain way */
 	readonly canvas: HTMLCanvasElement;
+	/** whether it can show a place in the round now: only a graphics card tells what is in front of what, and that can be taken away */
+	readonly round: boolean;
+	/** gives its canvas another size, px of the screen */
+	size(w: number, h: number): void;
 	/** `up`: how far the canvas reaches over the picture's upper edge, px (a part of `h`) */
-	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up?: number, plate?: Plate | null): void;
+	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up?: number, plate?: Plate | null, models?: readonly Model[]): void;
 	dispose(): void;
 }
 const NIGHT = [6 / 255, 13 / 255, 22 / 255] as const;
 
-export function painter(canvas: HTMLCanvasElement, again: () => void): Painter {
-	const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+/** `depth`: whether there are places in the round in the picture, whose parts hide one another */
+export function painter(canvas: HTMLCanvasElement, again: () => void, depth = false): Painter {
+	const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth, stencil: false, powerPreference: 'high-performance' });
 	if (gl) {
 		try {
-			return new Light(canvas, gl, again);
+			return new Light(canvas, gl, again, depth);
 		} catch {
 			// a graphics card that does not take the programs. A canvas stays of the kind it was first asked for, so another
 			// takes its place
@@ -202,6 +209,9 @@ export function painter(canvas: HTMLCanvasElement, again: () => void): Painter {
 }
 
 class Light implements Painter {
+	get round() {
+		return !this.flat;
+	}
 	private prog: WebGLProgram | null = null;
 	private buf: WebGLBuffer | null = null;
 	private vao: WebGLVertexArrayObject | null = null;
@@ -214,6 +224,7 @@ class Light implements Painter {
 	private ink: { prog: WebGLProgram; buf: WebGLBuffer; vao: WebGLVertexArrayObject; res: WebGLUniformLocation | null; up: WebGLUniformLocation | null; dpr: WebGLUniformLocation | null } | null = null;
 	private strip = new Strip();
 	private print: Print | null = null;
+	private solid: ModelPrint | null = null;
 	/** stands in while the graphics card has been taken away, which can be for good, and where it does not take a
 	 *  photograph; hands still find the canvas over it */
 	private flat: Painter | null = null;
@@ -243,7 +254,8 @@ class Light implements Painter {
 	constructor(
 		readonly canvas: HTMLCanvasElement,
 		private readonly gl: WebGL2RenderingContext,
-		private readonly again: () => void
+		private readonly again: () => void,
+		private readonly depth: boolean
 	) {
 		canvas.addEventListener('webglcontextlost', this.lost);
 		canvas.addEventListener('webglcontextrestored', this.back);
@@ -263,7 +275,9 @@ class Light implements Painter {
 	}
 	private make() {
 		const gl = this.gl;
-		this.print = null;
+		this.print = this.solid = null;
+		// (made at once: a card that does not take it is told before there is a picture)
+		if (this.depth) this.solid = new ModelPrint(gl, (v, f) => this.program(v, f));
 		{
 			const prog = this.program(VERT_INK, FRAG_INK), vao = gl.createVertexArray()!, buf = gl.createBuffer()!;
 			gl.bindVertexArray(vao);
@@ -288,14 +302,13 @@ class Light implements Painter {
 		gl.enableVertexAttribArray(1);
 		gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
 	}
-	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up = 0, plate?: Plate | null) {
+	size(width: number, height: number) {
+		Object.assign(this.canvas, { width, height });
+		this.flat?.size(width, height);
+	}
+	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up = 0, plate?: Plate | null, models: readonly Model[] = []) {
 		const { gl, flat } = this, n = s.n;
-		if (flat) {
-			const { canvas } = flat, { width, height } = this.canvas;
-			if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-			flat.draw(s, w, h, dpr, ink, up, plate);
-			return;
-		}
+		if (flat) return flat.draw(s, w, h, dpr, ink, up, plate, models);
 		if (gl.isContextLost()) return;
 		if (plate && !this.print)
 			try {
@@ -322,6 +335,7 @@ class Light implements Painter {
 		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
 		gl.clearColor(NIGHT[0], NIGHT[1], NIGHT[2], 1);
 		gl.clear(gl.COLOR_BUFFER_BIT);
+		this.solid?.show(models, w, h, dpr, up);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		if (ink && this.ink) {
@@ -445,9 +459,12 @@ class Strip {
 function plain(canvas: HTMLCanvasElement): Painter {
 	const c = canvas.getContext('2d');
 	// where not even that can be had, the words and the control do without
-	if (!c) return { canvas, draw() {}, dispose() {} };
+	const size = (width: number, height: number) => void Object.assign(canvas, { width, height });
+	if (!c) return { canvas, round: false, size, draw() {}, dispose() {} };
 	return {
 		canvas,
+		round: false,
+		size,
 		draw(s, w, h, dpr, ink, up = 0, plate) {
 			c.setTransform(dpr, 0, 0, dpr, 0, 0);
 			c.lineJoin = 'round';
@@ -468,9 +485,10 @@ function plain(canvas: HTMLCanvasElement): Painter {
 			}
 			for (const l of ink?.strokes ?? []) {
 				if (l.on < 0.01) continue;
-				// a wide one is a glow: it adds to what is there, and as it has no soft edge here, more weakly
+				// a wide one is a glow: it adds to what is there, and as it has no soft edge here, more weakly; any other lies over
+				// it as it does there
 				const glow = l.w > 2 * WIDE_FROM, k = glow ? 0.4 : 1;
-				c.globalCompositeOperation = glow ? 'lighter' : 'source-over';
+				c.globalCompositeOperation = glow ? 'lighter' : 'screen';
 				c.strokeStyle = `rgb(${l.c.join()})`;
 				c.lineWidth = l.w;
 				// a run of the line for every strength it has: between two points it has what is between theirs

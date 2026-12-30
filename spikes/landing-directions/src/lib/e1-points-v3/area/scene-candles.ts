@@ -55,7 +55,6 @@ export class Candles extends Scene {
 	private rising: { i: number; tail: Stroke; of: number; k: number; dx: number }[] = [];
 	/** by way its stair, and where it gets to the line */
 	private stairs: Stroke[] = [];
-	private ends: number[] = [];
 	private leads: Stroke[] = [];
 	private stair!: Stroke;
 	private level!: Stroke;
@@ -150,7 +149,7 @@ export class Candles extends Scene {
 		const dash = small ? 5 : 7, dashes = Math.floor((floor - line) / dash), limit = ink.rule(Array.from({ length: 2 * dashes }, (_, i) => [edge, floor - (Math.floor(i / 2) + 0.5 * (i % 2)) * dash]), GLOW, 0.5);
 		limit.cut = 2;
 		this.leads = [1, ...COUNT].map((n) => ink.rule([[px(n - 1), head], [px(n - 1), line - 5]], LINE, 0));
-		this.ends = [1, ...COUNT].map((n) => s.put(px(n - 1), line, 2.6, GLOW, 0.95));
+		for (const n of [1, ...COUNT]) s.put(px(n - 1), line, 2.6, GLOW, 0.95);
 		// a warm room
 		this.shine = ink.stroke(21, AMBER, small ? 30 : 46);
 		this.shine.way((u) => [mix(edge, far, u), line]);

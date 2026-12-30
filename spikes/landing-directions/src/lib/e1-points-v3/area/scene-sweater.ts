@@ -42,7 +42,6 @@ export class Sweater extends Scene {
 	private readonly rows = new Rows();
 	private readonly gains = [new Gain('ease', AMBER, { tone: 'warm' }), new Gain('cost', AMBER, { tone: 'warm' })];
 	private small = false;
-	private wide = false;
 	private made!: Stroke;
 	private halo!: Stroke;
 	private box = { row: 0, ground: 0, m: 1, sits: 0, stands: 0, end: 0 };
@@ -62,7 +61,7 @@ export class Sweater extends Scene {
 		s.clear();
 		ink.clear();
 		this.flock.clear();
-		Object.assign(this, { small, wide, first: true, above: wide ? 36 : 0 });
+		Object.assign(this, { small, first: true, above: wide ? 36 : 0 });
 		this.heading = this.list = null;
 		if (wide) {
 			const step = 44, h = clamp(tall, 640, 960), foot = h - 36, low = foot - 26 - 34, ys = [2, 1, 0].map((r) => low - r * step), ground = ys[0] - 40, row = 32;

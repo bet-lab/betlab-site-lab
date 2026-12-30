@@ -162,7 +162,8 @@
 			// changing the words' box
 			document.fonts?.addEventListener('loadingdone', size);
 			let seen = true;
-			const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
+			// (where the browser is busy its news come several at a time: the last of them is how it is now)
+			const io = new IntersectionObserver((all) => (seen = all[all.length - 1].isIntersecting));
 			io.observe(hero);
 			// the pointer moves the camera a little
 			let mx = 0, my = 0, cx = 0, cy = 0;
