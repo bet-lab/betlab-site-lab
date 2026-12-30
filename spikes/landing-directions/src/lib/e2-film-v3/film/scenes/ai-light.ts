@@ -45,9 +45,12 @@ const lightAt = (u: number) => ({
 	now: TOLD_FROM + (YEAR + COMES - TOLD_FROM) * seg(u, AT.write, AT.end),
 	wave: ease(seg(u, AT.write - 0.01, AT.write + 0.04)) * (1 - ease(seg(u, AT.end - 0.03, AT.end + 0.02)))
 });
-/** The first day of each month from March on. */
-const MONTHS = [59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-const monthAt = (u: number) => Math.max(0, MONTHS.findLastIndex((d) => lightAt(u).now - COMES / 2 >= d));
+/** The first day of each month from March on, and the one after the year's last; and the month the light is being written in. */
+const MONTHS = [59, 90, 120, 151, 181, 212, 243, 273, 304, 334, YEAR];
+const monthAt = (u: number) => {
+	const day = lightAt(u).now - COMES / 2;
+	return clamp(MONTHS.findLastIndex((d) => day >= d), 0, MONTHS.length - 2);
+};
 
 // ---------------------------------------------------------------- the words
 
@@ -104,7 +107,7 @@ const ROWS: Record<Lang, readonly [string, string, string]> = {
 /** From where on each of them is told: with the building's own two weeks; before the light leaves those that run otherwise;
  *  and once the forecast that is made from the four stands there to the end of the year. That one's name stands out from where
  *  the light stays on the four. */
-const TOLD = [AT.own + 0.02, AT.leave - 0.04, AT.end - 0.02];
+const TOLD = [AT.own + 0.02, AT.leave - 0.04, AT.end];
 const CHOSEN = AT.leave + 0.055;
 const toldAt = (u: number) => TOLD.findLastIndex((a) => u >= a);
 const reading = (lang: Lang, u: number): Reading => ({
@@ -118,6 +121,15 @@ const reading = (lang: Lang, u: number): Reading => ({
 /** The new building's roof (how far down the photograph) and its left edge; where the words over it stand; where those of the
  *  old ones do, in the sky beside their roofs; and the new front's fourth row of windows, where the model's month does. */
 const [ROOF, EDGE, OVER, BESIDE, FOURTH] = [0.2139, 0.4487, 0.0288, 0.283, 0.6573];
+/** How wide the two over the new roof are, long and short (em; the widest of the faces they may stand in): the building's own
+ *  records, a month of the model's (the longest name) and all of its months. And, short, one of them and the widest that may
+ *  stand at the foot with it. */
+const WIDE = {
+	en: { own: [13.5, 8.7], month: [11.7, 8.1], all: [15, 10.6], two: 21.7 },
+	ko: { own: [8, 8], month: [8.9, 8.9], all: [10.2, 10.2], two: 17.8 }
+} as const;
+/** From so far down on (px) a roof has room for words between it and the head line. */
+const CLEAR = 110;
 /** The point of the photograph kept in view in a frame of `w` × `h` px (of the page): its roofs stand clear of the head line, with
  *  a line of words over them. */
 const HIGH = { share: 0.23, least: 118, small: 96, narrow: 900 } as const;
@@ -132,7 +144,8 @@ const focusOf = (w: number, h: number): [number, number] => {
 
 const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	let at = 1;
-	const words = { blankWhenLost: true, stillReading: (lang: Lang, soon?: boolean) => reading(lang, soon ? 0 : 1) };
+	// (its still is how the story ends, and stands in for it from there on: story.ts)
+	const words = { blankWhenLost: true, stillReading: (lang: Lang) => reading(lang, 1) };
 	if (gl === noGL) return { ...words, frame: (_t, _dt, _clip, _filmed, _read, told = 1) => void (at = told), reading: (lang) => reading(lang, at) };
 	const upright = matchMedia(UPRIGHT).matches;
 	const u = U(gl, prog);
@@ -141,12 +154,14 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	let [wide, high] = [1440, 900];
 	/** What was written last. */
 	let given = '';
+	/** The days of the four's records that are blue: a month of them, and on to the next one in a moment of its own. */
+	let blue: [number, number] | undefined;
 	/** Which of the words are there, and the month the model has come to. */
 	const says = () => {
 		const [ahead, done] = [at >= AT.write + 0.02, at >= AT.end];
 		return { done, old: at > 0.02 && at < AT.leave + 0.05, own: at >= AT.own + 0.02, alike: at >= CHOSEN && (!ahead || done), learnt: ahead && !done, ahead, month: monthAt(at) };
 	};
-	const signOf = () => JSON.stringify([toldAt(at), says()]);
+	const signOf = () => JSON.stringify([toldAt(at), says(), wide, high]);
 	return {
 		...words,
 		view(w, h) {
@@ -156,36 +171,56 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 			const [fx, fy] = upright ? TALL : focusOf(wide, high);
 			return (crop = [(1 - zw) * fx, (1 - zh) * fy, zw, zh]);
 		},
-		frame(_t, _dt, _clip, _filmed, _read, told = 1) {
+		afresh() {
+			blue = undefined;
+		},
+		frame(_t, dt, _clip, _filmed, _read, told = 1) {
 			at = told;
 			const l = lightAt(told);
+			const m = monthAt(told);
+			const [from, to] = [MONTHS[m], MONTHS[m + 1]];
+			const go = 1 - Math.exp(-dt / 0.09);
+			blue = blue && Math.abs(from - blue[0]) > 0.05 ? [blue[0] + (from - blue[0]) * go, blue[1] + (to - blue[1]) * go] : [from, to];
 			gl.uniform1f(u('uNow'), l.now);
 			gl.uniform1f(u('uOld'), l.old);
 			gl.uniform1f(u('uOwn'), l.own);
 			gl.uniform1f(u('uOthers'), l.others);
+			gl.uniform2f(u('uMonth'), blue[0], blue[1]);
 			gl.uniform1f(u('uWave'), l.wave);
 		},
 		// (a word and a value come and go with the frame that tells them)
 		due: () => signOf() !== given,
 		marks(lang): Mark[] {
-			const w = WORDS[lang];
-			const on = says();
+			const [w, size, on] = [WORDS[lang], WIDE[lang], says()];
 			const y = ROOF - OVER;
-			// (where the sky between the old roofs and the new one is narrow, what stands there is said shorter, and ends where the
-			// new building begins; on a phone held upright it stands at the foot of the street)
-			const room = ((EDGE - BESIDE) / crop[2]) * wide;
-			const short = room < 190;
-			const month = on.done ? w.all[short ? 1 : 0] : short && lang === 'en' ? w.months[on.month].slice(0, 3) : w.months[on.month];
-			// (and where the two over the new roof have no room side by side, the second takes the first one's turn)
-			const tight = (0.982 - (EDGE - crop[0]) / crop[2]) * wide - 14 < (lang === 'en' ? 246 : 250);
 			const foot: [number, number] = [0, crop[1] + crop[3] * (1 - Math.max(26, 0.055 * high) / high)];
+			// What is said of the old ones stands in the sky beside their roofs. Where that is narrow it is said shorter, and ends
+			// where the new building begins; on a phone held upright it stands at the foot of the street.
+			const room = ((EDGE - BESIDE) / crop[2]) * wide;
+			const short = room < 190 ? 1 : 0;
 			const beside: Pick<Mark, 'at' | 'tall' | 'end' | 'row'> = upright ? { at: foot, tall: foot, row: 0 } : room < 142 ? { at: [EDGE - (10 / wide) * crop[2], y], tall: [0, 0], end: true, row: 0 } : { at: [BESIDE, y], tall: [0, 0], row: 0 };
+			// The two over the new roof stand side by side, said shorter where that takes it; where there is no room for both, the
+			// second takes the first one's turn. (In the size FilmScene writes them, and as far to the right as the landing lets
+			// them go.)
+			const em = clamp(innerWidth * 0.0112, 13, 17);
+			const [x0, x1] = [EDGE, FOURTH].map((x) => ((x - crop[0]) / crop[2]) * wide);
+			const fit = (own: number, ahead: number) => x0 + own * em + 14 <= Math.min(x1, wide / 2 + (wide / 2 - 20) / 1.035 - ahead * em);
+			const least = Math.max(size.month[short], size.all[1]);
+			// On a phone held upright that roof is too close to the head line: there they stand at the foot as well, at the right,
+			// as the new building does; and a line up, if the two there have no room side by side.
+			const under = upright && ((ROOF - crop[1]) / crop[3]) * high < CLEAR;
+			const right: [number, number] = [crop[0] + crop[2], foot[1] - (size.two * em + 54 > wide ? ((1.5 * em) / high) * crop[3] : 0)];
+			const over = (x: number): Pick<Mark, 'at' | 'tall' | 'row'> => (under ? { at: right, tall: right, row: 0 } : { at: [x, y], tall: [x, y], row: 0 });
+			const own = short || under || !fit(size.own[0], least) ? 1 : 0;
+			const both = !under && fit(size.own[own], least);
+			const all = short || under || (both && !fit(size.own[own], size.all[0])) ? 1 : 0;
+			const month = short && lang === 'en' ? w.months[on.month].slice(0, 3) : w.months[on.month];
 			return [
 				{ id: 'old', name: short && !upright ? w.short : w.records, value: w.year, ...beside, on: on.old },
 				{ id: 'alike', name: w.alike, value: w.four, ...beside, on: on.alike },
 				{ id: 'learnt', name: w.learnt, value: month, ...beside, on: on.learnt, key: true },
-				{ id: 'own', name: short ? w.short : w.records, value: w.weeks, at: [EDGE, y], tall: [EDGE, y], row: 0, on: on.own && !(tight && on.ahead) },
-				{ id: 'ahead', name: w.ahead, value: month, at: [FOURTH, y], tall: [FOURTH, y], row: 0, on: on.ahead, key: true }
+				{ id: 'own', name: own ? w.short : w.records, value: w.weeks, ...over(EDGE), on: on.own && (both || !on.ahead) },
+				{ id: 'ahead', name: w.ahead, value: on.done ? w.all[all] : month, ...over(FOURTH), on: on.ahead, key: true }
 			];
 		},
 		reading(lang) {
@@ -206,7 +241,8 @@ export const aiLight = (now: Scene): Scene =>
 		roams: true,
 		frag,
 		focus: focusOf(1440, 810),
-		focusIn: () => focusOf(innerWidth, innerHeight),
+		// (0: the frame has not been measured yet)
+		focusIn: (share, high) => (high ? focusOf((share * 16 * high) / 9, high) : focusOf(1440, 810)),
 		upright: [0, 0, 1, 1],
 		uprightFocus: TALL,
 		over: true,

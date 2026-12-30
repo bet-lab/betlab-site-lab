@@ -96,6 +96,8 @@
 	 *  and how high the window is, by which that may be another one. */
 	let share = $state(1);
 	let high = $state(0);
+	/** …and how high the frame is itself. */
+	let deep = $state(0);
 	/** What the run writes on the picture, how much of it is there, and the part of the photograph the frame shows (Run.marks). */
 	let marks = $state.raw<Mark[]>([]);
 	let probe = $state.raw<Probe | undefined>();
@@ -108,7 +110,7 @@
 		void site.search;
 		void quiet;
 		void high;
-		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : (def.focusIn?.(share) ?? def.focus);
+		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : (def.focusIn?.(share, deep) ?? def.focus);
 	});
 	/** Its story is told once, from its beginning, with the page's scroll or by itself: its photograph is where that begins. */
 	const once = $derived(storyOf(scene, site.search) > 0 && !quiet);
@@ -280,6 +282,7 @@
 			const ch = host.clientHeight;
 			if (cw && ch && untrack(() => def).focusIn) {
 				share = cw / ch / (16 / 9);
+				deep = ch;
 				high = innerHeight;
 			}
 			// A canvas that holds nothing keeps no drawing buffer.
@@ -940,7 +943,7 @@
 	}
 	.marks p.off {
 		opacity: 0;
-		transition-delay: 0s;
+		transition: opacity 0.2s ease;
 	}
 	.marks i {
 		display: inline-block;

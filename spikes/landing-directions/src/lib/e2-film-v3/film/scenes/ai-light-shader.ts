@@ -47,7 +47,9 @@ uniform float uNow;        // how far the year is told: the day the light is wri
 uniform float uOld;        // how far the light has come up the street, 0 … 1
 uniform float uOwn;        // … and over the new building's own two weeks
 uniform float uOthers;     // what is left of the light of those that run otherwise
-uniform float uWave;       // the month of the four's records that is written on the new one: blue there as well
+uniform vec2 uMonth;       // the month that is being written there (its first day, and the one after its last): the four's records
+                           // of that month are blue as well
+uniform float uWave;       // … how far they are
 
 const float LEFT = -3.59, RIGHT = 9.78;
 const float FROM[6] = ${list('float', FRONTS.map((o) => o.y[0]))};
@@ -61,12 +63,13 @@ const float ROW[5] = ${list('float', ROWS)};
 const float INSET[4] = ${list('float', INSET)};
 
 // How much light a day's ray leaves at a point: t days beside its middle, o metres under the ledge, x its use, on a floor so
-// many times as high as a common one; foot is how many days a pixel is wide there; g how much of it has come.
+// many times as high as a common one; foot is how many days a pixel is wide there; g how much of it has come. (Seven of them
+// are asked at a point: a ray is at its end where the next one takes its place.)
 float ray(float t, float o, float x, float high, float foot, float g) {
 	float L = (0.35 + 2.5 * x) * high * g + 0.02;
 	float w = 1.45 * (0.42 + 0.25 * min(o / 2.5, 1.4));
 	float wide = sqrt(w * w + 0.36 * foot * foot);
-	float side = exp(-pow(abs(t) / wide, 2.4)) * w / wide;
+	float side = exp(-pow(abs(t) / wide, 2.4)) * w / wide * (1.0 - smoothstep(2.6, 3.5, abs(t)));
 	float body = 1.0 / (1.0 + exp(clamp((o - L) / (0.05 + 0.16 * L), -30.0, 30.0)));
 	return side * body * (0.08 + 0.92 * pow(min(x, 1.1), 1.3)) * g;
 }
@@ -103,14 +106,15 @@ vec3 oldFronts(vec2 p, float lit) {
 		float off = OVER[k * 6 + j] - z;
 		if (off < -0.06 || off > 4.6) continue;
 		float o = max(off, 0.0);
-		float a = float(j) * per;
+		// (a row has the days whose middles are in it, so that each is in one)
+		float a = float(j) * per, b = float(j + 1) * per;
 		float s = a + (y - FROM[k] - 0.6 * o) / day;
 		float i0 = floor(s);
 		vec2 sum = vec2(0.0);
 		for (int q = -3; q <= 3; q++) {
 			float i = i0 + float(q);
-			if (i < a - 0.5 || i > a + per || i < 0.0 || i > 364.0) continue;
-			float read = (1.0 - smoothstep(14.0, 17.0, abs(i + 4.5 - uNow))) * uWave * ALIKE[k];
+			if (i + 0.5 < a || i + 0.5 >= b || i < 0.0 || i > 364.0) continue;
+			float read = clamp(i + 1.0 - uMonth.x, 0.0, 1.0) * clamp(uMonth.y - i, 0.0, 1.0) * uWave * ALIKE[k];
 			sum += ray(s - i - 0.5, o, use(int(i), k), 0.94, foot, g) * vec2(1.0 - read, 1.3 * read);
 		}
 		float whole = sum.x + sum.y;
