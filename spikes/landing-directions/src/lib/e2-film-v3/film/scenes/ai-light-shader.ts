@@ -61,6 +61,8 @@ const float OVER[36] = ${list('float', FRONTS.flatMap((o) => Array.from({ length
 const float LEDGE[5] = ${list('float', LEDGES)};
 const float ROW[5] = ${list('float', ROWS)};
 const float INSET[4] = ${list('float', INSET)};
+// How far down from its ledge light is asked for, on the old fronts and on the new one (m).
+const vec2 ENDS = vec2(4.6, 5.4);
 
 // How much light a day's ray leaves at a point: t days beside its middle, o metres under the ledge, x its use, on a floor so
 // many times as high as a common one; foot is how many days a pixel is wide there; g how much of it has come. (Seven of them
@@ -74,9 +76,10 @@ float ray(float t, float o, float x, float high, float foot, float g) {
 	return side * body * (0.08 + 0.92 * pow(min(x, 1.1), 1.3)) * g;
 }
 float use(int day, int row) { return texelFetch(uDays, ivec2(day, row), 0).r * 1.2; }
-// Light begins softly under a ledge and thins out down the wall, and days that run into one another do not pile it up.
-float spread(float i, float o, float off, float px) {
-	i *= (0.7 + 0.3 * exp(-o / 1.2)) * smoothstep(0.04 - px, 0.26 + px, off);
+// Light begins softly under a ledge and thins out down the wall, to nothing where it is not asked for any more (end), and days
+// that run into one another do not pile it up.
+float spread(float i, float o, float off, float px, float end) {
+	i *= (0.7 + 0.3 * exp(-o / 1.2)) * smoothstep(0.04 - px, 0.26 + px, off) * (1.0 - smoothstep(end - 1.2, end, off));
 	return i / (1.0 + 0.28 * i);
 }
 
@@ -104,7 +107,7 @@ vec3 oldFronts(vec2 p, float lit) {
 		int j = low - n;
 		if (j < 0) break;
 		float off = OVER[k * 6 + j] - z;
-		if (off < -0.06 || off > 4.6) continue;
+		if (off < -0.06 || off > ENDS.x) continue;
 		float o = max(off, 0.0);
 		// (a row has the days whose middles are in it, so that each is in one)
 		float a = float(j) * per, b = float(j + 1) * per;
@@ -118,7 +121,7 @@ vec3 oldFronts(vec2 p, float lit) {
 			sum += ray(s - i - 0.5, o, use(int(i), k), 0.94, foot, g) * vec2(1.0 - read, 1.3 * read);
 		}
 		float whole = sum.x + sum.y;
-		if (whole > 0.0) all += sum * spread(whole, o, off, px) / whole;
+		if (whole > 0.0) all += sum * spread(whole, o, off, px, ENDS.x) / whole;
 	}
 	// (less of it reaches the foot of a street)
 	return vec3(all * share * mix(LIT[k], 1.0, smoothstep(0.03, 0.12, lit)) * smoothstep(2.0, 9.0, z), shade);
@@ -137,7 +140,7 @@ vec2 newFront(vec2 p) {
 		int j = low - n;
 		if (j < 0) break;
 		float off = LEDGE[j] - z;
-		if (off < -0.06 || off > 5.4) continue;
+		if (off < -0.06 || off > ENDS.y) continue;
 		float o = max(off, 0.0);
 		float a = ROW[j], b = ROW[j + 1];
 		float s = a + (x - LEFT - INSET[j] + ${LEAN} * o) / ${DAY};
@@ -157,7 +160,7 @@ vec2 newFront(vec2 p) {
 			if (own) sum.x += r; else sum.y += r * (1.0 + 0.5 * exp(-d * d) * uWave);
 		}
 		float whole = sum.x + sum.y;
-		if (whole > 0.0) all += sum * spread(whole, o, off, px) / whole;
+		if (whole > 0.0) all += sum * spread(whole, o, off, px, ENDS.y) / whole;
 	}
 	return all;
 }

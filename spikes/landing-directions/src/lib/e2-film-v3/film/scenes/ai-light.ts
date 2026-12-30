@@ -36,6 +36,8 @@ const ease = (x: number) => x * x * (3 - 2 * x);
 /** Where each part begins: the light on the old fronts, on the new one, its leaving the two that run otherwise, and the
  *  model's own; and where that is at the end of the year. */
 const AT = { old: 0, own: 0.15, leave: 0.29, write: 0.44, end: 0.95 } as const;
+/** From where on the model's light has come far enough down the wall to be named, and what it learns from with it. */
+const NAMED = AT.write + 0.02;
 /** The day the year ends on, and how many a ray takes to come down (the shader's). */
 const [YEAR, COMES] = [365, 9];
 const lightAt = (u: number) => ({
@@ -43,7 +45,8 @@ const lightAt = (u: number) => ({
 	own: seg(u, AT.own, AT.own + 0.12),
 	others: 1 - ease(seg(u, AT.leave, AT.leave + 0.1)),
 	now: TOLD_FROM + (YEAR + COMES - TOLD_FROM) * seg(u, AT.write, AT.end),
-	wave: ease(seg(u, AT.write - 0.01, AT.write + 0.04)) * (1 - ease(seg(u, AT.end - 0.03, AT.end + 0.02)))
+	// (the month of the four's records is blue while the words that name it stand, and no longer)
+	wave: ease(seg(u, NAMED, NAMED + 0.03)) * (1 - ease(seg(u, AT.end - 0.03, AT.end)))
 });
 /** The first day of each month from March on, and the one after the year's last; and the month the light is being written in. */
 const MONTHS = [59, 90, 120, 151, 181, 212, 243, 273, 304, 334, YEAR];
@@ -158,7 +161,7 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	let blue: [number, number] | undefined;
 	/** Which of the words are there, and the month the model has come to. */
 	const says = () => {
-		const [ahead, done] = [at >= AT.write + 0.02, at >= AT.end];
+		const [ahead, done] = [at >= NAMED, at >= AT.end];
 		return { done, old: at > 0.02 && at < AT.leave + 0.05, own: at >= AT.own + 0.02, alike: at >= CHOSEN && (!ahead || done), learnt: ahead && !done, ahead, month: monthAt(at) };
 	};
 	const signOf = () => JSON.stringify([toldAt(at), says(), wide, high]);
@@ -166,7 +169,8 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 		...words,
 		view(w, h) {
 			const ratio = Math.min(devicePixelRatio || 1, 2);
-			[wide, high] = [w / ratio, h / ratio];
+			// (whole px, as the page measures its frame: at a breakpoint a hair's breadth is another picture)
+			[wide, high] = [Math.round(w / ratio), Math.round(h / ratio)];
 			const [zw, zh] = cut(w, h);
 			const [fx, fy] = upright ? TALL : focusOf(wide, high);
 			return (crop = [(1 - zw) * fx, (1 - zh) * fy, zw, zh]);
@@ -241,8 +245,8 @@ export const aiLight = (now: Scene): Scene =>
 		roams: true,
 		frag,
 		focus: focusOf(1440, 810),
-		// (0: the frame has not been measured yet)
-		focusIn: (share, high) => (high ? focusOf((share * 16 * high) / 9, high) : focusOf(1440, 810)),
+		// (its width in whole px again; where the frame has no size yet, the window's)
+		focusIn: (share, high) => (high ? focusOf(Math.round((share * 16 * high) / 9), high) : focusOf(innerWidth, innerHeight)),
 		upright: [0, 0, 1, 1],
 		uprightFocus: TALL,
 		over: true,
@@ -253,4 +257,4 @@ export const aiLight = (now: Scene): Scene =>
 
 /** The frame's pictures, named and described before the first paint where the address asks for this version. */
 export const lightEarly = (lang: Lang) =>
-	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('ai')!=='e'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('ai'))},t=${JSON.stringify(media('own/ai-light'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),w=n.clientWidth||innerWidth,h=n.clientHeight||innerHeight,z=Math.min(1,${SHAPE}*h/w),y=Math.max(${HIGH.share},(w>${HIGH.narrow}?${HIGH.least}:${HIGH.small})/h),a=matchMedia('${UPRIGHT}').matches?${JSON.stringify(TALL)}:[${ACROSS},z<1?Math.min(1,Math.max(0,(${ROOF}-y*z)/(1-z))):0];n.style.setProperty('--fx',a[0]*100+'%');n.style.setProperty('--fy',a[1]*100+'%');for(var i=0;i<s.length;i++){var b=s[i].getAttribute('src');if(b&&b.indexOf(f)===0){s[i].setAttribute('src',t+b.slice(f.length));s[i].alt=${JSON.stringify(lightPhotoAlt[lang]).replaceAll('<', '\\u003c')}}}})()</script>`;
+	`<script>(function(){var q=new URLSearchParams(location.search);if(q.get('ai')!=='e'||q.get('by')!=='scroll'||!/${ROOT.replaceAll('/', '\\/')}(ko\\/)?$/.test(location.pathname)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var f=${JSON.stringify(media('ai'))},t=${JSON.stringify(media('own/ai-light'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),m=n.clientWidth&&n.clientHeight,w=m?n.clientWidth:innerWidth,h=m?n.clientHeight:innerHeight,z=Math.min(1,${SHAPE}*h/w),y=Math.max(${HIGH.share},(w>${HIGH.narrow}?${HIGH.least}:${HIGH.small})/h),a=matchMedia('${UPRIGHT}').matches?${JSON.stringify(TALL)}:[${ACROSS},z<1?Math.min(1,Math.max(0,(${ROOF}-y*z)/(1-z))):0];n.style.setProperty('--fx',a[0]*100+'%');n.style.setProperty('--fy',a[1]*100+'%');for(var i=0;i<s.length;i++){var b=s[i].getAttribute('src');if(b&&b.indexOf(f)===0){s[i].setAttribute('src',t+b.slice(f.length));s[i].alt=${JSON.stringify(lightPhotoAlt[lang]).replaceAll('<', '\\u003c')}}}})()</script>`;

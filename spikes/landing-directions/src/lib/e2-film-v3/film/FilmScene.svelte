@@ -100,6 +100,8 @@
 	let deep = $state(0);
 	/** What the run writes on the picture, how much of it is there, and the part of the photograph the frame shows (Run.marks). */
 	let marks = $state.raw<Mark[]>([]);
+	/** They are those of a frame of another size than the last ones were: what goes, and what comes, does so at once. */
+	let moved = $state(false);
 	let probe = $state.raw<Probe | undefined>();
 	let marked = $state(0);
 	let part = $state.raw<readonly number[]>([0, 0, 1, 1]);
@@ -189,6 +191,8 @@
 		let at: number | undefined;
 		/** How far it was told when the reading was last asked for. */
 		let saidAt: number | undefined;
+		/** The size of the frame its words were last set in. */
+		let sizedAt = '';
 		/** The stories go with the page's scroll: a frame of its stage that is not in view keeps its model and its reading up
 		 *  with the page, but is drawn only when it comes into view. */
 		let sparing = false;
@@ -398,6 +402,9 @@
 				told = untrack(() => site.lang);
 				reading = run.reading(untrack(() => site.lang));
 				if (run.marks || run.probe) {
+					const sized = `${canvas.width} ${canvas.height}`;
+					moved = sized !== sizedAt;
+					sizedAt = sized;
 					marks = run.marks?.(untrack(() => site.lang)) ?? [];
 					probe = run.probe?.(untrack(() => site.lang));
 					marked = point === undefined ? shown : shown > 0.3 ? 1 : 0;
@@ -838,7 +845,7 @@
 	{#if drawn && marks.length}
 		<!-- what the frame writes on the picture, as type rather than in the canvas, so it is as sharp as the page's own words;
 		     the panel reads the same values out -->
-		<div class="marks" style:opacity={marked} style:--tone={inkOf(scene)} aria-hidden="true">
+		<div class="marks" class:moved style:opacity={marked} style:--tone={inkOf(scene)} aria-hidden="true">
 			{#each marks as m, i (m.id)}
 				{@const [x, y] = upright ? m.tall : m.at}
 				<p class:end={m.end} class:off={m.on === false} style:--i={m.row ?? i} style:--x={((x - part[0]) / part[2]) * 100} style:--y={((y - part[1]) / part[3]) * 100}>{#if m.key}<i></i>{/if}<span>{m.name}</span> <b>{m.value}</b></p>
@@ -944,6 +951,10 @@
 	.marks p.off {
 		opacity: 0;
 		transition: opacity 0.2s ease;
+	}
+	/* (in a frame of another size a word may stand where one that goes with it still did) */
+	.marks.moved p {
+		transition: none;
 	}
 	.marks i {
 		display: inline-block;
