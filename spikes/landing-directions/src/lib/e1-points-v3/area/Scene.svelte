@@ -140,7 +140,13 @@
 		let fig: Scene | undefined, r!: Range, gone = false, seen = false, raf = 0, last = 0, ratio = 1, dirty = true;
 		let way = 0, own = false, moved = false, width = 0, high = 0, telling = 0, took = 0;
 		const paint = () => fig && near && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above, fig.plate, fig.models);
-		const brush = painter(box.querySelector('canvas')!, () => paint(), roundOf.has(which)), { canvas } = brush;
+		/** it shows a place in the round */
+		const solid = roundOf.has(which);
+		const again = () => {
+			paint();
+			ask();
+		};
+		const brush = painter(box.querySelector('canvas')!, again, solid), { canvas } = brush;
 		// A canvas takes as much memory as a few windows full, so a picture that is far from the window lets go of its own
 		let near = false;
 		const size = (to: boolean) => {
@@ -177,6 +183,23 @@
 				if (!--changing) spot = undefined;
 			}
 		};
+		/** the page takes the picture in, or goes on without it */
+		const there = (to: boolean) => {
+			const stay = steady();
+			missing = !to;
+			return stay;
+		};
+		// A place in the round is nothing without the graphics card. Mostly that is back at once when it has been taken away;
+		// where it is not for three seconds on end of a page that is looked at, the page goes on without the picture until it is
+		let asking = 0;
+		const ask = () => {
+			clearTimeout(asking);
+			if (!solid || gone) return;
+			if (brush.round) {
+				if (missing && fig) void there(true).then(() => gone || lay());
+			} else if (!missing && !document.hidden) asking = window.setTimeout(() => void there(false).then(() => gone || stood.set(here(), 0)), 3000);
+		};
+		document.addEventListener('visibilitychange', ask);
 		// how high the title and the longest of the sentences are in a place of the picture, or over it: `room` the
 		// sentences alone, `all` from the title on
 		const measure = (at: Scene['heading']) => {
@@ -427,13 +450,15 @@
 		// asked for again when the net has let it fall; it stays away for good where a new edition of the site has other files
 		const fetched = (more: number): Promise<Scene | null> =>
 			sceneOf[which]().catch((e) => {
-				if (more && !gone) return new Promise((ok) => setTimeout(ok, more > 1 ? 1200 : 5000)).then(() => fetched(more - 1));
+				if (more && !gone) return new Promise((ok) => setTimeout(ok, more > 1 ? 1200 : 5000)).then(() => (gone ? null : fetched(more - 1)));
 				console.error(e);
 				return null;
 			});
 		/** puts a picture there, at its start or, where motion is not wanted, at its place of rest; `kept`: where the one before it stands */
 		const begin = (f: Scene, kept = false) => {
 			fig = f;
+			// (nothing is asked of it before it has been laid out, which waits where the page goes on without it)
+			width = 0;
 			r = f.range;
 			plan();
 			untrack(() => {
@@ -450,15 +475,15 @@
 			lay();
 		};
 		// (where nothing can tell what is in front of what, the page goes on without a picture in the round)
-		void (roundOf.has(which) && !brush.round ? Promise.resolve(null) : fetched(2)).then(async (f) => {
+		void (solid && !brush.round ? Promise.resolve(null) : fetched(2)).then(async (f) => {
 			if (gone) return;
 			// the room for it and the picture in that room are one change of the page
 			changing++;
 			try {
-				if (missing === !!f) {
-					const stay = steady();
-					missing = !f;
-					await stay;
+				// (one that the page goes on without is taken in only when it can be shown)
+				const come = !!f && (!missing || !solid || brush.round);
+				if (missing === come) {
+					await there(come);
 					if (gone) return;
 				}
 				if (!f) {
@@ -527,6 +552,8 @@
 			gone = true;
 			cancelAnimationFrame(raf);
 			clearTimeout(telling);
+			clearTimeout(asking);
+			document.removeEventListener('visibilitychange', ask);
 			io.disconnect();
 			by.disconnect();
 			ro.disconnect();

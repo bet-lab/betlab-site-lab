@@ -180,7 +180,7 @@ void main() {
 export interface Painter {
 	/** the canvas it draws on: another than the one it was given where that could not be had for the plain way */
 	readonly canvas: HTMLCanvasElement;
-	/** whether it can show a place in the round: only a graphics card tells what is in front of what */
+	/** whether it can show a place in the round now: only a graphics card tells what is in front of what, and that can be taken away */
 	readonly round: boolean;
 	/** gives its canvas another size, px of the screen */
 	size(w: number, h: number): void;
@@ -209,7 +209,9 @@ export function painter(canvas: HTMLCanvasElement, again: () => void, depth = fa
 }
 
 class Light implements Painter {
-	readonly round = true;
+	get round() {
+		return !this.flat;
+	}
 	private prog: WebGLProgram | null = null;
 	private buf: WebGLBuffer | null = null;
 	private vao: WebGLVertexArrayObject | null = null;
