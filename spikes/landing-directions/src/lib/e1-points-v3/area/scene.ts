@@ -1,6 +1,7 @@
 // What a scene of an area page is: dots of light over the whole width of the window, one thing the reader
 // sets, and the words that stand in it.
 import { Flock, Ink } from './ink.js';
+import type { Model } from './model.js';
 import type { Plate } from './plate.js';
 import { Stipple } from './stipple.js';
 
@@ -21,6 +22,10 @@ export type Label = {
 	w?: number;
 	kind?: 'name' | 'value' | 'mark' | 'big' | 'mid';
 	tone?: 'warm' | 'cold' | 'pale' | 'red' | 'quiet';
+	/** what the picture has behind it is dimmed around its letters */
+	clear?: boolean;
+	/** how much of it is there, 0 … 1: all of it where nothing is said */
+	on?: number;
 };
 
 export type Numbers = Record<string, number>;
@@ -53,6 +58,8 @@ export abstract class Scene {
 	readonly flock = new Flock(this.dots);
 	/** a photograph in dots between the lines and the dots, where the scene has one */
 	plate: Plate | null = null;
+	/** places in the round under all of that, one over the other, where the scene has any (scenes.ts says that it does) */
+	models: readonly Model[] = [];
 	height = 480;
 	/** how far its light reaches over its upper edge, px */
 	above = 0;
@@ -83,9 +90,10 @@ export abstract class Scene {
 	 *  lines, one over the other. Without a place they stand over the picture. */
 	heading: (Spot & { size: number; column?: boolean }) | null = null;
 	/** Where the control stands in the picture; `side`: the part of its width its name takes, beside the line, which then
-	 *  lies at the foot of the height `h` (its middle 36 px over it); `inset`: how far in from either end the line of a
-	 *  control with a height begins, under its name. Without a place it stands under the picture. */
-	knob: (Spot & { h?: number; side?: number; inset?: number }) | null = null;
+	 *  lies at the foot of the height `h` (its middle 36 px over it); `type`: how large what is chosen is set there, px,
+	 *  where its longest needs less than the usual size to stay clear of the button; `inset`: how far in from either end the
+	 *  line of a control with a height begins, under its name. Without a place it stands under the picture. */
+	knob: (Spot & { h?: number; side?: number; type?: number; inset?: number }) | null = null;
 	/** how high the title and the longest of its sentences are in a place like that, px (the page measures it) */
 	measure: (at: { w: number; size: number; column?: boolean }) => number = () => 0;
 	abstract readonly range: Range;
@@ -119,6 +127,12 @@ export abstract class Scene {
 		void x;
 		void y;
 		return undefined;
+	}
+	/** a mouse is over a place of the picture, or a finger has touched it (none: it is gone): whether the picture tells
+	 *  something else for that than it did */
+	point(at: readonly [x: number, y: number] | null): boolean {
+		void at;
+		return false;
 	}
 	abstract numbers(): Numbers;
 }

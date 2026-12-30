@@ -6,9 +6,9 @@
 // and what comes together at a place makes up shapes without a face, as many as there are likely to be. With every
 // answer the dots move to where they now more likely belong, until forty people stand there. One of them at a time
 // steps out, with what that one has answered, by the temperature it was then.
-import { AMBER, GLOW, RED } from './build.js';
+import { AMBER, GLOW } from './build.js';
 import { ACROSS, CELL, figures, FIGURES, UP, type Figure } from './forty-folk.js';
-import { AIR, complained, feels, HIGH, KINDS, known, LEAST, LOW, NOW, PEOPLE, power, REACH, TIMES, vote, type Feels, type Known } from './forty-votes.js';
+import { AIR, complained, feels, HIGH, KINDS, known, LEAST, LOW, NOW, PEOPLE, power, REACH, TIMES, vote, type Feels } from './forty-votes.js';
 import { Gain } from './gain.js';
 import type { Stroke } from './ink.js';
 import { clamp, mix, seeded, smooth } from './math.js';

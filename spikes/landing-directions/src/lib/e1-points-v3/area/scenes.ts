@@ -41,6 +41,9 @@ export const sceneOf: Record<SceneId, () => Promise<Scene>> = {
 	sweater: () => import('./scene-sweater.js').then((m) => new m.Sweater())
 };
 
+/** those with a place in the round in them, for which the canvas has to know what is in front of what */
+export const roundOf: ReadonlySet<SceneId> = new Set<SceneId>();
+
 /** About how high each stands with its words, px: on a phone, and on a window that is not wide enough for its words to
  *  stand in the picture. On a wide one it fills the window, or ends where `wide` says if the window is higher than
  *  that. The page keeps the room until the picture is there. */

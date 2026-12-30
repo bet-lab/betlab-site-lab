@@ -4,7 +4,7 @@
 import { AMBER, GLOW, RED } from './build.js';
 import type { Label } from './scene.js';
 import type { Field, Ink, Stroke } from './ink.js';
-import { mix, smooth } from './math.js';
+import { smooth } from './math.js';
 import { oclock } from './say.js';
 import { DANGER, DAWN, DUSK, feels, OLD, STRAIN } from './shade.js';
 import { tint, type RGB, type Stipple } from './stipple.js';

@@ -55,7 +55,7 @@
 	import { clamp } from './math.js';
 	import type { Label, Numbers, Range, Scene } from './scene.js';
 	import { hold, play, tie } from './say.js';
-	import { roomOf, sceneOf, sceneWords, type SceneId } from './scenes.js';
+	import { roomOf, roundOf, sceneOf, sceneWords, type SceneId } from './scenes.js';
 	import { painter } from './stipple.js';
 
 	let { id: name }: { id: SceneId } = $props();
@@ -66,6 +66,8 @@
 	const id = $props.id();
 	/** the head line of the site, which stays over the page, and what is left over and under a picture with the words in it, px */
 	const TOP = 64, OVER = 36, UNDER = 32;
+	/** how many windows away a picture still has its canvas */
+	const FAR = 1;
 
 	let value = $state(0);
 	let playing = $state(false);
@@ -137,8 +139,16 @@
 		let phoned = false;
 		let fig: Scene | undefined, r!: Range, gone = false, seen = false, raf = 0, last = 0, ratio = 1, dirty = true;
 		let way = 0, own = false, moved = false, width = 0, high = 0, telling = 0, took = 0;
-		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above, fig.plate);
-		const brush = painter(box.querySelector('canvas')!, () => paint()), { canvas } = brush;
+		const paint = () => fig && near && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above, fig.plate, fig.models);
+		const brush = painter(box.querySelector('canvas')!, () => paint(), roundOf.has(which)), { canvas } = brush;
+		// A canvas takes as much memory as a few windows full, so a picture that is far from the window lets go of its own
+		let near = false;
+		const size = (to: boolean) => {
+			near = to;
+			if (near) brush.size(Math.round(width * ratio), Math.round((height + above) * ratio));
+			else brush.size(1, 1);
+			paint();
+		};
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
 		// The page grows or shrinks over the head of a reader who is past the picture. The part of the page that they are at,
 		// the one that stands two fifths of the way down the window, stays where it was through the change that is made right
@@ -278,11 +288,13 @@
 			above = fig.above;
 			rail = { ...fig.rail };
 			beyond = knob ? 0 : w - Math.max(rail.x + rail.w, fig.end);
-			canvas.width = Math.round(w * ratio);
-			canvas.height = Math.round((height + above) * ratio);
 			tell();
 			keep();
-			paint();
+			const { top, bottom } = box.getBoundingClientRect();
+			size(top < (1 + FAR) * innerHeight && bottom > -FAR * innerHeight);
+			// (asked anew, so that what it knows of is what has just been found)
+			by.unobserve(box);
+			by.observe(box);
 			ready = true;
 			wake();
 			void stay.then(() => gone || stood.set(here(), section.offsetHeight));
@@ -290,7 +302,8 @@
 		const frame = (now: number) => {
 			raf = 0;
 			if (!fig || !seen || !width) return;
-			const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+			// (never back: a time before its start is no time of a picture)
+			const dt = last ? Math.min(0.05, Math.max(0, now - last) / 1000) : 0.016;
 			last = now;
 			if (playing) {
 				way = Math.min(1, way + dt / whole);
@@ -361,15 +374,24 @@
 		void document.fonts?.ready.then(lettered);
 		ro.observe(box);
 		const unwatch = watchRatio(lay);
+		const by = new IntersectionObserver((all) => {
+			const to = all[all.length - 1].isIntersecting;
+			if (width && !gone && to !== near) size(to);
+		}, { rootMargin: `${100 * FAR}% 0px` });
 		const io = new IntersectionObserver(
-			([e]) => {
+			(all) => {
+				// (where the browser is busy its news come several at a time: the last of them is how it is now)
+				const e = all[all.length - 1];
+				if (gone) return;
 				seen = e.isIntersecting;
 				if (!seen) {
 					last = 0;
 					return;
 				}
-				const most = Math.min(e.boundingClientRect.height, e.rootBounds?.height ?? Infinity);
-				if (fig && !own && e.intersectionRect.height > 0.55 * most && !calm) {
+				if (width && !near) size(true);
+				// it moves by itself once more than half of it has been in view, also where that was told together with what came after
+				const half = (e: IntersectionObserverEntry) => e.intersectionRect.height > 0.55 * Math.min(e.boundingClientRect.height, e.rootBounds?.height ?? Infinity);
+				if (fig && !own && !calm && all.some(half)) {
 					own = true;
 					playing = true;
 					fig.fresh = false;
@@ -427,7 +449,8 @@
 			});
 			lay();
 		};
-		void fetched(2).then(async (f) => {
+		// (where nothing can tell what is in front of what, the page goes on without a picture in the round)
+		void (roundOf.has(which) && !brush.round ? Promise.resolve(null) : fetched(2)).then(async (f) => {
 			if (gone) return;
 			// the room for it and the picture in that room are one change of the page
 			changing++;
@@ -463,31 +486,49 @@
 			from = e.clientX;
 			was = value;
 		};
+		const point = (to: readonly [number, number] | null) => {
+			if (!fig?.point(to)) return;
+			dirty = true;
+			wake();
+		};
 		const move = (e: PointerEvent) => {
-			if (held < 0 && fig) canvas.style.cursor = fig.hit(e.offsetX, e.offsetY - above) === undefined ? '' : 'pointer';
+			if (held < 0 && fig) {
+				canvas.style.cursor = fig.hit(e.offsetX, e.offsetY - above) === undefined ? '' : 'pointer';
+				point([e.offsetX, e.offsetY - above]);
+			}
 			if (e.pointerId !== held || !fig) return;
 			const d = e.clientX - from;
 			if (!across && Math.abs(d) < 4) return;
+			if (!across) point(null);
 			across = true;
 			const s = even(clamp(was + (d / Math.max(200, fig.rail.w)) * (r.max - r.min), r.min, Math.min(r.max, fig.limit)));
 			if (s !== value) take(s);
 		};
 		const up = (e: PointerEvent) => {
+			// (another finger than the one that was put there last)
+			if (e.pointerId !== held) return;
 			// one that has not moved asks for what is under it
-			const v = held < 0 || across || e.type !== 'pointerup' ? undefined : fig?.hit(e.offsetX, e.offsetY - above);
+			const asked = !across && e.type === 'pointerup', v = asked ? fig?.hit(e.offsetX, e.offsetY - above) : undefined;
 			held = -1;
+			if (asked) point(v === undefined ? [e.offsetX, e.offsetY - above] : null);
 			if (v !== undefined) take(v);
+		};
+		// (a finger that is lifted leaves the picture as well: what it has asked for stays)
+		const out = (e: PointerEvent) => {
+			if (e.pointerType !== 'touch') point(null);
 		};
 		canvas.addEventListener('pointerdown', down);
 		canvas.addEventListener('pointermove', move);
 		canvas.addEventListener('pointerup', up);
 		canvas.addEventListener('pointercancel', up);
 		canvas.addEventListener('lostpointercapture', up);
+		canvas.addEventListener('pointerleave', out);
 		return () => {
 			gone = true;
 			cancelAnimationFrame(raf);
 			clearTimeout(telling);
 			io.disconnect();
+			by.disconnect();
 			ro.disconnect();
 			unwatch();
 			less.removeEventListener('change', settle);
@@ -499,6 +540,7 @@
 			canvas.removeEventListener('pointerup', up);
 			canvas.removeEventListener('pointercancel', up);
 			canvas.removeEventListener('lostpointercapture', up);
+			canvas.removeEventListener('pointerleave', out);
 			brush.dispose();
 			set = choose = toggle = fit = undefined;
 			ready = false;
@@ -548,9 +590,10 @@
 				<canvas aria-hidden="true"></canvas>
 				{#each words as l (l.key)}
 					<span
-						class="word {l.kind ?? 'name'} {l.at ?? 'start'} {l.tone ?? ''}"
+						class={['word', l.kind ?? 'name', l.at ?? 'start', l.tone, { clear: l.clear }]}
 						style:--x="{l.x.toFixed(1)}px"
 						style:top="{l.y.toFixed(1)}px"
+						style:opacity={l.on?.toFixed(2)}
 						style:max-width={l.w ? `${l.w.toFixed(0)}px` : undefined}>{l.says ?? text(l.text)}{#if l.term}<i>{text(l.term)}</i>{/if}</span
 					>
 				{/each}
@@ -566,13 +609,14 @@
 				style:top={knob ? `${knob.y}px` : undefined}
 				style:height={knob?.h ? `${knob.h}px` : undefined}
 				style:--side={knob?.side ? `${knob.side}px` : undefined}
+				style:--type={knob?.type ? `${knob.type}px` : undefined}
 				style:--inset={knob?.inset ? `${knob.inset}px` : undefined}
 				style:margin-left={knob ? undefined : `${rail.x}px`}
 				style:width={knob ? `${knob.w}px` : rail.w ? `${rail.w}px` : undefined}
 			>
 				<div class="line">
 					<label for="{id}-set">{say.set[lang]}</label>
-					<span class="now" aria-hidden="true">{tie(say.value(value)[lang])}</span>
+					<span class="now" aria-hidden="true">{tie(say.value(value, picked)[lang])}</span>
 					{#if !calm}
 						<button type="button" disabled={!ready} onclick={() => toggle?.()} aria-label={play[lang][playing || moving ? 1 : 0]}>
 							<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -591,14 +635,14 @@
 						disabled={!ready}
 						{value}
 						style:--at={share(value) / reach}
-						aria-valuetext={say.value(value)[lang]}
+						aria-valuetext={say.value(value, picked)[lang]}
 						aria-describedby="{id}-says"
 						oninput={(e) => set?.(e.currentTarget.valueAsNumber)}
 						onkeydown={press}
 					/>
 					<div class="marks" aria-hidden="true">
 						{#each range?.marks ?? [] as m (m)}
-							<span class={{ first: share(m) < 0.02, last: share(m) > 0.98, amid: range?.middle, set: ends && m === value, past: m > last }} style:--at={share(m)}>{say.mark(m)[lang]}</span>
+							<span class={{ first: share(m) < 0.02, last: share(m) > 0.98, amid: range?.middle, set: ends && m === value, past: m > last }} style:--at={share(m)}>{say.mark(m, picked)[lang]}</span>
 						{/each}
 					</div>
 				</div>
@@ -762,6 +806,14 @@
 	.word i {
 		color: var(--ink-3);
 	}
+	/* what runs behind it is dimmed around its letters */
+	.word.clear {
+		text-shadow:
+			0 0 2px var(--bg),
+			0 0 5px var(--bg),
+			0 0 10px var(--bg),
+			0 0 16px var(--bg);
+	}
 	.word i {
 		margin-left: 1em;
 		font-style: normal;
@@ -846,7 +898,7 @@
 	}
 	.beside .now {
 		font-family: var(--display);
-		font-size: 26px;
+		font-size: var(--type, 26px);
 		line-height: 1.2;
 		font-weight: 360;
 		letter-spacing: -0.015em;

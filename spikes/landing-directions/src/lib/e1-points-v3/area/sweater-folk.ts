@@ -114,16 +114,13 @@ export class Folk {
 	/** `x`, `y`: where the middle of the chair and the floor are, px; `m`: px to a metre */
 	lay(s: Stipple, x: number, y: number, m: number) {
 		this.put = { x, y, m, size: Math.max(0.86, m / 262) };
-		const first = s.n;
 		for (const g of GROUPS) {
 			this.from[g] = s.n;
 			const { of } = this.shapes(g)[0];
 			for (let k = 0; k < of.length; k++) s.put(x, y, 0.6, LIGHT[of[k]], 0, (k * 0.618034) % 1, 5.5 + 3 * ((k * 0.618034) % 1));
 		}
 		this.wait = new Float32Array(s.n);
-		this.first = first;
 	}
-	private first = 0;
 	/** where she stands: she steps aside from the chair to clean */
 	stand(x: number) {
 		this.put.x = x;

@@ -7,6 +7,32 @@ export const smooth = (k: number) => {
 	return k * k * (3 - 2 * k);
 };
 
+/** A value on its way to where it is sent: it sets off gently, and comes to rest there without going past it. Sent elsewhere on
+ *  the way it keeps the speed it has, and then may go a little past the new place before it comes back. The larger its `pace`,
+ *  the sooner: at a pace of 4.5 nine tenths of the way take 0.9 s. */
+export class Glide {
+	private speed = 0;
+	constructor(
+		public at = 0,
+		private readonly pace = 4.5
+	) {}
+	put(at: number) {
+		[this.at, this.speed] = [at, 0];
+	}
+	/** how much of the way there is left, with the speed it has counted in: whatever way it goes at first, this only gets less */
+	far(to: number) {
+		return Math.abs(this.at - to + this.speed / this.pace);
+	}
+	/** `dt` s on towards `to`; whether it still has some way to go. It is there when no more than `near` is left */
+	go(to: number, dt: number, near: number): boolean {
+		const off = this.at - to, push = (this.speed + this.pace * off) * dt, left = Math.exp(-this.pace * dt);
+		[this.at, this.speed] = [to + (off + push) * left, (this.speed - this.pace * push) * left];
+		if (Math.abs(this.at - to) > near || Math.abs(this.speed) > near * this.pace) return true;
+		this.put(to);
+		return false;
+	}
+}
+
 /** A row of numbers in 0…1 that is the same on every visit (mulberry32). */
 export function seeded(seed: number): () => number {
 	let a = seed >>> 0;
