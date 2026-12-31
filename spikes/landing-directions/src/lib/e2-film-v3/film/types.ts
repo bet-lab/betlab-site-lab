@@ -47,9 +47,10 @@ export type Chart =
 	 *  from its own records (`own`) and with other buildings' as well (`more`), 0..1 upward from none, at the lengths that were
 	 *  tried (`at`, 0..1 along the chart); how far along it each of the two is told (`told`, 0..1; null: it is not told of yet);
 	 *  what they are (`names`); and the words under it (`ticks`). The frame writes the first values on the picture itself, so the
-	 *  rows are read out here, and shown only where there is no room for the chart. Where no canvas writes them the lines' names
-	 *  have them (`shown`). */
-	| { kind: 'opened'; at: number[]; own: number[]; more: number[]; ticks: { at: number; word: string }[]; told: [number | null, number | null]; names: [string, string]; shown: boolean }
+	 *  rows are read out here, and shown only where there is no room for the chart. Where the picture has not got them the lines'
+	 *  names have them (`shown`), and where the chart has no words either, a title that says how long a record they are for
+	 *  (`given`). */
+	| { kind: 'opened'; at: number[]; own: number[]; more: number[]; ticks: { at: number; word: string }[]; told: [number | null, number | null]; names: [string, string]; shown: boolean; given: string }
 	/** One day against the ground: the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between

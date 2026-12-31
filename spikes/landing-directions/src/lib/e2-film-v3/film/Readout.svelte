@@ -169,7 +169,7 @@
 	class:opened={chart.kind === 'opened'}
 	class:waits={chart.kind === 'opened' && chart.told[0] === null}
 	style:--tone={ink} aria-label={reading.title}>
-	<p class="what">{brief(reading.title)}</p>
+	<p class="what">{#if chart.kind === 'opened' && chart.shown}<span class="bare">{brief(reading.title)}</span><span class="given">{chart.given}</span>{:else}{brief(reading.title)}{/if}</p>
 	{@render content()}
 </aside>
 {/if}
@@ -421,12 +421,13 @@
 
 	/* The line along the picture's foot, in the order of the corner's panel: the hairline over it all, the short title
 	   and a low chart at the left, each row's name and value one after another at the right edge.
-	   (the title's column is one width on every frame, so the charts stand in one place) */
+	   (the title's column is one width on every frame, so the charts stand in one place. In a window too narrow for all of it
+	   the title takes more lines: the rows never run over the chart) */
 	.strip {
 		box-sizing: border-box;
 		width: 100%;
 		display: grid;
-		grid-template-columns: 16em auto minmax(0, 1fr);
+		grid-template-columns: minmax(0, 16em) auto minmax(min-content, 1fr);
 		column-gap: clamp(20px, 2.6vw, 40px);
 		justify-content: start;
 		align-items: center;
@@ -466,13 +467,13 @@
 	/* (a phone on its side has no room for a chart, so there the values stand at the right edge of every frame) */
 	@media (max-height: 520px) and (orientation: landscape) {
 		.strip {
-			grid-template-columns: auto minmax(0, 1fr);
+			grid-template-columns: minmax(0, auto) minmax(min-content, 1fr);
 		}
 	}
 	/* (a line shows how a curve runs. It does not show three temperatures side by side or a table of windows, which are
 	   read by their own words or by their cells, so there the values stand alone) */
 	.strip.unlined {
-		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-columns: minmax(0, auto) minmax(min-content, 1fr);
 	}
 	.strip.unlined svg {
 		display: none;
@@ -494,6 +495,14 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
+	}
+	/* (how long a record the values are for: the chart's own words say it, and where they are not there the title does) */
+	.given,
+	.strip .bare {
+		display: none;
+	}
+	.strip .given {
+		display: inline;
 	}
 	/* (a new building's: there is nothing to show before the story comes to it) */
 	.opened {
@@ -526,6 +535,12 @@
 			height: auto;
 			overflow: visible;
 			clip-path: none;
+		}
+		.bare {
+			display: none;
+		}
+		.given {
+			display: inline;
 		}
 		.spare div {
 			transition: opacity 0.3s ease;

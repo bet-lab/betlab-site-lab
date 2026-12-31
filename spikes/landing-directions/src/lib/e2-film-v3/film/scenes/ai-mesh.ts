@@ -70,6 +70,7 @@ const WORDS = {
 		title: 'Forecast error of the new building',
 		names: ['Learning on its own', `Learning from the ${OTHERS} buildings`],
 		heard: (v: string) => `${v}, with ${DAYS[0]} days of records`,
+		given: `Forecast error of the new building with ${DAYS[0]} days of records`,
 		ticks: [`${DAYS[0]} days`, '1 month', '6 months of records']
 	},
 	ko: {
@@ -83,6 +84,7 @@ const WORDS = {
 		title: '새 건물의 예측 오차',
 		names: ['혼자 배우면', `${OTHERS}채 기록으로 배우면`],
 		heard: (v: string) => `기록 ${DAYS[0]}일 치로 ${v}`,
+		given: `기록이 ${DAYS[0]}일 치뿐인 새 건물의 예측 오차`,
 		ticks: [`${DAYS[0]}일 치`, '1개월 치', '기록 6개월 치']
 	}
 } as const;
@@ -100,7 +102,7 @@ export const meshPhotoAlt: Text = {
 	ko: '흐린 날 위에서 내려다본 동네. 낡은 상가와 빌라 사이 한가운데에 흰 가림막에 싸인 새 건물이 있다.'
 };
 
-/** `shown`: no canvas writes the values on the picture, so the panel does. */
+/** `shown`: the values are not on the picture (no canvas writes them, or there is no place for them), so the panel has them. */
 const reading = (lang: Lang, u: number, shown = false): Reading => {
 	const w = WORDS[lang];
 	const joined = u >= SAID.joined;
@@ -119,7 +121,8 @@ const reading = (lang: Lang, u: number, shown = false): Reading => {
 			ticks: [0, along(MONTH), 1].map((at, i) => ({ at, word: w.ticks[i] })),
 			told: [u < SAID.own ? null : share(u, AT.alone), joined ? share(u, AT.joined) : null],
 			names: [w.names[0], w.names[1]],
-			shown
+			shown,
+			given: w.given
 		}
 	};
 };
@@ -220,7 +223,8 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	 *  was given last. */
 	let sixty: { roof: number; box: readonly number[]; lines: number } | undefined;
 	let given60 = 2;
-	/** Where the new building's words are (px of the page; none where there is no place for them), and the area's own. */
+	/** Where the new building's words are (px of the page; none where there is no place for them), and the area's own: both as they
+	 *  stand before the picture has grown, so that the first keep their place while it does. */
 	let news: readonly number[] | undefined;
 	let area: readonly (readonly number[])[] = [];
 	const says = () => ({ fresh: at >= SAID.fresh && !!news, own: at >= SAID.own && !!news, old: at >= SAID.old && !!sixty && own[sixty.roof + 1] > 0.5, joined: at >= SAID.joined && !!news });
@@ -376,7 +380,7 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 		},
 		reading(lang) {
 			given = signOf();
-			return reading(lang, at);
+			return reading(lang, at, !placeNew(lang));
 		},
 		dispose: () => rope.dispose()
 	};
