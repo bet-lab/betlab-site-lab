@@ -43,6 +43,12 @@ export type Chart =
 	 *  film/Tape.svelte. `alone`: nothing is (?ai=e, film/scenes/ai-light.ts); `next`: the row after `now` is being worked out,
 	 *  and its name stands out already. */
 	| { kind: 'errors'; stage: 'wait' | 'live' | 'still'; off: number[]; now: number; alone?: boolean; next?: boolean }
+	/** How far a new building's forecast is off, by how long it has been open (?ai=f told by the scroll, film/scenes/ai-mesh.ts):
+	 *  from its own records (`own`) and with other buildings' as well (`more`), 0..1 upward from none, at the lengths that were
+	 *  tried (`at`, 0..1 along the chart); how far along it each of the two is told (`told`, 0..1; null: it is not told of yet);
+	 *  what they are (`names`); and the words under it (`ticks`). The frame writes the first values on the picture itself: the rows are read out here, and
+	 *  shown only where there is no room for the chart. */
+	| { kind: 'opened'; at: number[]; own: number[]; more: number[]; ticks: { at: number; word: string }[]; told: [number | null, number | null]; names: [string, string] }
 	/** One day against the ground: the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between
@@ -67,8 +73,10 @@ export type Reading = {
  *  there), their middle at its height. `tall`: where they stand on the upright composition (still in the wide photograph's own
  *  measure). `row`: which line under the head line they take where they would stand under it (their place among the marks, if
  *  it is not said). `on`: whether they are there now, for words that come and go with a story, each in a moment of its own. `key`: a line
- *  in the scene's colour before them, as what they name is drawn in it. */
-export type Mark = { id: string; name: string; value: string; at: [number, number]; tall: [number, number]; end?: boolean; row?: number; on?: boolean; key?: boolean };
+ *  in the scene's colour before them, as what they name is drawn in it; `then`: what the value comes to, in that colour, and whether it has.
+ *  `column`: how far from the first letter the value stands at the least (em), where the values of rows under one another are to
+ *  stand in a column. */
+export type Mark = { id: string; name: string; value: string; at: [number, number]; tall: [number, number]; end?: boolean; row?: number; on?: boolean; key?: boolean; then?: { value: string; on: boolean }; column?: number };
 
 /** A point that goes along the picture with the page's scroll (?exergy=b, film/Probe.svelte) and what is told of it: a name
  *  and a value to a row. The words keep their place (`words`, their top left corner: `at` in the wide photograph, `low` there
@@ -173,6 +181,9 @@ export type Scene = {
 	/** The frame moves across the wide photograph by itself (Run's `view`): its canvas draws from the wide files on a phone
 	 *  held upright too. */
 	roams?: boolean;
+	/** The file the canvas of such a frame starts from on a phone held upright: the whole of the photograph in fewer pixels, the
+	 *  very picture that stands there before the canvas draws, so it is fetched once. */
+	baseTall?: string;
 	/** The frame has no loop of film (nothing in it moves but what is drawn): none is asked for. */
 	silent?: boolean;
 	/** A few pixels of the photograph, wide and upright, as `data:` addresses: they stand behind the pictures, spread

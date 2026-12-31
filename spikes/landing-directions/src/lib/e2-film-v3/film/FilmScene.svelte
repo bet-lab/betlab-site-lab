@@ -18,6 +18,7 @@
 	import { GLOW, UPRIGHT, filmOf, inkOf, photo, scenes, still } from './index.js';
 	import { blindsEarly } from './scenes/ai-blinds.js';
 	import { lightEarly } from './scenes/ai-light.js';
+	import { meshEarly } from './scenes/ai-mesh.js';
 	import { tapeEarly } from './scenes/ai-tape.js';
 	import { roofEarly } from './scenes/prob-roof.js';
 	import { yearEarly } from './scenes/prob-year.js';
@@ -595,9 +596,10 @@
 				c.vertexAttribPointer(at, 2, c.FLOAT, false, 0, 0);
 				for (const n of ['uRes', 'uCrop', 'uMap', 'uFilm', 'uMatte', 'uPar', 'uTime', 'uClip', 'uRead', 'uHasVideo', 'uTone', 'uInk', 'uHalo', 'uLift']) loc[n] = c.getUniformLocation(prog, n);
 
-				const stem = `${d.stem}${untrack(() => upright) && !d.roams ? '-p' : ''}`;
+				const tall = untrack(() => upright);
+				const stem = `${d.stem}${tall && !d.roams ? '-p' : ''}`;
 				const names = ['uBase', 'uFront', 'uData', ...Object.keys(d.more)];
-				const files = [`${stem}${d.base ?? '-b.webp'}`, `${stem}-f.webp`, `${stem}-d.png`, ...Object.values(d.more).map((end) => `${stem}-${end}`)];
+				const files = [`${stem}${(tall && d.baseTall) || (d.base ?? '-b.webp')}`, `${stem}-f.webp`, `${stem}-d.png`, ...Object.values(d.more).map((end) => `${stem}-${end}`)];
 				const imgs = await Promise.all(files.map((f) => load(f, mine)));
 				if (mine !== token || c.isContextLost()) return;
 				// The data textures hold numbers, not colours: nothing may convert them on the way in.
@@ -836,7 +838,7 @@
 	/>
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{#if scene === 'probabilistic'}{@html yearEarly()}{@html roofEarly()}{/if}
-	{#if scene === 'ai'}{@html blindsEarly(site.lang)}{@html tapeEarly(site.lang)}{@html lightEarly(site.lang)}{/if}
+	{#if scene === 'ai'}{@html blindsEarly(site.lang)}{@html tapeEarly(site.lang)}{@html lightEarly(site.lang)}{@html meshEarly(site.lang)}{/if}
 	{#if !bare}{@html onceEarly(scene, photoAltsOf(scene, site.lang))}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
@@ -848,7 +850,7 @@
 		<div class="marks" class:moved style:opacity={marked} style:--tone={inkOf(scene)} aria-hidden="true">
 			{#each marks as m, i (m.id)}
 				{@const [x, y] = upright ? m.tall : m.at}
-				<p class:end={m.end} class:off={m.on === false} style:--i={m.row ?? i} style:--x={((x - part[0]) / part[2]) * 100} style:--y={((y - part[1]) / part[3]) * 100}>{#if m.key}<i></i>{/if}<span>{m.name}</span> <b>{m.value}</b></p>
+				<p class:end={m.end} class:off={m.on === false} style:--i={m.row ?? i} style:--x={((x - part[0]) / part[2]) * 100} style:--y={((y - part[1]) / part[3]) * 100}>{#if m.key}<i></i>{/if}<span class:column={m.column} style:--column={m.column}>{m.name}</span> <b class:was={m.then?.on}>{m.value}</b>{#if m.then} <b class="then" class:off={!m.then.on}><span>→</span> {m.then.value}</b>{/if}</p>
 			{/each}
 		</div>
 	{/if}
@@ -859,7 +861,7 @@
 
 <style>
 	/* (a version the address asks for names its own point and pixels over these before the first paint: prob-year.ts,
-	   prob-roof.ts, ai-blinds.ts, ai-tape.ts, ai-light.ts) */
+	   prob-roof.ts, ai-blinds.ts, ai-tape.ts, ai-light.ts, ai-mesh.ts) */
 	.frame {
 		--fx: var(--wide-x);
 		--fy: var(--wide-y);
@@ -969,6 +971,29 @@
 		margin-left: 0.3em;
 		font-weight: 620;
 		font-variant-numeric: tabular-nums;
+	}
+	/* (a value and what it comes to) */
+	.marks b {
+		transition: opacity 0.3s ease;
+	}
+	.marks b.was,
+	.marks .then span {
+		opacity: 0.72;
+	}
+	.marks .then span {
+		color: #fff;
+		font-weight: 480;
+	}
+	.marks b.then {
+		color: color-mix(in oklch, var(--tone) 56%, #fff);
+	}
+	/* (rows of one thing: their values stand in a column) */
+	.marks .column {
+		display: inline-block;
+		min-width: calc(var(--column) * 1em);
+	}
+	.marks b.off {
+		opacity: 0;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		canvas {

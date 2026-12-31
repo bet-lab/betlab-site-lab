@@ -5,6 +5,7 @@ import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { blindsAlt, blindsAsked, blindsPhotoAlt, blindsStillAlt } from './scenes/ai-blinds.js';
 import { lightAlt, lightAsked, lightPhotoAlt, lightStillAlt } from './scenes/ai-light.js';
+import { meshAlt, meshAsked, meshPhotoAlt, meshStillAlt } from './scenes/ai-mesh.js';
 import { tapeAlt, tapeAsked, tapePhotoAlt, tapeStillAlt } from './scenes/ai-tape.js';
 import { aiTransferPhotoAlt } from './scenes/ai-transfer.js';
 import { exergyPhotoAlt } from './scenes/exergy-film.js';
@@ -42,6 +43,7 @@ const ROOF: Shows = { alt: roofAlt, still: roofStillAlt, photo: roofPhotoAlt };
 const BLINDS: Shows = { alt: blindsAlt, still: blindsStillAlt, photo: blindsPhotoAlt };
 const TAPE: Shows = { alt: tapeAlt, still: tapeStillAlt, photo: tapePhotoAlt };
 const LIGHT: Shows = { alt: lightAlt, still: lightStillAlt, photo: lightPhotoAlt };
+const MESH: Shows = { alt: meshAlt, still: meshStillAlt, photo: meshPhotoAlt };
 
 const showsOf = (id: SceneId, search: string): Shows => {
 	if (id === 'probabilistic' && search && roofAsked()) return ROOF;
@@ -49,6 +51,7 @@ const showsOf = (id: SceneId, search: string): Shows => {
 	// (the address is asked itself: `search` is learned after the first move, and the pictures are named from the start)
 	if (id === 'ai' && tapeAsked()) return TAPE;
 	if (id === 'ai' && lightAsked()) return LIGHT;
+	if (id === 'ai' && meshAsked()) return MESH;
 	// (c told by the scroll where that frame does not stand: the frame as it is, ai-transfer.ts)
 	if (id === 'ai' && new URLSearchParams(search).get('ai') === 'c' && byScroll(search)) return OWN[id];
 	const trial = TRIAL[id];
