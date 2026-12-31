@@ -125,12 +125,12 @@
 			{#if chart.told[0] !== null}
 				<path class="plain" d={told(chart.at, chart.own, chart.told[0], high)} />
 				<circle class="first" cx="0" cy={high(chart.own[0])} r={strip ? 5 : 3} />
-				<text class="end" x={0.18 * W} y={high(between(chart.at, chart.own, 0.18)) - 9} opacity={named(chart.told[0], 0.18)}>{chart.names[0]}</text>
+				<text class="end" x={0.18 * W} y={high(between(chart.at, chart.own, 0.18)) - 9} opacity={named(chart.told[0], 0.18)}>{chart.names[0]}{#if chart.shown}<tspan class="value" dx="6">{reading.rows[0][1]}</tspan>{/if}</text>
 			{/if}
 			{#if chart.told[1] !== null}
 				<path class="inkline" d={told(chart.at, chart.more, chart.told[1], high)} />
 				<circle class="first ink" cx="0" cy={high(chart.more[0])} r={strip ? 5 : 3} />
-				<text class="end inked" x="0" y={high(chart.more[0]) + 16} opacity={named(chart.told[1], 0.04)}>{chart.names[1]}</text>
+				<text class="end inked" x="0" y={high(chart.more[0]) + 16} opacity={named(chart.told[1], 0.04)}>{chart.names[1]}{#if chart.shown}<tspan class="value" dx="6">{reading.rows[1][1]}</tspan>{/if}</text>
 			{/if}
 			{#each chart.ticks as w (w.at)}<text class="end" x={w.at * W} y={T + 13} text-anchor={w.at === 0 ? 'start' : w.at === 1 ? 'end' : 'middle'}>{w.word}</text>{/each}
 		{:else if chart.kind === 'odds'}
@@ -145,7 +145,7 @@
 {/snippet}
 
 {#snippet values()}
-	<dl class:heard={chart.kind === 'plume' || chart.kind === 'cooling' || (chart.kind === 'opened' && !strip) || (chart.kind === 'day' && !chart.shown)} class:named={chart.kind === 'opened' && strip} class:spare={chart.kind === 'opened'}>
+	<dl class:heard={chart.kind === 'plume' || chart.kind === 'cooling' || (chart.kind === 'opened' && !strip) || (chart.kind === 'day' && !chart.shown)} class:named={chart.kind === 'opened' && strip && !chart.shown} class:spare={chart.kind === 'opened'}>
 		{#each reading.rows as [name, value], i (name)}
 			<div class:yet={(chart.kind === 'errors' && i > chart.now) || (chart.kind === 'opened' && chart.told[i] === null)} class:next={chart.kind === 'errors' && chart.next && i === chart.now + 1}>
 				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>
@@ -165,7 +165,7 @@
 	class:strip
 	class:unlined={strip && (chart.kind === 'skins' || chart.kind === 'odds' || chart.kind === 'errors')}
 	class:even={reading.even}
-	class:day={walks}
+	class:day={walks && !(strip && chart.kind === 'opened')}
 	class:opened={chart.kind === 'opened'}
 	class:waits={chart.kind === 'opened' && chart.told[0] === null}
 	style:--tone={ink} aria-label={reading.title}>
@@ -248,6 +248,9 @@
 	}
 	.end.inked {
 		fill: color-mix(in oklch, var(--tone) 72%, #fff);
+	}
+	.end .value {
+		font-weight: 600;
 	}
 	.now {
 		stroke: #fff;
@@ -500,9 +503,6 @@
 		opacity: 0;
 	}
 	/* (in one line its rows name the chart's two lines, whose own words are too small there; the values stand on the picture) */
-	.strip.opened {
-		grid-template-columns: auto auto auto;
-	}
 	.named dd {
 		position: absolute;
 		width: 1px;

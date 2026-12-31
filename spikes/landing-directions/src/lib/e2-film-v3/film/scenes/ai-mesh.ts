@@ -5,8 +5,9 @@
 // start.
 //
 // It goes as far as the page's scroll has told it; only the cloud's drift and the light that goes over the lines go with the time.
-// The mesh is the Delaunay triangulation of the roofs as they stand in the photograph, and what stands before a line hides it
-// (ai-mesh-shader.ts, ai-mesh-net.ts). The errors are those of networks trained on measured records (notes/e2-film-v3.md).
+// The mesh is the Delaunay triangulation of the roofs as they stand in the photograph, without the flat triangles at its rim, and what
+// stands before a line hides it (ai-mesh-shader.ts, ai-mesh-net.ts). The errors are those of networks trained on measured records
+// (notes/e2-film-v3.md).
 import type { Text } from '#lib/site/topics.js';
 import { ROOT, media, onLanding } from '../../context.js';
 import { U, clamp, noGL, type Lang, type Mark, type Reading, type Run, type Scene } from '../types.js';
@@ -68,6 +69,7 @@ const WORDS = {
 		error: 'Forecast error',
 		title: 'Forecast error of the new building',
 		names: ['Learning on its own', `Learning from the ${OTHERS} buildings`],
+		heard: (v: string) => `${v}, with ${DAYS[0]} days of records`,
 		ticks: [`${DAYS[0]} days`, '1 month', '6 months of records']
 	},
 	ko: {
@@ -80,6 +82,7 @@ const WORDS = {
 		error: '예측 오차',
 		title: '새 건물의 예측 오차',
 		names: ['혼자 배우면', `${OTHERS}채 기록으로 배우면`],
+		heard: (v: string) => `기록 ${DAYS[0]}일 치로 ${v}`,
 		ticks: [`${DAYS[0]}일 치`, '1개월 치', '기록 6개월 치']
 	}
 } as const;
@@ -97,7 +100,8 @@ export const meshPhotoAlt: Text = {
 	ko: '흐린 날 위에서 내려다본 동네. 낡은 상가와 빌라 사이 한가운데에 흰 가림막에 싸인 새 건물이 있다.'
 };
 
-const reading = (lang: Lang, u: number): Reading => {
+/** `shown`: no canvas writes the values on the picture, so the panel does. */
+const reading = (lang: Lang, u: number, shown = false): Reading => {
 	const w = WORDS[lang];
 	const joined = u >= SAID.joined;
 	return {
@@ -106,6 +110,7 @@ const reading = (lang: Lang, u: number): Reading => {
 			[w.names[0], said(ALONE[0])],
 			[w.names[1], said(JOINED[0])]
 		],
+		heard: [w.heard(said(ALONE[0])), w.heard(said(JOINED[0]))],
 		chart: {
 			kind: 'opened',
 			at: DAYS.map(along),
@@ -113,7 +118,8 @@ const reading = (lang: Lang, u: number): Reading => {
 			more: JOINED.map((v) => v / TOP),
 			ticks: [0, along(MONTH), 1].map((at, i) => ({ at, word: w.ticks[i] })),
 			told: [u < SAID.own ? null : share(u, AT.alone), joined ? share(u, AT.joined) : null],
-			names: [w.names[0], w.names[1]]
+			names: [w.names[0], w.names[1]],
+			shown
 		}
 	};
 };
@@ -148,6 +154,11 @@ const OVERHEAD = 12;
 /** What the sixty's words leave free before the new building's where the two stand level, so that they do not read as one line, and
  *  how far left of their mast they may begin for it (em). */
 const ASIDE = { free: 2, by: 1.25 } as const;
+/** In a low window the area's name comes as high as the new building's words stand, and as far: what is left free beside it (px), and
+ *  how far right of their mast they may begin for it (em; there they are over their building still). */
+const BESIDE = { free: 10, by: 3 } as const;
+/** The picture grows by so much as it is read, about a point so far down it (Landing.svelte: `.pic`). */
+const GROWN = { by: 1.036, about: 0.62 } as const;
 /** How high the page's head line is (px; the lower one up to so wide a window), and what is left free under it. */
 const HEAD = { high: 64, low: 56, upTo: 900, free: 12 } as const;
 const headOf = () => (innerWidth > HEAD.upTo ? HEAD.high : HEAD.low) + HEAD.free;
@@ -184,7 +195,7 @@ const boxes = (canvas: HTMLCanvasElement, groups: readonly (readonly Element[])[
 
 const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	let at = 1;
-	const words = { blankWhenLost: true, stillReading: (lang: Lang) => reading(lang, 1) };
+	const words = { blankWhenLost: true, stillReading: (lang: Lang, soon?: boolean) => reading(lang, 1, !soon) };
 	if (gl === noGL) return { ...words, frame: (_t, _dt, _clip, _filmed, _read, told = 1) => void (at = told), reading: (lang) => reading(lang, at) };
 	const upright = matchMedia(UPRIGHT).matches;
 	const u = U(gl, prog);
@@ -209,50 +220,75 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	 *  was given last. */
 	let sixty: { roof: number; box: readonly number[]; lines: number } | undefined;
 	let given60 = 2;
-	const says = () => ({ fresh: at >= SAID.fresh, own: at >= SAID.own, old: at >= SAID.old && sixty !== undefined && own[sixty.roof + 1] > 0.5, joined: at >= SAID.joined });
+	/** Where the new building's words are (px of the page; none where there is no place for them), and the area's own. */
+	let news: readonly number[] | undefined;
+	let area: readonly (readonly number[])[] = [];
+	const says = () => ({ fresh: at >= SAID.fresh && !!news, own: at >= SAID.own && !!news, old: at >= SAID.old && !!sixty && own[sixty.roof + 1] > 0.5, joined: at >= SAID.joined && !!news });
 	const signOf = () => JSON.stringify([says(), wide, high]);
+	const letters = document.createRange();
 	const measure = () => {
-		const page = canvas.closest('.scene')?.querySelectorAll('.words > *, .readout, .strip') ?? [];
-		boxes(canvas, Array.from(page, (el) => [el]), hush);
+		const scene = canvas.closest('.scene');
+		boxes(canvas, Array.from(scene?.querySelectorAll('.words > *, .readout, .strip') ?? [], (el) => [el]), hush);
+		const from = scene?.getBoundingClientRect();
+		// (the area's, to the ends of their letters)
+		area = Array.from((from && scene?.querySelectorAll('.words > *')) || [], (el) => {
+			letters.selectNodeContents(el);
+			const r = letters.getBoundingClientRect();
+			return [r.left - from!.left, r.top - from!.top, r.right - from!.left, r.bottom - from!.top];
+		});
 		const words = Array.from(canvas.parentElement?.querySelectorAll('.marks p') ?? []);
 		boxes(canvas, words.length ? [words.slice(0, given60), words.slice(given60)] : [], quiet);
 	};
 	/** From where to where the window shows words that go with the picture (px of the page): the frame grows as it is read. */
 	const sides = () => {
-		const reach = (wide / 2 - 20) / 1.036;
+		const reach = (wide / 2 - 20) / GROWN.by;
 		return [wide / 2 - reach, wide / 2 + reach];
+	};
+	/** …and from how far down: clear of the head line, and under it still when the picture has grown. */
+	const topOf = () => {
+		const still = GROWN.about * high;
+		return Math.max(headOf(), still - (still - (headOf() - HEAD.free + 3)) / GROWN.by);
 	};
 	/** Lines of words over the head of a mast, their first letters on it: where they are (px of the page). */
 	const boxOver = ([x, y]: readonly number[], ems: number, lines: number) => {
 		const [X, Y] = [((x - crop[0]) / crop[2]) * wide, ((y - crop[1]) / crop[3]) * high - OVERHEAD];
 		return [X, Y - highOf(lines), X + ems * sizeOf(), Y];
 	};
-	/** The new building's, all lines as far to the left as the widest needs. */
 	const boxNew = (lang: Lang) => {
 		const lines = linesIn(high);
-		const [l, t, r, b] = boxOver([MAST, ROOF], WIDE[lang][lines === 3 ? 'three' : 'two'], lines);
-		const by = Math.max(0, r - sides()[1]);
-		return [l - by, t, r - by, b];
+		return boxOver([MAST, ROOF], WIDE[lang][lines === 3 ? 'three' : 'two'], lines);
+	};
+	/** Where the new building's stand: all lines as far to the left as the widest needs, or to the right of the area's name where they
+	 *  would meet it; and nowhere, where that would be too far (the line at the picture's foot has the values there). */
+	const placeNew = (lang: Lang) => {
+		const [l, t, r, b] = boxNew(lang);
+		const to = sides()[1];
+		const back = Math.max(0, r - to);
+		// (a line's box begins some px over its letters, and ends some under them)
+		const met = area.filter((q) => b > q[1] + 4 && t < q[3] - 4 && l - back < q[2] + BESIDE.free);
+		if (!met.length) return [l - back, t, r - back, b];
+		const on = Math.max(...met.map((q) => q[2])) + BESIDE.free - l;
+		return on <= BESIDE.by * sizeOf() && r + on <= to ? [l + on, t, r + on, b] : undefined;
 	};
 	const apart = (a: readonly number[], b: readonly number[]) => a[2] + 8 <= b[0] || b[2] + 8 <= a[0] || a[3] + 10 <= b[1] || b[3] + 10 <= a[1];
 	/** Where the words of the sixty stand: over the first of their roofs that is clear of the head line, of the page's own words, of
 	 *  the new building and of what is said over it; and where there is none with room for both lines, their name alone. */
 	const placeSixty = (lang: Lang) => {
 		const [from, to] = sides();
-		const news = boxNew(lang);
-		const taken = [news, ...BODY.map(([l, t, r, b]) => [((l - crop[0]) / crop[2]) * wide, ((t - crop[1]) / crop[3]) * high, ((r - crop[0]) / crop[2]) * wide, ((b - crop[1]) / crop[3]) * high])];
+		const top = topOf();
+		const taken = [...(news ? [news] : []), ...BODY.map(([l, t, r, b]) => [((l - crop[0]) / crop[2]) * wide, ((t - crop[1]) / crop[3]) * high, ((r - crop[0]) / crop[2]) * wide, ((b - crop[1]) / crop[3]) * high])];
 		for (let i = 0; i < 16 && hush[i + 2]; i += 4) taken.push(Array.from(hush.subarray(i, i + 4), (v) => v / ratio));
 		for (const lines of [2, 1]) {
 			for (const roof of OVER) {
 				const [l, t, r, b] = boxOver(HEADS[roof], WIDE[lang][lines === 2 ? 'sixty' : 'name'], lines);
-				const level = b + 10 > news[1] && t < news[3] + 10 && l < news[0];
-				const by = level ? Math.max(0, r + ASIDE.free * sizeOf() - news[0]) : 0;
+				const by_ = news && b + 10 > news[1] && t < news[3] + 10 && l < news[0] ? news : undefined;
+				const by = by_ ? Math.max(0, r + ASIDE.free * sizeOf() - by_[0]) : 0;
 				// (beside it their lines stand on its own: on the nearest, as long as they do not come down on their roof)
 				const row = LINE.next * sizeOf();
-				const off = (((news[1] - t) % row) + row) % row;
-				const down = level ? (off < OVERHEAD - 4 ? off : off - row) : 0;
+				const off = by_ ? (((by_[1] - t) % row) + row) % row : 0;
+				const down = off < OVERHEAD - 4 ? off : off - row;
 				const box = [l - by, t + down, r - by, b + down];
-				if (by <= ASIDE.by * sizeOf() && box[0] >= from && box[2] <= to && box[1] >= headOf() && taken.every((q) => apart(box, q))) return { roof, box, lines };
+				if (by <= ASIDE.by * sizeOf() && box[0] >= from && box[2] <= to && box[1] >= top && taken.every((q) => apart(box, q))) return { roof, box, lines };
 			}
 		}
 	};
@@ -316,6 +352,7 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 		due: () => signOf() !== given,
 		marks(lang): Mark[] {
 			measure();
+			news = placeNew(lang);
 			sixty = placeSixty(lang);
 			const w = WORDS[lang];
 			const on = says();
@@ -326,7 +363,7 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 			};
 			const lines = linesIn(high);
 			given60 = sixty?.lines ?? 2;
-			const [old, fresh] = [sixty?.box ?? boxOver(HEADS[OVER[0]], WIDE[lang].sixty, 2), boxNew(lang)];
+			const [old, fresh] = [sixty?.box ?? boxOver(HEADS[OVER[0]], WIDE[lang].sixty, 2), news ?? boxNew(lang)];
 			const year: Mark[] = given60 === 2 ? [{ id: 'year', name: w.records, value: w.year, ...over(old, 1, 2), on: on.old }] : [];
 			const few: Mark[] = lines === 3 ? [{ id: 'few', name: w.records, value: w.days, ...over(fresh, 1, 3), on: on.fresh, column: NAMES[lang] }] : [];
 			return [

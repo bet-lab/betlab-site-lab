@@ -992,8 +992,10 @@
 		display: inline-block;
 		min-width: calc(var(--column) * 1em);
 	}
+	/* (told back again it is gone at once: only its coming is drawn out) */
 	.marks b.off {
 		opacity: 0;
+		transition: none;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		canvas {

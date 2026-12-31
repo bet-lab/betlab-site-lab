@@ -27,7 +27,7 @@ const BUILDINGS = FAR.length;
 
 export const frag = `${HEAD}
 float haloGate(vec2 q) { return 0.0; }
-uniform sampler2D uNet;    // a texel's numbers: which building it is (r: 1 … 60, the new one 100 and 101), which triangle lies over it
+uniform highp sampler2D uNet;   // a texel's numbers: which building it is (r: 1 … 60, the new one 100 and 101), which triangle lies over it
                            // (g), and when its sheet of the netting is let down (b, 0: none there)
 uniform sampler2D uDone;   // the new building without its netting
 uniform float uFall;       // how far the netting is down, 0 … 1
@@ -178,7 +178,7 @@ flat out vec4 vEnd;   // how long it is (px), its ends' nearness (1/z), and how 
 flat out vec4 vIs;    // what it is, how thick (px at 1 m), whether it is still on its way, and whether its beginning is a joint
 out float vFar;
 void main() {
-	float g = clamp(((aK.x > 0.5 && aK.x < 1.5) || aK.x > 2.5 ? uGone.y : uGone.x) - aT.z, 0.0, aT.w) / aT.w;
+	float g = clamp((((aK.x > 0.5 && aK.x < 1.5) || aK.x > 2.5 ? uGone.y : uGone.x) - aT.z) / aT.w, 0.0, 1.0);
 	g = aK.x > 0.5 && aK.x < 1.5 ? 1.0 - pow(1.0 - g, 2.2) : g * g * (3.0 - 2.0 * g);
 	float to = min(aT.y, g);
 	vec3 P = mix(aA, aB, aT.x), Q = mix(aA, aB, max(to, aT.x));

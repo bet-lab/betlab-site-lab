@@ -1,6 +1,7 @@
 // The mesh of ?ai=f as it stands in its photograph: the Delaunay triangulation of sixty buildings and a new one, from the head of
-// a mast on every roof to the next. The plan of the town the photograph was made from gives each head's place, and what of
-// every line the buildings before it hide.
+// a mast on every roof to the next, without the flat triangles at its rim (eight, with an angle under 17 degrees; one of them lies
+// before the new building). The plan of the town the photograph was made from gives each head's place, and what of every line the
+// buildings before it hide.
 
 /** Where each mast ends: how far across the photograph and down it (0..1), and how far from the camera (m). The last is the new
  *  building's. */
