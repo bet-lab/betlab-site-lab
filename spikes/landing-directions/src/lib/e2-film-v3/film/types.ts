@@ -46,9 +46,8 @@ export type Chart =
 	/** A week of a new building's electricity and what was forecast of it (?ai=f told by the scroll, film/ReadoutWeek.svelte):
 	 *  what it used on each day (`real`), what was expected from its own few days of records (`own`) and with what other
 	 *  buildings have taught as well (`more`), from Monday on, 0..1 upward; how much of the week the forecast and what came of it
-	 *  are drawn (`told`, 0..1; null: there is nothing to show yet); how far the forecast has gone over from the one to the other
-	 *  (`turn`, 0..1); and the chart's own words. */
-	| ({ kind: 'week'; real: readonly number[]; own: readonly number[]; more: readonly number[]; told: readonly [number, number] | null; turn: number; names: { line: readonly [string, string]; real: string }; days: readonly string[] } & Taught)
+	 *  are drawn (`told`, 0..1; null: there is nothing to show yet); and the chart's own words. */
+	| ({ kind: 'week'; real: readonly number[]; own: readonly number[]; more: readonly number[]; told: readonly [number, number] | null; names: { line: readonly [string, string]; real: string }; days: readonly string[] } & Taught)
 	/** How good a new building's forecast is by how long it has been open (?ai=f&graph=b, film/ReadoutClimb.svelte): from its own
 	 *  records (`own`) and with what other buildings have taught as well (`more`), evenly spaced, 0..1 upward (better); how much
 	 *  of each is drawn (`told`, 0..1; null: nothing of the first yet); what the first is, alone and beside the second (`name`);
@@ -64,7 +63,7 @@ export type Chart =
 /** Two forecasts of one building, before and after other buildings have taught it: what the panel says of each, its first words
  *  apart from the rest (`says`), and whether the second has come (`turned`). The frame writes how good each is on the picture
  *  itself, so the rows are read out here and only their names are seen. Where the picture has not got the values (`shown`) the
- *  rows have them, under a title that says what they are (`given`). */
+ *  rows have them. `given`: what the values are, and for how long a record (the panel's name, and its title over those rows). */
 export type Taught = { says: readonly (readonly [string, string])[]; turned: boolean; shown: boolean; given: string };
 
 export type Reading = {

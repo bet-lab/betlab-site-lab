@@ -149,8 +149,9 @@
 	class:taught
 	class:bare={taught?.shown}
 	class:waits={taught && !taught.told}
-	style:--tone={ink} aria-label={reading.title}>
-	<p class="what">{#if taught?.shown}{taught.given}{:else if taught}{#each taught.says as [first, rest], i (i)}<span class:off={taught.turned !== !!i} aria-hidden={taught.turned !== !!i}><b class:inked={i}>{first}</b>{rest}</span>{/each}{:else}{brief(reading.title)}{/if}</p>
+	style:--tone={ink} aria-label={taught ? taught.given : reading.title}>
+	<!-- (of two forecasts both are read out from the start, as their values are: who listens does not follow a story by scrolling) -->
+	<p class="what">{#if taught?.shown}{taught.given}{:else if taught}{#each taught.says as [first, rest], i (i)}<span class:off={taught.turned !== !!i}><b class:inked={i}>{first}</b>{rest}</span>{/each}{:else}{brief(reading.title)}{/if}</p>
 	{@render content()}
 </aside>
 {/if}

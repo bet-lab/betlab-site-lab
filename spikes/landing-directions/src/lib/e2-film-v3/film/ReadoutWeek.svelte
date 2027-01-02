@@ -1,25 +1,24 @@
 <script lang="ts">
 	// The panel's chart of a new building's week (scenes/ai-mesh.ts): a bar for what it used on each day, and a mark for what was
 	// forecast of it. From a few days of its own records the weekend is forecast as busy as the working days, and its two bars stop
-	// far short of their marks. Once other buildings have taught it, the marks take the scene's colour and come down on the bars.
+	// far short of their marks. Once other buildings have taught it, the marks take the scene's colour and come down on the bars: at
+	// once, as what the panel says changes, so that wherever the page stops the two are of one mind.
 	import type { Chart } from './types.js';
 
 	let { chart, low = false }: { chart: Extract<Chart, { kind: 'week' }>; /** In the line at the picture's foot: no words of its own. */ low?: boolean } = $props();
 
 	/** The week goes from Monday on: how much later the last of its days begins than the first, of the time each takes. */
-	const LATER = { ahead: 2, come: 1.2, turn: 0.7 } as const;
+	const LATER = { ahead: 2, come: 1.2 } as const;
 	const ease = (x: number) => x * x * (3 - 2 * x);
 	const on = (v: number, i: number, later: number) => ease(Math.min(Math.max(v * (1 + later) - (later * i) / 6, 0), 1));
 	const [ahead, come] = $derived(chart.told ?? [0, 0]);
 	const days = $derived(
 		chart.real.map((used, i) => {
 			const own = chart.own[i];
-			const turn = on(chart.turn, i, LATER.turn);
-			const told = own + (chart.more[i] - own) * turn;
+			const told = chart.turned ? chart.more[i] : own;
 			const grown = used * on(come, i, LATER.come);
 			// (a forecast far over what was used: the bar stops short of it, and of the first one a trace stays)
-			const far = own - used > 0.3;
-			return { word: chart.days[i], own, told, turn, grown, far, seen: on(ahead, i, LATER.ahead), off: far ? Math.max(told - grown, 0) : 0 };
+			return { word: chart.days[i], own, told, grown, far: own - used > 0.3, seen: on(ahead, i, LATER.ahead) };
 		})
 	);
 </script>
@@ -29,11 +28,11 @@
 	{#if !low}<p class="names"><span class="used">{chart.names.real}</span>{#if !chart.shown}<span class="told">{chart.names.line[0]}</span>{/if}</p>{/if}
 	<div class="plot">
 		{#each days as day, i (i)}
-			<div class="day">
-				{#if day.off}<i class="off" style:bottom="{day.grown * 100}%" style:height="{day.off * 100}%" style:opacity={day.seen}></i>{/if}
+			<div class="day" style:--i={i}>
+				{#if day.far}<i class="off" style:bottom="{day.grown * 100}%" style:top="{(1 - day.told) * 100}%" style:opacity={day.seen}></i>{/if}
 				<i class="bar" style:height="{day.grown * 100}%"></i>
 				{#if day.far && chart.turned}<i class="mark was" style:bottom="{day.own * 100}%"></i>{/if}
-				<i class="mark" style:bottom="{day.told * 100}%" style:opacity={day.seen} style:--turn={day.turn}></i>
+				<i class="mark" style:bottom="{day.told * 100}%" style:opacity={day.seen}></i>
 			</div>
 		{/each}
 		<!-- (what was forecast first has its name over what stays of it) -->
@@ -87,10 +86,11 @@
 		padding-bottom: 7px;
 		color: rgb(255 255 255 / 0.72);
 		white-space: nowrap;
-		transition: opacity 0.3s ease;
+		transition: opacity 0.3s ease 0.3s;
 	}
 	.first.off {
 		opacity: 0;
+		transition-delay: 0s;
 	}
 	.plot {
 		position: relative;
@@ -101,6 +101,7 @@
 	}
 	.day {
 		position: relative;
+		--down: 0.65s cubic-bezier(0.45, 0, 0.15, 1) calc(var(--i) * 45ms);
 	}
 	i {
 		position: absolute;
@@ -112,8 +113,10 @@
 		border-radius: 3px 3px 0 0;
 		background: linear-gradient(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.2));
 	}
-	.off {
+	/* (from the bar's top, which goes with the page's scroll, to the mark) */
+	i.off {
 		background: rgb(255 255 255 / 0.1);
+		transition: top var(--down);
 	}
 	/* (whole pixels high: wherever a mark stands, it is as thick as the others) */
 	.mark {
@@ -122,10 +125,16 @@
 		height: 2px;
 		margin-bottom: -1px;
 		border-radius: 1px;
-		background: color-mix(in oklch, var(--lit) calc(var(--turn) * 100%), rgb(255 255 255 / 0.88));
+		background: rgb(255 255 255 / 0.88);
 		box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+		transition:
+			bottom var(--down),
+			background-color 0.3s ease calc(var(--i) * 45ms);
 	}
-	.mark.was {
+	.taught .mark {
+		background: var(--lit);
+	}
+	.taught .mark.was {
 		background: rgb(255 255 255 / 0.45);
 	}
 	.days {
@@ -154,7 +163,9 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.first,
-		.told::before {
+		.told::before,
+		.mark,
+		i.off {
 			transition: none;
 		}
 	}

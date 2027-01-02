@@ -39,8 +39,8 @@ export const meshAsked = () => {
 const seg = (u: number, a: number, b: number) => clamp((u - a) / (b - a));
 const ease = (x: number) => x * x * (3 - 2 * x);
 /** From where to where each part goes: the netting comes down; the cloud's shade comes in; the panel tells how well the new
- *  building's own records forecast it, and what came of that; the mesh is drawn; its last lines reach the new roof; and the
- *  panel tells the same with what the others have taught it. */
+ *  building's own records forecast it, and what came of that; the mesh is drawn; its last lines reach the new roof. What the
+ *  others have taught it then shows at once, with the value over the roof (the second curve of ?graph=b is drawn by `joined`). */
 const AT = { fall: [0.03, 0.17], dusk: [0.11, 0.35], alone: [0.34, 0.45], came: [0.36, 0.48], weave: [0.37, 0.64], join: [0.64, 0.745], joined: [0.735, 0.9] } as const;
 /** From where on each word is there: the new building's name and how few records it has (once the shade is behind them), how good
  *  its forecast is, how many have more (and not before the mesh has reached the one they stand over), and how good it is with them. */
@@ -64,7 +64,7 @@ const WEEK = {
 };
 /** How good the two are from its first week on to its sixth month, by the logarithm of the time (`x`, 0..1), from 66 % at the
  *  chart's foot to 94 % at its top: soft curves by the values measured at nine lengths, each within half a per cent of them. On
- *  its own there is no forecast at first. */
+ *  its own there is no forecast at all in the first week (it goes by the seven days before): its curve begins at the foot. */
 const along = (of: (x: number) => number) => Array.from({ length: 49 }, (_, i) => of(i / 48));
 const CLIMB = {
 	own: along((x) => 0.68 * (1 - Math.exp(-((x / 0.1176) ** 2.24))) + 0.204 * x),
@@ -85,7 +85,7 @@ const WORDS = {
 		alone: 'On its own',
 		from: `From ${OTHERS} nearby buildings`,
 		with: `With ${OTHERS} nearby buildings`,
-		heard: (v: string) => `${v}, with ${DAYS} days of records`,
+		heard: (v: string) => `${v} accurate, with ${DAYS} days of records`,
 		week: [
 			['On its own,', ' it expects a busy weekend'],
 			[`From the ${OTHERS},`, ' it knows weekends are quiet']
@@ -112,7 +112,7 @@ const WORDS = {
 		alone: '새 건물 기록만으로',
 		from: `주변 ${OTHERS}채 기록으로 배우면`,
 		with: `주변 ${OTHERS}채 기록으로 배우면`,
-		heard: (v: string) => `기록 ${DAYS}일 치로 ${v}`,
+		heard: (v: string) => `기록 ${DAYS}일 치로 정확도 ${v}`,
 		week: [
 			['새 건물 기록만으로는', ' 주말도 평일처럼 예측한다'],
 			[`${OTHERS}채 기록으로 배우면`, ' 덜 쓰는 주말까지 맞힌다']
@@ -146,8 +146,7 @@ export const meshPhotoAlt: Text = {
 const reading = (lang: Lang, u: number, shown = false): Reading => {
 	const w = WORDS[lang];
 	const turned = u >= SAID.joined;
-	const goes = share(u, AT.joined);
-	const told = u < SAID.own ? null : ([share(u, AT.alone), climbs ? goes : share(u, AT.came)] as const);
+	const told = u < SAID.own ? null : ([share(u, AT.alone), share(u, climbs ? AT.joined : AT.came)] as const);
 	const says = climbs ? w.climb : w.week;
 	const both = { told, says, turned, shown, given: w.given };
 	return {
@@ -159,7 +158,7 @@ const reading = (lang: Lang, u: number, shown = false): Reading => {
 		heard: [w.heard(said(OWN)), w.heard(said(TAUGHT))],
 		chart: climbs
 			? { kind: 'climb', ...CLIMB, ...both, name: w.good, ticks: [0, MONTH, 1].map((at, i) => ({ at, word: w.ticks[i] })) }
-			: { kind: 'week', ...WEEK, ...both, turn: goes, names: { line: w.line, real: w.real }, days: w.days7 }
+			: { kind: 'week', ...WEEK, ...both, names: { line: w.line, real: w.real }, days: w.days7 }
 	};
 };
 
@@ -246,7 +245,7 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	let given = '';
 	/** How far the story was told when the panel was given last, and whether the panel's chart is being drawn there. */
 	let drawnTo = -1;
-	const draws = (u: number) => (u > SAID.own && u < AT.came[1] + 0.02) || (u > SAID.joined - 0.02 && u < AT.joined[1] + 0.02);
+	const draws = (u: number) => (u > SAID.own && u < AT.came[1] + 0.02) || (climbs && u > SAID.joined - 0.02 && u < AT.joined[1] + 0.02);
 	const own = new Float32Array(16 * 4);
 	const pane = new Float32Array((FACETS.length + 1) * 4);
 	/** Where the page's own words are (its area's name and line, its link, the panel); where the picture's are, the sixty's and the
@@ -269,7 +268,14 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 	const says = () => ({ fresh: at >= SAID.fresh && !!news, own: at >= SAID.own && !!news, old: at >= SAID.old && !!sixty && own[sixty.roof + 1] > 0.5, joined: at >= SAID.joined && !!news });
 	const signOf = () => JSON.stringify([says(), wide, high]);
 	const letters = document.createRange();
+	let measured = '';
+	let measuredAt = 0;
+	/** Where all these stand now. (Not at every frame in which the panel's chart is drawn: as often as the values are given.) */
 	const measure = () => {
+		const now = performance.now();
+		const room = `${wide} ${high}`;
+		if (room === measured && now - measuredAt < 45) return;
+		[measured, measuredAt] = [room, now];
 		const scene = canvas.closest('.scene');
 		boxes(canvas, Array.from(scene?.querySelectorAll('.words > *, .readout, .strip') ?? [], (el) => [el]), hush);
 		const from = scene?.getBoundingClientRect();
@@ -419,9 +425,12 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram): Run => {
 			];
 		},
 		reading(lang) {
+			// (the panel has the values where there is no place for them on the picture: that is settled before it is given)
+			measure();
+			news = placeNew(lang);
 			given = signOf();
 			drawnTo = at;
-			return reading(lang, at, !placeNew(lang));
+			return reading(lang, at, !news);
 		},
 		dispose: () => rope.dispose()
 	};

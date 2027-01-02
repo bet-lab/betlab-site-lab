@@ -56,8 +56,10 @@ export const OWN = 'own/';
 
 /** The address's trial versions of the film's scenes (`?prob=`, `?ai=`, `?exergy=`). */
 export const TRIALS = ['prob', 'ai', 'exergy'] as const;
-/** What the site's own links carry on: those, whether their stories go with the scroll (film/story.ts), how the film is graded and how the shell is dressed. */
-const CARRIED: readonly string[] = [...TRIALS, 'by', 'tone', 'box'];
+/** …and how they are told: whether their stories go with the scroll (film/story.ts), and which chart one of them has (film/scenes/ai-mesh.ts). */
+const HOW = ['by', 'graph'] as const;
+/** What the site's own links carry on: those, how the film is graded and how the shell is dressed. */
+const CARRIED: readonly string[] = [...TRIALS, ...HOW, 'tone', 'box'];
 /** The address of a page, with those of them that a query asks for. */
 export const withTrials = (lang: Lang, path: string, search: string) => {
 	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
@@ -71,7 +73,7 @@ export const withTrials = (lang: Lang, path: string, search: string) => {
 /** The trial versions a query asks for and how they are told, as one string (equal strings: the same versions, told alike). */
 export const trialsOf = (search: string) => {
 	const q = new URLSearchParams(search);
-	return [...TRIALS, 'by'].map((k) => `${k}=${q.get(k) ?? ''}`).join('&');
+	return [...TRIALS, ...HOW].map((k) => `${k}=${q.get(k) ?? ''}`).join('&');
 };
 
 /** A file of the film (photographs, their data textures, stills). */

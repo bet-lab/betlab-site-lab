@@ -53,7 +53,9 @@
 		position: relative;
 		padding-top: 6px;
 	}
-	svg {
+	/* (Landing.svelte takes other panels' charts away where a window has little height. This one is what the panel has to say, and
+	   stays: in the line at the picture's foot, and on a phone with little height, as low as the room there is) */
+	.climb .plot svg {
 		display: block;
 		width: 100%;
 		height: var(--plot, 89px);
@@ -116,19 +118,15 @@
 	.ticks .close {
 		translate: -100% 0;
 	}
-	/* (in the line at the picture's foot, and on a phone with little height, it is as low as the room there is: Landing.svelte
-	   takes other panels' charts away there, and this one is what the panel has to say) */
 	.low .plot {
 		padding: 0;
 	}
-	.low .plot svg {
-		display: block;
+	.climb.low .plot svg {
 		width: clamp(150px, 24vw, 250px);
 		height: 32px;
 	}
 	@media (max-width: 900px) and (orientation: portrait) and (max-height: 720px) {
-		.climb .plot svg {
-			display: block;
+		.climb:not(.low) .plot svg {
 			height: 62px;
 		}
 	}
