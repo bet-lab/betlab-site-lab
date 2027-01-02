@@ -43,20 +43,29 @@ export type Chart =
 	 *  film/Tape.svelte. `alone`: nothing is (?ai=e, film/scenes/ai-light.ts); `next`: the row after `now` is being worked out,
 	 *  and its name stands out already. */
 	| { kind: 'errors'; stage: 'wait' | 'live' | 'still'; off: number[]; now: number; alone?: boolean; next?: boolean }
-	/** How far a new building's forecast is off, by how long it has been open (?ai=f told by the scroll, film/scenes/ai-mesh.ts):
-	 *  from its own records (`own`) and with other buildings' as well (`more`), 0..1 upward from none, at the lengths that were
-	 *  tried (`at`, 0..1 along the chart); how far along it each of the two is told (`told`, 0..1; null: it is not told of yet);
-	 *  what they are (`names`); and the words under it (`ticks`). The frame writes the first values on the picture itself, so the
-	 *  rows are read out here, and shown only where there is no room for the chart. Where the picture has not got them the lines'
-	 *  names have them (`shown`), and where the chart has no words either, a title that says how long a record they are for
-	 *  (`given`). */
-	| { kind: 'opened'; at: number[]; own: number[]; more: number[]; ticks: { at: number; word: string }[]; told: [number | null, number | null]; names: [string, string]; shown: boolean; given: string }
+	/** A week of a new building's electricity and what was forecast of it (?ai=f told by the scroll, film/ReadoutWeek.svelte):
+	 *  what it used on each day (`real`), what was expected from its own few days of records (`own`) and with what other
+	 *  buildings have taught as well (`more`), from Monday on, 0..1 upward; how much of the week the forecast and what came of it
+	 *  are drawn (`told`, 0..1; null: there is nothing to show yet); how far the forecast has gone over from the one to the other
+	 *  (`turn`, 0..1); and the chart's own words. */
+	| ({ kind: 'week'; real: readonly number[]; own: readonly number[]; more: readonly number[]; told: readonly [number, number] | null; turn: number; names: { line: readonly [string, string]; real: string }; days: readonly string[] } & Taught)
+	/** How good a new building's forecast is by how long it has been open (?ai=f&graph=b, film/ReadoutClimb.svelte): from its own
+	 *  records (`own`) and with what other buildings have taught as well (`more`), evenly spaced, 0..1 upward (better); how much
+	 *  of each is drawn (`told`, 0..1; null: nothing of the first yet); what the first is, alone and beside the second (`name`);
+	 *  and the words under it. */
+	| ({ kind: 'climb'; own: readonly number[]; more: readonly number[]; told: readonly [number, number] | null; name: readonly [string, string]; ticks: readonly { at: number; word: string }[] } & Taught)
 	/** One day against the ground: the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
 	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
 	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between
 	 *  is filled. The frame writes the rows' values on the picture itself, so they are read out here and not shown, unless
 	 *  its still stands in the canvas's place (`shown`). */
 	| { kind: 'day'; air: number[]; ground: number; now: number; names: [string, string]; words: { at: number; word: string }[]; shown: boolean };
+
+/** Two forecasts of one building, before and after other buildings have taught it: what the panel says of each, its first words
+ *  apart from the rest (`says`), and whether the second has come (`turned`). The frame writes how good each is on the picture
+ *  itself, so the rows are read out here and only their names are seen. Where the picture has not got the values (`shown`) the
+ *  rows have them, under a title that says what they are (`given`). */
+export type Taught = { says: readonly (readonly [string, string])[]; turned: boolean; shown: boolean; given: string };
 
 export type Reading = {
 	title: string;

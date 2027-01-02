@@ -3,8 +3,10 @@
 	// are read from the same model.
 	import { brief } from './brief.js';
 	import type { Reading } from './types.js';
+	import ReadoutClimb from './ReadoutClimb.svelte';
 	import ReadoutGap from './ReadoutGap.svelte';
 	import ReadoutOffice from './ReadoutOffice.svelte';
+	import ReadoutWeek from './ReadoutWeek.svelte';
 
 	let {
 		reading,
@@ -28,32 +30,23 @@
 			.reverse()
 			.join('')}Z`;
 
-	/** A line's height at a place along the chart, by the points it is known at (`xs` along it, `v` how high). */
-	const between = (xs: number[], v: number[], x: number) => {
-		const k = Math.min(Math.max(xs.findIndex((q) => q >= x), 1), xs.length - 1);
-		return v[k - 1] + ((v[k] - v[k - 1]) * (x - xs[k - 1])) / (xs[k] - xs[k - 1]);
-	};
-	/** As much of a line as the story has told, `to` so far along the chart; `high`: how high a share of it lies. */
-	const told = (xs: number[], v: number[], to: number, high: (v: number) => number) =>
-		[...xs.filter((x) => x < to), Math.max(to, xs[0])].map((x, i) => `${i ? 'L' : 'M'}${(W * x).toFixed(1)} ${high(between(xs, v, x)).toFixed(1)}`).join('');
-	/** The chart of a building newly opened is higher than the others: its two lines begin far apart, and each has its name at its side. */
-	const TALL = 84;
-	/** How much of a line's name is there, by how far along the chart the line is told: none before it has come past its first letters. */
-	const named = (to: number, from: number) => Math.min(Math.max((to - from) / 0.14, 0), 1).toFixed(2);
-
 	const chart = $derived(reading.chart);
 	/** The frame writes the rows' values on the picture itself, and the chart has a dot for where it is. */
-	const walks = $derived(chart.kind === 'day' || chart.kind === 'plume' || chart.kind === 'cooling' || chart.kind === 'opened');
+	const walks = $derived(chart.kind === 'day' || chart.kind === 'plume' || chart.kind === 'cooling');
+	/** Two forecasts of a new building, each with a chart of its own kind and what the panel says of it (types.ts: Taught). */
+	const taught = $derived(chart.kind === 'week' || chart.kind === 'climb' ? chart : null);
 
 	/** Which mark each of the two lines answers to in the chart; and in one line, with no bars, which of the rows is what a
 	 *  chart that stands alone comes to. */
-	const keys = $derived(chart.kind === 'errors' && chart.alone ? ['', '', 'ink'] : (({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], errors: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'], opened: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]));
+	const keys = $derived(chart.kind === 'errors' && chart.alone ? ['', '', 'ink'] : (({ forecast: ['plain', 'ink'], fall: ['plain', 'ink'], plume: ['plain', 'ink'], odds: ['', 'ink'], skins: [], year: [], roof: [], office: [], errors: [], day: ['plain', 'ink', ''], cooling: ['plain', 'ink'], week: ['plain', 'ink'], climb: ['plain', 'ink'] } as const)[chart.kind] as readonly string[]));
 </script>
 
 {#snippet content()}
 	{#if chart.kind === 'skins'}
 		<!-- (it carries its own names and values; in one line of words there is no room for it: the rows stand alone) -->
 		{#if strip}{@render values()}{:else}<ReadoutGap {chart} />{/if}
+	{:else if chart.kind === 'week' || chart.kind === 'climb'}
+		{#if chart.kind === 'week'}<ReadoutWeek {chart} low={strip} />{:else}<ReadoutClimb {chart} low={strip} />{/if}{@render values()}
 	{:else if chart.kind === 'errors' && !strip}
 		<!-- (a bar to a row, and its value once the story has come to it: the last is what it comes to) -->
 		<dl class="bars" class:alone={chart.alone}>
@@ -67,8 +60,8 @@
 	{:else if chart.kind !== 'office'}{#if chart.kind !== 'errors'}{@render drawn(chart)}{/if}{@render values()}{/if}
 {/snippet}
 
-{#snippet drawn(chart: Exclude<Reading['chart'], { kind: 'skins' | 'office' | 'errors' }>)}
-	<svg viewBox="0 0 {W} {strip ? H : chart.kind === 'opened' ? TALL + 15 : chart.kind === 'day' ? H + 15 : H}" aria-hidden="true">
+{#snippet drawn(chart: Exclude<Reading['chart'], { kind: 'skins' | 'office' | 'errors' | 'week' | 'climb' }>)}
+	<svg viewBox="0 0 {W} {chart.kind === 'day' && !strip ? H + 15 : H}" aria-hidden="true">
 		{#if chart.kind === 'day'}
 			{@const g = y(chart.ground)}
 			{@const n = chart.air.length - 1}
@@ -116,23 +109,6 @@
 			<circle class="at" cx={chart.now * W} cy={y(v)} r={strip ? 6.5 : 3.4} />
 			<text class="end" x={W} y={y(chart.open[n]) - 7} text-anchor="end">{chart.names[0]}</text>
 			<text class="end" x={W} y={y(chart.model[n]) + 15} text-anchor="end">{chart.names[1]}</text>
-		{:else if chart.kind === 'opened'}
-			{@const T = strip ? H : TALL}
-			{@const high = (v: number) => T - 3 - Math.min(Math.max(v, 0), 1) * (T - 6)}
-			<line class="rule" x1="0" x2={W} y1={high(0)} y2={high(0)} />
-			{#each chart.ticks as w (w.at)}<line class="rule" x1={w.at * W} x2={w.at * W} y1={high(0)} y2={high(0) + 3} />{/each}
-			<!-- (each line's name stands where it begins: beside the one that falls, under the one that is low from the start) -->
-			{#if chart.told[0] !== null}
-				<path class="plain" d={told(chart.at, chart.own, chart.told[0], high)} />
-				<circle class="first" cx="0" cy={high(chart.own[0])} r={strip ? 5 : 3} />
-				<text class="end" x={0.18 * W} y={high(between(chart.at, chart.own, 0.18)) - 9} opacity={named(chart.told[0], 0.18)}>{chart.names[0]}{#if chart.shown}<tspan class="value" dx="6">{reading.rows[0][1]}</tspan>{/if}</text>
-			{/if}
-			{#if chart.told[1] !== null}
-				<path class="inkline" d={told(chart.at, chart.more, chart.told[1], high)} />
-				<circle class="first ink" cx="0" cy={high(chart.more[0])} r={strip ? 5 : 3} />
-				<text class="end inked" x="0" y={high(chart.more[0]) + 16} opacity={named(chart.told[1], 0.04)}>{chart.names[1]}{#if chart.shown}<tspan class="value" dx="6">{reading.rows[1][1]}</tspan>{/if}</text>
-			{/if}
-			{#each chart.ticks as w (w.at)}<text class="end" x={w.at * W} y={T + 13} text-anchor={w.at === 0 ? 'start' : w.at === 1 ? 'end' : 'middle'}>{w.word}</text>{/each}
 		{:else if chart.kind === 'odds'}
 			{@const rows = Math.ceil(chart.cells.length / chart.cols)}
 			{@const cw = W / chart.cols}
@@ -145,9 +121,13 @@
 {/snippet}
 
 {#snippet values()}
-	<dl class:heard={chart.kind === 'plume' || chart.kind === 'cooling' || (chart.kind === 'opened' && !strip) || (chart.kind === 'day' && !chart.shown)} class:named={chart.kind === 'opened' && strip && !chart.shown} class:spare={chart.kind === 'opened'}>
+	<dl class:heard={chart.kind === 'plume' || chart.kind === 'cooling' || (taught && !strip && !taught.shown) || (chart.kind === 'day' && !chart.shown)} class:named={taught && strip && !taught.shown}>
+		{#if chart.kind === 'week' && strip}
+			<div class="real" aria-hidden="true"><dt><i class="slab"></i>{chart.names.real}</dt><dd></dd></div>
+			{#if !chart.shown}<div aria-hidden="true"><dt><i class={chart.turned ? 'ink' : 'plain'}></i>{chart.names.line[0]}</dt><dd></dd></div>{/if}
+		{/if}
 		{#each reading.rows as [name, value], i (name)}
-			<div class:yet={(chart.kind === 'errors' && i > chart.now) || (chart.kind === 'opened' && chart.told[i] === null)} class:next={chart.kind === 'errors' && chart.next && i === chart.now + 1}>
+			<div class:heard={taught && strip && !taught.shown && (i || taught.kind === 'week')} class:yet={(chart.kind === 'errors' && i > chart.now) || (taught && i === 1 && !taught.turned)} class:next={chart.kind === 'errors' && chart.next && i === chart.now + 1}>
 				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>
 				<dd>{#if reading.heard}<span aria-hidden="true">{value}</span><span class="heard">{reading.heard[i]}</span>{:else}{value}{/if}</dd>
 			</div>
@@ -165,11 +145,12 @@
 	class:strip
 	class:unlined={strip && (chart.kind === 'skins' || chart.kind === 'odds' || chart.kind === 'errors')}
 	class:even={reading.even}
-	class:day={walks && !(strip && chart.kind === 'opened')}
-	class:opened={chart.kind === 'opened'}
-	class:waits={chart.kind === 'opened' && chart.told[0] === null}
+	class:day={walks || (taught && !strip)}
+	class:taught
+	class:bare={taught?.shown}
+	class:waits={taught && !taught.told}
 	style:--tone={ink} aria-label={reading.title}>
-	<p class="what">{#if chart.kind === 'opened' && chart.shown}<span class="bare">{brief(reading.title)}</span><span class="given">{chart.given}</span>{:else}{brief(reading.title)}{/if}</p>
+	<p class="what">{#if taught?.shown}{taught.given}{:else if taught}{#each taught.says as [first, rest], i (i)}<span class:off={taught.turned !== !!i} aria-hidden={taught.turned !== !!i}><b class:inked={i}>{first}</b>{rest}</span>{/each}{:else}{brief(reading.title)}{/if}</p>
 	{@render content()}
 </aside>
 {/if}
@@ -246,12 +227,6 @@
 		fill: rgb(255 255 255 / 0.62);
 		font-size: 12px;
 	}
-	.end.inked {
-		fill: color-mix(in oklch, var(--tone) 72%, #fff);
-	}
-	.end .value {
-		font-weight: 600;
-	}
 	.now {
 		stroke: #fff;
 		stroke-width: 1.6;
@@ -264,12 +239,6 @@
 		fill: #fff;
 		stroke: #0d1216;
 		stroke-width: 0.8;
-	}
-	.first {
-		fill: #fff;
-	}
-	.first.ink {
-		fill: var(--tone);
 	}
 	.rule {
 		stroke: rgb(255 255 255 / 0.32);
@@ -387,9 +356,6 @@
 		.readout .end {
 			fill: rgb(255 255 255 / 0.88);
 		}
-		.readout .end.inked {
-			fill: color-mix(in oklch, var(--tone) 72%, #fff);
-		}
 	}
 	/* On a window held upright the panel stands under the frame, on the page's own slate and as wide as the words: it
 	   needs no shade there, and its chart starts where the words above it do. */
@@ -496,22 +462,95 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	/* (how long a record the values are for: the chart's own words say it, and where they are not there the title does) */
-	.given,
-	.strip .bare {
-		display: none;
-	}
-	.strip .given {
-		display: inline;
-	}
-	/* (a new building's: there is nothing to show before the story comes to it) */
-	.opened {
+	/* Two forecasts of a new building. There is nothing to show before the story comes to them. (The one with the others' help is
+	   in the blue of the lines that bring it on the picture, lighter than the scene's own.) */
+	.taught {
+		--lit: color-mix(in oklch, var(--tone) 62%, #fff);
 		transition: opacity 0.4s ease;
+	}
+	.taught i.ink {
+		background: var(--lit);
+	}
+	.readout.bare dl {
+		margin-top: 12px;
 	}
 	.waits {
 		opacity: 0;
 	}
-	/* (in one line its rows name the chart's two lines, whose own words are too small there; the values stand on the picture) */
+	/* (what it says before the others have taught it and after, in one place) */
+	.taught .what {
+		display: grid;
+	}
+	.readout.taught .what {
+		margin-bottom: 6px;
+	}
+	.what span {
+		grid-area: 1 / 1;
+		transition: opacity 0.3s ease 0.15s;
+	}
+	.what .off {
+		opacity: 0;
+		transition: opacity 0.2s ease;
+	}
+	.what b {
+		font-weight: 600;
+		color: #fff;
+	}
+	.what b.inked {
+		color: var(--lit);
+	}
+	/* (in the line at the foot its first words have a line of their own) */
+	.strip .what b {
+		display: block;
+	}
+	i.slab {
+		width: 7px;
+		height: 9px;
+		border-radius: 1.5px 1.5px 0 0;
+		background: rgb(255 255 255 / 0.5);
+	}
+	/* (where there is no room for both, the values rather than the chart; and where the picture has those, the chart rather than
+	   the names of what is in it) */
+	@media ((max-height: 520px) and (orientation: landscape)), ((max-width: 900px) and (orientation: portrait) and (max-height: 720px)) {
+		.bare :global(:is(.week, .climb)) {
+			display: none;
+		}
+	}
+	@media (max-height: 520px) and (orientation: landscape) {
+		.strip.taught:not(.bare) {
+			grid-template-columns: minmax(0, 16em) auto minmax(min-content, 1fr);
+		}
+		.bare .real {
+			display: none;
+		}
+	}
+	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
+		.readout.taught.bare {
+			grid-template-rows: auto auto;
+		}
+		.readout.bare .what {
+			align-self: end;
+		}
+		.readout.bare dl {
+			grid-area: 2 / 1;
+			align-self: start;
+			margin: 0;
+		}
+		.readout.bare > :global(:is(.week, .climb)) {
+			grid-area: 1 / 2 / 3;
+		}
+	}
+	@media (max-width: 739.98px) {
+		.strip .named {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
+	/* (in one line its rows name the chart's marks, which has no words of its own there. The second forecast is named by what the
+	   panel says, in its colour; and the values stand on the picture) */
 	.named dd {
 		position: absolute;
 		width: 1px;
@@ -519,35 +558,11 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
-	.named div {
+	.bare dl div {
 		transition: opacity 0.3s ease;
 	}
-	.named .yet {
+	.bare .yet {
 		opacity: 0;
 		transition: none;
-	}
-	/* (rows that a chart says by itself are seen where the window has no room for the chart: Landing.svelte) */
-	@media ((max-height: 520px) and (orientation: landscape)), ((max-width: 900px) and (orientation: portrait) and (max-height: 720px)) {
-		.heard.spare,
-		.named.spare dd {
-			position: static;
-			width: auto;
-			height: auto;
-			overflow: visible;
-			clip-path: none;
-		}
-		.bare {
-			display: none;
-		}
-		.given {
-			display: inline;
-		}
-		.spare div {
-			transition: opacity 0.3s ease;
-		}
-		.spare .yet {
-			opacity: 0;
-			transition: none;
-		}
 	}
 </style>
